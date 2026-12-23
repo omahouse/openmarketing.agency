@@ -182,7 +182,7 @@ const subscribeToTab = (notify: () => void) => {
 };
 
 export function HermesChat({
-  status, history, campaignId, asset, notifyChannels,
+  status, history, campaignId, asset, notifyChannels, onboarding,
 }: {
   status: AgentStatus;
   history: ChatHistory;
@@ -191,6 +191,8 @@ export function HermesChat({
   asset?: { label: string; prefix: string };
   /** No messaging channel is connected yet, so the workspace chat offers to set one up for pings. */
   notifyChannels?: boolean;
+  /** Onboarding is still going, so that offer's edge moves to catch the eye; once it is over, the offer stands still. */
+  onboarding?: boolean;
 }) {
   const router = useRouter();
   const showChatError = useContext(ChatErrorToastContext);
@@ -608,7 +610,8 @@ export function HermesChat({
           </>}
           {side.expandHref && <Link className="chat-side-button" href={side.expandHref} aria-label="Expand chat" title="Open the chat on its own page">
             <OmaIcon name="expand" /></Link>}
-          {side.close && <button type="button" className="chat-side-button" aria-label={listing ? "Close chat history" : "Close chat"}
+          {/* Closing the history list stays, even where the chat itself can't be closed, such as beside a draft's editor. */}
+          {(side.close || (side.mode === "panel" && listing)) && <button type="button" className="chat-side-button" aria-label={listing ? "Close chat history" : "Close chat"}
             title={listing ? "Close chat history" : "Close chat"} onClick={() => listing ? setListing(false) : side.close?.()}>
             <OmaIcon name="close" /></button>}
         </span>
@@ -774,11 +777,11 @@ export function HermesChat({
           </span>
           <p>Get pinged when something needs your OK</p>
           <Link className="chat-notify-go" href="/channels">Set up Channel →</Link>
-          {/* A comet of the channels' colours runs round the edge, Slack's pink at its head. */}
-          <svg className="chat-notify-comet" aria-hidden="true">
+          {/* Until onboarding is over, a comet of the channels' colours runs round the edge, Slack's pink at its head. */}
+          {onboarding && <svg className="chat-notify-comet" aria-hidden="true">
             {["discord", "telegram", "whatsapp", "slack"].map((app) => <rect key={app} data-app={app} width="100%" height="100%" rx="12"
               pathLength={1} />)}
-          </svg>
+          </svg>}
         </div>}
         {panel?.suggestions && panel.suggestions.length > 0 && !handle && <div className="chat-suggestions" role="group" aria-label="Suggested requests">
           {panel.suggestions.map((suggestion) => <button key={suggestion} type="button" disabled={navigating || sending}

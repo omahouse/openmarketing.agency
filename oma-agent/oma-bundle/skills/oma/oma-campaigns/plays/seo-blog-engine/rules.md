@@ -49,7 +49,7 @@ In the daily campaign review, when no job is in progress:
 ## What this campaign changes
 This campaign owns the words of the blog and which pages exist: articles, comparison pages, refreshes, and each page's title, description, H1, byline, thumbnail, links inside the article, and the JSON-LD types of its own articles, set through the SEO plugin's fields.
 
-It never changes templates or site code, canonicals, redirects, sitemaps, `robots.txt`, index rules, hosts and copies of the site, page speed, or the SEO plugin's settings. Those belong to the technical campaign.
+It never changes templates or site code, canonicals, redirects, sitemaps, `robots.txt`, index rules, hosts and copies of the site, page speed, or the SEO plugin's settings. Those belong to the technical campaign. The one exception is the Umami tag ([Counting visits with Umami](#counting-visits-with-umami)).
 
 ## With the technical campaign
 Look in `oma/campaigns/` for a campaign from the `technical-seo-sweep` play. The two team leads talk with OMA's messages: `hermes --run-module hermes_cli.oma_campaigns message <campaign id> --kind share|ask --title "<one line>"`, the text on stdin. A message arrives as a card on the other campaign's board. Messages go out only in the scheduled campaign review: a card cannot send them. On a card, the writer, the publisher or the orchestrator writes what it noticed in the card's result, and the next review sends it.
@@ -222,6 +222,9 @@ The analyst's collectors save the numbers. No agent writes a figure of its own; 
 - When a measure is missing (no Search Console, no analytics, no form question), the review says so. The orchestrator takes the first gap only, once a week.
 - A measure that the connected tools cannot give, such as signups when analytics records no signup event, goes into the plan's gaps with the reason. It is no card, and the owner is not asked to add tracking.
 - The age of competitor items is kept by the item watch and the check before publishing (90 days). It is not a dashboard measure.
+
+## Counting visits with Umami
+A site with no analytics can use OMA's own app `umami`. How its tag gets on the site, and how the analyst reads the numbers: [Counting visits with Umami](../../references/umami.md). The two pages to read are the blog's home page and one article, and the result goes into the site record. `page_signups` comes from the first page of each session that signed up.
 
 ## If it does not work
 - A new page is not indexed after 14 days: add a link to it from the most related live page in its next refresh. When the page is missing from the sitemap, blocked, or names another canonical, tell the technical campaign (see "With the technical campaign").

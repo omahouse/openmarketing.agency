@@ -1,0 +1,212 @@
+/*
+ * A profile change the owner makes themselves (components/profile-kit.tsx), drawn the way its platform shows a profile.
+ * In the open view every part copies itself: a soft blue ring and a "Copy" pill on hover, the pill turning green with
+ * "Copied" after a click, and each picture has a round download button that turns into a green tick once it saved.
+ * On a card it is the same drawing, a size down and still. Loaded by app/globals.css, as the card is.
+ */
+
+.pk-wrap { --pk-ink: #14232e; --pk-soft: #6b7680; color: var(--pk-ink); font-family: var(--ds-sans, Figtree, system-ui, sans-serif); text-align: left; }
+.pk { display: flex; flex-direction: column; gap: 12px; }
+.pk p, .pk h4, .pk dl, .pk dd { margin: 0; }
+.pk h4 { color: var(--pk-ink); font-size: 15px; font-weight: 600; line-height: 20px; }
+
+/* A part that copies itself. It hugs its words; the ring sits 8 pixels round them and the pill to their right. */
+.pk-copy {
+  position: relative; display: inline-flex; align-items: center; max-width: 100%; margin: -6px -8px; padding: 6px 8px; border: 0;
+  border-radius: 10px; outline: 1.5px solid transparent; outline-offset: -1.5px; background: none; color: inherit; font: inherit;
+  letter-spacing: inherit; line-height: inherit; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: copy;
+  transition: outline-color 0.15s ease-out, background 0.15s ease-out;
+}
+.pk-copy:hover, .pk-copy:focus-visible, .pk-copy[data-copied] { outline-color: rgba(56, 88, 233, 0.28); background: rgba(56, 88, 233, 0.03); }
+.pk-copy:focus-visible { outline-color: #3858e9; }
+.pk-copy-words { min-width: 0; }
+.pk-copy-tag { position: absolute; top: 50%; left: calc(100% + 8px); display: grid; transform: translate(-4px, -50%); opacity: 0; pointer-events: none;
+  transition: opacity 0.15s ease-out, transform 0.15s ease-out; }
+.pk-copy:hover .pk-copy-tag, .pk-copy:focus-visible .pk-copy-tag, .pk-copy[data-copied] .pk-copy-tag { transform: translate(0, -50%); opacity: 1; }
+/* A long part (a bio, an About) can fill its row, so its pill rides above its right end instead; on a phone every pill does. */
+.pk-copy[data-long] .pk-copy-tag { top: auto; right: 0; bottom: calc(100% + 4px); left: auto; transform: translateY(4px); }
+.pk-copy[data-long]:is(:hover, :focus-visible, [data-copied]) .pk-copy-tag { transform: none; }
+@media (max-width: 640px) {
+  .pk-copy .pk-copy-tag { top: auto; right: 0; bottom: calc(100% + 4px); left: auto; transform: translateY(4px); }
+  .pk-copy:is(:hover, :focus-visible, [data-copied]) .pk-copy-tag { transform: none; }
+}
+.pk-copy-tag > span {
+  grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 8px; border: 1px solid #e6e3dd; border-radius: 99px;
+  background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08); color: var(--pk-ink); font-family: var(--ds-sans, Figtree, system-ui, sans-serif);
+  font-size: 12px; font-weight: 500; line-height: normal; letter-spacing: 0; white-space: nowrap; transition: opacity 0.15s ease-out;
+}
+.pk-tag-done { border-color: #b7e2c7 !important; background: #e8f6ed !important; color: #1a7f37 !important; opacity: 0; }
+.pk-copy[data-copied] .pk-tag-copy { opacity: 0; }
+.pk-copy[data-copied] .pk-tag-done { opacity: 1; animation: pk-pop 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+@keyframes pk-pop { from { transform: scale(0.85); } }
+.pk-link { color: #00376b; font-weight: 600; }
+/* Rows of links and chips take the full width, and their parts keep their own: a share of a shrink-to-fit row is nothing. */
+:is(.pk-yt-links, .pk-plain-links, .pk-rd-links, .pk-x-meta) { align-self: stretch; }
+:is(.pk-yt-links, .pk-plain-links, .pk-rd-links, .pk-ph-links, .pk-x-meta) .pk-copy { max-width: none; }
+
+/* A picture's download button: dark, ringed in white, on its lower right; green with a tick once saved. */
+.pk-save {
+  position: absolute; z-index: 1; display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 34px; padding: 0;
+  border: 2.5px solid #fff; border-radius: 99px; background: #14232e; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12); color: #fff; cursor: pointer;
+  transition: background 0.15s ease-out, transform 0.15s ease-out;
+}
+.pk-save > svg { grid-area: 1 / 1; transition: opacity 0.15s ease-out, transform 0.2s ease-out; }
+.pk-save-tick { opacity: 0; transform: scale(0.6); }
+button.pk-save:hover { transform: scale(1.06); }
+button.pk-save:active { transform: scale(0.94); }
+button.pk-save:focus-visible { outline: 2px solid #3858e9; outline-offset: 2px; }
+.pk-save[data-done] { background: #1a7f37; }
+.pk-save[data-done] .pk-save-down { opacity: 0; transform: translateY(4px); }
+.pk-save[data-done] .pk-save-tick { opacity: 1; transform: none; }
+.pk-photo { position: relative; flex: none; }
+.pk-photo-face { display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; background: #c9996b; }
+.pk-photo-face :is(img, video) { width: 100%; height: 100%; object-fit: cover; }
+.pk-photo-face b { color: #fff; font-size: 40%; font-weight: 700; line-height: 1; }
+.pk-photo .pk-save { right: -4px; bottom: -4px; }
+.pk-banner { position: relative; overflow: hidden; background: linear-gradient(100deg, #f1e7dc, #dcc0a0); }
+.pk-banner > :is(img, video) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pk-save-banner { right: 12px; bottom: 10px; }
+.pk-tabs { display: flex; gap: 26px; padding: 12px 0; border-block: 1px solid #ececec; color: var(--pk-soft); font-size: 14.5px; }
+.pk-tabs b { color: var(--pk-ink); font-weight: 600; }
+
+/* Every other part OMA wrote, under its own label, with what it says now where that differs. */
+.pk-rest { display: grid; gap: 12px; padding-top: 6px; }
+.pk-rest > div { display: grid; gap: 4px; }
+.pk-rest dt { color: var(--pk-soft); font-size: 12.5px; font-weight: 500; }
+.pk-rest dd { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 14.5px; line-height: 21px; }
+.pk-rest small { color: #9aa3aa; font-size: 12px; }
+
+/* Instagram: the photo in its story ring beside the username, then name, category, bio and link. */
+.pk-ig { gap: 4px; }
+.pk-ig-top { display: flex; align-items: center; gap: 28px; }
+.pk-ig-photo { width: 112px; height: 112px; margin: 5px; }
+.pk-ig-photo::before { content: ""; position: absolute; inset: -5px; border-radius: 50%; padding: 2.5px;
+  background: linear-gradient(45deg, #feda75, #fa7e1e, #d62976, #962fbf); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude; }
+.pk-ig-photo .pk-photo-face { background: #e8d6c4; }
+.pk-ig-photo .pk-photo-face b { color: #6e5032; }
+.pk-ig-photo .pk-save { right: -6px; bottom: -6px; }
+.pk-ig-user { font-size: 20px; }
+.pk-ig-about { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 8px 0; font-size: 14.5px; line-height: 21px; }
+.pk-ig-name { font-weight: 600; }
+.pk-ig-cat { color: var(--pk-soft); font-size: 14px; }
+.pk-ig-bio { margin-top: 18px; }
+.pk-ig-link { margin-top: 14px; color: #00376b; font-weight: 600; }
+
+/* LinkedIn: the banner with the square logo over its edge, name, tagline, details, Follow and Visit, then Overview. */
+.pk-li { gap: 0; }
+.pk-li-banner { height: 150px; }
+.pk-li-head { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 0 24px 16px; }
+.pk-li-head[data-banner] { padding-top: 0; }
+.pk-li-logo { width: 104px; height: 104px; margin-top: -56px; border: 4px solid #fff; border-radius: 6px; background: #fff; }
+.pk-li-head:not([data-banner]) .pk-li-logo { margin-top: 0; }
+.pk-li-logo .pk-photo-face { border-radius: 4px; }
+.pk-li-name { font-size: 24px; font-weight: 600; line-height: 30px; }
+.pk-li-tagline { font-size: 15px; line-height: 21px; }
+.pk-li-meta { color: var(--pk-soft); font-size: 13px; }
+.pk-li-meta:empty { display: none; }
+.pk-li-acts { display: flex; gap: 8px; padding-top: 6px; }
+.pk-li-acts > span { display: inline-flex; align-items: center; height: 32px; padding: 0 18px; border-radius: 99px; font-size: 14px; font-weight: 600; }
+.pk-li-follow { background: #0a66c2; color: #fff; }
+.pk-li-visit { border: 1.5px solid #0a66c2; color: #0a66c2; }
+.pk-li .pk-tabs { margin: 0 0 16px; padding-inline: 24px; }
+.pk-li .pk-tabs b { color: #01754f; }
+.pk-li-about { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 0 24px; font-size: 14.5px; line-height: 21px; }
+.pk-li .pk-rest { padding: 16px 24px 0; }
+
+/* X: the banner, the round photo over its edge, name, @handle, bio and the line of location and link. */
+.pk-x { gap: 0; }
+.pk-x-banner { height: 200px; border-radius: 12px; }
+.pk-x-photo { width: 104px; height: 104px; margin: -56px 0 0 22px; border: 4px solid #fff; border-radius: 50%; background: #fff; }
+.pk-x-banner + .pk-x-photo { margin-top: -56px; }
+.pk-x > .pk-x-photo:first-child { margin-top: 0; }
+.pk-x-text { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px 20px 0; font-size: 15px; line-height: 21px; }
+.pk-x-name { font-size: 20px; font-weight: 700; line-height: 24px; }
+.pk-x-handle { margin-top: -4px; color: #536471; }
+.pk-x-bio { padding-top: 6px; }
+.pk-x-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-top: 8px; color: #536471; font-size: 14px; }
+.pk-x-meta > span { display: inline-flex; align-items: center; gap: 4px; }
+.pk-x-meta .pk-copy { max-width: none; }
+.pk-x-meta .pk-link { color: #1d9bf0; font-weight: 400; }
+.pk-x .pk-rest { padding: 16px 20px 0; }
+
+/* Reddit: a low banner, the round avatar with name and u/handle, Follow and Chat, then About in a warm box. */
+.pk-rd { gap: 0; }
+.pk-rd-banner { height: 120px; border-radius: 12px; }
+.pk-rd-head { display: flex; align-items: center; gap: 14px; padding: 0 16px 16px; }
+.pk-rd-photo { width: 88px; height: 88px; border-radius: 50%; background: #fff; }
+.pk-rd-names { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding-bottom: 6px; }
+.pk-rd-name { font-size: 24px; font-weight: 700; line-height: 30px; }
+.pk-rd-user { color: var(--pk-soft); font-size: 14px; }
+.pk-rd-acts { display: flex; gap: 8px; padding-bottom: 8px; }
+.pk-rd-acts > span { display: inline-flex; align-items: center; height: 34px; padding: 0 16px; border-radius: 99px; font-size: 14px; font-weight: 600; }
+.pk-rd-follow { background: #0045ac; color: #fff; }
+.pk-rd-chat { border: 1px solid #e0e0e0; }
+.pk-rd-about { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px; border-radius: 12px; background: #f6f4f0; font-size: 14px; line-height: 21px; }
+.pk-rd-about h4 { font-size: 14.5px; }
+.pk-rd-links { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.pk-rd-chip { margin: 0; padding: 5px 12px; border: 1px solid #e0e0e0; border-radius: 99px; background: #fff; color: var(--pk-ink); font-size: 13px; font-weight: 500; }
+.pk-rd-chip, .pk-rd-chip .pk-copy-words { display: inline-flex; align-items: center; gap: 6px; }
+
+/* YouTube: the banner, then the large round photo beside the channel name, handle, description, links and Subscribe. */
+.pk-yt { gap: 18px; }
+.pk-yt-banner { height: 118px; border-radius: 12px; }
+.pk-yt-head { display: flex; align-items: flex-start; gap: 20px; }
+.pk-yt-photo { width: 120px; height: 120px; }
+.pk-yt-text { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; font-size: 14px; line-height: 20px; }
+.pk-yt-name { font-size: 28px; font-weight: 700; line-height: 34px; }
+.pk-yt-handle { color: var(--pk-soft); }
+.pk-yt-bio { color: var(--pk-soft); }
+.pk-yt-links { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.pk-yt-links .pk-link { color: #065fd4; font-weight: 500; }
+.pk-yt-sub { display: inline-flex; align-items: center; height: 34px; margin-top: 6px; padding: 0 16px; border-radius: 99px; background: #0f0f0f; color: #fff;
+  font-size: 14px; font-weight: 600; }
+.pk-yt .pk-tabs { border-top: 0; padding-top: 0; }
+
+/* Product Hunt: the round photo beside the name, headline and @username, the profile tabs, then About and Links. */
+.pk-ph { gap: 18px; }
+.pk-ph-head { display: flex; align-items: center; gap: 24px; }
+.pk-ph-photo { width: 112px; height: 112px; }
+.pk-ph-text { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; font-size: 16px; line-height: 22px; }
+.pk-ph-name { font-size: 28px; font-weight: 700; line-height: 34px; }
+.pk-ph-handle { color: #4b587c; font-size: 15px; }
+.pk-ph-tabs { gap: 8px; padding: 0; border: 0; }
+.pk-ph-tabs > * { padding: 7px 14px; border-radius: 99px; color: var(--pk-ink); font-size: 15px; font-weight: 500; }
+.pk-ph-tabs b { background: #f2f3f5; font-weight: 600; }
+.pk-ph-section { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.pk-ph-section h4 { font-size: 18px; }
+.pk-ph-bio { box-sizing: border-box; align-self: stretch; padding: 18px 20px; margin: 0; border-radius: 12px; background: #f6f8fa; font-size: 15px; line-height: 23px; }
+.pk-ph-bio.pk-copy { margin: 0; }
+.pk-ph-links { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 14.5px; }
+.pk-ph-links li { display: flex; align-items: center; gap: 10px; }
+.pk-ph-links li > span:first-child { color: #4b587c; font-weight: 500; }
+.pk-ph-links li > :last-child { color: var(--pk-soft); }
+
+/* Any other platform. */
+.pk-plain { gap: 14px; }
+.pk-plain-banner { height: 140px; border-radius: 12px; }
+.pk-plain-head { display: flex; align-items: center; gap: 16px; }
+.pk-plain-photo { width: 88px; height: 88px; }
+.pk-plain-head > div:not(.pk-photo) { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.pk-plain-name { font-size: 22px; font-weight: 700; line-height: 28px; }
+.pk-plain-handle { color: var(--pk-soft); font-size: 14px; }
+.pk-plain :is(.pk-plain-headline, .pk-plain-bio) { font-size: 15px; line-height: 22px; }
+.pk-plain-links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+
+/* The agent's steps above the profile, where the review shows them. */
+.pk-steps { color: #3a4650; font-size: 14px; }
+
+/* On a card: what to copy in a warm note, then the profile a size down, cut off above "Open preview". */
+.pk-card-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: #f7f5f1; color: #6b7680;
+  font-size: 13px; line-height: 18px; }
+.pk-card-note > svg { flex: none; margin-top: 1px; }
+.apx-card > .pk-card-preview { --apx-room: 260px; }
+.pk-card-preview > .apx-post { padding: 4px 6px 0; }
+.pk-card-preview .pk-wrap { zoom: 0.62; }
+/* The card is only a picture of the profile: downloading is for the open view. */
+.pk-wrap:not([data-live]) .pk-save { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-copy, .pk-copy-tag, .pk-copy-tag > span, .pk-save, .pk-save > svg { transition: none; }
+  .pk-copy[data-copied] .pk-tag-done { animation: none; }
+}

@@ -28,7 +28,7 @@ EXTERNAL_PATH = re.compile(rf"/mcp/external/([a-z0-9][a-z0-9_-]{{0,63}})/([a-z0-
 KEY = re.compile(r"[a-f0-9]{64}")
 APPS = frozenset(CONNECTORS)
 # Apps whose route Workspace answers itself with an authenticated REST passthrough (app_api).
-API_APPS = frozenset({"wordpress", "listmonk", "shlink"})
+API_APPS = frozenset({"wordpress", "listmonk", "shlink", "umami"})
 
 
 # Seconds Workspace waits for one managed-MCP call. OpenScreen renders video on the CPU and its
@@ -134,10 +134,14 @@ def _api_ready(home: Path, binding: dict) -> bool:
         return False
 
 
+def _registered_upstream(home: Path, binding: dict) -> Upstream | None:
+    """The app's MCP endpoint, when it is routed to one. Umami uses the endpoint an operator registered for its
+    deployment and otherwise the REST passthrough; the other API apps always use the passthrough."""
+    return upstream(home, binding) if binding["app_id"] not in API_APPS or binding["app_id"] == "umami" else None
+
+
 def _ready(home: Path, binding: dict) -> bool:
-    if binding["app_id"] in API_APPS:
-        return _api_ready(home, binding)
-    return bool(upstream(home, binding))
+    return bool(_registered_upstream(home, binding)) or (binding["app_id"] in API_APPS and _api_ready(home, binding))
 
 
 def active_bindings(home: Path, campaign: dict) -> dict:
@@ -348,10 +352,10 @@ def authorize(home: Path, campaign_id: str, app: str, key: str) -> Upstream | No
         binding, agent = authorized
         if binding["source"] == "oma-managed" and binding["app_id"] == app:
             _managed_target(binding, app, app)
-            if app in API_APPS:
-                return Upstream("", "", app, agent=agent, binding=binding) if _api_ready(home, binding) else None
-            endpoint = upstream(home, binding)
-            return replace(endpoint, agent=agent) if endpoint else None
+            if endpoint := _registered_upstream(home, binding):
+                return replace(endpoint, agent=agent)
+            if app in API_APPS and _api_ready(home, binding):
+                return Upstream("", "", app, agent=agent, binding=binding)
     return None
 
 

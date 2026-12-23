@@ -16,6 +16,7 @@ import { updateAppLoginAction, updateCampaignPublicationAction } from "@/app/act
 import { AppLoginFix } from "@/components/app-login";
 import { PlatformMark, characterBudget } from "@/components/native-preview";
 import { OmaIcon } from "@/components/oma-icons";
+import { isProfileKit } from "@/components/profile-kit";
 import { SearchField } from "@/components/search-field";
 import { useNow } from "@/components/use-now";
 import { agentDisplayName, agentRole } from "@/lib/agent-name";
@@ -35,14 +36,19 @@ import { ByLine, DetailHead, type Pager } from "./detail-parts";
 import { DraftReview } from "./draft-review";
 import { LiveBrowser } from "./live-browser";
 import { PostCard } from "./post-card";
+import { ProfileKitReview } from "./profile-kit-review";
 import {
-  approvesOnCard, boardTabs, channelName, entryKey, isReplyRow, isSubmission, opensAsReply, queueRows, replyItems, rowChannel, rowSummary,
-  rowText, rowTimes, type Row,
+  approvesOnCard, boardTabs, channelName, entryKey, isReplyRow, isSubmission, opensAsReply, queueRows, readyToPost, replyItems, rowChannel,
+  rowSummary, rowText, rowTimes, type Row,
 } from "./queue";
 import { ReplyPost, ReplyReview, ReplyRow } from "./replies";
 
 type Section = "posts" | "replies";
 type PostTab = "all" | "approval" | "blocked";
+
+/** A profile change the owner still has to make: it opens as their profile, ready to copy from. */
+const kitOpen = (row: Row) => row.type === "draft" && isProfileKit(row.entry.publication)
+  && (row.entry.publication.status === "pending_approval" || readyToPost(row.entry.publication));
 
 /** The mark at the start of a drawer: the platform's, or a red alert for a task that stopped. */
 function RowMark({ row, size }: { row: Row; size: number }) {
@@ -349,8 +355,12 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
 
       {/* The open item, centred over the board: the scrim behind it closes it, as Escape and the close button do. */}
       {current && <div className="apx-scrim" aria-hidden="true" onClick={closeDrawer} />}
-      {current && <aside ref={panel} tabIndex={-1} className="apx-drawer" role="dialog" aria-modal="true" aria-label={rowSummary(current)}>
-        {current.type === "draft" && full !== current.key && now !== null && opensAsReply(current, now)
+      {current && <aside ref={panel} tabIndex={-1} className="apx-drawer" data-kit={kitOpen(current) || undefined} role="dialog" aria-modal="true"
+        aria-label={rowSummary(current)}>
+        {current.type === "draft" && kitOpen(current)
+          ? <ProfileKitReview key={`${current.key}:${current.entry.publication.revision}`} entry={current.entry} pager={pager}
+            campaign={current.entry.campaignName} onClose={closeDrawer} onDone={done} />
+          : current.type === "draft" && full !== current.key && now !== null && opensAsReply(current, now)
           ? <ReplyReview key={`${current.key}:${current.entry.publication.revision}`} row={current} onDone={done} onClose={closeDrawer}
             onFull={() => setFull(current.key)} />
           : <>

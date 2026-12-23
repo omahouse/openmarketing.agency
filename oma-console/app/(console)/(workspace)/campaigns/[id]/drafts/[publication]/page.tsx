@@ -1,4 +1,4 @@
-/** One draft's editor: its words and slides on the left, the draft as its platform shows it on the right, the campaign's chat beside. */
+/** One draft's editor: the draft as its platform shows it, changed in place, with the campaign's chat beside. */
 
 import { Suspense } from "react";
 import Link from "next/link";
@@ -10,7 +10,8 @@ import { roleLabel } from "@/components/design-system";
 import { agentDisplayName, agentRole } from "@/lib/agent-name";
 import { campaignPath } from "@/lib/console-links";
 import { requireUser } from "@/lib/dal";
-import { readCampaignPublication } from "@/lib/server/agent-publications";
+import { campaignHashtags } from "@/lib/caption-tags";
+import { listCampaignPublications, readCampaignPublication } from "@/lib/server/agent-publications";
 import { requireAgentSetup } from "@/lib/server/agent-setup";
 import { loadAgentWorkspace, workspaceId } from "@/lib/server/agent-workspace";
 import "@/components/campaign-pages.css";
@@ -43,7 +44,9 @@ async function Editor({ params, searchParams }: Props) {
     if (!error) notFound();
     return <Unavailable campaignId={id} problem={error} />;
   }
-  const item = await readCampaignPublication(id, publication).catch(() => undefined);
+  // The campaign's other drafts lend their hashtags to the caption's picker; without them the picker just takes typed ones.
+  const [item, others] = await Promise.all([readCampaignPublication(id, publication).catch(() => undefined),
+    listCampaignPublications(id, undefined, 50).then((list) => list.publications, () => [])]);
   if (item === null) notFound();
   if (!item) return <Unavailable campaignId={id} problem="Couldn’t load this draft. Refresh to try again." />;
 
@@ -52,7 +55,7 @@ async function Editor({ params, searchParams }: Props) {
   const name = writer === saved.orchestrator ? "Team lead" : agentDisplayName(agent ?? { id: writer, name: writer });
   // Keyed by the draft alone: a new revision keeps the editor open and puts the new words in place.
   return <DraftEditor key={item.id} campaign={{ id, name: saved.name }} item={item}
-    from={from === "approvals" ? "approvals" : "overview"}
+    from={from === "approvals" ? "approvals" : "overview"} hashtags={campaignHashtags(others, item)}
     author={{ name, role: writer === saved.orchestrator ? "lead" : roleLabel(agentRole(writer)) }} />;
 }
 

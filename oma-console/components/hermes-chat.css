@@ -382,6 +382,8 @@
   font-size: 13px;
   font-weight: 700;
 }
+/* Inside a question or approval, the error keeps to the prompt's own edges. */
+.runtime-prompt .form-error.chat-error { margin: 4px 0 0; }
 .runtime-output {
   max-height: 24rem;
   overflow: auto;
@@ -747,7 +749,7 @@
   font-weight: 500;
 }
 /* What the agent is doing, and any error, start where the replies do. */
-.runtime-chat[data-side] :is(.runtime-progress, .chat-steps, .chat-error) { margin-inline: 16px; }
+.runtime-chat[data-side] > :is(.runtime-progress, .chat-steps, .chat-error) { margin-inline: 16px; }
 
 /* Empty: "Hi Aasamsha", what it can help with on this page, and four requests to start from. */
 .chat-greeting { display: flex; flex-direction: column; gap: 18px; margin-top: auto; }
@@ -880,6 +882,13 @@
 .runtime-chat[data-side="page"] .runtime-messages,
 .runtime-chat[data-side="page"] .runtime-composer { box-sizing: border-box; width: min(660px, 100%); margin-inline: auto; }
 .runtime-chat[data-side="page"] .chat-notify { box-sizing: border-box; width: min(640px, calc(100% - 20px)); margin-inline: auto; margin-bottom: 12px; }
+/* Everything else between the header and the box keeps to the same 640 column: what the agent is doing, errors, the
+   setup activity, and the chips over the box (which keep their own width, at the column's left edge). */
+.runtime-chat[data-side="page"] > :is(.runtime-progress, .chat-steps, .chat-error, .agent-activity, .chat-scope, .chat-about,
+  .chat-editing-asset, .chat-editing-asset.chat-about.chat-held) {
+  box-sizing: border-box;
+  margin-inline: max(10px, calc((100% - 640px) / 2));
+}
 /* The side chat is narrow: the channels and the words on one line, Set up Channel across the bar under them. */
 .runtime-chat[data-side="panel"] .chat-notify { flex-wrap: wrap; gap: 12px; margin-inline: 18px; padding: 12px; }
 .runtime-chat[data-side="panel"] .chat-notify p { font-size: 13.5px; line-height: 1.35; }
@@ -922,7 +931,8 @@
   background: linear-gradient(180deg, #45423f 0%, #262422 55%, #151413 100%);
 }
 
-/* No messaging channel yet: a bar over the box offering one for pings, its edge lit by the channels' colours. */
+/* No messaging channel yet: a bar over the box offering one for pings, its edge lit by the channels' colours until
+   onboarding is over. */
 .chat-notify {
   position: relative;
   display: flex;

@@ -188,7 +188,7 @@ def serve(handler, campaign_id: str, app: str, token: str, *, endpoint_id: str |
         return handler.reply(415, {"message": f"{connector} MCP requires a JSON body with a content length."})
     try:
         local = None
-        if endpoint is not None and endpoint.app in API_APPS:
+        if endpoint is not None and endpoint.app in API_APPS and endpoint.binding:
             from . import app_api
 
             local = (app_api.tools(endpoint.app, endpoint.binding), partial(app_api.call, home, endpoint.app, endpoint.binding, endpoint.agent))

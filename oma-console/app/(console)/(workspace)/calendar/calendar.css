@@ -5,7 +5,7 @@
  */
 
 .cal-page {
-  --cal-gutter: 64px;
+  --cal-gutter: 84px;
   --cal-ink-button: linear-gradient(180deg, rgb(69, 66, 63) 0%, rgb(38, 36, 34) 55%, rgb(21, 20, 19) 100%);
   /* A gentle spring, a little past its end and back, for a post opening in place. */
   --cal-spring: linear(0, 0.09 6%, 0.281 12%, 0.489 18%, 0.7 25%, 0.853 32%, 0.959 40%, 1.01 48%, 1.027 56%, 1.026 65%, 1.017 75%, 1.007 87%, 1);
@@ -189,8 +189,8 @@
 .cal-week-back span[data-planning]::before { top: 0; }
 .cal-week-head { position: relative; flex: none; height: 72px; box-shadow: 0 1px #edeeef; }
 .cal-zone {
-  padding-top: 29.5px; color: #808080; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; line-height: 13px;
-  text-align: center; white-space: nowrap;
+  padding: 29.5px 0 0 12px; color: #808080; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; line-height: 13px;
+  white-space: nowrap;
 }
 .cal-day { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 8px; }
 .cal-day[data-today] { padding-top: 5px; }
@@ -208,7 +208,7 @@
 
 .cal-part { position: relative; flex: 1 0 auto; }
 .cal-part + .cal-part { box-shadow: inset 0 1px #e6e3dc; }
-.cal-part-name { display: flex; flex-direction: column; gap: 2px; padding: 12px 0 0 6px; }
+.cal-part-name { display: flex; flex-direction: column; gap: 2px; padding: 12px 0 0 12px; }
 .cal-part-name strong { color: #5c5c5c; font-size: 12px; font-weight: 600; line-height: 14px; }
 .cal-part-name span { color: #9a9a9a; font-size: 10.5px; font-weight: 500; line-height: 130%; }
 .cal-part-empty {

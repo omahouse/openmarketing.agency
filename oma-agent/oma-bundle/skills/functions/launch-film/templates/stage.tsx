@@ -13,7 +13,6 @@
 //   <Cursor>    someone using it: travels, rests, clicks. <Type> writes into a field, <Count> counts, <Arrive> brings a row
 //               in, <Mark> highlights, <Ring> points at a region of a screen.
 //   <Part>      a scene of your own, its sounds and changes kept in the checks.
-//   <OwnMotion> the product's own CSS animation (an icon, a loader, a hover effect), played by the film's clock.
 //   <Lockup>    the end card: mark, name, address and offer, held.
 //   <Score>     the music bed and every sound the blocks placed. Last inside <Stage>.
 //   forms.tsx   the set pieces each form is built from (Ask, Flight, Talk, Rapid, Wall, Sheet, Lift, Wires).
@@ -203,7 +202,7 @@ type SoundCue = { at: number; kind: CueKind; gain: number; seq: number };
 type Registry = {
   sections: Section[];
   lockups: { at: number }[];
-  lines: { at: number; until: number; text: string; role?: Role; acts?: number; box?: Box }[];
+  lines: { at: number; until: number; text: string; role?: Role }[];
   does: { at: number; text: string }[];
   moves: number[];
   cues: SoundCue[];
@@ -252,12 +251,10 @@ export const useMove = (...ats: number[]) => {
  * mounted and hidden, so the clicks, keys and changes inside it keep their sounds and count in the checks: use it in
  * place of `if (f < from) return null`. The whole scene drifts and pushes in slowly, as the stage's own shots do, so a hold
  * is never a dead stop; `still` turns that off, for a scene whose own camera already moves or one that must sit exactly on
- * what is under it. `grow`: for a drawing or a thing on the stage's own ground, whose thin lines need more than a drift. The
- * scene starts this much smaller (0.1 is a tenth) and comes up to the size you drew it, so the hold keeps moving and nothing is
- * pushed over the edge, as a zoom of your own from the middle would do. `over`: it lies over another shot on purpose (a panel,
- * a clock). `box`: the part of the frame it takes, when it stands beside a shot.
+ * what is under it. `over`: it lies over another shot on purpose (a panel, a clock). `box`: the part of the frame it takes,
+ * when it stands beside a shot.
  */
-export const Part: React.FC<{ from: number; to: number; does?: string; box?: Box; over?: boolean; still?: boolean; grow?: number; children: React.ReactNode }> = ({ from, to, does, box, over, still, grow = 0, children }) => {
+export const Part: React.FC<{ from: number; to: number; does?: string; box?: Box; over?: boolean; still?: boolean; children: React.ReactNode }> = ({ from, to, does, box, over, still, children }) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
   const l = useLook();
@@ -267,37 +264,9 @@ export const Part: React.FC<{ from: number; to: number; does?: string; box?: Box
   // a little larger than the frame, so a scene that fills it never shows an edge as it drifts; it comes forward 1.2% a second,
   // 5% at most, so what stands near the edge stays in
   const push = Math.min(0.012, 0.05 / Math.max(1, (to - from) / fps));
-  const idle = live(f, { fps, drift: l.pace.drift * 0.55, push: grow ? 0 : push, start: from, roll: l.pace.roll * 0.5, seed: from + 3 });
-  const size = grow ? mix(clamp((f - from) / Math.max(1, to - from)), 1 - grow, 1) : 1.025 * idle.scale;
-  const life = still ? undefined : `translate(${idle.x}px, ${idle.y}px) rotate(${idle.rotate}deg) scale(${size})`;
+  const idle = live(f, { fps, drift: l.pace.drift * 0.55, push, start: from, roll: l.pace.roll * 0.5, seed: from + 3 });
+  const life = still ? undefined : `translate(${idle.x}px, ${idle.y}px) rotate(${idle.rotate}deg) scale(${1.025 * idle.scale})`;
   return <AbsoluteFill style={f >= from && f < to ? { transform: life } : { display: 'none' }}>{children}</AbsoluteFill>;
-};
-
-/**
- * The product's own CSS animation (an icon, a loader, a hover effect), played by the film's clock. A render steps from frame to
- * frame, so an animation left to the browser jumps or stands still; nobody needs to write its keyframes again. Put the site's own
- * markup inside and its rules in `css`, with the class that starts the motion already on the markup (a rule on :hover needs a
- * class in its place). It plays from frame `at` as the site plays it, delays, easing and staggering included; before that it is
- * at rest. `speed`: 2 is twice as fast.
- */
-export const OwnMotion: React.FC<{ at: number; css: string; speed?: number; children: React.ReactNode }> = ({ at: start, css, speed = 1, children }) => {
-  const f = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const root = React.useRef<HTMLDivElement>(null);
-  useMove(start);
-  React.useLayoutEffect(() => {
-    for (const a of root.current?.getAnimations({ subtree: true }) ?? []) {
-      a.pause();
-      a.currentTime = f < start ? -1 : ((f - start) * 1000 * speed) / fps;
-    }
-  });
-  // fresh on every frame: an animation that has ended, or was hidden, is not listed again, and frames may be drawn in any order
-  return (
-    <div key={f} ref={root} style={{ display: 'contents' }}>
-      <style dangerouslySetInnerHTML={{ __html: css }} />
-      {children}
-    </div>
-  );
 };
 
 export type GroundCue = {
@@ -385,6 +354,31 @@ const isThing = (e: Element, root: Element, R: DOMRect) => {
   const b = boxOf(e, R);
   return (Math.min(b.r, W) - Math.max(b.l, 0)) * (Math.min(b.b, H) - Math.max(b.t, 0)) < W * H * 0.5;
 };
+/** Which of the frames drawn so far stood empty. A cut may leave the ground bare for up to 7 frames; longer, the film has stopped.
+ *  One frame can't tell how long, and a render hands its frames out to several pages: frames up to 8 apart count as one stretch. */
+const EMPTY = new Map<number, boolean>();
+const EMPTY_FOR = 9;
+/** Nothing at all on the ground: no word, no drawing, no picture, no box with a colour or a border. */
+const isEmpty = (root: Element, R: DOMRect) => {
+  // one colour from edge to edge is a ground, whatever drew it; a pattern or a picture from edge to edge is not
+  const on = (e: Element, plain = true) => {
+    const b = boxOf(e, R);
+    const [w, h] = [Math.min(b.r, W) - Math.max(b.l, 0), Math.min(b.b, H) - Math.max(b.t, 0)];
+    return w > 24 && h > 24 && (!plain || w * h < W * H * 0.9);
+  };
+  for (const e of Array.from(root.querySelectorAll('*'))) {
+    if (e.closest('[data-ground]') || visible(e, root) < 0.2) continue;
+    if (e instanceof SVGGeometryElement || e.matches('img, video, canvas, image')) {
+      if (on(e, e instanceof SVGRectElement && !getComputedStyle(e).fill.startsWith('url'))) return false;
+      continue;
+    }
+    if (Array.from(e.childNodes).some((n) => n.nodeType === 3 && (n.textContent ?? '').trim())) return false;
+    const st = getComputedStyle(e);
+    const clear = /^(transparent|rgba\(0, 0, 0, 0\))$/.test(st.backgroundColor) && st.backgroundImage === 'none' && parseFloat(st.borderTopWidth) < 1;
+    if (!clear && on(e)) return false;
+  }
+  return true;
+};
 /** A filled box (a sheet of paper, a card, a panel): it hides what is under it, and words may stand on it. */
 const isPanel = (e: Element, root: Element, R: DOMRect) => {
   if (e === root || !root.contains(e) || e.closest('[data-ground]') || visible(e, root) < 0.5) return false;
@@ -459,7 +453,7 @@ export const Stage: React.FC<{
         const [first, second] = a.from <= b.from ? [a, b] : [b, a];
         problems.push(
           `${first.label} (on screen to frame ${first.to}) and ${second.label} (from frame ${second.from}) sit on top of each ` +
-            `other for ${over} frames: end the first ${over} frames sooner (a set piece leaves on its last frame with \`cut\`), or give each its own part of the frame (\`stage\`)`,
+            `other for ${over} frames: let the first leave by frame ${second.from + 2}, or give each its own part of the frame (\`stage\`)`,
         );
       }
     const name = product?.trim().toLowerCase();
@@ -476,23 +470,6 @@ export const Stage: React.FC<{
         `the viewer sees ${reg.does.length} thing${reg.does.length === 1 ? '' : 's'} the product does: show 4 or more, each on its own shot, stop or message with ` +
           `\`does="<what it does for the viewer>"\` and said in words on screen while it happens`,
       );
-    // large things move, and the words beside them say so
-    const bigs = reg.sections.filter((x) => x.kind === 'Big').length;
-    const acting = reg.lines.filter((x) => x.acts).length;
-    if (bigs >= 3 && acting < 3)
-      problems.push(
-        `${bigs} large things, and ${acting || 'no'} line${acting === 1 ? '' : 's'} in which a word does what the thing does: make it three or more. Say what is ` +
-          `seen to happen ("Bread should rise.") and give that word the same act on the same frame: acts: { rise: { how: 'grow', at } }`,
-      );
-    // words on one half of the frame and a large thing on the other is one picture, however often the sides swap
-    const half = (b?: Box) => (!b || b.w > W * 0.62 ? '' : b.x + b.w / 2 < W * 0.45 ? 'left' : b.x + b.w / 2 > W * 0.55 ? 'right' : '');
-    const beside = reg.sections.filter((x) => x.kind === 'Big' && half(x.box) && reg.lines.some((y) => half(y.box) && half(y.box) !== half(x.box) && Math.min(x.to, y.until) - Math.max(x.from, y.at) > 12));
-    const allowed = Math.max(3, Math.ceil(reg.lines.length / 3));
-    if (beside.length > allowed)
-      problems.push(
-        `${beside.length} times the words stand on one half of the frame and a thing on the other: that is one picture, shown ${beside.length} times; keep ${allowed}. Give the others ` +
-          `a picture of their own (forms.md, Give every scene its own picture): words around the thing, the thing over its line, one word as wide as the frame, a row of them, the real screen in use`,
-      );
     if (!reg.lockups.length) problems.push('the film has no end card: end on <Lockup> held 4 seconds or more');
     else if (durationInFrames - Math.max(...reg.lockups.map((x) => x.at)) < fps * 4.4)
       problems.push('the end card holds under 4 seconds: start it earlier, or lengthen the film');
@@ -506,7 +483,7 @@ export const Stage: React.FC<{
         if (events[i] - events[i - 1] > fps * 2.5) {
           problems.push(
             `nothing changes from frame ${events[i - 1]} to ${events[i]} (${((events[i] - events[i - 1]) / fps).toFixed(1)} s): cut the hold, ` +
-              `or add the product's next step there (a click, typing, the camera moving on, the next line). If a scene of your own does change there, tell the stage: useMove(<frame>)`,
+              `or add the product's next step there (a click, typing, the camera moving on, the next line)`,
           );
           break;
         }
@@ -533,7 +510,7 @@ export const Stage: React.FC<{
         }
         // while it rests: for a frame or two at a cut, one scene may still be going as the next comes
         const on = x.getAttribute('data-rest') === '1' ? crossed(x, el, R) : 0;
-        if (on > CROSSED) problems.push(`${label(x)} and a drawing or a picture lie on each other at frame ${f} (${Math.round(on * 100)}% of the line): words stand on calm ground. End the line before the thing arrives, or give each its own place`);
+        if (on > CROSSED) problems.push(`${label(x)} and a drawing or a picture lie on each other at frame ${f} (${Math.round(on * 100)}% of the line): words stand on calm ground. End the line before the thing arrives, or give each its own place. When the thing only passes there (a wall still moving), bring the line in once it has settled`);
         if (x.getAttribute('data-over') === '1') return;
         for (const c of cards) {
           const o = boxOf(c, R);
@@ -541,8 +518,6 @@ export const Stage: React.FC<{
             problems.push(`${label(x)} sits on the product at frame ${f}: move the words or the shot's \`stage\` so neither covers the other`);
         }
       });
-    }
-    if (el) {
       // every word in a typeface the film has the file of
       const faces = new Set<string>();
       (document.fonts as unknown as { forEach: (fn: (x: FontFace) => void) => void }).forEach((x) => faces.add(firstFace(x.family)));
@@ -576,41 +551,16 @@ export const Stage: React.FC<{
 // ---------------------------------------------------------------------------------------------------------------------
 // The words
 
-/** Where words sit. `half-left`, `half-right`: half the frame, beside one large thing (<Big>). `full`: one to three words as wide as
- *  the frame, nothing beside them. `around`: a line in two parts, low on either side of a thing in the middle; a | says where the
- *  thing stands ("Waves | fill in"). `under`: centred under a thing in ABOVE. `column`: on a column of colour (<Rest>), the product
- *  beside it. `top`: over a shot on STAGE or a <Row>. `centre`: alone. `left`, `right`: a column beside a shot. `corner`: low and left,
- *  over a wide shot. `bottom`: under a shot on STAGE_HIGH. Or a box of your own. */
-export type Place = 'half-left' | 'half-right' | 'full' | 'around' | 'foot-left' | 'foot-right' | 'under' | 'column' | 'top' | 'centre' | 'left' | 'right' | 'corner' | 'bottom' | (Box & { align?: 'left' | 'center' | 'right'; valign?: 'top' | 'middle' | 'bottom' });
-/** Where a thing stands over a line set `under` it: `<Big box={ABOVE}>`. */
-export const ABOVE: Box = { x: 260, y: 30, w: 1400, h: 750 };
-/** Where the product stands beside a `column` of words: `<Screen stage={BESIDE_COLUMN}>`. */
-export const BESIDE_COLUMN: Box = { x: 640, y: 80, w: 1220, h: 920 };
-/** How wide the column of colour is. */
-export const COLUMN = 560;
+/** Where words sit. `top`: over a shot on STAGE. `centre`: alone. `left`, `right`: a column beside a shot. `corner`: low and
+ *  left, over a wide shot. `bottom`: under a shot on STAGE_HIGH. Or a box of your own. */
+export type Place = 'top' | 'centre' | 'left' | 'right' | 'corner' | 'bottom' | (Box & { align?: 'left' | 'center' | 'right'; valign?: 'top' | 'middle' | 'bottom' });
 const PLACES: Record<Exclude<Place, object>, Box & { align: 'left' | 'center' | 'right'; valign: 'top' | 'middle' | 'bottom' }> = {
-  'half-left': { x: 110, y: 120, w: 900, h: H - 240, align: 'left', valign: 'middle' },
-  'half-right': { x: W - 110 - 900, y: 120, w: 900, h: H - 240, align: 'left', valign: 'middle' },
   top: { x: 160, y: 56, w: W - 320, h: 170, align: 'center', valign: 'middle' },
   centre: { x: 160, y: 140, w: W - 320, h: H - 280, align: 'center', valign: 'middle' },
   left: { x: 120, y: 160, w: 640, h: H - 320, align: 'left', valign: 'middle' },
   right: { x: W - 120 - 640, y: 160, w: 640, h: H - 320, align: 'left', valign: 'middle' },
   corner: { x: 110, y: 700, w: 1000, h: 290, align: 'left', valign: 'bottom' },
   bottom: { x: 160, y: H - 210, w: W - 320, h: 160, align: 'center', valign: 'middle' },
-  full: { x: 90, y: 60, w: W - 180, h: H - 120, align: 'center', valign: 'middle' },
-  around: { x: 90, y: 700, w: W - 180, h: 310, align: 'left', valign: 'bottom' },
-  'foot-left': { x: 90, y: 700, w: 560, h: 310, align: 'left', valign: 'bottom' },
-  'foot-right': { x: W - 90 - 560, y: 700, w: 560, h: 310, align: 'right', valign: 'bottom' },
-  under: { x: 160, y: 800, w: W - 320, h: 220, align: 'center', valign: 'middle' },
-  column: { x: 70, y: 120, w: COLUMN - 130, h: H - 240, align: 'left', valign: 'middle' },
-};
-const boxFor = (place: Place) => (typeof place === 'object' ? { align: 'left' as const, valign: 'top' as const, ...place } : PLACES[place]);
-/** A line set `around` a thing is two pieces, the second a beat after the first; every other line is one. */
-const pieces = (s: SayLine): SayLine[] => {
-  if (s.place !== 'around') return [s];
-  const parts = s.text.split('|').map((x) => x.trim());
-  if (parts.length !== 2 || !parts[0] || !parts[1]) refuse(`<Say> "${s.text}" is set around a thing: put one | where the thing stands ("Waves | fill in")`);
-  return parts.map((text, i) => ({ ...s, text, at: s.at + i * 6, place: i ? 'foot-right' : 'foot-left', acts: Object.fromEntries(Object.entries(s.acts ?? {}).filter(([w]) => text.split(/\s+/).map(bareWord).includes(bareWord(w)))) }));
 };
 
 export type SayLine = {
@@ -633,15 +583,12 @@ export type SayLine = {
   sub?: string;
   /** Words meant to lie over a picture or a wall of items (they still clear other words). */
   over?: boolean;
-  /** Words that do what they say, on the frame the picture does it: `acts: { rise: { how: 'grow', at: 36 } }`. Give `at` the
-   *  frame it happens in the picture; `acts: { rise: 'grow' }` acts as soon as the word has landed. */
-  acts?: Acts;
 };
 
 const sizeFor = (text: string, b: Box, place: Place) => {
   const plain = text.replace(/\*/g, '');
   const n = plain.split(/\s+/).length;
-  const want = place === 'full' ? 560 : place === 'foot-left' || place === 'foot-right' ? 150 : place === 'under' ? (n <= 5 ? 128 : 96) : place === 'column' ? 104 : place === 'half-left' || place === 'half-right' ? (n <= 4 ? 196 : n <= 6 ? 164 : n <= 9 ? 128 : 100) : place === 'centre' || typeof place === 'object' ? (n <= 2 ? 230 : n <= 4 ? 168 : n <= 7 ? 126 : 96) : place === 'left' || place === 'right' || place === 'corner' ? (n <= 4 ? 104 : 84) : n <= 6 ? 84 : 72;
+  const want = place === 'centre' || typeof place === 'object' ? (n <= 2 ? 230 : n <= 4 ? 168 : n <= 7 ? 126 : 96) : place === 'left' || place === 'right' || place === 'corner' ? (n <= 4 ? 104 : 84) : n <= 6 ? 84 : 72;
   // the largest size at which the lines fit the box (0.53 em a letter is a safe average for a sans)
   for (let s = want; s > 44; s -= 4) {
     const rows = plain.split('\n').reduce((k, row) => k + Math.max(1, Math.ceil((row.length * s * 0.53) / b.w)), 0);
@@ -658,9 +605,6 @@ const sizeFor = (text: string, b: Box, place: Place) => {
 const leavesIn = (film: NonNullable<Registry['film']>, until: number, out: number) =>
   Math.min(out, ...[...film.grounds, ...film.lines.map((x) => x.at), ...film.sections.map((x) => x.to)].filter((a) => a >= until).map((a) => a - until));
 
-/** Three things said at once ("Sends it by email, text or post"), so none of them is seen. Not "Press send, and it ships". */
-const A_LIST = /[\p{L}\p{N}'’+#-]+, (?!(?:and|or|so|but|it|they|you|we|he|she|then|that|this)\b)[\p{L}\p{N}'’+#-]+(?: [\p{L}\p{N}'’+#-]+){0,2},? (?:and|or) [\p{L}\p{N}]|[\p{L}\p{N}'’+#-]+, [\p{L}\p{N}'’+#-]+, [\p{L}\p{N}'’+#-]+/iu;
-
 /** The words of the film. Several lines may live in one <Say>; two on screen at once need places of their own. */
 export const Say: React.FC<{ lines: SayLine[] }> = ({ lines }) => {
   const f = useCurrentFrame();
@@ -668,35 +612,19 @@ export const Say: React.FC<{ lines: SayLine[] }> = ({ lines }) => {
   const reg = useRegistry();
   const { fps } = useVideoConfig();
   for (const s of lines) {
-    if (!reg.lines.some((x) => x.at === s.at && x.text === s.text)) reg.lines.push({ at: s.at, until: s.until, text: `${s.text} ${s.sub ?? ''}`, role: s.role, acts: Object.keys(s.acts ?? {}).length, box: boxFor(s.place ?? 'centre') });
-    if (s.role !== 'who' && s.role !== 'offer' && A_LIST.test(s.text))
-      refuse(`<Say> "${s.text}" is a list in one line: make it quick lines, the same start and a new last word, each with its own picture`);
-    const n = s.text.split(/[\s|]+/).length + (s.sub ? s.sub.split(/\s+/).length * 0.7 : 0);
+    if (!reg.lines.some((x) => x.at === s.at && x.text === s.text)) reg.lines.push({ at: s.at, until: s.until, text: `${s.text} ${s.sub ?? ''}`, role: s.role });
+    const n = s.text.split(/\s+/).length + (s.sub ? s.sub.split(/\s+/).length * 0.7 : 0);
     // a viewer reads about 4 words a second, after a beat to find the line
     if (s.until - s.at < fps * (0.45 + n / 4.6))
       refuse(`<Say> "${s.text}" is up for ${s.until - s.at} frames: ${Math.ceil(n)} words need ${Math.ceil(fps * (0.45 + n / 4.6))} or more, or fewer words`);
     // the second line arriving is a change of its own
     const later = s.at + Math.round(l.pace.in * 0.6) + 10;
     if (s.sub && !reg.moves.includes(later)) reg.moves.push(later);
-    // a word that acts is a change too, and must be in the line, with time to finish
-    const said = s.text.split(/\s+/).map(bareWord);
-    for (const [w, a] of Object.entries(actsOf(s.acts, s.at, s.at + l.pace.in + 3))) {
-      const needs = Math.ceil(fps * LASTS[a.how]);
-      if (!said.includes(w)) refuse(`<Say> "${s.text}": \`acts\` names "${w}", which is not a word of the line`);
-      if (a.how === 'become' && !a.to) refuse(`<Say> "${s.text}": what does "${w}" become? Give its act the next word as \`to\``);
-      if (a.at < s.at || a.at + needs * 0.7 > s.until) refuse(`<Say> "${s.text}": "${w}" acts from frame ${a.at} and needs ${needs}, but the line is up from ${s.at} to ${s.until}: act sooner, or hold the line longer`);
-      if (a.how === 'leave') {
-        const read = s.at + l.pace.in + 12;
-        if (said.indexOf(w) < said.length - 1) refuse(`<Say> "${s.text}": "${w}" flies out of the middle of its line and leaves a hole in it: end the line on that word, or give it an act that stays (lean, jump)`);
-        if (a.at < read) refuse(`<Say> "${s.text}": "${w}" is gone at frame ${a.at}, before anyone has read it: let the word and the thing leave at frame ${read} or later, or start the line sooner`);
-      }
-      if (!reg.moves.includes(a.at)) reg.moves.push(a.at);
-    }
     if ((s.how ?? l.words) === 'type') for (let i = 0; i < s.text.length; i++) pushCue(reg, s.at + Math.round((i * fps) / 22), 'key', 0.8);
   }
   return (
     <>
-      {lines.flatMap(pieces).map((s, i) => (f >= s.at && f < s.until + leavesIn(reg.film ?? reg, s.until, l.pace.out) ? <SayOne key={i} s={s} /> : null))}
+      {lines.map((s, i) => (f >= s.at && f < s.until + leavesIn(reg.film ?? reg, s.until, l.pace.out) ? <SayOne key={i} s={s} /> : null))}
     </>
   );
 };
@@ -708,7 +636,7 @@ const SayOne: React.FC<{ s: SayLine }> = ({ s }) => {
   // the words follow the ground under them: one line may hold while the ground cuts from colour to colour
   const g = useGround(Math.max(f, s.at + 6));
   const place = s.place ?? 'centre';
-  const b = boxFor(place);
+  const b = typeof place === 'object' ? { align: 'left' as const, valign: 'top' as const, ...place } : PLACES[place];
   const size = s.size ?? sizeFor(s.text, b, place);
   const how = s.how ?? l.words;
   const { in: IN, curve } = l.pace;
@@ -725,7 +653,6 @@ const SayOne: React.FC<{ s: SayLine }> = ({ s }) => {
   const small = size < 90;
   const track = l.tracking * (small ? 0.7 : 1);
   const typed = how === 'type' ? Math.floor(((f - s.at) * 22) / fps) + 1 : Infinity;
-  const acts = actsOf(s.acts, s.at, s.at + IN + 3);
   let k = 0;
   let c = 0;
   const rows = s.text.split('\n').map((row, r) => (
@@ -733,7 +660,6 @@ const SayOne: React.FC<{ s: SayLine }> = ({ s }) => {
       {row.split(' ').map((raw, i, all) => {
         const hot = /^\*.*\*[.,?!:]?$/.test(raw);
         const word = raw.replace(/\*/g, '');
-        const act = acts[bareWord(raw)];
         const n = k++;
         const from = c;
         c += word.length + 1;
@@ -754,12 +680,12 @@ const SayOne: React.FC<{ s: SayLine }> = ({ s }) => {
                     {ch}
                   </span>
                 ))
-              : act ? <Acting word={word} act={act} size={size} /> : word}
+              : word}
           </span>
         );
         return (
           <React.Fragment key={i}>
-            {how === 'mask' ? <span style={{ display: 'inline-block', overflow: p < 1 ? 'hidden' : 'visible', padding: '0.08em 0.04em 0.16em', margin: '-0.08em -0.04em -0.16em', verticalAlign: 'bottom' }}>{inner}</span> : inner}
+            {how === 'mask' ? <span style={{ display: 'inline-block', overflow: 'hidden', padding: '0.08em 0.04em 0.16em', margin: '-0.08em -0.04em -0.16em', verticalAlign: 'bottom' }}>{inner}</span> : inner}
             {i < all.length - 1 ? ' ' : ''}
           </React.Fragment>
         );
@@ -818,86 +744,6 @@ const SayOne: React.FC<{ s: SayLine }> = ({ s }) => {
     </div>
   );
 };
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Words that act
-
-/** What a word does when it acts out what it says. swing: turns from its top and settles (a sign, a pendulum). jump: up, and
- *  lands with a squash (a parcel, a stamp). grow: rises out of the baseline (a chart, a plant). lean: its letters lean one after
- *  another, as if something passed (wind, traffic). fill: its letters come on one by one (a tank, a load). lift: tips up from
- *  its near end and drops back (a lid, a cover). leave: flies off (the last word of its line, once it has been read). shake: a quick no (an error, an alarm). become: rolls over
- *  into the word `to` (menu, close; pending, paid). */
-export type Act = 'swing' | 'jump' | 'grow' | 'lean' | 'fill' | 'lift' | 'leave' | 'shake' | 'become';
-type Acts = Record<string, Act | { how: Act; at?: number; to?: string }>;
-/** Seconds each act takes. */
-export const LASTS: Record<Act, number> = { swing: 1, jump: 0.5, grow: 0.5, lean: 0.8, fill: 0.5, lift: 0.7, leave: 0.6, shake: 0.5, become: 0.28 };
-
-/** A word without its marks and punctuation, lower case: how `acts` finds it in the line. */
-const bareWord = (w: string) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').toLowerCase();
-/** A line's acts by bare word. Without a frame of its own a word acts once it has landed; one that grows or fills arrives so. */
-const actsOf = (acts: Acts | undefined, start: number, landed: number) =>
-  Object.fromEntries(
-    Object.entries(acts ?? {}).map(([w, a]) => {
-      const { how, at: when, to }: { how: Act; at?: number; to?: string } = typeof a === 'string' ? { how: a } : a;
-      return [bareWord(w), { how, to, at: when ?? (how === 'grow' || how === 'fill' ? start : landed) }];
-    }),
-  );
-
-const through = (p: number, stops: number[], values: number[]) => interpolate(p, stops, values, { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: ease.inOut });
-/** The act as a transform. For a word `size` is its px and it stands on the baseline (`base`); for a thing on the frame
- *  (<Big>) it is a third of the thing's height, and the thing stands on its foot. */
-export const actStyle = (how: Act, p: number, started: boolean, size: number, base = '82%'): React.CSSProperties => {
-  switch (how) {
-    case 'lean':
-      return { transform: `rotate(${through(p, [0, 0.35, 0.7, 1], [0, 11, -3, 0])}deg)`, transformOrigin: `50% ${base}` };
-    case 'fill':
-      return { clipPath: `inset(${100 - 100 * (started ? ease.inOut(p) : 0)}% -20% -20% -20%)` };
-    case 'swing':
-      return { transform: `rotate(${through(p, [0, 0.12, 0.28, 0.44, 0.6, 0.76, 1], [0, 14, -12, 8, -5, 2, 0])}deg)`, transformOrigin: '50% 0%' };
-    case 'jump':
-      return { transform: `translateY(${through(p, [0, 0.35, 0.7, 1], [0, -0.22, 0, 0]) * size}px) scaleY(${through(p, [0, 0.35, 0.7, 0.84, 1], [1, 1.05, 1, 0.84, 1])})`, transformOrigin: `50% ${base}` };
-    case 'grow':
-      return { transform: `scaleY(${started ? through(p, [0, 0.7, 1], [0.1, 1.1, 1]) : 0})`, transformOrigin: `50% ${base}` };
-    case 'lift':
-      return { transform: `translateY(${through(p, [0, 0.4, 0.7, 1], [0, -0.16, -0.05, 0]) * size}px) rotate(${through(p, [0, 0.4, 0.7, 1], [0, -7, 0, 0])}deg)`, transformOrigin: `0% ${base}` };
-    case 'shake':
-      return { transform: `translateX(${through(p, [0, 0.15, 0.35, 0.55, 0.75, 1], [0, -0.07, 0.07, -0.05, 0.03, 0]) * size}px)` };
-    default:
-      return { transform: `translate(${1.9 * p * p * size}px, ${-1.1 * p * p * size}px) rotate(${-8 * p}deg)`, opacity: 1 - through(p, [0.35, 0.95], [0, 1]) };
-  }
-};
-
-/** One word acting: it waits, moves on its frame, and comes to rest. */
-const Acting: React.FC<{ word: string; act: { how: Act; at: number; to?: string }; size: number }> = ({ word, act, size }) => {
-  const f = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const p = clamp((f - act.at) / (fps * LASTS[act.how]));
-  if (act.how === 'lean' || act.how === 'fill')
-    return (
-      <>
-        {word.split('').map((c, i, all) => {
-          const q = clamp(p * 1.9 - (0.9 * i) / Math.max(1, all.length - 1));
-          const bend = Math.sin(q * Math.PI);
-          return (
-            <span key={i} style={{ display: 'inline-block', whiteSpace: 'pre', transformOrigin: '50% 82%', ...(act.how === 'fill' ? { opacity: q } : { transform: `translateY(${-0.1 * size * bend}px) rotate(${22 * bend}deg)` }) }}>
-              {c}
-            </span>
-          );
-        })}
-      </>
-    );
-  if (act.how === 'become') {
-    const k = ease.inOut(p);
-    return (
-      <span style={{ display: 'inline-grid', overflow: 'hidden', verticalAlign: 'bottom', textAlign: 'left', padding: '0.08em 0.04em 0.16em', margin: '-0.08em -0.04em -0.16em' }}>
-        <span style={{ gridArea: '1 / 1', transform: `translateY(${-120 * k}%)` }}>{word}</span>
-        <span style={{ gridArea: '1 / 1', transform: `translateY(${120 * (1 - k)}%)` }}>{act.to + (word.match(/[^\p{L}\p{N}]+$/u)?.[0] ?? '')}</span>
-      </span>
-    );
-  }
-  return <span style={{ display: 'inline-block', ...actStyle(act.how, p, f >= act.at, size) }}>{word}</span>;
-};
-
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The product

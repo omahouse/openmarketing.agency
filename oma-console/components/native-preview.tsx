@@ -24,7 +24,7 @@ import { ChatLook, HackerNewsLook } from "./native/talk";
 import { VideoLook } from "./native/video";
 
 export { PlatformMark } from "./native/mark";
-export type { DraftEdit, PickedSlide } from "./native/parts";
+export type { DraftEdit, PickedSlide, WordsTools } from "./native/parts";
 
 const submissions = new Set(["directory-listing", "product-launch"]);
 
@@ -102,8 +102,8 @@ export function NativePreview({ item, edit, full, slide, tile }: { item: Item; e
   }
   if (item.kind === "product-launch") return <LaunchPreview item={item} />;
   if (kind === "listing") return <ListingLook item={item} />;
-  if (kind === "pull-request") return <PullRequestLook item={item} />;
-  if (kind === "profile") return <ProfileLook item={item} />;
+  if (kind === "pull-request") return <PullRequestLook item={item} edit={edit} />;
+  if (kind === "profile") return <ProfileLook item={item} edit={edit} />;
   if (kind === "email") return <EmailLook item={item} edit={edit} />;
   if (kind === "blog") return livePageEdit(item) ? <PageEditLook item={item} edit={edit} /> : <BlogLook item={item} edit={edit} />;
   if (draftShape(item) === "review-reply") return <ReviewReplyLook item={item} edit={edit} />;

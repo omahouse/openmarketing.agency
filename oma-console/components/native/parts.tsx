@@ -24,6 +24,21 @@ export type TheirPost = { title?: string; text: string; authorName: string; hand
 export type DraftEdit = {
   setText: (text: string) => void;
   setTitle?: (title: string) => void;
+  /** Tools the editor floats under words while they are being changed: hashtags, mentions, emoji, Ask OMA. */
+  tools?: (words: WordsTools) => ReactNode;
+  /** Tells the editor which words are being changed, so the chat beside it works on those. */
+  focus?: (label: string) => void;
+};
+
+/** What the tools under words being changed can do to them. */
+export type WordsTools = {
+  /** What the words are, for "Ask OMA about the caption". */
+  label: string;
+  value: string;
+  /** Puts words where the cursor is, and keeps the cursor after them. */
+  insert: (words: string) => void;
+  /** Replaces all the words, such as a hashtag added at the end. */
+  set: (value: string) => void;
 };
 
 export const linkPattern = /https?:\/\/[^\s<>()]+[^\s<>().,!?;:'"]/g;
@@ -177,8 +192,9 @@ export function usePictureSize(url: string | undefined) {
   return usePictureSizes([url])[0];
 }
 
-/** The slide an editor beside the preview has picked, and how a step in the preview picks another. */
-export type PickedSlide = { index: number; pick: (index: number) => void };
+/** The slide an editor beside the preview has picked, and how a step in the preview picks another. `overlay` draws the
+ * editor's own actions over the picture shown, such as "Replace photo". */
+export type PickedSlide = { index: number; pick: (index: number) => void; overlay?: (index: number) => ReactNode };
 
 /**
  * The post's pictures and videos one at a time, in its order, with "2/5" and arrows to the one before and the next.
@@ -197,6 +213,7 @@ export function Slides({ item, className, style, start = 0, picked, children }: 
   return <div className="np-slides" style={style}>
     <Visual key={picture.assetId + picture.url} media={picture} poster={cover(item)} className={className} />
     {children}
+    {picked?.overlay?.(index)}
     {shown.length > 1 && <>
       <span className="np-slides-count" aria-hidden="true">{index + 1}/{shown.length}</span>
       {index > 0 && <button type="button" className="np-slides-step" data-side="left" aria-label="Previous slide" onClick={() => setAt(index - 1)}>
@@ -371,6 +388,11 @@ export function useAgo(at: string | null | undefined, style: "short" | "long" = 
   return new Date(time).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+/** The editor's tools under words being changed, drawn as their own part so the box's handlers reach them as props. */
+function ToolsSlot({ tools, words }: { tools: (words: WordsTools) => ReactNode; words: WordsTools }) {
+  return tools(words);
+}
+
 /**
  * Words of the draft. Read-only, they show as the platform shows them. In the draft editor a click turns them into a
  * box with the same type, and every change goes back to the editor as it is typed.
@@ -405,16 +427,36 @@ export function Words({ value, edit, field = "text", label, className, single, s
       setEditing(false);
     }
   };
+  const start = () => {
+    setEditing(true);
+    edit.focus?.(label);
+  };
   if (editing) {
-    return <textarea ref={area} className={(className ? className + " " : "") + "np-edit-area"} aria-label={`Change ${label}`}
-      value={value} rows={1} autoFocus spellCheck onBlur={() => setEditing(false)} onKeyDown={finish}
-      onChange={(event) => set(single ? event.target.value.replace(/\s*\n\s*/g, " ") : event.target.value)} />;
+    const write = (next: string) => set(single ? next.replace(/\s*\n\s*/g, " ") : next);
+    const insert = (words: string) => {
+      const box = area.current;
+      const [from, to] = box ? [box.selectionStart, box.selectionEnd] : [value.length, value.length];
+      write(value.slice(0, from) + words + value.slice(to));
+      requestAnimationFrame(() => {
+        box?.focus();
+        box?.setSelectionRange(from + words.length, from + words.length);
+      });
+    };
+    // Focus may move into the tools under the box (a hashtag field, the emoji list) without ending the edit.
+    return <div className="np-edit-wrap" onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setEditing(false);
+    }}>
+      <textarea ref={area} className={(className ? className + " " : "") + "np-edit-area"} aria-label={`Change ${label}`}
+        value={value} rows={1} autoFocus spellCheck onKeyDown={finish}
+        onChange={(event) => write(event.target.value)} />
+      {!single && edit.tools && <ToolsSlot tools={edit.tools} words={{ label, value, insert, set: write }} />}
+    </div>;
   }
   return <div className={(className ? className + " " : "") + "np-edit"} role="button" tabIndex={0} aria-label={`Change ${label}`}
-    title="Click to change" onClick={() => setEditing(true)}
+    title="Click to change" onClick={start}
     onKeyDown={(event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
       event.preventDefault();
-      setEditing(true);
+      start();
     }}>{shown ?? <span className="np-edit-empty">{placeholder ?? `Write ${label}`}</span>}</div>;
 }

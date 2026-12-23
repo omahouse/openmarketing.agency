@@ -274,10 +274,13 @@ export async function updateCampaignPublicationAction(
       return { message: "Release time saved." };
     }
     if (operation === "edit" || operation === "edit-approve") {
-      const text = form.get("text");
-      const title = form.get("title");
+      // A browser sends line breaks as CRLF; the draft keeps them as the agent wrote them, one character each, or a
+      // listing written as "Label: value" lines no longer reads as fields once saved.
+      const lines = (value: FormDataEntryValue | null) => typeof value === "string" ? value.replace(/\r\n?/g, "\n") : undefined;
+      const text = lines(form.get("text"));
+      const title = lines(form.get("title"));
       const edited = await editCampaignPublication(campaignId, publicationId, { revision: reviewed.revision, approver: user.id,
-        text: typeof text === "string" ? text : undefined, ...(typeof title === "string" && { title }) });
+        text, ...(title !== undefined && { title }) });
       if (operation === "edit") return { message: "Edit saved. Approve it when it reads right." };
       // The reviewer approves the words they just wrote: the edit's own revision, so nobody else's change slips in.
       const accountId = form.get("account_id");
@@ -289,6 +292,15 @@ export async function updateCampaignPublicationAction(
     if (operation === "person-done") {
       await finishCampaignPersonStep(campaignId, publicationId, { revision: reviewed.revision, approver: user.id });
       return { message: "Thanks. The publisher is carrying on." };
+    }
+    // A profile change the owner made themselves: one still waiting is approved first, then both count as done.
+    if (operation === "profile-done") {
+      if (reviewed.status === "pending_approval") {
+        await approveCampaignPublication(campaignId, publicationId, { revision: reviewed.revision,
+          schedule_version: reviewed.schedule_version || undefined, approver: user.id });
+      }
+      await markCampaignPublicationPosted(campaignId, publicationId, { revision: reviewed.revision, approver: user.id });
+      return { message: "Marked as done. OMA checks the profile afterwards." };
     }
     if (operation === "delete") {
       const reason = form.get("reason");

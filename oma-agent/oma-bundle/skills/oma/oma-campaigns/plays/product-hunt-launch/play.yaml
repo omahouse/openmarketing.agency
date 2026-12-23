@@ -28,7 +28,7 @@ requires:
   - {channel: youtube, mode: read, fallback: research_only, optional: true, note: "The connected channel's name and picture for the upload, and whether the channel can take the film's own cover."}
   - {channel: github, mode: write, fallback: none, optional: true, note: "The Product Hunt badge and launch banner on the site, as a pull request saved for approval."}
   - {channel: newsletter, mode: write, fallback: none, optional: true, note: "One launch-day email (and at most one more) to the brand's opted-in list."}
-  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups from Product Hunt (ref=producthunt)."}
+  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups from Product Hunt (ref=producthunt). When the brand's site was checked and has no analytics, list OMA's own app `umami` in the integrations, connected or not (references/umami.md)."}
 
 tools: [video_render, document_render]
 
@@ -104,6 +104,7 @@ jobs:
       - Each running social campaign's open ask (reach, its launch-day posts and times)
       - Send the queued asks and shares in the outbox, and read messages for answers and messages to the launch
       - The day before launch, ready.py stage launch
+      - "When `umami_tracking` is among the tools and the notes have no first day of data or no `signups_since` yet: the open step in references/umami.md"
     max_items: 20
   - id: maker-picks
     owner: researcher

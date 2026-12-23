@@ -14,6 +14,7 @@ publishes the app when it installs it. Otherwise Workspace asks the host for a t
 checks it every ten minutes and asks again when a restart has ended it; the host sets the app's own root URL.
 The address comes before the first connection, so the roles start with it. The app's credential is tied to its
 address, so each time the address moves Workspace connects the campaign again; nobody asks the owner to reconnect.
+Umami gets that last step too, although the owner installs it: ``moved``.
 """
 
 import json
@@ -234,6 +235,38 @@ def _bound(root: Path, campaign_id: str, row: dict) -> bool:
             and all(binding.get(key) == row[key] for key in ("instance_id", "app_id", "deployment_id")))
 
 
+def moved(root: Path, edit_lock, stop: Event) -> None:
+    """Connect the campaigns of an Umami whose address moved. Umami starts on a private address and gives out its tag
+    only on a public one, so each owner moves it after connecting it."""
+    from hermes_cli.oma_campaigns.install import _campaigns_dir
+
+    try:
+        campaigns = sorted(folder.name for folder in _campaigns_dir(root.parent).iterdir() if not folder.is_symlink())
+    except FileNotFoundError:
+        return
+    try:
+        _, row = _deployment("umami") if campaigns else (None, None)
+        if row is None or row["state"] != "running" or not row["url"]:
+            return
+        try:
+            bindings._read_credential_for_app(root.parent, row, row["url"])
+            return
+        except bindings._MovedCredential:
+            pass
+    except (ConnectionError, ValueError, OSError, KeyError, TypeError):
+        return
+    for campaign_id in campaigns:
+        if stop.is_set():
+            return
+        if not _bound(root, campaign_id, row):
+            continue
+        try:
+            connect(root, campaign_id, row, edit_lock)
+            _LOG.info("Connected umami to campaign %s again at its new address", campaign_id)
+        except (ValueError, OSError, KeyError, TypeError, WorkspaceError) as error:
+            _LOG.warning("Could not connect umami to campaign %s again yet: %s", campaign_id, error)
+
+
 def _connected_at(root: Path, app_id: str, url: str) -> None:
     state = _read_state(root)
     state[app_id] = {**(state.get(app_id) if isinstance(state.get(app_id), dict) else {}), "connected_url": url}
@@ -320,6 +353,7 @@ class AppInstallWorker:
             try:
                 sweep(root, edit_lock, self._stop)
                 addresses(root, edit_lock, self._stop)
+                moved(root, edit_lock, self._stop)
             except Exception:  # A sweep must never take Workspace down.
                 _LOG.exception("App install sweep failed")
             self._stop.wait(_SWEEP_SECONDS)

@@ -34,6 +34,8 @@ export const askAboutDraftPath = (campaignId: string, publicationId: string) =>
 /** A draft's own editor page; `from` says where its back button returns to. */
 export const draftEditorPath = (campaignId: string, publicationId: string, from?: "approvals") =>
   `/campaigns/${part(campaignId)}/drafts/${part(publicationId)}` + (from ? "?" + new URLSearchParams({ from }) : "");
+/** Whether a path is a draft's editor, which takes the screen beside its chat: no sidebar, and the chat always open. */
+export const isDraftEditorPath = (pathname: string) => /^\/campaigns\/[^/]+\/drafts\/[^/]+\/?$/.test(pathname);
 /** One chat conversation. oma-agent builds the same path; `/chat` redirects to Home, the chat's own page. */
 export const chatPath = (chatId: string) => "/chat?" + new URLSearchParams({ chat: chatId });
 /** A published preview, such as a newsletter template, at its newest version or the one given. */
