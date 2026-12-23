@@ -24,6 +24,7 @@ from gateway import oma_chat_arrival, oma_chat_desk
 from gateway.oma_chat_notes import add as add_chat_note
 from gateway.session_identity import identity_of
 from hermes_cli.oma_workspace.links import valid_console_url as _console_url
+from hermes_cli.oma_workspace import approval_rounds
 from hermes_cli.config import FailedConfigRead, cfg_get, read_raw_config_readonly
 from hermes_cli.managed_scope import load_managed_config, load_managed_env
 from hermes_cli.oma_workspace.channel_actions import ChannelActions
@@ -35,7 +36,7 @@ from hermes_yaml import YAMLError
 from utils import atomic_json_write
 
 if TYPE_CHECKING:
-    from hermes_cli.oma_workspace.attention import AlertKind, AttentionItem, AttentionKind
+    from hermes_cli.oma_workspace.attention import AlertKind, AttentionItem, ScannedAlertKind, AttentionKind
 
 logger = logging.getLogger(__name__)
 _PLATFORMS = frozenset(("telegram", "slack", "whatsapp_cloud", "whatsapp", "discord", "signal", "google_chat"))
@@ -43,7 +44,7 @@ _PERSONAL_BOTS = ("telegram", "discord", "slack", "signal")
 _ACTION_KINDS = frozenset(("approval", "blocker", "post_card"))
 _CONSOLE_KINDS = ("console_input", "tool_approval")
 # A card the owner asked for goes first: it stands in for the plain alert about the same draft.
-_KINDS: tuple[AlertKind, ...] = ("post_card", "approval", "blocker", "incident", "input", "launch", "model_budget", *_CONSOLE_KINDS)
+_KINDS: tuple[ScannedAlertKind, ...] = ("post_card", "approval", "blocker", "incident", "input", "launch", "model_budget", *_CONSOLE_KINDS)
 # Informational alerts: nothing to act on, so no alert code is kept for replies.
 _INFO_KINDS = frozenset(("launch", "model_budget"))
 # What one hello replaces when it piled up. A spent model account and a waiting Console chat always go out themselves.
@@ -199,6 +200,11 @@ def _personal_recipients(home: Path, raw: dict, managed: dict, rows: list) -> tu
     return tuple(recipients)
 
 
+def _round_chat(target: Destination) -> str:
+    """The name ``approval_rounds`` keeps a destination under; it starts with the platform."""
+    return ":".join(filter(None, (target.platform, target.chat_id, target.thread_id, target.scope_id)))
+
+
 class OmaNotifications:
     def __init__(self, home: Path):
         self.home = home
@@ -345,22 +351,74 @@ class OmaNotifications:
                 found.append((kind, items))
             except (OSError, sqlite3.Error, ValueError):
                 logger.warning("OMA %s notification scan could not finish.", kind)
-        greeted = await self._greet(runner, found, settings, path, receipts, policy)
+        # Drafts wait for the owner's next approval time, except those that can't.
+        waiting: list[AttentionItem] = []
+        for index, (kind, items) in enumerate(found):
+            if kind == "approval":
+                try:
+                    at_once, waiting = await asyncio.to_thread(approval_rounds.split, self.home, items)
+                    found[index] = (kind, at_once)
+                except (OSError, sqlite3.Error, ValueError):
+                    logger.warning("OMA could not read the approval times; drafts go out one by one.")
+        greeted = await self._greet(runner, found, settings, path, receipts, policy, len(waiting))
+        await self._rounds(runner, waiting, greeted, settings, path, receipts, policy)
         for kind, items in found:
             # A chat that is due a hello gets nothing else from the pile, also while the hello can't be delivered.
             rest = settings if kind not in _PILE_KINDS else replace(
                 settings, destinations=tuple(target for target in settings.destinations if target not in greeted))
             try:
                 if kind == "blocker":
-                    drafts = sum(len(group) for name, group in found if name == "approval")
+                    drafts = len(waiting) + sum(len(group) for name, group in found if name == "approval")
                     rest = await oma_chat_desk.deliver(self, runner, items, rest, path, receipts, policy, drafts)
                 await self._deliver(runner, kind, items, rest, path, receipts, policy)
             except (OSError, sqlite3.Error, ValueError):
                 logger.warning("OMA %s notification scan could not finish.", kind)
 
-    async def _greet(self, runner, found, settings, path, receipts, policy) -> set[Destination]:
+    async def _rounds(self, runner, waiting, greeted, settings, path, receipts, policy) -> None:
+        """Send each chat its approval round when it is due, and the drafts its person asked to see one by one."""
+        from hermes_cli.oma_workspace.attention import AttentionItem
+
+        for target in settings.destinations:
+            chat = _round_chat(target)
+            try:
+                asked = await asyncio.to_thread(approval_rounds.asked_for, self.home, chat, waiting)
+                only = replace(settings, destinations=(target,))
+                await self._deliver(runner, "approval", asked, only, path, receipts, policy, asked_for=True)
+                if target in greeted:
+                    continue
+                quiet = policy.holds("approval", direct_chat=target.direct_chat)
+                if (due := await asyncio.to_thread(approval_rounds.due, self.home, chat, quiet=quiet)) is None:
+                    continue
+                # One that went out on its own already is not asked again by itself.
+                fresh = [item for item in waiting if target.receipt("approval", item) not in receipts]
+                message = await asyncio.to_thread(
+                    approval_rounds.compose, self.home, chat, due, waiting) if fresh else None
+                if message is not None:
+                    item = AttentionItem(message.key, message.text.split("\n", 1)[0], "/approvals", preview=message.text)
+                    if not await self._send_round(runner, target, item, settings.console_url):
+                        continue
+                await asyncio.to_thread(approval_rounds.close, self.home, chat, due, message)
+            except (OSError, sqlite3.Error, ValueError):
+                logger.warning("OMA could not send the approval round on %s.", target.platform)
+
+    async def _send_round(self, runner, target: Destination, item: AttentionItem, url: str) -> bool:
+        sent_id = await self._send_alert(runner, target, "approvals", item, url)
+        if sent_id is None:
+            return False
+        text = build_alert("approvals", item, url).text
+        if target.direct_chat:
+            await asyncio.to_thread(add_chat_note, self.home, target.platform, target.chat_id, "assistant", text)
+        personal = target.personal_actions("approvals")
+        if target.actionable or personal:
+            await asyncio.to_thread(
+                remember_alert, self.home, "approvals", item, target.platform, target.chat_id, sent_id,
+                personal_recipient=(target.user_id or target.chat_id, target.scope_id) if personal else None,
+                text=text, history=target.direct_chat)
+        return True
+
+    async def _greet(self, runner, found, settings, path, receipts, policy, drafts: int = 0) -> set[Destination]:
         """Send one hello to each direct chat whose person comes back to a pile of alerts, and take the pile as told.
-        Returns the chats that were due one."""
+        ``drafts`` more wait for the next approval round. Returns the chats that were due one."""
         due = set()
         for target in settings.destinations:
             if not target.direct_chat:
@@ -380,7 +438,7 @@ class OmaNotifications:
                     continue
                 text = await asyncio.to_thread(
                     oma_chat_arrival.hello, self.home, target.platform, target.chat_id,
-                    {kind: len(group) for kind, group in waiting.items()})
+                    {kind: len(group) + (drafts if kind == "approval" else 0) for kind, group in waiting.items()})
                 if not await self._send_text(runner, target, text):
                     continue
                 receipts.update(pile)
@@ -417,11 +475,16 @@ class OmaNotifications:
             return None
         return Destination(platform, chat_id, scope_id=scope_id, user_id=user_id, automatic=True) if chat_id else None
 
-    async def _deliver(self, runner, kind, items, settings, path, receipts, policy) -> None:
+    async def _deliver(self, runner, kind, items, settings, path, receipts, policy, *, asked_for=False) -> None:
         if not items:
             return
+        given = items
         for target in settings.destinations:
-            if policy.holds(kind, direct_chat=target.direct_chat):
+            if kind == "approval" and not asked_for:
+                # A draft its round already showed is not asked again when its day comes.
+                known = await asyncio.to_thread(approval_rounds.told, self.home, _round_chat(target))
+                items = [item for item in given if not approval_rounds.is_told(item, known)]
+            if not asked_for and policy.holds(kind, direct_chat=target.direct_chat):
                 continue
             sent = 0
             failures = 0

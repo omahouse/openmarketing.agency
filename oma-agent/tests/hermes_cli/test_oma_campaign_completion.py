@@ -19,8 +19,8 @@ def test_installed_orchestrator_can_use_the_connected_destination_without_reconf
     home, _, main = bundle
     assert main(["install", "demo"]) == 0
     soul = (home / f"profiles/{ORCHESTRATOR}/SOUL.md").read_text(encoding="utf-8")
-    assert "use a suitable campaign-connected destination without asking again" in soul
-    assert "do not substitute another destination" in soul
+    assert "Use the campaign's connected destination without asking" in soul
+    assert "Honor any restriction the user gave" in soul
 
 
 @pytest.fixture

@@ -1,11 +1,13 @@
 """How the owner wants OMA to talk to them: one file, ``<home>/oma/preferences.yaml``.
 
-``rules`` are what the alert loop enforces: quiet hours and topics that stay out of the chats. ``notes`` are the
+``rules`` are what the alert loop enforces: quiet hours, topics that stay out of the chats, and when drafts come for
+approval (``approval_rounds``; the campaigns also plan their posts around those times). ``notes`` are the
 owner's own words, which every conversation reads at its start. Both can hold for one campaign only. A rule never
 hides work: whatever stays out of a chat is still in the Console, in ``waiting`` and in ``overview``::
 
     hermes --run-module hermes_cli.oma_workspace.preferences show
     hermes --run-module hermes_cli.oma_workspace.preferences quiet 22:00 08:00       # or: quiet off, quiet default
+    hermes --run-module hermes_cli.oma_workspace.preferences approvals 10:00         # or: 9:00 17:00, mon thu 10:00, each, default
     hermes --run-module hermes_cli.oma_workspace.preferences mute launches [--campaign spring-sale]
     hermes --run-module hermes_cli.oma_workspace.preferences unmute launches [--campaign spring-sale]
     hermes --run-module hermes_cli.oma_workspace.preferences note [--campaign spring-sale] < the owner's words
@@ -36,6 +38,10 @@ DEFAULT_QUIET = {"from": "21:00", "to": "10:00"}
 TOPICS = {"drafts": "approval", "questions": "blocker", "problems": "incident", "launches": "launch"}
 _CAMPAIGN_TOPICS = ("drafts", "questions", "launches")
 _ALWAYS = frozenset(("model_budget", "console_input", "tool_approval", "post_card"))
+# Drafts come together at these times, by default once a day when quiet hours end; ``EACH`` sends every one as it comes.
+EACH = "each"
+DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+_APPROVAL_TIMES = 4
 _TIME = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d")
 _NOTE_LIMIT, _NOTES = 300, 40
 
@@ -48,6 +54,21 @@ def _quiet(value: object) -> dict | None:
             or any(not isinstance(at, str) or not _TIME.fullmatch(at) for at in value.values())):
         raise ValueError("Give quiet hours as two different times, such as 22:00 08:00, or off.")
     return dict(value)
+
+
+def _approvals(value: object) -> dict | str:
+    """Valid approval times; ValueError otherwise."""
+    if value == EACH:
+        return EACH
+    times = value.get("times") if isinstance(value, dict) and set(value) <= {"times", "days"} else None
+    days = value.get("days", list(DAYS)) if isinstance(value, dict) else None
+    if (not isinstance(times, list) or not 1 <= len(times) <= _APPROVAL_TIMES
+            or any(not isinstance(at, str) or not _TIME.fullmatch(at) for at in times)
+            or not isinstance(days, list) or not days or any(day not in DAYS for day in days)):
+        raise ValueError(f"Give 1 to {_APPROVAL_TIMES} approval times, such as 10:00, with days when it isn't every "
+                         "day, such as mon thu 10:00; or each; or default.")
+    kept = [day for day in DAYS if day in days]
+    return {"times": sorted(set(times)), **({"days": kept} if len(kept) < len(DAYS) else {})}
 
 
 def _muted(value: object, allowed=tuple(TOPICS)) -> list[str]:
@@ -82,6 +103,8 @@ def _saved(home: Path) -> dict:
         raise ValueError("The preferences file can't be read.")
     if "quiet" in rules:
         _quiet(rules["quiet"])
+    if "approvals" in rules:
+        _approvals(rules["approvals"])
     for campaign_id, own in campaigns.items():
         if not isinstance(campaign_id, str) or not isinstance(own, dict):
             raise ValueError("The preferences file can't be read.")
@@ -100,7 +123,10 @@ def read(home: Path) -> dict:
     except (OSError, ValueError) as exc:
         damaged = str(exc)
     rules: dict = saved["rules"]
-    return {"quiet": _quiet(rules.get("quiet", DEFAULT_QUIET)), "quiet_is_default": "quiet" not in rules,
+    quiet = _quiet(rules.get("quiet", DEFAULT_QUIET))
+    return {"quiet": quiet, "quiet_is_default": "quiet" not in rules,
+            "approvals": _approvals(rules.get("approvals", {"times": [(quiet or DEFAULT_QUIET)["to"]]})),
+            "approvals_is_default": "approvals" not in rules,
             "mute": rules["mute"], "notes": saved["notes"], "campaigns": saved["campaigns"],
             **({"damaged": damaged} if damaged else {})}
 
@@ -205,6 +231,24 @@ def set_quiet(home: Path, value: object) -> None:
     _write(home, saved)
 
 
+def set_approvals(home: Path, words: list[str]) -> None:
+    """The owner's approval times: times of day with optional weekdays, ``each`` or ``default``."""
+    saved = _saved(home)
+    if words == ["default"]:
+        saved["rules"].pop("approvals", None)
+    elif words == [EACH]:
+        saved["rules"]["approvals"] = EACH
+    else:
+        lowered = [word.lower() for word in words]
+        days = [word[:3] for word in lowered if word[:3] in DAYS]
+        times = [word.zfill(5) for word in lowered if word[:3] not in DAYS]
+        value = _approvals({"times": times, **({"days": days} if days else {})})
+        if owner_now(home) is None:
+            raise ValueError("Save the owner's time zone first (owner_timezone), so their approval times are theirs.")
+        saved["rules"]["approvals"] = value
+    _write(home, saved)
+
+
 def set_muted(home: Path, topic: str, muted: bool, campaign_id: str | None = None) -> None:
     saved = _saved(home)
     section = _section(home, saved, campaign_id)
@@ -256,6 +300,9 @@ def main(argv=None) -> int:
     commands.add_parser("show", help="The preferences in effect, defaults included")
     quiet = commands.add_parser("quiet", help="Hours without alerts in the owner's private chats")
     quiet.add_argument("value", nargs="+", metavar="TIME", help="Start and end, such as 22:00 08:00; or off; or default")
+    approvals = commands.add_parser("approvals", help="When drafts come for approval, all together")
+    approvals.add_argument("value", nargs="+", metavar="WHEN",
+                           help="Times such as 10:00, with days such as mon thu 10:00; or each; or default")
     for name, text in (("mute", "Keep a topic out of the chats"), ("unmute", "Send a topic to the chats again")):
         topic = commands.add_parser(name, help=text)
         topic.add_argument("topic", choices=tuple(TOPICS))
@@ -272,6 +319,8 @@ def main(argv=None) -> int:
             if len(words) > 2 or (len(words) == 1 and words[0] not in ("off", "default")):
                 raise ValueError("Give quiet hours as two times, such as 22:00 08:00, or off, or default.")
             set_quiet(home, words[0] if len(words) == 1 else {"from": words[0], "to": words[1]})
+        elif args.command == "approvals":
+            set_approvals(home, args.value)
         elif args.command in ("mute", "unmute"):
             set_muted(home, args.topic, args.command == "mute", args.campaign)
         elif args.command == "note":
