@@ -89,6 +89,7 @@ Take the first task that matches, in this order:
 - Save per video: views, watch time, average view duration, retention at 30 s, link visits and signups (UTM), and activation of the task where the brand tracks it.
 - The weekly review compares each tutorial's first 28 days with the median of the others, by format, length and hook. Verdicts change the plan: more of the formats that hold viewers, fewer of the ones that lose them.
 - Targets come only after a 4-week baseline. Never invent targets.
+- A site with no analytics can use OMA's own app `umami`. How its tag gets on the site, and how the analyst reads visits and signups by link or referring site: [Counting visits with Umami](../../references/umami.md).
 
 ## Known gaps (until OMA adds them, the play works around them)
 - YouTube publication fields for chapters, the captions file, the thumbnail, privacy and the playlist. Until then the publisher adds them in assisted mode.

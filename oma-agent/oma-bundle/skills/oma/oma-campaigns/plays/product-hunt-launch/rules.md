@@ -348,6 +348,7 @@ A card that still has to ask puts every question in one card, each with the answ
   hours, featuring, minutes from a comment to its notes.
 - Lagging: signups and visits from Product Hunt (links tagged `ref=producthunt`), Product Hunt reviews, the measured
   share (it sizes the next launch).
+- A site with no analytics can use OMA's own app `umami`. How its tag gets on the site, and how the analyst reads visits and signups by link or referring site: [Counting visits with Umami](../../references/umami.md).
 
 ## If it does not work
 - The reach stays under half the target after two build-up weeks: launch on the plan's day with the lower target

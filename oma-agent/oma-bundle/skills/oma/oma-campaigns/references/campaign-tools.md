@@ -18,7 +18,7 @@ OMA can host some apps for the brand on this machine. The campaign manager's `in
 | `wordpress` | Blog and website | The brand has no blog (`channels.blog` is `not_found`). |
 | `ghost` | Blog with members and newsletter | The user prefers Ghost to WordPress. Suggest one blog app, not both. |
 | `listmonk` | Newsletter and mailing lists | The brand has no newsletter (`channels.newsletter` is `not_found`). |
-| `umami` | Website analytics | No analytics provider was observed on the brand's site. |
+| `umami` | Website analytics | No analytics provider was observed on the brand's site. The campaign then puts its tag on the site ([Counting visits with Umami](umami.md)). |
 | `shlink` | Short links with click counts | The campaign needs to count clicks on links it shares. |
 | `openscreen` | Product demo videos | The campaign records a software product. |
 

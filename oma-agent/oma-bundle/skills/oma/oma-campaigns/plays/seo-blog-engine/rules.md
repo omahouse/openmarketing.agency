@@ -224,20 +224,7 @@ The analyst's collectors save the numbers. No agent writes a figure of its own; 
 - The age of competitor items is kept by the item watch and the check before publishing (90 days). It is not a dashboard measure.
 
 ## Counting visits with Umami
-Umami is OMA's own analytics app. It is for a site that has no analytics: when the site already has a tool such as GA4 or Plausible, the campaign uses that one and does not list `umami`. While Umami is not connected, visits and signups are a gap like any other, and no job waits for it.
-
-In the first campaign review that finds `umami_tracking` among the tools, the orchestrator does this once and saves the result in the site record as `umami`:
-
-1. Call `umami_tracking` with the blog's domain. When it gives no tag, note its reason as a gap and call it again only in the weekly review.
-2. Read the HTML of the live blog's home page and one article. When both hold the `website_id`, the tag is there: save today as the first day of data.
-3. When it is missing, queue one card to add it, by the way the blog is built:
-   - **A GitHub repository:** the writer saves one `pull-request` publication that puts the tag, unchanged, in the `<head>` that every page shares. When the signup form is in the same repository, the same pull request calls `umami.track('signup')` after a signup succeeds. It changes nothing else, and the owner merges it.
-   - **WordPress or another CMS:** the publisher's connection cannot add a script, so the card is one owner step with the tag to copy. For OMA's WordPress: Appearance → Editor → Patterns → Footer, add a Custom HTML block at the end, paste the tag, Save.
-4. After it is live, read the two pages again. Save the first day of data only when both hold the `website_id`.
-
-Umami has no numbers from before that day, so a window that starts earlier is `too early`, never zero. `page_signups` comes from the sessions with the `signup` event and the first page of each one. When the site sends no such event, the signups stay a gap.
-
-Example (made up): Rotafox's blog has no analytics and is built from `rotafox/web`. The review of 4 May calls `umami_tracking` for `rotafox.com`, finds no tag on the home page, and queues one card. The pull request adds one line to `layout.tsx`. The owner merges it on 5 May, both pages hold the tag, and the site record says `umami: {since: 2026-05-05}`.
+A site with no analytics can use OMA's own app `umami`. How its tag gets on the site, and how the analyst reads the numbers: [Counting visits with Umami](../../references/umami.md). The two pages to read are the blog's home page and one article, and the result goes into the site record. `page_signups` comes from the first page of each session that signed up.
 
 ## If it does not work
 - A new page is not indexed after 14 days: add a link to it from the most related live page in its next refresh. When the page is missing from the sitemap, blocked, or names another canonical, tell the technical campaign (see "With the technical campaign").
