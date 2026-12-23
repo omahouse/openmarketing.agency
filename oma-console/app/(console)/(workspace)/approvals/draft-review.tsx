@@ -15,6 +15,7 @@ import { useId, useMemo, useState, useSyncExternalStore, useTransition, type Rea
 import { ArrowUpRight, Check, Pencil, RotateCcw } from "lucide-react";
 
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
+import { BrandMarks } from "@/components/brand-mark";
 import { NativePreview, characterBudget, editsInPlace, titleBudget } from "@/components/native-preview";
 import { SkipDraft } from "@/components/skip-draft";
 import { remadeLine } from "@/lib/skip-reasons";
@@ -209,7 +210,7 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
     {pending && person && <p className="ap-note">{youPostWhy(publication)}{youPostConnectHref(publication, campaignId)
       && <> <Link href={youPostConnectHref(publication, campaignId)}>Connect {platformName(publication.platform)}</Link></>}</p>}
     {editable && <p className="ap-hint"><Pencil size={13} strokeWidth={2.4} aria-hidden="true" />Click the text to correct it</p>}
-    <NativePreview item={shown} edit={editable ? { setText, setTitle } : undefined} />
+    <BrandMarks campaign={campaignId}><NativePreview item={shown} edit={editable ? { setText, setTitle } : undefined} /></BrandMarks>
 
     {(budget || titles) && <div className="nchecks" aria-label="Length">
       {budget && <span className="nck" data-bad={budget.over || undefined}>

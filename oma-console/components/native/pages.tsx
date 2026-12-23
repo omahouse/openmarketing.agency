@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowUpRight, Check, ChevronDown, Clock, Copy, EllipsisVertical, Menu, Monitor, RotateCw, Smartphone, Sparkles, Square, Star } from "lucide-react";
 
+import { useBrandMark } from "@/components/brand-mark";
 import { SiteCode } from "@/components/code-block";
 import { HtmlArticle } from "@/components/html-article";
 import { MarkdownImages, type FindImage } from "@/components/markdown-image";
@@ -279,6 +280,11 @@ const logoTints = [["#4f46e5", "#7c3aed"], ["#0ea5e9", "#2563eb"], ["#10b981", "
 const tintOf = (name: string) => logoTints[[...name].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, 7) % logoTints.length];
 /** The listing's own logo among its pictures: one marked or named as a logo or icon. */
 const logoOf = (item: Item) => images(item).find(({ role, alt, title, url }) => /logo|icon/i.test([role, alt, title, url.split("?")[0].split("/").pop()].join(" ")));
+/** The picture for a listing's logo tile: the listing's own logo, else the brand's saved mark; none leaves the letter. */
+export function useListingLogo(item: Item) {
+  const mark = useBrandMark();
+  return logoOf(item)?.url ?? mark;
+}
 
 export function ListingLook({ item }: { item: Item }) {
   const directory = platformName(item.platform);
@@ -286,14 +292,21 @@ export function ListingLook({ item }: { item: Item }) {
   const name = item.content.title || card?.name || host(item.target?.url) || "Your product";
   const site = card?.website ?? item.target?.url;
   if (!card) return <PlainListing item={item} name={name} site={site} directory={directory} />;
-  const logo = logoOf(item);
+  return <ListingPage item={item} card={card} name={name} site={site} directory={directory} />;
+}
+
+function ListingPage({ item, card, name, site, directory }: {
+  item: Item; card: NonNullable<ReturnType<typeof listingCard>>; name: string; site?: string; directory: string;
+}) {
+  const own = logoOf(item);
+  const logo = useListingLogo(item);
   const [from, to] = tintOf(name);
   const [lead, ...rest] = card.pitch;
   // A short first line reads as the tagline under the name; a long one opens the description.
   const tagline = lead && lead.length <= 90 ? lead : undefined;
   const about = tagline ? rest : card.pitch;
   const chips = [...new Map(card.groups.flatMap(({ values }) => values).map((value) => [value.toLowerCase(), value])).values()];
-  const shots = images(item).filter((picture) => picture !== logo);
+  const shots = images(item).filter((picture) => picture !== own);
   return (<>
     <article className="np np-listing np-listing-page" aria-label={`Preview on ${directory}`}>
       <div className="np-blog-bar" aria-hidden="true"><i /><i /><i /><span>{directory}</span></div>
@@ -301,7 +314,7 @@ export function ListingLook({ item }: { item: Item }) {
       <header className="np-listing-hero">
         <span className="np-listing-logo" style={{ background: logo ? "#fff" : `linear-gradient(135deg, ${from}, ${to})` }} aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {logo ? <img src={logo.url} alt="" referrerPolicy="no-referrer" /> : name.slice(0, 1).toUpperCase()}
+          {logo ? <img src={logo} alt="" referrerPolicy="no-referrer" /> : name.slice(0, 1).toUpperCase()}
         </span>
         <div className="np-listing-name">
           <h3>{name}</h3>
@@ -343,7 +356,7 @@ export function ListingTile({ item }: { item: Item }) {
   const name = item.content.title || card?.name || host(item.target?.url) || "Your product";
   // The product's own site: a website field, or any field that is one link; the directory's page only as a last resort.
   const site = card?.website ?? card?.facts.find(({ value }) => /^https?:\/\/\S+$/.test(value))?.value ?? item.target?.url;
-  const logo = logoOf(item);
+  const logo = useListingLogo(item);
   const [from, to] = tintOf(name);
   const isShort = ({ value }: { value: string }) => value.length <= 40 && !value.includes("\n");
   const isPicture = ({ label, value }: { label: string; value: string }) => pictureField.test(label) && (/^https?:\/\/\S+$/.test(value) || isShort({ value }));
@@ -355,7 +368,7 @@ export function ListingTile({ item }: { item: Item }) {
       <header className="np-lt-head">
         <span className="np-lt-logo" style={{ background: logo ? "#f3f7ff" : `linear-gradient(135deg, ${from}, ${to})` }} aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {logo ? <img src={logo.url} alt="" referrerPolicy="no-referrer" /> : name.slice(0, 1).toUpperCase()}
+          {logo ? <img src={logo} alt="" referrerPolicy="no-referrer" /> : name.slice(0, 1).toUpperCase()}
         </span>
         <div className="np-lt-name"><strong>{name}</strong>{site && <span>{host(site)}</span>}</div>
       </header>
@@ -372,11 +385,15 @@ export function ListingTile({ item }: { item: Item }) {
 
 /** A listing or launch whose copy has no fields: its name, then everything sent, as written. */
 function PlainListing({ item, name, site, directory }: { item: Item; name: string; site?: string; directory: string }) {
+  const logo = useListingLogo(item);
   return (<>
     <article className="np np-listing" aria-label={`Preview on ${directory}`}>
       <div className="np-blog-bar" aria-hidden="true"><i /><i /><i /><span>{directory}</span></div>
       <div className="np-listing-card">
-        <span className="np-listing-logo" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
+        <span className="np-listing-logo" style={logo ? { background: "#fff" } : undefined} aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {logo ? <img src={logo} alt="" referrerPolicy="no-referrer" /> : name.slice(0, 1).toUpperCase()}
+        </span>
         <div className="np-listing-copy">
           <strong>{name}</strong>
           {site && <span>{host(site)}</span>}

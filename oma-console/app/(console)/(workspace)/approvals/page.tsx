@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 
+import { BrandMarks } from "@/components/brand-mark";
 import { requireUser } from "@/lib/dal";
 import { readOpenStep } from "@/lib/server/first-session";
 
@@ -26,12 +27,14 @@ async function Queue({ searchParams }: Props) {
   const { campaign, before, task } = await searchParams;
   const selection = typeof campaign === "string" ? campaign : undefined;
   const cursor = selection && typeof before === "string" && /^[1-9][0-9]{0,15}$/.test(before) ? Number(before) : undefined;
-  const { groups, blocked, appLogins, error } = await loadApprovalQueue({ campaign: selection, before: cursor });
+  const { groups, blocked, appLogins, marks, error } = await loadApprovalQueue({ campaign: selection, before: cursor });
   // Only an empty queue points back to the first session's open step, so only it reads where the person is.
   const { drafts, blockers } = queueRows(groups, blocked.items);
   const step = !error && !drafts.length && !blockers.length ? await readOpenStep(user.id) : null;
-  return <ApprovalQueue groups={groups} campaign={selection} error={error} blocked={blocked} appLogins={appLogins}
-    focusTask={typeof task === "string" ? task : undefined} step={step} />;
+  return <BrandMarks marks={marks}>
+    <ApprovalQueue groups={groups} campaign={selection} error={error} blocked={blocked} appLogins={appLogins}
+      focusTask={typeof task === "string" ? task : undefined} step={step} />
+  </BrandMarks>;
 }
 
 export default function ApprovalsPage(props: Props) {

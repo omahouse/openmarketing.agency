@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { ArrowRight, BadgeCheck, CircleAlert, Clock } from "lucide-react";
 
+import { BrandMarks } from "@/components/brand-mark";
 import { NativePreview, PlatformMark } from "@/components/native-preview";
 import { OmaIcon } from "@/components/oma-icons";
 import { campaignTone } from "@/lib/campaign-tone";
@@ -91,7 +92,7 @@ export function PostShell({ state, label, mark, name, campaign, where, status, s
         </span>}
       </header>
       <div className="apx-rule" aria-hidden="true" />
-      {body}
+      <BrandMarks campaign={campaign?.id}>{body}</BrandMarks>
       {note}
       {extra}
       <footer className="apx-foot">
