@@ -1732,7 +1732,8 @@ def test_social_play_drafts_its_jobs_without_installing(bundle, run_campaign_scr
         assert "OMA publication workflow" in job["prompt"]
         assert "publication mode" not in job["prompt"]
     assert jobs["campaign-review"]["job"]["schedule"].split()[2:] == ["*"] * 3  # the team lead reviews daily
-    assert jobs["weekly-review"]["job"]["schedule"].split()[-1] != "*"
+    assert jobs["weekly-review"]["job"]["schedule"].split()[2:] == ["*", "*", "1"]  # "Review, Monday" in its rules
+    assert jobs["intake"]["job"]["schedule"].split()[-1] != "*"  # a plain weekly job keeps the weekday the script picks
     assert campaign.read_bytes() == before
     assert not (home / "profiles").exists()
 

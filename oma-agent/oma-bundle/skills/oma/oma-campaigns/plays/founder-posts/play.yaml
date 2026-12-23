@@ -1,5 +1,5 @@
 id: founder-posts
-version: 26
+version: 27
 name: Founder Posts on LinkedIn and X
 summary: Turn the founder's weekly material (what shipped, a number, a story, an opinion) into posts in the founder's own voice on LinkedIn and X, approved under the campaign's OMA approval mode and published through OMA. Answer the comments in the first hours, bring leads to the founder, and count signups each week.
 ideas: [43, 51, 52]
@@ -93,7 +93,7 @@ jobs:
     max_items: 30
   - id: weekly-review
     owner: orchestrator
-    cadence: weekly
+    cadence: weekly on monday
     checks:
       - "Saved results since last week (analytics-read): post_result, post_visits, post_signups, form_answers_posts"
       - Leads from the comment desk log, and the ones that still wait for the founder
