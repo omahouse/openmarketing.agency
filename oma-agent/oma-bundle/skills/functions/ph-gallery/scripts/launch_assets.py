@@ -16,6 +16,7 @@ never started. Video: ffmpeg from FFMPEG or the PATH. Standard library only.
 import argparse
 import html
 import json
+import math
 import os
 import re
 import shutil
@@ -38,13 +39,15 @@ SOCIAL = {  # platform -> (width, height) of an image or carousel card
 }
 CAROUSEL_MAX = {"x": 4, "linkedin": 1, "instagram": 10, "threads": 10, "facebook": 10, "reddit": 20, "youtube-community": 5}
 SHORT_PLATFORMS = ("reels", "shorts", "tiktok")
-FILM_SECONDS = (40, 75)  # long enough for the whole story: problem, what it is, how, 4 to 6 features, offer
+FILM_SECONDS = (40, 75)  # long enough for a stranger to learn what it is, who it is for, what it does and its offer
 SHORT_SECONDS = (15, 30)
 SHORT_MAX_BYTES = 10 * 1024 * 1024
 GALLERY_ROLES = ("product-working", "feature", "how-it-works", "proof", "offer")
 FILM_JOBS = ("problem", "product", "feature", "proof", "offer", "cta")
 FILM_PRODUCT_BY = 6.0  # seconds: the product is on screen by then (most featured launch films show it by 8)
 FILM_END_HOLD = 4.0  # seconds the address and offer hold at the end
+FILM_FORMS = ("work", "turn", "run", "thread", "flight", "system")  # launch-film references/forms.md
+SAME_COLOUR = 70  # RGB distance: closer than this, two colours read as the same brand colour
 SAME_IMAGE_BITS = 12  # of 256: fingerprints this close are the same picture
 
 VOTE_RE = re.compile(r"\bup-?vot\w*|\bvot(e|es|ed|ing)\b|\bsupport (us|our launch)\b|\bproduct of the (day|week)\b|"
@@ -707,10 +710,49 @@ def gate_short(g, spec, outdir, shots, seen, base):
     check_new(g, [f], seen)
 
 
-def gate_film(g, spec, outdir, shots, seen):
+def rgb(value):
+    m = re.fullmatch(r"#?([0-9a-f]{3}|[0-9a-f]{6})(?:[0-9a-f]{2})?", str(value or "").strip(), re.I)
+    if not m:
+        return None
+    h = m.group(1) if len(m.group(1)) == 6 else "".join(c * 2 for c in m.group(1))
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def check_direction(g, spec, brand):
+    """A film is directed for its product: a chosen form, one idea carried through it, and the brand's own look."""
+    d = spec.get("direction") or {}
+    if not d:
+        g.F("own", "direction", "missing: choose the film's form, idea and look for this product first (references/forms.md)")
+        return
+    if d.get("form") not in FILM_FORMS:
+        g.F("own", "direction", f"form {d.get('form')!r} is not one of {FILM_FORMS}")
+    for key, least, what in (("why", 6, "why this product asks for the form, and the form passed over"),
+                             ("idea", 6, "the film's idea in one sentence: the object that opens it, changes and closes it"),
+                             ("carried_by", 1, "that object, in a word or two")):
+        if len(str(d.get(key) or "").split()) < least:
+            g.F("own", "direction", f"'{key}' says {what}")
+    look = d.get("look") or {}
+    grounds = {rgb(c) for c in look.get("grounds") or []} - {None}
+    if len(grounds) < 2:
+        g.F("own", "direction", "look.grounds names the colours the film moves through, two or more, from the brand's palette")
+    if not look.get("from"):
+        g.F("own", "direction", "look.from names the brand's pages the look was read from")
+    accent = rgb(((brand or {}).get("style") or {}).get("accent"))
+    colours = grounds | ({rgb(look.get("accent"))} - {None})
+    if accent and colours and all(math.dist(accent, c) > SAME_COLOUR for c in colours):
+        g.F("own", "direction", f"the film's colours are not the brand's: its accent {brand['style']['accent']} is not in the look")
+    beats = spec.get("beats") or []
+    on = [bool(b.get("carries")) for b in beats]
+    if len(beats) >= 4 and not (on[0] and any(on[-2:]) and sum(on[1:-1]) >= 2):
+        g.F("own", "beats", f"{d.get('carried_by') or 'the object of the idea'} opens the film, comes back twice and closes it: "
+                            "mark `carries` on the beats that show it (the first, two between, one of the last two)")
+
+
+def gate_film(g, spec, outdir, shots, seen, brand=None):
     beats = spec.get("beats") or []
     if not beats:
         g.F("complete", "spec", "no beats")
+    check_direction(g, spec, brand)
     for b in beats:
         if b.get("job") not in FILM_JOBS:
             g.F("place", f"beat {b.get('n')}", f"job {b.get('job')!r} is not one of {FILM_JOBS}")
@@ -780,7 +822,7 @@ def cmd_check(spec_path, outdir, input_path=None, seen_path=None, claims_path=No
         {"ph-gallery": lambda: gate_gallery(g, spec, outdir, shots),
          "social-visual": lambda: gate_social(g, spec, outdir, shots, seen),
          "short-video": lambda: gate_short(g, spec, outdir, shots, seen, base),
-         "launch-film": lambda: gate_film(g, spec, outdir, shots, seen)}.get(
+         "launch-film": lambda: gate_film(g, spec, outdir, shots, seen, inp.get("brand"))}.get(
             fn, lambda: g.F("complete", "spec", f"unknown function {fn!r}"))()
         check_words(g, spec, inp.get("launch"))
     if claims_path:

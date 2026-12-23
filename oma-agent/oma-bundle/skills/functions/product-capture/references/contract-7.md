@@ -69,6 +69,7 @@ for every agent command) and `ffmpeg`; never an installed browser.
 | Real | A capture id not in the manifest; a capture of another site; a blank or near-blank screen; a capture not checked for personal data (`pii_checked`); a slide or beat with no capture where the function needs one |
 | Fits the place | Wrong pixel size, count, duration, codec, frame rate or file size for the place it goes; text that runs out of its box |
 | New | A file whose fingerprint matches an asset the campaign already used (`--seen`), or another file of the same set |
+| Its own | `launch-film` only: no `direction` (form, why, idea, look), a look without the brand's accent, or a film its idea does not run through |
 | Honest | Words on screen with a vote ask, a rank promise or "live" before launch; audio without a licence |
 | True | A claim the claim check marks `unsupported` |
 

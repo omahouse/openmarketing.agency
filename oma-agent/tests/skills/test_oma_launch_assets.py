@@ -6,6 +6,7 @@ cards when it is installed. The launch programs (plan, ready, desk, recap) run o
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -69,6 +70,11 @@ def _spec(tmp_path, name, **fields):
     path = tmp_path / f"{name}.json"
     path.write_text(json.dumps(spec))
     return path
+
+
+DIRECTION = {"form": "run", "why": "It takes one sentence and gets the job done; a thread would hide the board",
+             "idea": "One sentence said in a meeting becomes the shipped button", "carried_by": "the sentence",
+             "look": {"grounds": ["#0F3A2D", "#DCE8D0", "#F2B8A0"], "accent": "#3B5BDB", "from": "https://tidewell.example"}}
 
 
 @pytest.mark.parametrize("function", ASSETS)
@@ -165,7 +171,7 @@ def test_film_gates_need_size_length_credits_and_the_vertical_cut(tmp_path):
     beats = [{"n": 1, "job": "problem", "words": "Decisions get lost", "seconds": 2},
              {"n": 2, "job": "product", "captures": ["s1", "s2"], "words": "Each decision becomes a Linear issue", "seconds": 39},
              {"n": 3, "job": "cta", "words": "tidewell.app", "seconds": 4}]
-    spec = _spec(tmp_path, "f", function="launch-film", beats=beats)
+    spec = _spec(tmp_path, "f", function="launch-film", beats=beats, direction=DIRECTION)
     fails = "\n".join(_check(spec, out)["fails"])
     assert "CREDITS.md" in fails and "film-9x16.mp4" in fails
     (out / "CREDITS.md").write_text("# Credits\nNo music or sound.\n")
@@ -174,6 +180,54 @@ def test_film_gates_need_size_length_credits_and_the_vertical_cut(tmp_path):
     assert verdict["pass"], verdict["fails"]
     no_product = _spec(tmp_path, "f2", function="launch-film", beats=beats[:1])
     assert "never shows the product working" in "\n".join(_check(no_product, out)["fails"])
+
+
+def test_a_film_is_directed_for_its_own_product(tmp_path):
+    """No two brands get the same film: a spec without a chosen form, in another brand's colours, or whose idea does not
+    run through the beats goes back before anything is rendered."""
+    _captures(tmp_path)
+    out = tmp_path / "out"
+    out.mkdir()
+    brand = tmp_path / "input.json"
+    brand.write_text(json.dumps({"brand": {"name": "Tidewell", "style": {"accent": "#3B5BDB"}}}))
+    beats = [{"n": n, "job": job, "captures": ["s1"], "words": "Each decision becomes a Linear issue", "seconds": 9}
+             for n, job in enumerate(("product", "feature", "feature", "proof", "cta"), 1)]
+
+    def own(name, **fields):
+        spec = _spec(tmp_path, name, function="launch-film", **{"beats": beats, "direction": DIRECTION, **fields})
+        return "\n".join(x for x in _check(spec, out, "--input", brand)["fails"] if x.startswith("FAIL own"))
+
+    assert "choose the film's form" in own("none", direction=None)
+    assert "'tour' is not one of" in own("tour", direction={**DIRECTION, "form": "tour"})
+    copied = {**DIRECTION["look"], "grounds": ["#08090B", "#FF5147"], "accent": "#C9F24B"}
+    assert "are not the brand's" in own("copied", direction={**DIRECTION, "look": copied})
+    assert "the sentence opens the film" in own("unheld")
+    carried = [{**b, "carries": b["n"] != 3} for b in beats]
+    assert own("good", beats=carried) == ""
+
+
+def test_every_form_has_a_worked_film_and_no_two_look_alike():
+    """An agent copies what it is shown, so one example made one film for every brand. Each form is documented and has a
+    film of its own, and no two share a ground, an accent, or a way of moving with the same corners."""
+    sys.path.insert(0, str(TOOL.parent))
+    try:
+        import launch_assets
+    finally:
+        sys.path.pop(0)
+    film = FUNCTIONS / "launch-film"
+    guide = (film / "references" / "forms.md").read_text()
+    looks = {}
+    for form in launch_assets.FILM_FORMS:
+        assert f"### {form}: " in guide, form
+        source = (film / "templates" / "films" / f"{form}.tsx").read_text()
+        look = re.search(r"const LOOK: Look = \{(.+?)\};", source, re.S)
+        assert look, form
+        field = lambda key: (re.search(rf"\b{key}: ('?[^,']+'?)", look.group(1)) or [None, None])[1]
+        looks[form] = {"ground": field("ground") or "KRAFT", "accent": field("accent"),
+                       "manner": (field("motion"), field("radius"))}
+    for key in ("ground", "accent", "manner"):
+        values = [look[key] for look in looks.values()]
+        assert None not in values and len(set(values)) == len(values), (key, values)
 
 
 def test_a_film_needs_no_score_but_shows_the_product_early_and_holds_its_end(tmp_path):
