@@ -637,11 +637,13 @@ waits out the cooldown and resumes once the service is back, and `1` for any
 other halt.
 
 **Agent-side prevention:** Before the worker exits, Hermes injects up to two
-synthetic nudges when it detects the model is about to stop without a terminal
-board tool call. This catches the common case where the model narrates the next
-step ("Let me write the report") and stops with `finish_reason=stop`. The nudge
-reminds the model to call `kanban_complete`, `kanban_request_review` or `kanban_block`
-immediately. A worker that already handed its card off (`kanban_request_review`, or
+synthetic nudges when the model is about to stop while the board still shows its
+run holding the card. This catches the common case where the model narrates the next
+step ("Let me write the report") and stops with `finish_reason=stop`, and the case
+where the board refused its `kanban_complete` (a missing summary, an artifact it could
+not keep) and it stopped anyway. The nudge reminds the model to call `kanban_complete`,
+`kanban_request_review` or `kanban_block` immediately, and to fix what a refused call
+named. A worker that already handed its card off (`kanban_request_review`, or
 `kanban_request_changes` from a reviewer) is never nudged — the handoff is its terminal
 call, and the nudge never asks it to `kanban_complete` a card that is under review. This
 guard is active only for the dispatcher-spawned worker itself (`HERMES_KANBAN_TASK` is

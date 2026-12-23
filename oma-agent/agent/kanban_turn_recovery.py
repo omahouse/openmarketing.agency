@@ -394,12 +394,16 @@ def recover_failed_kanban_turns(
 CLOSING_NUDGE = (
     "[System: You did not close this card. If the work is done, call kanban_complete with what "
     "you did (or kanban_request_review if the card asks for a review). If it can't be done, "
-    "call kanban_block with why. Don't redo work that is already done.]"
+    "call kanban_block with why. If one of these calls returned an error, fix what it names and call "
+    "again. Don't redo work that is already done.]"
 )
 
 
 def should_nudge_unclosed_card(result: Any, *, task_id: Optional[str] = None) -> bool:
-    """True when a settled worker turn would exit cleanly with no terminal board call.
+    """True when a settled worker turn would exit cleanly, so a card still open would be left behind.
+
+    Only the turn is judged here; whether the card is open is the board's answer
+    (``nudge_unclosed_kanban_card``), since a call in the transcript may have been refused.
 
     The in-loop stop gate (``agent/turn_stop_gates.py``) only sees a non-empty text answer;
     an empty final reply goes through the empty-response ladder and ends the turn without it,
@@ -411,10 +415,7 @@ def should_nudge_unclosed_card(result: Any, *, task_id: Optional[str] = None) ->
     if (os.environ.get("HERMES_KANBAN_STOP_NUDGE") or "").strip().lower() in _OFF_VALUES:
         return False
     from hermes_cli.turn_exit import turn_exit_code
-    if turn_exit_code(result, kanban_worker=True) != 0:
-        return False
-    from agent.kanban_stop import session_called_kanban_terminal
-    return not session_called_kanban_terminal(result.get("messages"))
+    return turn_exit_code(result, kanban_worker=True) == 0
 
 
 def nudge_unclosed_kanban_card(
@@ -429,7 +430,7 @@ def nudge_unclosed_kanban_card(
 
     The work is often done and only the closing call is missing, so one short reminder in the
     same session is cheaper than a failed run and a cold retry. It runs at most once and never
-    loops: if the nudged turn also ends without a terminal call, the dispatcher's existing
+    loops: if the nudged turn also leaves the card open, the dispatcher's existing
     protocol-violation path books the run. The board must still show this run holding the
     card (``claim_check``, default :func:`worker_claim_is_live`): a card that was completed,
     blocked, sent to review or reclaimed is never nudged, so a card is never closed twice.

@@ -69,7 +69,7 @@ def _failed(*, retryable: bool = True, reason: str = "timeout",
             "completed": False, "messages": []}
 
 
-#: A transcript tail in which the worker closed its card.
+#: A transcript tail in which the worker called a terminal board tool.
 _CLOSED = [{"role": "assistant", "content": "", "tool_calls": [
     {"id": "c1", "type": "function", "function": {"name": "kanban_complete", "arguments": "{}"}}]}]
 
@@ -527,7 +527,10 @@ def owner_worker(tmp_path, clear_kanban_env, monkeypatch):
 
 
 def test_recovers_in_place(owner_worker):
-    run, entered, context = owner_worker([_failed(), _success()], recovery=2)
+    holder: dict = {}
+    turns = iter([_failed, _closing_turn(holder, "complete", "kanban_complete")])
+    run, entered, context = owner_worker(lambda: next(turns)(), recovery=2)
+    holder["context"] = context
 
     assert run() == 0  # settled successfully
     assert len(entered) == 2  # the failed turn, then the recovery turn
@@ -740,7 +743,7 @@ def test_goal_mode_continues_after_a_successful_authorized_recovery(owner_worker
     [
         pytest.param(_clean_unclosed(), True, id="empty-final-reply"),
         pytest.param({"completed": True, "final_response": "All done.", "messages": []}, True, id="text-reply"),
-        pytest.param(_success(), False, id="closed-in-transcript"),
+        pytest.param(_success(), True, id="a-call-in-the-transcript-proves-nothing"),
         pytest.param(_failed(), False, id="failed"),
         pytest.param(_partial(), False, id="partial"),
         pytest.param(_interrupted(), False, id="interrupted"),
@@ -839,11 +842,16 @@ def test_no_closing_nudge_when_the_card_is_already_closed(owner_worker):
     assert _card_status(context) == "done"
 
 
-def test_no_closing_nudge_after_a_terminal_call_in_the_transcript(owner_worker):
-    run, entered, _ = owner_worker([_success()])
+def test_closing_nudge_when_the_board_refused_the_handoff(owner_worker):
+    """The transcript shows a terminal call, but the board refused it and the card is still open."""
+    holder: dict = {}
+    turns = iter([_success, _closing_turn(holder, "complete", "kanban_complete")])
+    run, entered, context = owner_worker(lambda: next(turns)())
+    holder["context"] = context
 
     assert run() == 0
-    assert len(entered) == 1
+    assert entered[1:] == [CLOSING_NUDGE]
+    assert _card_status(context) == "done"
 
 
 def test_no_second_closing_nudge(owner_worker):

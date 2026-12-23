@@ -4,7 +4,7 @@ replace ``result`` and used to drop it."""
 import pytest
 
 from gateway import session_kanban
-from tests.gateway.test_session_kanban_turn_recovery import DONE, FAILED, _Agent, _claimed_frame
+from tests.gateway.test_session_kanban_turn_recovery import DONE, FAILED, _Agent, _claimed_frame, closing_turn
 
 
 def _with_steer(result, steer):
@@ -13,7 +13,7 @@ def _with_steer(result, steer):
 
 def test_plain_card_turn_delivers_the_handed_back_steer(tmp_path, monkeypatch):
     path, context, frame = _claimed_frame(tmp_path, monkeypatch)
-    agent = _Agent([_with_steer(DONE, "/help"), dict(DONE, final_response="steered")])
+    agent = _Agent([_with_steer(DONE, "/help"), closing_turn(path, context, final_response="steered")])
 
     result = session_kanban.run_worker_turns(agent, frame, [])
 
@@ -25,8 +25,9 @@ def test_plain_card_turn_delivers_the_handed_back_steer(tmp_path, monkeypatch):
 
 
 def test_recovery_turn_delivers_the_handed_back_steer(tmp_path, monkeypatch):
-    _path, _context, frame = _claimed_frame(tmp_path, monkeypatch)
-    agent = _Agent([dict(FAILED), _with_steer(DONE, "use the staging db"), dict(DONE, final_response="steered")])
+    path, context, frame = _claimed_frame(tmp_path, monkeypatch)
+    agent = _Agent([dict(FAILED), _with_steer(DONE, "use the staging db"),
+                    closing_turn(path, context, final_response="steered")])
 
     result = session_kanban.run_worker_turns(agent, frame, [])
 
@@ -81,7 +82,7 @@ def test_steer_is_not_run_under_an_unprovable_claim(tmp_path, monkeypatch, goal_
 
 def test_delivered_steer_is_not_named_on_the_worker_result(tmp_path, monkeypatch):
     path, context, frame = _claimed_frame(tmp_path, monkeypatch)
-    agent = _Agent([_with_steer(DONE, "/help"), dict(DONE, final_response="steered")])
+    agent = _Agent([_with_steer(DONE, "/help"), closing_turn(path, context, final_response="steered")])
 
     session_kanban.run_worker_turns(agent, frame, [])
 

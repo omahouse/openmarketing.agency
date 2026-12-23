@@ -9,7 +9,7 @@ from hermes_cli.kanban_db_connect import connect_closing
 
 FAILED = {"failed": True, "failure_retryable": True, "failure_reason": "timeout",
           "error": "stream died", "messages": [{"role": "user", "content": "first"}]}
-# A settled turn that closed its card (no closing nudge follows it).
+# A settled turn whose transcript shows a terminal call. Only ``closing_turn`` closes the card itself.
 DONE = {"completed": True, "final_response": "done", "messages": [{"role": "assistant", "tool_calls": [
     {"id": "c1", "type": "function", "function": {"name": "kanban_complete", "arguments": "{}"}}]}]}
 
@@ -27,7 +27,8 @@ class _Agent:
     def run_conversation(self, message, conversation_history=None, turn_author=None):
         self.calls.append((message, conversation_history))
         self.authors.append(turn_author)
-        return self.results.pop(0)
+        result = self.results.pop(0)
+        return result() if callable(result) else result
 
 
 def _claimed_frame(tmp_path, monkeypatch, *, expired=False, goal_mode=False):
@@ -56,9 +57,18 @@ def _claimed_frame(tmp_path, monkeypatch, *, expired=False, goal_mode=False):
     return path, context, {"text": "work", "policy": {"kanban_json": json.dumps(context)}}
 
 
+def closing_turn(path, context, **result):
+    """A ``DONE`` turn that also closes the card on the board, so no closing nudge follows it."""
+    def turn():
+        with connect_closing(path) as conn:
+            assert kb.complete_task(conn, context["task_id"], summary="done", expected_run_id=context["run_id"])
+        return {**DONE, **result}
+    return turn
+
+
 def test_failed_turn_retries_in_place_from_frame_carrier(tmp_path, monkeypatch):
     path, context, frame = _claimed_frame(tmp_path, monkeypatch)
-    agent = _Agent([dict(FAILED), dict(DONE)])
+    agent = _Agent([dict(FAILED), closing_turn(path, context)])
 
     result = session_kanban.run_worker_turns(agent, frame, [])
 

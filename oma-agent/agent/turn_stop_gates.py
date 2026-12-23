@@ -78,16 +78,14 @@ def _pre_verify_nudge(agent, final_response, attempt: int) -> Optional[str]:
     return None
 
 
-def _kanban_stop_nudge(agent, messages) -> Optional[str]:
+def _kanban_stop_nudge(agent) -> Optional[str]:
     """Workers must end with a terminal board tool (kanban_complete / kanban_block /
     kanban_request_review / kanban_request_changes); a narrated stop is recorded
     as protocol_violation, so nudge once or twice first."""
     try:
         from agent.kanban_stop import build_kanban_stop_nudge
 
-        return build_kanban_stop_nudge(
-            messages=messages, attempts=getattr(agent, "_kanban_stop_nudges", 0)
-        )
+        return build_kanban_stop_nudge(attempts=getattr(agent, "_kanban_stop_nudges", 0))
     except Exception:
         logger.debug("kanban stop-loop check failed", exc_info=True)
         return None
@@ -217,7 +215,7 @@ def apply_stop_gates(
         logger.debug("pre_verify nudge issued (attempt %d)", agent._pre_verify_nudges)
         return verdict
 
-    _kanban_nudge = _kanban_stop_nudge(agent, messages)
+    _kanban_nudge = _kanban_stop_nudge(agent)
     if _kanban_nudge:
         agent._kanban_stop_nudges = getattr(agent, "_kanban_stop_nudges", 0) + 1
         final_msg["finish_reason"] = "kanban_terminal_required"
