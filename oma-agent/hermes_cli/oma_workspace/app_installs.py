@@ -14,6 +14,8 @@ publishes the app when it installs it. Otherwise Workspace asks the host for a t
 checks it every ten minutes and asks again when a restart has ended it; the host sets the app's own root URL.
 The address comes before the first connection, so the roles start with it. The app's credential is tied to its
 address, so each time the address moves Workspace connects the campaign again; nobody asks the owner to reconnect.
+The same goes for a Shlink the owner installed: it gets its address in ``oma tunnel setup``, often after a campaign
+connected it.
 """
 
 import json
@@ -46,18 +48,20 @@ _ADDRESS_CHECK_SECONDS = 10 * 60
 # A restart of OMA can end the tunnel too, so a check made before this Workspace started counts as none.
 _STARTED = time.time()
 STATE = "app-installs.json"
+# Apps whose campaigns follow a move to another address, whoever installed them: the host issues their key itself, so
+# connecting again needs nothing from the owner.
+_FOLLOWS_ADDRESS = ("shlink",)
 
 
 def self_install_apps() -> set[str]:
     return {key for key, row in integration_catalog().items() if isinstance(row, dict) and row.get("self_install") is True}
 
 
-def wanted(root: Path) -> list[tuple[str, str]]:
-    """Each (campaign, app) where an installed campaign lists an app OMA installs itself and has no source for it."""
+def _installed(root: Path) -> list[tuple[str, set[str], dict]]:
+    """Each installed campaign with the tools it lists and the source saved for each."""
     from hermes_cli.oma_campaigns.install import _campaigns_dir
     from hermes_cli.oma_campaigns.source import _member, read_mapping
 
-    apps = self_install_apps()
     try:
         folders = sorted(_campaigns_dir(root.parent).iterdir())
     except FileNotFoundError:
@@ -71,11 +75,17 @@ def wanted(root: Path) -> list[tuple[str, str]]:
             if (config.get("installation_state") != "installed"
                     or config.get("lifecycle_state", "resumed") not in ("resumed", "paused")):
                 continue
-            saved = connection_state.saved_bindings(config)
-            found += [(folder.name, app) for app in connection_state.selected_ids(config) if app in apps and app not in saved]
+            found.append((folder.name, connection_state.selected_ids(config), connection_state.saved_bindings(config)))
         except (OSError, ValueError):
             continue
     return found
+
+
+def wanted(root: Path) -> list[tuple[str, str]]:
+    """Each (campaign, app) where an installed campaign lists an app OMA installs itself and has no source for it."""
+    apps = self_install_apps()
+    return [(campaign_id, app) for campaign_id, selected, saved in _installed(root)
+            for app in selected if app in apps and app not in saved]
 
 
 def _read_state(root: Path) -> dict:
@@ -216,6 +226,41 @@ def addresses(root: Path, edit_lock, stop: Event) -> None:
             _LOG.warning("Could not connect %s to campaign %s again yet: %s", app_id, mine["campaign"], error)
 
 
+def _moved(root: Path, row: dict) -> bool:
+    """Whether the saved key of this deployment belongs to an earlier address of it."""
+    try:
+        bindings._read_credential_for_app(root.parent, row, row["url"])
+    except bindings._MovedCredential:
+        return True
+    except ConnectionError:
+        return False  # An unreadable key is the owner's to connect again.
+    return False
+
+
+def follow_moves(root: Path, edit_lock, stop: Event) -> None:
+    """Connect the campaigns of an app that moved to another address again, so their roles keep its tools."""
+    for app_id in _FOLLOWS_ADDRESS:
+        users = [(campaign_id, saved[app_id]) for campaign_id, selected, saved in _installed(root)
+                 if app_id in selected and isinstance(saved.get(app_id), dict)]
+        if stop.is_set() or not users:
+            continue
+        try:
+            _, row = _deployment(app_id)
+            if row is None or row["state"] != "running" or not row["url"] or not _moved(root, row):
+                continue
+        except (ConnectionError, ValueError, OSError, KeyError, TypeError):
+            continue
+        # The campaigns share the deployment's key: the first connects it, and each one syncs its own roles.
+        for campaign_id, binding in users:
+            if stop.is_set() or any(binding.get(key) != row[key] for key in ("instance_id", "app_id", "deployment_id")):
+                continue
+            try:
+                connect(root, campaign_id, row, edit_lock)
+                _LOG.info("Connected %s to campaign %s again at its new address", app_id, campaign_id)
+            except (WorkspaceError, ConnectionError, ValueError, OSError, KeyError, TypeError) as error:
+                _LOG.warning("Could not connect %s to campaign %s again yet: %s", app_id, campaign_id, error)
+
+
 def _bound(root: Path, campaign_id: str, row: dict) -> bool:
     """Whether the campaign still uses this very deployment: the owner may have chosen another source since."""
     from hermes_cli.oma_campaigns.install import _campaigns_dir
@@ -320,6 +365,7 @@ class AppInstallWorker:
             try:
                 sweep(root, edit_lock, self._stop)
                 addresses(root, edit_lock, self._stop)
+                follow_moves(root, edit_lock, self._stop)
             except Exception:  # A sweep must never take Workspace down.
                 _LOG.exception("App install sweep failed")
             self._stop.wait(_SWEEP_SECONDS)

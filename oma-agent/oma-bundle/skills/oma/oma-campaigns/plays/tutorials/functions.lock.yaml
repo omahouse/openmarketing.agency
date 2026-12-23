@@ -1,7 +1,7 @@
 # Function versions that this play calls. A pin moves only after the new version passes its gates
 # (qa.py, the frame check, the claim check on the words) on 3 test apps, including one with a login.
 play: tutorials
-play_version: 3
+play_version: 4
 claim_check: 1
 functions:
   brand-look: 1          # look.json from the brand folder

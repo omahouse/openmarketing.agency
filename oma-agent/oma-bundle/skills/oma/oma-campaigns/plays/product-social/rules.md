@@ -241,6 +241,7 @@ The analyst saves the numbers; the orchestrator reads them with `analytics-read`
 | `keep` | All others | None |
 
 - Tracked links: `utm_source` (instagram, youtube or tiktok), `utm_medium=organic-social`, `utm_campaign=product-social`, and `utm_content` (`profile`, or the planned post's id in a 16:9 description).
+- Short links (optional, only when your tools include `shlink_api`): the profile links and the link in each 16:9 description are short ones ([short links](../../channels/short_links.md)); a description's `utm_content` is then the link's ending. Without `shlink_api`, use the full tracked links.
 - Business result, in order: orders from tracked links (only when ordering is open and the store is connected), visits from them, comments that ask about the product.
 - A number the connection does not give is a gap. Say so once. Never estimate it. Targets come after 4 weeks.
 

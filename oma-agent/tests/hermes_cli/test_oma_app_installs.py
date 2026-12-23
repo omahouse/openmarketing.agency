@@ -277,3 +277,55 @@ def test_the_tunnel_request_uses_the_provision_key_and_reads_a_lasting_address_r
     with pytest.raises(ValueError):
         app_installs.bindings.request_tunnel("listmonk")
     assert calls[0] == ("POST", "/apps/listmonk/tunnel", "OMA_APP_MANAGER_PROVISION_KEY_FILE", True, (202, 409), b"{}")
+
+
+SHLINK = {"instance_id": INSTANCE, "app_id": "shlink", "deployment_id": "77777777-7777-4777-8777-777777777777",
+          "state": "running", "url": "http://shlink.localhost"}
+SHLINK_BOUND = {"shlink": {"source": "oma-managed", **{key: SHLINK[key] for key in ("instance_id", "app_id", "deployment_id")}}}
+
+
+@pytest.fixture
+def shlink_host(root, monkeypatch, tmp_path):
+    """A Shlink the owner installed, its key saved at its local address, and two campaigns that use it."""
+    from hermes_cli.oma_workspace import integration_bindings as bindings
+
+    private = tmp_path / "connector-private"
+    private.mkdir(mode=0o700)
+    monkeypatch.setenv("OMA_CONNECTOR_PRIVATE_DIR", str(private))
+    host = {"row": dict(SHLINK), "connected": []}
+
+    def save_key(url):
+        bindings.save_credentials(root.parent, SHLINK_BOUND["shlink"], url, bindings.ShlinkCredentials("k" * 64))
+
+    def connect(root_, campaign, row, lock):
+        host["connected"].append((campaign, row["url"]))
+        save_key(row["url"])
+
+    save_key(SHLINK["url"])
+    _campaign(root, "posts", tools=("shlink",), connections=SHLINK_BOUND)
+    _campaign(root, "videos", tools=("shlink",), connections=SHLINK_BOUND)
+    monkeypatch.setattr(app_installs, "_deployment", lambda app_id: ({"app_id": app_id}, host["row"]))
+    monkeypatch.setattr(app_installs, "connect", connect)
+    return host
+
+
+def test_every_campaign_follows_a_shlink_that_moved_to_its_own_domain_once(root, shlink_host):
+    app_installs.follow_moves(root, Lock(), Event())
+    assert shlink_host["connected"] == [], "an app that stayed where it was is not connected again"
+    shlink_host["row"]["url"] = "https://go.example.test"
+    app_installs.follow_moves(root, Lock(), Event())
+    app_installs.follow_moves(root, Lock(), Event())
+    assert shlink_host["connected"] == [("posts", "https://go.example.test"), ("videos", "https://go.example.test")]
+
+
+def test_a_moved_shlink_connects_no_campaign_that_left_it_out_or_uses_another_copy(root, shlink_host):
+    other = {"shlink": {**SHLINK_BOUND["shlink"], "deployment_id": "88888888-8888-4888-8888-888888888888"}}
+    _campaign(root, "chose-another", tools=("shlink",), connections=other)
+    _campaign(root, "added-only", tools=("shlink",))
+    _campaign(root, "without", tools=("listmonk",))
+    shlink_host["row"].update(url="https://go.example.test", state="starting")
+    app_installs.follow_moves(root, Lock(), Event())
+    assert shlink_host["connected"] == [], "it waits until the app runs again"
+    shlink_host["row"]["state"] = "running"
+    app_installs.follow_moves(root, Lock(), Event())
+    assert {campaign for campaign, _ in shlink_host["connected"]} == {"posts", "videos"}

@@ -57,7 +57,7 @@ Take the first task that matches, in this order:
 
 ## Words
 - Title: the task as people search it ("How to make a flowchart in Excalidraw"), 100 characters at most.
-- Description: one line on the result, the chapters from the step times, the link with its UTM, and "Narrated with an AI voice" (or "AI presenter" for the host tier).
+- Description: one line on the result, the chapters from the step times, the link with its UTM, and "Narrated with an AI voice" (or "AI presenter" for the host tier). When your tools include `shlink_api`, the link in a description or a post is a short one, one for each video on each channel ([short links](../../channels/short_links.md)); the written guide keeps full links.
 - The words come from the plan and the take. The claim check checks each claim against the plan and the product's own pages.
 - The written guide uses the rehearsal screenshots and the same steps, with each control named as the product labels it.
 

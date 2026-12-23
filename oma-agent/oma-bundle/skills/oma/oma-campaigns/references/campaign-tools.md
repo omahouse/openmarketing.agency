@@ -19,7 +19,7 @@ OMA can host some apps for the brand on this machine. The campaign manager's `in
 | `ghost` | Blog with members and newsletter | The user prefers Ghost to WordPress. Suggest one blog app, not both. |
 | `listmonk` | Newsletter and mailing lists | The brand has no newsletter (`channels.newsletter` is `not_found`). |
 | `umami` | Website analytics | No analytics provider was observed on the brand's site. |
-| `shlink` | Short links with click counts | The campaign needs to count clicks on links it shares. |
+| `shlink` | Short links with click counts, such as `go.brand.com/pricing-x` ([rules](../channels/short_links.md)) | The user asks for short links or click counts. It is optional, and its links open for readers only once the server has a lasting web address (`oma tunnel setup`), so leave it out of `integrations` otherwise: the Setup tab offers it. |
 | `openscreen` | Product demo videos | The campaign records a software product. |
 
 1. When a plan needs a channel the brand doesn't have, add the matching app's ID to `integrations`. For example, an SEO or content campaign for a brand with no blog adds `wordpress`. Don't add an app for a channel the brand already has, or for one nobody has checked yet. Check first.

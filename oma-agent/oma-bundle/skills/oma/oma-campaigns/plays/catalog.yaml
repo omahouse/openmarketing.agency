@@ -56,7 +56,7 @@ plays:
     api_posts_only: []
     path: plays/directory-listings/play.yaml
   - id: founder-posts
-    version: 27
+    version: 28
     name: Founder Posts on LinkedIn and X
     summary: Turn the founder's weekly material (what shipped, a number, a story, an opinion) into posts in the founder's own voice on LinkedIn and X, approved under the campaign's OMA approval mode and published through OMA. Answer the comments in the first hours, bring leads to the founder, and count signups each week.
     product_types:
@@ -73,6 +73,7 @@ plays:
     optional_channels:
       - x
       - analytics
+      - short_links
     human_posted: []
     api_posts_only: []
     path: plays/founder-posts/play.yaml
@@ -101,7 +102,7 @@ plays:
     api_posts_only: []
     path: plays/product-hunt-launch/play.yaml
   - id: product-social
-    version: 3
+    version: 4
     name: Product Social on Instagram, TikTok and YouTube
     summary: For a brand that sells a physical product, make Reels, Shorts, TikToks, 16:9 YouTube videos, carousels and single images from the brand's own product photos. Every video starts from a finished script, moves, has licensed music and passes a check before it is saved for approval. Answer the comments, send orders, sizing and refunds to private support, and change the mix by what people watch and save.
     product_types:
@@ -120,6 +121,7 @@ plays:
       - tiktok
       - github
       - analytics
+      - short_links
       - storefront
     human_posted: []
     api_posts_only: []
@@ -170,7 +172,7 @@ plays:
     api_posts_only: []
     path: plays/technical-seo-sweep/play.yaml
   - id: tutorials
-    version: 3
+    version: 4
     name: Product Tutorials
     summary: Find the tasks that users ask how to do, record a narrated tutorial of the real product for each task with the pinned functions, cut it into the shape each channel needs (16:9, 9:16, slides, a written guide), publish under the campaign's OMA approval mode, record it again when the product's screens change, and count watch time, signups and activation from the tutorials.
     product_types:
@@ -193,6 +195,7 @@ plays:
       - tiktok
       - instagram
       - analytics
+      - short_links
       - product_analytics
     human_posted: []
     api_posts_only: []

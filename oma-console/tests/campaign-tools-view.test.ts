@@ -162,6 +162,10 @@ test("names a tool's next step for each way of connecting it", () => {
   assert.equal(toolkitAuthGuide(null), customAuthGuide);
   assert.equal(toolStep(vercel, { configured: true, connections: { vercel: true } }, "launch", "connect").label, "Use Vercel");
   assert.equal(toolVia({ ...row, binding }, status), "Runs on your server · blog.test");
+  // A short link goes into posts, so Shlink's row says when readers can't open one yet.
+  const shlink = (url: string) => toolVia({ ...row, binding, id: "shlink", deployments: row.deployments.map((item) => ({ ...item, app_id: "shlink", url })) }, status);
+  assert.equal(shlink("https://go.brand.test"), "Runs on your server · go.brand.test");
+  for (const url of ["http://shlink.localhost", "https://quick-name.trycloudflare.com"]) assert.match(shlink(url), /readers can’t open its links/);
   assert.equal(toolVia({ ...row, binding: { source: "external-mcp", endpoint_id: "endpoint-1" } }, status), "Connected through Approved publisher");
   assert.equal(toolState({ ...row, binding }, status), "connected");
   assert.equal(toolState({ ...row, binding: { source: "external-mcp", endpoint_id: "gone" } }, status), "attention");

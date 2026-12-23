@@ -1,5 +1,5 @@
 id: product-social
-version: 3
+version: 4
 name: Product Social on Instagram, TikTok and YouTube
 summary: For a brand that sells a physical product, make Reels, Shorts, TikToks, 16:9 YouTube videos, carousels and single images from the brand's own product photos. Every video starts from a finished script, moves, has licensed music and passes a check before it is saved for approval. Answer the comments, send orders, sizing and refunds to private support, and change the mix by what people watch and save.
 notice: Needs real photos of your product, best 5 or more on a plain background. Short phone clips of somebody using it make better ads. OMA never invents a picture.
@@ -29,6 +29,7 @@ requires:
   - {channel: tiktok, mode: read, fallback: research_only, optional: true, note: "The numbers of each post, and new comments where the connection gives them. A person posts the replies."}
   - {channel: github, mode: write, fallback: assisted, optional: true, note: "Only for TikTok videos: an approved pull request that puts the file on the brand's own site."}
   - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits from the profile and description links, by utm_source and utm_content."}
+  - {channel: short_links, mode: read, fallback: research_only, optional: true, note: "Optional: only when the owner adds Shlink, which OMA offers on the Setup tab. Leave it out of the integrations until then. The profile links and the links in 16:9 descriptions are then short ones, such as go.brand.com/instagram, with their clicks counted."}
   - {channel: storefront, mode: read, fallback: research_only, optional: true, note: "Orders that came from the tracked links. Prices and stock in posts still come from the brand record."}
 
 tools: [video_render]
@@ -38,7 +39,7 @@ roster:
     does: Keeps the product facts and the post log. Reserves the posts of the next 3 days, and a day before each one picks its topic and queues its cards in the fixed order (script, video, post). Sends new comments to the writer. Runs the weekly review and changes the mix only by its verdicts.
     per_run: "The next 3 days' posts reserved and each due post's cards queued in order, or the weekly review with one verdict for each topic and its plan changes."
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
-    reads: [instagram, youtube, tiktok, analytics, storefront]
+    reads: [instagram, youtube, tiktok, analytics, storefront, short_links]
     untrusted_input: true
     skills: [content-calendar, analytics-and-reporting]
   - role: writer
@@ -106,6 +107,7 @@ kpis:
     - "Average view duration of each video, as a share of its length, where the connection gives it"
     - "Saves and shares of each carousel, image and photo post after 7 days"
     - "Comments that ask about the product, counted from the reply log"
+    - "Clicks on the short links (link_clicks): daily clicks without bots on the short links tagged with this campaign, a count, one row for each link, dimensions {short_link: the link's ending}; only Shlink gives it, never web analytics"
   lagging:
     - "Visits to the site from the profile and description links (utm_campaign=product-social)"
     - "Orders from those links, only when online ordering is open and the store is connected"

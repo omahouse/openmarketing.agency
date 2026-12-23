@@ -2,6 +2,8 @@
 
 import json
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
@@ -10,6 +12,7 @@ from hermes_cli import kanban_db as kb
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.oma_campaigns import monitoring
 from hermes_cli.oma_campaigns.analytics_cron import PROMPT, _PREVIOUS_PROMPT, is_managed_job
+from hermes_cli.oma_campaigns.source import read_mapping
 from hermes_cli.oma_workspace import monitoring_plan
 from hermes_cli.oma_workspace.errors import WorkspaceError
 from hermes_yaml import safe_dump
@@ -444,13 +447,64 @@ def test_founder_posts_kpis_define_each_metric_its_weekly_review_reads():
     kpis = monitoring._play_kpis(bundle, {"id": "founder-posts", "play": "founder-posts"})
     lines = [*kpis["leading"], *kpis["lagging"]]
     script = (bundle / "oma-bundle/skills/functions/weekly-review/scripts/build_week.py").read_text(encoding="utf-8")
-    for metric in ("post_result", "post_visits", "post_signups", "form_answers_posts"):
+    for metric in ("post_result", "post_visits", "post_signups", "post_clicks", "form_answers_posts"):
         assert metric in script
         assert any(f"({metric}):" in line for line in lines), metric
     result = next(line for line in lines if "(post_result):" in line)
     assert "never a ratio" in result and "per-send" in result and "issue" in result and " X " in result
-    for metric in ("post_visits", "post_signups"):
+    for metric in ("post_visits", "post_signups", "post_clicks"):
         assert "daily" in next(line for line in lines if f"({metric}):" in line)
+
+
+def _review(tmp_path: Path, posts: list[dict], observations: list[dict]) -> tuple[dict, str]:
+    """The weekly review of 2027-01-11, run as the team lead runs it."""
+    scripts = Path(__file__).resolve().parents[2] / "oma-bundle/skills/functions/weekly-review/scripts"
+    for name, data in (("observations", observations), ("posts", posts), ("desk_log", [])):
+        (tmp_path / f"{name}.json").write_text(json.dumps(data), encoding="utf-8")
+    for command in (["build_week.py", "2027-01-11", "observations.json", "posts.json", "desk_log.json", "week.json"],
+                    ["review.py", "week.json", "out"]):
+        subprocess.run([sys.executable, "-I", str(scripts / command[0]), *command[1:]], cwd=tmp_path, check=True,
+                       capture_output=True)
+    return (json.loads((tmp_path / "out/review.json").read_text(encoding="utf-8")),
+            (tmp_path / "out/review.md").read_text(encoding="utf-8"))
+
+
+def _saved(metric: str, value: int, **dimensions) -> dict:
+    return {"metric": metric, "value": value, "dimensions": dimensions, "source": "test",
+            "period_start": "2027-01-13T00:00:00+00:00", "period_end": "2027-01-14T00:00:00+00:00"}
+
+
+def test_the_weekly_review_counts_a_short_links_clicks_visits_and_signups_for_its_post(tmp_path):
+    post = {"platform": "x", "job": "launch", "angle": "a", "published_at": "2027-01-12T09:00:00Z", "first_line": "One"}
+    posts = [{**post, "id": "pub-1", "short_link": "https://go.brand.test/pricing-x"}, {**post, "id": "pub-2"}]
+    review, table = _review(tmp_path, posts, [
+        _saved("post_clicks", 9, short_link="pricing-x"),
+        _saved("post_visits", 7, utm_source="x", utm_content="pricing-x"),
+        _saved("post_signups", 2, utm_source="x", utm_content="pricing-x"),
+        _saved("post_visits", 4, utm_source="x", utm_content="pub-2")])
+    numbers = {row["id"]: (row["clicks"], row["visits"], row["signups"]) for row in review["posts"]}
+    assert numbers == {"pub-1": (9, 7, 2), "pub-2": (0, 4, 0)}
+    assert "| Clicks |" in table
+
+
+def test_the_weekly_review_shows_clicks_without_web_analytics_and_nothing_about_them_without_shlink(tmp_path):
+    posts = [{"id": "pub-1", "platform": "x", "job": "launch", "angle": "a", "published_at": "2027-01-12T09:00:00Z",
+              "first_line": "One", "short_link": "pricing-x"}]
+    with_clicks, _ = _review(tmp_path, posts, [_saved("post_clicks", 9, short_link="pricing-x")])
+    assert "9 clicks on your links" in with_clicks["message"][0]
+    without, table = _review(tmp_path, posts, [])
+    assert "click" not in " ".join([*without["message"], *without["gaps"]]).lower() and "Clicks" not in table
+
+
+def test_a_play_offers_short_links_as_an_option_and_never_needs_them():
+    """Shlink is the owner's choice: a play that can use it says so, and no play makes it a core channel."""
+    plays = Path(__file__).resolve().parents[2] / "oma-bundle/skills/oma/oma-campaigns/plays"
+    offers = {}
+    for path in plays.glob("*/play.yaml"):
+        for need in read_mapping(path)["requires"]:
+            if need["channel"] == "short_links":
+                offers[path.parent.name] = need.get("optional")
+    assert {"founder-posts", "product-social", "tutorials"} <= offers.keys() and set(offers.values()) == {True}
 
 
 NUMBERS = [{"metric": "answers_recommending", "label": "Answers that recommend us", "unit": "count",
