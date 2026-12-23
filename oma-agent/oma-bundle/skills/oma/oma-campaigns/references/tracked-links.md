@@ -7,6 +7,7 @@ People read the link itself in a post, a comment, a video description and a prof
 The topic in one or two words, then the place: `pricing-li`, `pricing-x`, `shift-swaps-yt`. Lowercase letters, digits and hyphens, at most 30 characters, in words a reader understands. Never a code, a date alone or an ID.
 
 - Each post on each platform has its own name. When a name is in use, add one word: `pricing-teams-li`.
+- An answer in a community is named by the place alone, such as `reddit-barista`: a name about a campaign reads as an advert there.
 - The link on a profile is named by the place alone: `x`, `linkedin`, `youtube`, `instagram`, `tiktok`.
 
 | The campaign has | The link |

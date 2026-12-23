@@ -13,7 +13,7 @@ The publisher uses the campaign's authorized official connector and the account 
 ## Formats and media
 - Text up to 3,000 characters, 1 to 20 images, one video, or a PDF document that LinkedIn shows as a carousel: one page at a time with a page counter.
 - Comments are at most 1,250 characters.
-- Links work, but posts with an outside link usually reach fewer people: put the link in the [first comment](#first-comment).
+- Links work, but posts with an outside link usually reach fewer people: put the link in the [first comment](#first-comment). It carries one short name and no tracking tags ([links that people see](../references/tracked-links.md)).
 - Media is a public https link or a published campaign preview file (`preview`). Pictures go to `LINKEDIN_CREATE_LINKED_IN_POST` as `images`, which takes only file references: run `hermes --run-module hermes_cli.oma_campaigns.media upload <id> <revision> --files` and pass each entry's `file` unchanged, in order.
 
 ## First comment

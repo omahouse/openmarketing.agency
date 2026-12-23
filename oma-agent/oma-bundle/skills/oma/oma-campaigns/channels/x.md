@@ -20,7 +20,7 @@ Checked 2026-12-17.
 - Text, up to 4 images, or 1 video or GIF. A thread is several posts: save it as one publication with a line containing only `---` between posts, and the publisher posts the opener and replies to each previous post in order. A link meant for the first reply goes after a `---` line too.
 - Media is a public https link or a published campaign preview file (`preview`). X's upload tools take only a file reference: run `hermes --run-module hermes_cli.oma_campaigns.media upload <id> <revision> --files`, pass each entry's `file` unchanged as `media` to `TWITTER_UPLOAD_MEDIA` (a picture) or `TWITTER_UPLOAD_LARGE_MEDIA` (a video or GIF), and the media IDs they return in `media_media_ids` of `TWITTER_CREATION_OF_A_POST`. X takes no documents; OMA refuses one when the draft is saved.
 - Posts over 280 characters need X Premium on the connected account; OMA warns when a draft is longer.
-- Links reduce reach: put the link in a reply to your own post.
+- Links reduce reach: put the link in a reply to your own post. It carries one short name and no tracking tags ([links that people see](../references/tracked-links.md)).
 - Video ranks highest. Since 2026-12-15, X's open ranking code gives a viewer's predicted engagement with a post's video a weight of 25, the highest positive weight (a copy-link share 20, a quote 7, a like about 0.5), and also rewards videos watched to the end (`completion`, for videos of 30 seconds or more) ([xai-org/x-algorithm](https://github.com/xai-org/x-algorithm), `home-mixer/params/param.rs`, commit 613091db). It rewards a video that people watch, not a video that is only attached: give a video to each post that shows something, and keep it short and watchable without sound (captions).
 
 ## Connection
