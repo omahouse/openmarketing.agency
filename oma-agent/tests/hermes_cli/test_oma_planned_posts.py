@@ -14,7 +14,7 @@ from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.oma_campaigns import planned_posts, publications
 from hermes_cli.oma_campaigns.publications import PublicationError
 from hermes_cli.oma_campaigns.source import read_mapping
-from hermes_cli.oma_workspace import planned_posts as workspace
+from hermes_cli.oma_workspace import planned_posts as workspace, preferences
 from hermes_cli.oma_workspace.calendar import publication_calendar
 from hermes_cli.oma_workspace.errors import WorkspaceError
 from hermes_cli.oma_workspace.server import WorkspaceHTTPServer
@@ -43,6 +43,14 @@ def home(bundle, clock):
     atomic_config_write(home / "config.yaml", {"timezone": "Asia/Kathmandu", "model": "provider/test-model"})
     assert cli(["install", "demo"]) == 0
     assert cli(["lifecycle", "demo", "resumed"]) == 0
+    # Most tests here plan for an owner who approves each draft as it comes; the last ones use the daily approval.
+    preferences.set_approvals(home, ["each"])
+    return home
+
+
+@pytest.fixture
+def daily(home):
+    preferences.set_approvals(home, ["default"])
     return home
 
 
@@ -85,7 +93,7 @@ def test_planning_runs_a_day_before_a_post_goes_live(home, go_live, plan_at):
 
 
 @pytest.mark.parametrize("given, problem", [
-    (post("2035-01-05T00:00:00+05:45"), "next 3 days"),
+    (post("2035-01-05T00:00:00+05:45"), "too far ahead"),
     (post("2035-01-01T08:59:00+05:45"), "in the past"),
     (post("2035-01-03T09:00:00"), "UTC offset"),
     (post("2035-01-03T09:00:00+05:45", plan_at="2035-01-02T10:00:00+05:45"), "too late"),
@@ -300,3 +308,33 @@ def test_the_workspace_server_saves_the_owners_changes(home):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_the_posts_of_one_approval_are_planned_together_with_time_to_read(daily, clock):
+    # 10:00 is the owner's approval time. At 09:00 it is too close for a post with no content, so the next one counts.
+    listed = planned_posts.list_planned(daily, "demo")
+    assert listed["window"]["from"] == "2035-01-02T12:00+05:45" and listed["next_approval"] == "2035-01-01T10:00+05:45"
+    with pytest.raises(PublicationError, match="too soon"):
+        add(daily, post("2035-01-02T11:00:00+05:45"))
+    noon, morning, later = add(daily, post("2035-01-02T12:00:00+05:45"), post("2035-01-03T11:00:00+05:45"),
+                               post("2035-01-03T12:00:00+05:45"))
+    assert {item["plan_at"] for item in (noon, morning)} == {"2035-01-01T10:00+05:45"}
+    assert later["plan_at"] == "2035-01-02T10:00+05:45"
+    assert tick(daily) is None
+    clock.at = datetime(2035, 1, 1, 4, 15, tzinfo=UTC)  # 10:00: right after the day's approval
+    card = tick(daily)
+    assert noon["id"] in card.body and morning["id"] in card.body and later["id"] not in card.body
+    assert "The owner approves these posts together at 2035-01-02T10:00+05:45" in card.body
+
+
+def test_the_window_reaches_the_approval_after_next_when_the_owner_approves_weekly(daily):
+    preferences.set_approvals(daily, ["mon", "10:00"])
+    window = planned_posts.list_planned(daily, "demo")["window"]
+    assert window["from"] == "2035-01-08T12:00+05:45" and window["through"].startswith("2035-01-15T23:59")
+
+
+def test_a_new_approval_time_starts_posts_that_were_already_planned_in_time(daily, clock):
+    add(daily, post("2035-01-03T12:00:00+05:45"))
+    preferences.set_approvals(daily, ["8:00"])
+    clock.at = datetime(2035, 1, 2, 2, 15, tzinfo=UTC)  # Tuesday 08:00, a day before the new time
+    assert tick(daily)

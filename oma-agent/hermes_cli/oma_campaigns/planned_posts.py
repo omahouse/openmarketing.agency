@@ -1,9 +1,10 @@
 """A campaign's planned posts: places its team lead reserves for the next days, before their content exists.
 
 A planned post says when something goes live and where; its topic can follow. It shows on the calendar as Planning,
-never waits for approval and never goes out. ``LEAD`` before it goes live (``plan_at``), OMA puts one card on the
-campaign's board for its team lead, who picks the topic and assigns the content (:func:`queue_due_planning`, called by
-the gateway's dispatcher tick). The writer's ``publications save --planned <id>`` then takes the place (:func:`take`).
+never waits for approval and never goes out. At ``plan_at`` OMA puts one card on the campaign's board for its team lead,
+who picks the topic and assigns the content (:func:`queue_due_planning`, called by the gateway's dispatcher tick): the
+day before its approval round (``approval_rounds``), or ``LEAD`` before it goes live without rounds. The
+writer's ``publications save --planned <id>`` then takes the place (:func:`take`).
 
 The row is the only schedule: moving or removing a planned post changes it and nothing else.
 """
@@ -29,13 +30,14 @@ from hermes_cli.oma_campaigns.owner_timezone import saved_timezone
 from hermes_cli.oma_campaigns.publications import PublicationError
 from hermes_cli.oma_campaigns.quota import unnamed_deliverable
 from hermes_cli.oma_campaigns.storage import connect_campaign_data
+from hermes_cli.oma_workspace.approval_rounds import Rounds, for_campaign
 from hermes_constants import get_default_hermes_root
 
 AUTHOR = "oma-planning"
 SKILL = "oma-campaign-planning"
 # The team lead plans today and the next WINDOW_DAYS days, in the owner's time zone; the owner may pick any day.
 WINDOW_DAYS = 3
-# Content is made right after planning, so planning runs this long before a post goes live.
+# Content is made right after planning, so without approval rounds planning runs this long before a post goes live.
 LEAD = timedelta(days=1)
 OWNER_REMOVED = "The owner removed it"
 KINDS = ("post", "pull-request", "profile-update")
@@ -43,7 +45,7 @@ KINDS = ("post", "pull-request", "profile-update")
 PLAN_STEP = (
     f"Plan the next {WINDOW_DAYS} days: when the campaign's plan calls for posts, load `{SKILL}` with `skill_view` and "
     f"reserve the posts its cadence calls for in the next {WINDOW_DAYS} days that aren't planned, saved or published "
-    "yet. Don't write or assign their content now: OMA gives you a card a day before each one goes live."
+    "yet. Don't write or assign their content now: OMA gives you one card for all the posts of the next approval time."
 )
 _MAX_ADDED = 20
 _MAX_INPUT = 32 * 1024
@@ -85,9 +87,13 @@ def _zone(home: Path) -> ZoneInfo:
     return ZoneInfo(saved_timezone(home) or "UTC")
 
 
-def _window_end(now: datetime, zone: ZoneInfo) -> datetime:
-    """The last second of the window's last day, on the owner's clock."""
-    return datetime.combine(now.astimezone(zone).date() + timedelta(days=WINDOW_DAYS), time(23, 59, 59), tzinfo=zone)
+def _window_end(now: datetime, zone: ZoneInfo, rounds: Rounds | None) -> datetime:
+    """The last second of the window's last day, on the owner's clock. It covers all the owner approves in the next
+    round, also when their rounds are days apart."""
+    last = now.astimezone(zone).date() + timedelta(days=WINDOW_DAYS)
+    if rounds:
+        last = max(last, rounds.next(rounds.of(rounds.earliest(now))).astimezone(zone).date())
+    return datetime.combine(last, time(23, 59, 59), tzinfo=zone)
 
 
 def _rows(conn: sqlite3.Connection | None, where: str, *params: object) -> list[sqlite3.Row]:
@@ -133,8 +139,9 @@ def _revision(rows: list[sqlite3.Row]) -> str:
     return sha256(json.dumps([[row["id"], row["version"]] for row in rows]).encode()).hexdigest()[:16]
 
 
-def _listing(conn: sqlite3.Connection | None, campaign_id: str, now: datetime, zone: ZoneInfo) -> dict:
+def _listing(conn: sqlite3.Connection | None, campaign_id: str, now: datetime, zone: ZoneInfo, rounds: Rounds | None) -> dict:
     at = now.isoformat()
+    first, end = rounds.earliest(now) if rounds else now, _window_end(now, zone, rounds)
     ahead = _rows(conn, f"{_OPEN} AND go_live_at > ?", at)
     groups = {
         "posts": ahead,
@@ -142,16 +149,17 @@ def _listing(conn: sqlite3.Connection | None, campaign_id: str, now: datetime, z
         "removed": _rows(conn, "removed_at IS NOT NULL AND go_live_at > ?", at),
     }
     return {"campaign_id": campaign_id, "now": now.astimezone(zone).isoformat(timespec="minutes"), "timezone": zone.key,
-            "window": {"from": now.astimezone(zone).isoformat(timespec="minutes"),
-                       "through": _window_end(now, zone).isoformat(), "days": WINDOW_DAYS},
+            "window": {"from": first.astimezone(zone).isoformat(timespec="minutes"), "through": end.isoformat(),
+                       "days": (end.date() - now.astimezone(zone).date()).days},
+            **({"next_approval": rounds.next(now).astimezone(zone).isoformat(timespec="minutes")} if rounds else {}),
             "revision": _revision(ahead),
             **{name: [_view(row, now, zone) for row in rows] for name, rows in groups.items()}}
 
 
 def list_planned(home: Path, campaign_id: str) -> dict:
-    directory, _config = pub._campaign(home, campaign_id)
+    directory, config = pub._campaign(home, campaign_id)
     with connect_campaign_data(directory) as conn:
-        return _listing(conn, campaign_id, _now(), _zone(home))
+        return _listing(conn, campaign_id, _now(), _zone(home), for_campaign(home, config))
 
 
 def _instant(value: object, field: str) -> datetime:
@@ -162,15 +170,20 @@ def _instant(value: object, field: str) -> datetime:
                                     "2035-01-01T09:30:00+05:45.") from None
 
 
-def _plan_time(go_live: datetime, given: object, now: datetime) -> str:
-    """When planning runs: ``LEAD`` before go-live, or now when that has passed. Only an earlier time can be asked for."""
-    latest = max(go_live - LEAD, now)
+def _start(go_live: datetime, rounds: Rounds | None) -> datetime:
+    return rounds.start(go_live) if rounds else go_live - LEAD
+
+
+def _plan_time(go_live: datetime, given: object, now: datetime, rounds: Rounds | None) -> str:
+    """When planning runs: early enough for its approval round, or now when that has passed. Only an earlier time can
+    be asked for."""
+    latest = max(_start(go_live, rounds), now)
     if given is None:
         return latest.isoformat()
     at = _instant(given, "plan_at")
     if at > latest:
-        raise PublicationError(422, "plan_at is too late: the content is made after planning, so planning runs at least "
-                                    "a day before the post goes live. Leave plan_at out, or give an earlier time.")
+        raise PublicationError(422, "plan_at is too late: the content is made after planning, and has to be ready "
+                                    "when the owner approves. Leave plan_at out, or give an earlier time.")
     return max(at, now).isoformat()
 
 
@@ -179,11 +192,14 @@ def _check_future(go_live: datetime, now: datetime) -> None:
         raise PublicationError(422, "go_live_at is in the past. Choose a future time.")
 
 
-def _check_window(go_live: datetime, now: datetime, zone: ZoneInfo) -> None:
+def _check_window(go_live: datetime, now: datetime, zone: ZoneInfo, rounds: Rounds | None) -> None:
     _check_future(go_live, now)
-    end = _window_end(now, zone)
+    if rounds and go_live < (first := rounds.earliest(now)):
+        raise PublicationError(422, "go_live_at is too soon: the owner approves posts together at their approval time, and "
+                                    f"a new post can go live from {first.astimezone(zone):%Y-%m-%d %H:%M} ({zone.key}).")
+    end = _window_end(now, zone, rounds)
     if go_live > end:
-        raise PublicationError(422, f"go_live_at is too far ahead: plan only the next {WINDOW_DAYS} days, through "
+        raise PublicationError(422, f"go_live_at is too far ahead: plan only the window of planned-posts, through "
                                     f"{end:%Y-%m-%d %H:%M} ({zone.key}). Plan this post when its day is in the window.")
 
 
@@ -251,14 +267,14 @@ def _new(home: Path, config: dict, given: dict, now: datetime, *, by_owner: bool
     """The checked row of a planned post to add. Only the team lead is held to the window."""
     if missing := [name for name in ("go_live_at", "platform") if given.get(name) is None]:
         raise PublicationError(422, f"Each planned post needs {' and '.join(missing)}.")
-    go_live = _instant(given["go_live_at"], "go_live_at")
+    go_live, rounds = _instant(given["go_live_at"], "go_live_at"), for_campaign(home, config)
     if by_owner:
         _check_future(go_live, now)
     else:
-        _check_window(go_live, now, _zone(home))
+        _check_window(go_live, now, _zone(home), rounds)
     place = {"kind": "post", "account": None, "deliverable": None, "topic": None, "note": None, **_place(given)}
     _check_deliverable(home, config, place["deliverable"])
-    return {"id": uuid4().hex, "go_live_at": go_live.isoformat(), "plan_at": _plan_time(go_live, given.get("plan_at"), now),
+    return {"id": uuid4().hex, "go_live_at": go_live.isoformat(), "plan_at": _plan_time(go_live, given.get("plan_at"), now, rounds),
             **place, "owner_time": int(by_owner), "created_at": now.isoformat(), "updated_at": now.isoformat()}
 
 
@@ -284,7 +300,7 @@ def add_planned(home: Path, campaign_id: str, revision: str, posts: object) -> d
                                         "planned-posts, then add only what is still missing.")
         for record in added:
             _insert(conn, record)
-        return _listing(conn, campaign_id, now, _zone(home))
+        return _listing(conn, campaign_id, now, _zone(home), for_campaign(home, config))
 
 
 def _open_row(conn: sqlite3.Connection, planned_id: str, version: object) -> sqlite3.Row:
@@ -312,7 +328,7 @@ def _change(conn: sqlite3.Connection, row: sqlite3.Row, changes: dict, now: date
 
 def update_planned(home: Path, campaign_id: str, planned_id: str, version: int, change: object) -> dict:
     directory, config = pub._campaign(home, campaign_id)
-    given, zone, now = _fields(change), _zone(home), _now()
+    given, zone, now, rounds = _fields(change), _zone(home), _now(), for_campaign(home, config)
     changes = _place(given)
     if "deliverable" in given:
         _check_deliverable(home, config, changes["deliverable"])
@@ -323,12 +339,12 @@ def update_planned(home: Path, campaign_id: str, planned_id: str, version: int, 
             go_live = _instant(given["go_live_at"], "go_live_at")
             if row["owner_time"] and go_live.isoformat() != row["go_live_at"]:
                 raise PublicationError(409, "The owner chose this post's time on the calendar. Keep it, or ask them.")
-            _check_window(go_live, now, zone)
+            _check_window(go_live, now, zone, rounds)
             changes["go_live_at"] = go_live.isoformat()
             if _status(row, now) == "missed":
                 changes["task_id"] = None  # its planning came to nothing, so OMA asks for it again
         if {"go_live_at", "plan_at"} & set(given):
-            changes["plan_at"] = _plan_time(go_live, given.get("plan_at"), now)
+            changes["plan_at"] = _plan_time(go_live, given.get("plan_at"), now, rounds)
         return _view(_change(conn, row, changes, now), now, zone)
 
 
@@ -361,13 +377,14 @@ def _owner_row(conn: sqlite3.Connection, planned_id: str, version: object, now: 
 
 def update_by_owner(home: Path, campaign_id: str, planned_id: str, version: object, change: object) -> dict:
     """The owner changes a planned post. A new time may be on any future day, and the team lead keeps it."""
-    directory, _config = pub._campaign(home, campaign_id)
+    directory, config = pub._campaign(home, campaign_id)
     given, now = _fields(change, _OWNER_FIELDS), _now()
     changes = _place(given)
     if "go_live_at" in given:
         go_live = _instant(given["go_live_at"], "go_live_at")
         _check_future(go_live, now)
-        changes |= {"go_live_at": go_live.isoformat(), "plan_at": _plan_time(go_live, None, now), "owner_time": 1}
+        changes |= {"go_live_at": go_live.isoformat(), "owner_time": 1,
+                    "plan_at": _plan_time(go_live, None, now, for_campaign(home, config))}
     with connect_campaign_data(directory, write=True) as conn:
         row = _owner_row(conn, planned_id, version, now)
         # Its content is being made from what the card said, so another topic or place would be ignored.
@@ -429,15 +446,34 @@ def calendar_planned(home: Path, start: str, end: str, campaign_ids: list[str]) 
     return sorted(items, key=lambda item: (item["go_live_at"], item["campaign_id"], item["id"]))[:_CALENDAR_LIMIT]
 
 
-def _due(conn: sqlite3.Connection | None, now: datetime, zone: ZoneInfo) -> list[sqlite3.Row]:
-    """The planned posts to plan in one go: once one is due, with the others whose planning falls on the same day."""
+def places_taken(conn: sqlite3.Connection | None) -> dict[str, bool]:
+    """The publications that took a planned post's place, and whether the owner chose that post's time."""
+    return {row["publication_id"]: bool(row["owner_time"]) for row in _rows(conn, "publication_id IS NOT NULL")}
+
+
+def in_the_making(home: Path, campaign_id: str, start: datetime, end: datetime) -> bool:
+    """Whether the team is making a post that goes live between two times and has no draft yet."""
+    try:
+        directory, config = pub._campaign(home, campaign_id)
+        if config.get("lifecycle_state", "resumed") != "resumed" or for_campaign(home, config) is None:
+            return False
+        with connect_campaign_data(directory) as conn:
+            return bool(_rows(conn, f"{_OPEN} AND task_id IS NOT NULL AND go_live_at >= ? AND go_live_at < ?",
+                              start.isoformat(), end.isoformat()))
+    except (ValueError, OSError, sqlite3.Error):
+        return False
+
+
+def _due(conn: sqlite3.Connection | None, now: datetime, zone: ZoneInfo, rounds: Rounds | None) -> list[sqlite3.Row]:
+    """The planned posts to plan in one go: once one is due, with the others whose planning falls on the same day.
+    The owner can change their approval times after a post was planned, so an earlier start than its own counts."""
     midnight = datetime.combine(now.astimezone(zone).date() + timedelta(days=1), time(), tzinfo=zone).astimezone(UTC)
-    rows = _rows(conn, f"{_OPEN} AND task_id IS NULL AND go_live_at > ? AND plan_at < ?",
-                 now.isoformat(), midnight.isoformat())
-    return rows if any(row["plan_at"] <= now.isoformat() for row in rows) else []
+    starts = [(min(datetime.fromisoformat(row["plan_at"]), _start(datetime.fromisoformat(row["go_live_at"]), rounds)), row)
+              for row in _rows(conn, f"{_OPEN} AND task_id IS NULL AND go_live_at > ?", now.isoformat())]
+    return [row for at, row in starts if at < midnight] if any(at <= now for at, _ in starts) else []
 
 
-def _card(rows: list[sqlite3.Row], zone: ZoneInfo) -> tuple[str, str]:
+def _card(rows: list[sqlite3.Row], zone: ZoneInfo, now: datetime, rounds: Rounds | None) -> tuple[str, str]:
     days = {datetime.fromisoformat(row["go_live_at"]).astimezone(zone).date() for row in rows}
     title = (f"Plan the posts for {min(days):%A, %B} {min(days).day}" if len(days) == 1
              else f"Plan the next {len(rows)} posts")
@@ -447,8 +483,12 @@ def _card(rows: list[sqlite3.Row], zone: ZoneInfo) -> tuple[str, str]:
         + (f", deliverable {row['deliverable']}" if row["deliverable"] else "")
         + (f", topic: {row['topic']}" if row["topic"] else "") + (f" ({row['note']})" if row["note"] else "")
         for row in rows)
+    ready = min(rounds.of(datetime.fromisoformat(row["go_live_at"])) for row in rows) if rounds else now
+    deadline = (f"The owner approves these posts together at {_local(ready.isoformat(), zone)}. Every draft has to be "
+                "saved in OMA before that, so start all of them now, side by side, and give that time as the deadline on "
+                "each content task.\n\n") if ready > now else ""
     return title, (
-        f"These planned posts go live soon and have no content yet:\n\n{listed}\n\n"
+        f"These planned posts go live soon and have no content yet:\n\n{listed}\n\n{deadline}"
         f"Load `{SKILL}` with `skill_view` and follow its steps for a planning card: read `planned-posts` first (a post "
         "may have moved or been removed since), choose each post's topic from the campaign's plan and current "
         "material, save it on the planned post, and queue its content now for the writer, with the planned post's id "
@@ -464,15 +504,16 @@ def queue_due_planning(board_conn: sqlite3.Connection) -> str | None:
         return None
     home, campaign_id = get_default_hermes_root().resolve(), team.record["id"]
     directory, zone, now = home / "oma" / "campaigns" / campaign_id, _zone(home), _now()
+    rounds = for_campaign(home, team.record)
     with connect_campaign_data(directory) as conn:
-        if not _due(conn, now, zone):
+        if not _due(conn, now, zone, rounds):
             return None
     # The campaign lock comes before the board lock, as for every writer of both.
     with connect_campaign_data(directory, write=True) as conn:
-        rows = _due(conn, now, zone)
+        rows = _due(conn, now, zone, rounds)
         if not rows:
             return None
-        title, body = _card(rows, zone)
+        title, body = _card(rows, zone, now, rounds)
         # The key makes a retry after a crash between the two commits reuse the card.
         task_id = kanban_db.create_task(
             board_conn, title=title, body=body, assignee=team.orchestrator, created_by=AUTHOR, board=team.board,

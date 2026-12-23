@@ -1,5 +1,5 @@
 id: founder-posts
-version: 27
+version: 28
 name: Founder Posts on LinkedIn and X
 summary: Turn the founder's weekly material (what shipped, a number, a story, an opinion) into posts in the founder's own voice on LinkedIn and X, approved under the campaign's OMA approval mode and published through OMA. Answer the comments in the first hours, bring leads to the founder, and count signups each week.
 ideas: [43, 51, 52]
@@ -30,7 +30,7 @@ tools: [document_render]
 
 roster:
   - role: orchestrator
-    does: Runs the founder's weekly intake, reserves the posts of the next 3 days, plans each one a day before it goes live (account, function, job, angle, material and go-live time), sends the comments on its "New activity" cards to the writer, and runs the Monday review with the weekly-review function on the results the analyst saved. Changes the plan only by the review's verdicts.
+    does: Runs the founder's weekly intake, reserves the posts of the next 3 days, plans those of one approval time together when the planning card asks (account, function, job, angle, material and go-live time), sends the comments on its "New activity" cards to the writer, and runs the Monday review with the weekly-review function on the results the analyst saved. Changes the plan only by the review's verdicts.
     per_run: "The next 3 days' posts reserved, one row for each post on the planning card (account, function and version, job, angle, material ids, go-live time), or the Monday review (three lines for the founder, the tables, and the plan changes from its verdicts)."
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
     reads: [linkedin, x, analytics]
@@ -140,7 +140,7 @@ kickoff:
 
 plan:
   - Collect 5 to 10 voice samples and the first intake from the founder, then plan the first posts.
-  - Publish the first posts after the founder approves them, a day before each goes live, or under a standing approval.
+  - Publish the first posts after the founder approves them together at their approval time, or under a standing approval.
   - "Each week: the intake. Each day: the next day's posts planned, drafted with gates, approved under the campaign's mode, and posted at their planned times. A post can carry an image or a short video when it makes the post clearer."
   - "Comments on a post under 72 hours old reach the comment desk from the activity watchers within minutes when the connected account can read them. A daily check reads the rest: comments they missed, and LinkedIn comments that need the paid reader. The desk answers them and brings leads and hard questions to the founder."
   - "Each Monday: three lines to the founder (signups, leads, the best post, one change); the plan changes only by the review's verdicts."

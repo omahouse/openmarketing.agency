@@ -1,6 +1,6 @@
 ---
 name: oma-campaign-planning
-description: Reserve a campaign's posts for the next 3 days, plan each a day before it goes live, and move or remove them; use at campaign start, in the daily review and on planning cards.
+description: Reserve a campaign's posts for the next 3 days, plan them in time for the owner's approval, and move or remove them; use at campaign start, in the daily review and on planning cards.
 version: 0.1.0
 author: Open Marketing Agency (OMA)
 license: MIT
@@ -13,8 +13,8 @@ metadata:
 
 # OMA Campaign Planning Skill
 
-A campaign's team lead plans posts in two moves: it reserves places for the next 3 days, then, a day before each one
-goes live, chooses its topic and assigns its content. A planned post is such a place: a go-live time, a platform and
+A campaign's team lead plans posts in two moves: it reserves places for the next 3 days, then, the day before the
+owner approves them, chooses their topics and has all their content made at once. A planned post is such a place: a go-live time, a platform and
 usually an account, with no content yet. The owner sees it on the Console calendar as "Planning". It isn't a draft,
 isn't in Approvals and never goes out by itself. This skill doesn't set the cadence: the campaign's plan and play do.
 
@@ -39,7 +39,7 @@ again. They go the normal way, without a planned post.
 
 | Command | What it does |
 | --- | --- |
-| `planned-posts` | `now`, `timezone`, `window` (`from`, `through`, `days`), `revision`, `posts` (open ones, soonest first), `missed` (go-live passed in the last 7 days with no draft) and `removed` (still ahead, with `removed_reason`). Each post has `id`, `version`, `status`, `go_live_at`, `plan_at`, `platform`, `kind`, `account`, `deliverable`, `topic`, `note`, `owner_time`, `task_id` (its planning card) and `publication_id`. |
+| `planned-posts` | `now`, `timezone`, `window` (`from`, `through`, `days`), `next_approval` (when the owner next approves; absent when they approve each draft as it comes), `revision`, `posts` (open ones, soonest first), `missed` (go-live passed in the last 7 days with no draft) and `removed` (still ahead, with `removed_reason`). Each post has `id`, `version`, `status`, `go_live_at`, `plan_at`, `platform`, `kind`, `account`, `deliverable`, `topic`, `note`, `owner_time`, `task_id` (its planning card) and `publication_id`. |
 | `planned-posts-add --revision <revision> < posts.json` | Reserves a JSON array of 1 to 20 posts, all or none. Required: `go_live_at`, `platform`. Optional: `kind` (`post` by default, `pull-request` or `profile-update`), `account` (`id` and an optional `name`), `deliverable` (the play's id for it; required when the play sets a pace), `topic`, `note`, `plan_at`. |
 | `planned-posts-update <id> --version <version> < change.json` | Changes only the fields in the JSON object; `null` clears an optional one. |
 | `planned-posts-remove <id> --version <version> --reason "<why>"` | Takes the post off the calendar and cancels its planning. |
@@ -51,22 +51,29 @@ publication took its place) or `missed`.
 
 ## When Planning Runs
 
-OMA sets `plan_at` to 24 hours before `go_live_at`: the content is made right after, and the owner has time to approve.
+The owner approves everything together at their approval time: by default every day at 10:00, or when they told OMA.
+OMA plans around it:
 
-| Goes live in | Planning runs | What you do now |
+- **One approval covers** the posts that go live from 2 hours after it until 2 hours after the next one. The 2 hours give
+  the owner time to read, so OMA refuses a go-live time before `window.from`.
+- **`plan_at` is a day before that approval**, right after the one before it (earlier when approvals are days apart). All
+  its posts come on one card and are made side by side, with the whole day for it.
+- **A draft that isn't saved by then waits for the next approval.** When its post would go live before that, OMA moves it
+  to the same clock time on the account's next free day.
+
+| With approvals at 10:00, a post on Wednesday at | Is approved | Planning runs |
 | --- | --- | --- |
-| Under 1 day | Now: the card comes within about a minute | Reserve it only if its content can still be made and approved in time. Otherwise choose a later time. |
-| 1 day | Today, at the go-live's clock time | Reserve it. |
-| 2 days | Tomorrow, at that clock time | Reserve it. |
-| 3 days | In 2 days, at that clock time | Reserve it. |
-| More than 3 days | Not yet: OMA refuses a time after `window.through` | Leave it. A later review reserves it once its day is in the window. |
+| 12:00 or later | Wednesday 10:00 | Tuesday 10:00 |
+| 11:00 | Tuesday 10:00 | Monday 10:00 |
+
+When the owner wants each draft as it comes, or the campaign is in Yolo, `plan_at` is 24 hours before `go_live_at`.
 
 - **Give `plan_at` only to plan earlier**, for content that takes more than a day (a video). OMA refuses a later one.
 - **OMA makes the planning card.** At `plan_at` it puts one card on your board for the due post and the others whose
   planning time falls on the same day. Never make that card, a cron job or a parked card for it yourself. A paused
   campaign queues nothing until it resumes.
 
-Done when every open post's `plan_at` leaves enough time to make its content and have it approved.
+Done when every open post's `plan_at` leaves enough time to make its content before its approval.
 
 ## Procedure
 
@@ -88,24 +95,24 @@ Done when every open post's `plan_at` leaves enough time to make its content and
 Done when `planned-posts` shows every post the cadence calls for through `window.through`, and no more. Don't write or
 assign content yet.
 
-**Example.** It is Monday 2027-01-11, 10:00 in Berlin, so the window runs through the end of Thursday the 14th. The plan
-says LinkedIn on Tuesday and Thursday at 09:00, X every weekday at 14:00 and one YouTube video a week, which takes two
-days to make. Today's X post is already saved and nothing is planned, so six posts are missing (Friday's X post is
-outside the window; Tuesday's review adds it). Two of the six objects:
+**Example.** It is Monday 2027-01-11, 11:00 in Berlin, and approvals are at 10:00, so the window runs from Tuesday 12:00
+through the end of Thursday the 14th. The plan says LinkedIn on Tuesday and Thursday at 12:30, X every weekday at 14:00
+and one YouTube video a week, which takes two days to make. Nothing is planned after today, so six posts are missing
+(Friday's X post is outside the window; Tuesday's review adds it). Two of the six objects:
 
 ```json
-[{"go_live_at": "2027-01-12T09:00:00+01:00", "platform": "linkedin", "account": {"id": "urn:li:person:8d2"}},
- {"go_live_at": "2027-01-14T17:00:00+01:00", "platform": "youtube", "plan_at": "2027-01-12T09:00:00+01:00"}]
+[{"go_live_at": "2027-01-12T12:30:00+01:00", "platform": "linkedin", "account": {"id": "urn:li:person:8d2"}},
+ {"go_live_at": "2027-01-14T17:00:00+01:00", "platform": "youtube", "plan_at": "2027-01-12T10:00:00+01:00"}]
 ```
 
-| Post | `go_live_at` | `plan_at` | On the card of |
+| Post | `go_live_at` | Approved | On the card of |
 | --- | --- | --- | --- |
-| LinkedIn | `2027-01-12T09:00:00+01:00` | Now: it is 23 hours away | Monday 10:00 |
-| X | `2027-01-12T14:00:00+01:00` | `2027-01-11T14:00:00+01:00` | Monday 10:00 (same day) |
-| X | `2027-01-13T14:00:00+01:00` | `2027-01-12T14:00:00+01:00` | Tuesday 09:00 (same day) |
-| LinkedIn | `2027-01-14T09:00:00+01:00` | `2027-01-13T09:00:00+01:00` | Wednesday 09:00 |
-| X | `2027-01-14T14:00:00+01:00` | `2027-01-13T14:00:00+01:00` | Wednesday 09:00 (same day) |
-| YouTube | `2027-01-14T17:00:00+01:00` | `2027-01-12T09:00:00+01:00`, given | Tuesday 09:00 |
+| LinkedIn | `2027-01-12T12:30:00+01:00` | Tuesday 10:00 | Monday, at once |
+| X | `2027-01-12T14:00:00+01:00` | Tuesday 10:00 | Monday, at once |
+| X | `2027-01-13T14:00:00+01:00` | Wednesday 10:00 | Tuesday 10:00 |
+| YouTube | `2027-01-14T17:00:00+01:00` | Thursday 10:00 | Tuesday 10:00, given |
+| LinkedIn | `2027-01-14T12:30:00+01:00` | Thursday 10:00 | Wednesday 10:00 |
+| X | `2027-01-14T14:00:00+01:00` | Thursday 10:00 | Wednesday 10:00 |
 
 ### 2. Handle the planning card
 
@@ -114,7 +121,8 @@ outside the window; Tuesday's review adds it). Two of the six objects:
 2. **Choose each topic** from current material: new releases, results, `learnings.md`, the owner's answers and the plan's
    themes. Don't repeat what the account just posted. When nothing is worth posting, remove the post (step 4).
 3. **Save the topic** on the planned post with `planned-posts-update`, so the owner sees it on the calendar.
-4. **Assign the content** with `kanban_create`: one task per post for the writer, with `idempotency_key`
+4. **Assign all the content now** with `kanban_create`, so the posts are made side by side and every draft is saved before
+   the approval time on the card: one task per post for the writer, with `idempotency_key`
    `content:<planned id>`. When the post needs a picture, create the designer's task first and put its id in the
    writer task's `parents`. When it needs a video, create three tasks, each with the one before in its `parents`: the
    writer's script (`idempotency_key` `script:<planned id>`), the video, then the content. For a paced deliverable,
@@ -122,7 +130,8 @@ outside the window; Tuesday's review adds it). Two of the six objects:
    pick the post up (step 5). The writer can't load this skill, so say it all:
 
    ```text
-   Planned post <planned id>: goes live 2027-01-12T09:00:00+01:00 on LinkedIn, account urn:li:person:8d2, deliverable <id>.
+   Planned post <planned id>: goes live 2027-01-12T12:30:00+01:00 on LinkedIn, account urn:li:person:8d2, deliverable <id>.
+   Deadline: save it before 2027-01-12T10:00:00+01:00, when the owner approves.
    Topic and angle: the new Notion import, told as the mistake we made in its first version.
    Material: the 2.4 release notes <link> and the owner's answer on <card link>.
    Save it with `hermes --run-module hermes_cli.oma_campaigns.publications save --planned <planned id> < draft.json`,
@@ -140,7 +149,7 @@ draft then takes the planned post's place on the calendar and goes through Appro
    publication now.
 2. Send only what changes with `planned-posts-update`:
    - **Time:** `{"go_live_at": "2027-01-13T16:00:00+01:00"}`, in the window, and never when `owner_time` is true. This
-     sets `plan_at` to 24 hours before again, so repeat an earlier `plan_at` if the post still needs one.
+     sets `plan_at` again, so repeat an earlier `plan_at` if the post still needs one.
    - **Platform or account:** when the platform changes, send both; the old account belongs to the old platform.
    - **Topic or planning time:** `{"topic": "..."}` or `{"plan_at": "..."}`, on its own.
 3. In `planning`, its work goes on and no second card comes: put the change on its content tasks with `kanban_comment`.
@@ -172,7 +181,7 @@ Done when no missed post has an open content task, and every post in `planning` 
 ## Pitfalls
 
 - **The window rule wins.** When a play or an older plan says to plan or draft a whole week at once, keep its cadence and
-  weekly themes, but reserve only the next 3 days and make each post's content a day ahead.
+  weekly themes, but reserve only the next 3 days and make only the content the planning card asks for.
 - Work that needs more than 3 days (a researched article, a newsletter issue) starts as early as it needs to, as a normal
   task and one item at a time. Reserve its place when its day is in the window, and have its writer save with `--planned`.
 - Don't reserve a place for its own sake. A day without posts is fine when the cadence doesn't call for one.

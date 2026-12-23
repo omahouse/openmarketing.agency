@@ -1,5 +1,5 @@
 id: product-social
-version: 3
+version: 4
 name: Product Social on Instagram, TikTok and YouTube
 summary: For a brand that sells a physical product, make Reels, Shorts, TikToks, 16:9 YouTube videos, carousels and single images from the brand's own product photos. Every video starts from a finished script, moves, has licensed music and passes a check before it is saved for approval. Answer the comments, send orders, sizing and refunds to private support, and change the mix by what people watch and save.
 notice: Needs real photos of your product, best 5 or more on a plain background. Short phone clips of somebody using it make better ads. OMA never invents a picture.
@@ -35,7 +35,7 @@ tools: [video_render]
 
 roster:
   - role: orchestrator
-    does: Keeps the product facts and the post log. Reserves the posts of the next 3 days, and a day before each one picks its topic and queues its cards in the fixed order (script, video, post). Sends new comments to the writer. Runs the weekly review and changes the mix only by its verdicts.
+    does: Keeps the product facts and the post log. Reserves the posts of the next 3 days, and on the planning card picks the topic of each and queues its cards in the fixed order (script, video, post). Sends new comments to the writer. Runs the weekly review and changes the mix only by its verdicts.
     per_run: "The next 3 days' posts reserved and each due post's cards queued in order, or the weekly review with one verdict for each topic and its plan changes."
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
     reads: [instagram, youtube, tiktok, analytics, storefront]
@@ -156,7 +156,7 @@ kickoff:
 plan:
   - Collect the product facts and the photo list, choose the tier from the photos, and look at what every channel already shows.
   - "Reserve the first 2 posts for each channel in the next 3 days, then keep the tier's week."
-  - "Make each post a day before it goes live, in this order: finished script, video, check, post saved for approval. One video at a time."
+  - "Make the posts of the planning card before the approval time it names, each in this order: finished script, video, check, post saved for approval. One video at a time."
   - "A Reel, a Short and, when TikTok is on, a TikTok share one idea and go out as different cuts; every 16:9 video answers one real question about the product."
   - "Answer comments as they arrive. Orders, sizing, price, stock and refunds go to private support."
   - "Each week, compare every post with the median of its format, and change the mix only by the verdicts."
