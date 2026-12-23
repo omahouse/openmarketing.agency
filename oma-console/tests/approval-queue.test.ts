@@ -646,55 +646,57 @@ test("names what each draft is, and gives it its own editor and chat thread", ()
   assert.equal(draftEditorPath("launch", "x1", "approvals"), "/campaigns/launch/drafts/x1?from=approvals");
 });
 
-test("the draft editor puts the words in a box beside the draft, with OMA's rewrites and when it goes out", () => {
+test("the draft editor draws the draft as its platform shows it, changed in place, with Save, Approve and where it goes", () => {
   const ask = () => undefined;
   const editor = (item: CampaignPublication, from: "approvals" | "overview" = "approvals", withChat = true) => render(
     createElement(AskOmaContext.Provider, { value: withChat ? ask : null }, createElement(DraftEditor, {
       campaign: { id: "launch", name: "Product Launch" }, item, from, author: { name: "Responder", role: "responder" },
     })));
   const html = editor(xReply);
-  assert.match(html, /<a class="de-back" aria-label="Back to Approvals" href="\/approvals">[^]*<a href="\/approvals">Approvals<\/a>[^]*Edit reply<\/span>/);
-  assert.match(html, /<a class="de-cancel" href="\/approvals">Cancel<\/a><button type="button" class="de-save" disabled="">Save changes<\/button>/,
-    "nothing to save until the words change");
-  assert.match(html, /<strong>X<\/strong><i class="de-dot" data-tint="[a-z]+" aria-hidden="true"><\/i><span>Product Launch<\/span><\/p><h1>Edit reply<\/h1>/);
-  assert.match(html, /Change the words before it goes out\. Nothing posts until you approve it\./);
-  assert.match(html, /<textarea[^>]*>Self-hosting guide: https:\/\/presenton\.ai\/docs\/self-host\/a-very-long-path<\/textarea>/);
-  assert.match(html, /<span>43 \/ 280<\/span>/);
-  assert.match(html, /Restore OMA’s version/);
-  assert.match(html, /Ask OMA to rewrite[^]*>Shorter<[^]*>More casual<[^]*>Leave out the link</);
-  assert.match(html, /placeholder="Tell OMA what to change…"/);
-  assert.match(html, /<span>Dana asked for exactly this, so naming Presenton fits\.<\/span>/);
+  assert.match(html, /<a class="de-icon" aria-label="Back to Approvals" title="Back to Approvals" href="\/approvals">/);
+  assert.match(html, /aria-label="Undo"[^>]*disabled=""[^]*aria-label="Redo"[^>]*disabled=""/, "nothing to undo yet");
+  assert.match(html, /<span class="de-title-name">Reply to @dana_ships<\/span><span class="de-title-kind">X reply<\/span>/);
+  assert.match(html, /<button type="button" class="de-save" disabled="">Save<\/button><button type="button" class="de-approve">Approve<\/button>/,
+    "nothing to save until the words change; approving is one click");
+  assert.match(html, /<strong>Presenton<\/strong><i class="de-dot" data-tint="[a-z]+" aria-hidden="true"><\/i><span>Product Launch<\/span>/);
+  // A reply is written in its own box under what it answers, with OMA's rewrites beside "Replying to".
+  assert.match(html, /is there an AI slide generator\?/);
+  assert.match(html, /Replying to @dana_ships[^]*>Shorter<[^]*>More casual<[^]*>Leave out the link</);
+  assert.match(html, /<textarea class="rc-text" aria-label="Change the reply"[^>]*>Self-hosting guide: https:\/\/presenton\.ai\/docs\/self-host\/a-very-long-path<\/textarea>/);
+  assert.match(html, /43 \/ 280/);
+  assert.match(html, />Ask OMA<\/button>/);
   assert.doesNotMatch(html, /Says it’s our account/, "the editor leaves out OMA's checks");
-  assert.match(html, /role="button" tabindex="0" aria-label="Change [^"]+" title="Click to change"/, "the preview's words still change in place");
-  assert.doesNotMatch(html, /de-pill|role="tablist"|Add hashtag/, "a reply waiting for approval has no pill, media or hashtags");
-  assert.doesNotMatch(editor(xReply, "approvals", false), /Ask OMA to rewrite|Tell OMA what to change/, "no chat beside the page, nothing to ask");
+  assert.doesNotMatch(html, /de-pill|de-strip|Add hashtag/, "a reply waiting for approval has no pill, media or hashtags");
+  assert.doesNotMatch(editor(xReply, "approvals", false), />Shorter<|>Ask OMA</, "no chat beside the page, nothing to ask");
 
-  // A listing is changed field by field, in the form its directory asks for.
+  // A listing is changed field by field, in place on the page its directory shows.
   const listing = editor(publication("l1", "pending_approval", "Open-source AI presentations", { platform: "toolfound-mcp", kind: "directory-listing",
     content: { title: "Presenton", text: "Open-source AI presentations", media: [] } }));
-  assert.match(listing, />Change the listing’s fields<\/button>/);
-  assert.doesNotMatch(listing, /<textarea|role="button" tabindex="0"/);
+  assert.match(listing, /aria-label="Change the name"/);
+  assert.match(listing, /aria-label="Change everything sent"/);
+  assert.match(listing, /Product listing · /);
 
   const posted = editor({ ...xReply, status: "published" }, "overview");
-  assert.match(posted, /<a href="\/campaigns\/launch">Product Launch<\/a>/);
+  assert.match(posted, /aria-label="Back to Product Launch" title="Back to Product Launch" href="\/campaigns\/launch"/);
   assert.match(posted, /data-status="published">Went out</);
-  assert.doesNotMatch(posted, /<textarea|Save changes|Click to change/, "what went out can't be changed");
+  assert.doesNotMatch(posted, /<textarea|de-save|de-approve|Click to change/, "what went out can't be changed");
 });
 
-test("an Instagram carousel's editor shows its hashtags as chips and its slides to pick from", () => {
+test("an Instagram carousel's editor changes its caption in place and shows its slides in a strip to pick from", () => {
   const slide = (n: number) => ({ assetId: `ig-${n}`, kind: "image" as const, url: `/preview-files/t/0${n}.jpg`, alt: `Slide ${n}` });
   const post = publication("ig", "pending_approval", "One invitation. Two venues.\n\n#weddingguest #kathmandu", { platform: "instagram",
     content: { text: "One invitation. Two venues.\n\n#weddingguest #kathmandu", media: [1, 2, 3, 4].map(slide) } });
   const html = render(createElement(AskOmaContext.Provider, { value: () => undefined }, createElement(DraftEditor, {
     campaign: { id: "social", name: "Social & community" }, item: post, from: "approvals", author: { name: "Writer", role: "writer" },
+    hashtags: ["#weddingguest", "#kathmanduweddings"],
   })));
-  assert.match(html, /<h1>Edit post<\/h1>/);
-  assert.match(html, /role="tablist" aria-label="What to change">[^]*aria-selected="true"[^>]*>Caption<\/button>[^]*aria-selected="false"[^>]*>Media<\/button>/);
-  assert.match(html, /<textarea[^>]*>One invitation\. Two venues\.<\/textarea>/, "the hashtags leave the box for their chips");
-  assert.match(html, /<span class="de-tag">#weddingguest<button type="button" aria-label="Remove #weddingguest">/);
-  assert.match(html, /<span class="de-tag">#kathmandu</);
-  assert.match(html, />\+ Add hashtag<\/button>/);
-  assert.match(html, /<span>2 of 30 hashtags<\/span>/);
+  assert.match(html, /<span class="de-title-kind">Instagram post<\/span>/);
+  assert.match(html, /role="button" tabindex="0" aria-label="Change the caption" title="Click to change"/);
+  assert.match(html, /#weddingguest[^]*#kathmandu/, "the hashtags stay in the caption, as Instagram shows them");
+  assert.match(html, /<div class="de-strip" role="radiogroup" aria-label="Slides">/);
+  assert.match(html, /role="radio" aria-checked="true" class="de-tile" aria-label="Slide 1"/);
+  assert.equal(html.match(/class="de-tile"/g)?.length, 4);
+  assert.match(html, /class="de-tile de-tile-add"/, "the strip asks OMA for one more slide");
   assert.match(html, /<span class="np-slides-count" aria-hidden="true">1\/4<\/span>/);
 });
 

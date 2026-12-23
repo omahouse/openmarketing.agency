@@ -408,7 +408,7 @@ function CopyValue({ label, value }: { label: string; value: string }) {
     {copied ? "Copied" : "Copy"}</button>;
 }
 
-export function ProfileLook({ item }: { item: Item }) {
+export function ProfileLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
   const platform = platformName(item.platform);
   const picture = (role: "avatar" | "banner") => item.content.media.find((media) => media.role === role && media.url);
   const avatar = picture("avatar"), banner = picture("banner");
@@ -417,7 +417,9 @@ export function ProfileLook({ item }: { item: Item }) {
   return (
     <article className="np np-profile" aria-label={`Preview of the ${platform} profile`}>
       {/* The agent's steps for the owner, in Markdown: numbered steps, links and bold, not raw syntax. */}
-      {item.content.text && <MarkdownContent className="np-profile-why" text={item.content.text} />}
+      {edit ? <Words className="np-profile-why" value={item.content.text} edit={edit} label="the steps"
+        show={(text) => <MarkdownContent text={text} />} />
+        : item.content.text && <MarkdownContent className="np-profile-why" text={item.content.text} />}
       {/* No new header image: show no empty header, only the parts that change. */}
       <div className="np-profile-card" data-banner={banner ? "" : undefined}>
         {banner && <div className="np-profile-banner" data-platform={item.platform}><Visual media={{ ...banner, alt: banner.alt || `${platform} header` }} /></div>}
