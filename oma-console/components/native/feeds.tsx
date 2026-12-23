@@ -1,6 +1,6 @@
 /**
- * LinkedIn and Facebook: a feed card for a post, with the first comment OMA adds under it; for a comment, the post it answers with the comment under it; for a
- * reply, the comment it answers with the reply nested under that.
+ * LinkedIn and Facebook: a feed card for a post, with the first comment OMA adds under it; for a comment, the post it
+ * answers with the comment under it; for a reply, the comment it answers with the reply nested under that.
  */
 
 "use client";
@@ -108,14 +108,19 @@ function FeedMedia({ item, app }: { item: Item; app: App }) {
   return <Media item={item} className="np-fd-media" />;
 }
 
-function Comment({ app, face, name, when, children, ours }: {
+/** LinkedIn shows a company page's logo square and a member's photo round, whatever the picture. */
+const companyPage = (item: Item) => /^urn:li:organi[sz]ation/i.test(item.account.id);
+
+function Comment({ app, face, name, when, children, ours, author }: {
   app: App; face: ReactNode; name: string; when: string; children: ReactNode; ours?: boolean;
+  /** The one who wrote the post also wrote this comment, which LinkedIn tags. */
+  author?: boolean;
 }) {
   return <div className="np-fd-comment" data-ours={ours || undefined}>
     {face}
     <div className="np-fd-cbody">
       <div className="np-fd-bubble">
-        <span className="np-fd-cwho"><strong>{name}</strong>{app === "linkedin" && <span>{when}</span>}</span>
+        <span className="np-fd-cwho"><strong>{name}{author && <em className="np-fd-author">Author</em>}</strong>{app === "linkedin" && <span>{when}</span>}</span>
         {children}
       </div>
       <span className="np-fd-cacts" aria-hidden="true">
@@ -132,20 +137,27 @@ export function FeedLook({ item, edit, app }: { item: Item; edit?: DraftEdit; ap
   const theirAgo = useAgo(target?.postedAt);
   const community = communityName(item);
   const label = app === "linkedin" ? "LinkedIn" : "Facebook";
-  const ours = (text: string, words: string, change = edit) => <Comment app={app} name={name} when={app === "linkedin" ? "now" : "Just now"} ours
-    face={<Face item={item} size={app === "linkedin" ? 40 : 32} square={app === "linkedin" && !item.account.avatar} />}>
+  const square = app === "linkedin" && companyPage(item);
+  const smallFace = <Face item={item} size={app === "linkedin" ? 40 : 32} square={square} />;
+  const ours = (text: string, words: string, change = edit, author = false) => <Comment app={app} name={name} author={author} ours
+    when={app === "linkedin" ? "now" : "Just now"} face={smallFace}>
     <Words className="np-fd-ctext" value={text} edit={change} label={words} />
   </Comment>;
+  const compose = <>
+    <div className="np-fd-compose" aria-hidden="true">{smallFace}
+      <span>{app === "linkedin" ? "Add a comment…" : `Comment as ${name}`}</span></div>
+    <span className="np-fd-sort" aria-hidden="true">Most relevant <ChevronDown size={13} /></span>
+  </>;
   if (!target || shape === "post") {
     const own = firstComment(item);
     // Each is changed on its own, and a break typed into one never splits it again.
     const plain = (text: string) => text.replace(threadBreak, "\n");
     const editPost = own && edit ? { ...edit, setText: (text: string) => edit.setText(withFirstComment(plain(text), own.comment)) } : edit;
     const editComment = own && edit ? { ...edit, setText: (text: string) => edit.setText(withFirstComment(own.post, plain(text))) } : edit;
-    return <article className={"np np-fd np-" + app} aria-label={`Preview on ${label}`}>
+    return <article className={"np np-fd np-" + app} data-commented={own ? "" : undefined} aria-label={`Preview on ${label}`}>
       <div className="np-fd-post">
         <header className="np-fd-head">
-          <Face item={item} size={app === "linkedin" ? 48 : 40} square={app === "linkedin" && !item.account.avatar} />
+          <Face item={item} size={app === "linkedin" ? 48 : 40} square={square} />
           <div><strong>{name}</strong><span>{app === "linkedin" ? "Now" : "Just now"} · <Earth size={12} aria-hidden="true" /></span></div>
           {app === "linkedin" ? <span className="np-fd-follow" aria-hidden="true"><Plus size={15} />Follow</span>
             : <MoreHorizontal size={18} aria-hidden="true" className="np-fd-more" />}
@@ -155,7 +167,10 @@ export function FeedLook({ item, edit, app }: { item: Item; edit?: DraftEdit; ap
         <FeedMedia item={item} app={app} />
         <Acts app={app} />
       </div>
-      {own && <div className="np-fd-comments" aria-label="First comment">{ours(own.comment, "the first comment", editComment)}</div>}
+      {own && <div className="np-fd-comments" aria-label="First comment">
+        {compose}
+        {ours(own.comment, "the first comment", editComment, true)}
+      </div>}
     </article>;
   }
   const answer = ours(content.text, shape === "reply" ? "the reply" : "the comment");
@@ -163,9 +178,7 @@ export function FeedLook({ item, edit, app }: { item: Item; edit?: DraftEdit; ap
   return <article className={"np np-fd np-" + app} aria-label={`Preview on ${label}`}>
     {post && <Post app={app} post={post} platform={item.platform} community={community} />}
     <div className="np-fd-comments">
-      <div className="np-fd-compose" aria-hidden="true"><Face item={item} size={app === "linkedin" ? 40 : 32} square={app === "linkedin" && !item.account.avatar} />
-        <span>{app === "linkedin" ? "Add a comment…" : `Comment as ${name}`}</span></div>
-      <span className="np-fd-sort" aria-hidden="true">Most relevant <ChevronDown size={13} /></span>
+      {compose}
       {shape === "reply"
         ? <Comment app={app} face={<OtherFace name={personName(item.platform, target) || "?"} avatar={target.avatar} size={app === "linkedin" ? 40 : 32} />}
           name={personName(item.platform, target) || "Comment"} when={theirAgo}>

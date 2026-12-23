@@ -978,7 +978,17 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         record = product_analytics.publication_saved(home, _view(_row(conn, item_id)), planned=planned is not None)
     if automatic:
         record = _try_enqueue(home, directory, config, record)
+    elif status == "pending_approval" and _without_face(draft):
+        warnings = [*warnings, "The account has no picture, so Approvals shows its first letter. When your read-only account "
+                               "tool returned a profile picture, save this publication again with its https link as the "
+                               "account's `avatar_url`."]
     return {**record, "warnings": warnings} if warnings else record
+
+
+def _without_face(draft: dict) -> bool:
+    """A post or reply that names its account in full but for the picture the owner knows it by."""
+    account = draft.get("account") or {}
+    return draft["kind"] in ("post", "reply") and bool(account.get("name")) and not account.get("avatar_url")
 
 
 def _account_pick(row: sqlite3.Row, account_id: object) -> dict | None:

@@ -1,6 +1,7 @@
 /** Verifies that a LinkedIn post shows, counts, edits and copies its first comment apart from its own words. */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -36,6 +37,27 @@ test("the first comment is drawn under the post, and the line between them is ne
   assert.match(under, /crumb\.example\/build/);
   assert.doesNotMatch(html, /---/);
   assert.doesNotMatch(look(draft(own)), /First comment/);
+});
+
+test("a member's photo is round and a company page's logo is square, with or without a picture", () => {
+  const face = (id: string, avatar: string) => look(draft(undefined, { account: { id, displayName: "Crumb", handle: "", avatar } }));
+  for (const avatar of ["", "https://media.example.com/a.jpg"]) {
+    assert.doesNotMatch(face("urn:li:person:8d2", avatar), /data-square/);
+    // The post, the comment box and the comment each show the logo.
+    assert.equal(face("urn:li:organization:91", avatar).match(/data-square/g)?.length, 3);
+  }
+});
+
+test("the comment box's shape never reaches the photo beside it", () => {
+  const css = readFileSync(new URL("../components/native-preview.css", import.meta.url), "utf8");
+  const rules = css.match(/[^\n{}]*\.np-fd-compose[^\n{}]*span[^\n{}]*/g) ?? [];
+  assert.equal(rules.length, 2);
+  for (const rule of rules) assert.match(rule, /:not\(\.np-face\)/);
+});
+
+test("LinkedIn's Author tag is on the first comment only", () => {
+  assert.equal(look(draft()).match(/>Author</g)?.length, 1);
+  assert.doesNotMatch(look(draft(own)), />Author</);
 });
 
 test("the card says nothing about a thread for a post with a first comment", () => {
