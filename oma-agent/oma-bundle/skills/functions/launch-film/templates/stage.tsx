@@ -13,6 +13,7 @@
 //   <Cursor>    someone using it: travels, rests, clicks. <Type> writes into a field, <Count> counts, <Arrive> brings a row
 //               in, <Mark> highlights, <Ring> points at a region of a screen.
 //   <Part>      a scene of your own, its sounds and changes kept in the checks.
+//   <OwnMotion> the product's own CSS motion (an icon, a loader, a switch), played by the film's clock.
 //   <Lockup>    the end card: mark, name, address and offer, held.
 //   <Score>     the music bed and every sound the blocks placed. Last inside <Stage>.
 //   forms.tsx   the set pieces each form is built from (Ask, Flight, Talk, Rapid, Wall, Sheet, Lift, Wires).
@@ -252,7 +253,7 @@ export const useMove = (...ats: number[]) => {
  * place of `if (f < from) return null`. The whole scene drifts and pushes in slowly, as the stage's own shots do, so a hold
  * is never a dead stop; `still` turns that off, for a scene whose own camera already moves or one that must sit exactly on
  * what is under it. `over`: it lies over another shot on purpose (a panel, a clock). `box`: the part of the frame it takes,
- * when it stands beside a shot.
+ * when it stands beside a shot; it tells the checks and places nothing, so position what is inside in the film's own px.
  */
 export const Part: React.FC<{ from: number; to: number; does?: string; box?: Box; over?: boolean; still?: boolean; children: React.ReactNode }> = ({ from, to, does, box, over, still, children }) => {
   const f = useCurrentFrame();
@@ -267,6 +268,72 @@ export const Part: React.FC<{ from: number; to: number; does?: string; box?: Box
   const idle = live(f, { fps, drift: l.pace.drift * 0.55, push, start: from, roll: l.pace.roll * 0.5, seed: from + 3 });
   const life = still ? undefined : `translate(${idle.x}px, ${idle.y}px) rotate(${idle.rotate}deg) scale(${1.025 * idle.scale})`;
   return <AbsoluteFill style={f >= from && f < to ? { transform: life } : { display: 'none' }}>{children}</AbsoluteFill>;
+};
+
+/**
+ * The product's own CSS motion (an icon, a loader, a switch, a menu that opens), played by the film's clock. A render steps from frame
+ * to frame, so motion left to the browser jumps or stands still; nobody needs to write it again. Put the site's own markup inside and
+ * its rules in `css`: delays, easing, turning points and staggering come out as on the site.
+ *
+ * An animation: put the class or attribute that starts it on the markup already (a rule on :hover needs a class in its place). It
+ * plays from frame `at`, and again from each frame in `again`; before that the drawing is at rest. `speed`: 2 is twice as fast.
+ *
+ * A switch between two states: `state={['data-state', 'off', 'on']}` names the attribute the site changes (data-state, aria-pressed,
+ * class) with its value before and after, and `flips` the frames it is pressed. The site's own transition plays between the two, and
+ * only one state shows once it is through.
+ */
+export const OwnMotion: React.FC<{
+  css: string;
+  at?: number;
+  again?: number[];
+  speed?: number;
+  state?: [attribute: string, before: string, after: string];
+  flips?: number[];
+  children: React.ReactNode;
+}> = ({ css, at: start = 0, again = [], speed = 1, state, flips = [], children }) => {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const root = React.useRef<HTMLDivElement>(null);
+  useMove(...(state ? flips : [start, ...again]));
+  React.useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const since = (from: number) => ((f - from) * 1000 * speed) / fps;
+    if (state) {
+      const [name, before, after] = state;
+      const parts = Array.from(el.querySelectorAll(`[${name}]`)).filter((x) => [before, after].includes(x.getAttribute(name) ?? ''));
+      if (!parts.length) refuse(`<OwnMotion> state: nothing inside has ${name}="${before}" or ${name}="${after}": name the attribute the site itself changes, and its two values`);
+      const pressed = flips.filter((x) => f >= x);
+      const now = pressed.length % 2 ? after : before;
+      const put = (value: string) => parts.forEach((x) => x.setAttribute(name, value));
+      if (pressed.length) {
+        // the browser starts a transition only from a state it has drawn once
+        put(now === after ? before : after);
+        el.getAnimations({ subtree: true });
+      }
+      put(now);
+      for (const a of el.getAnimations({ subtree: true })) {
+        a.pause();
+        a.currentTime = since(Math.max(0, ...pressed));
+      }
+      return;
+    }
+    const last = Math.max(start, ...again.filter((x) => x <= f));
+    for (const a of el.getAnimations({ subtree: true })) {
+      if (f < start) a.cancel(); // at rest: its first keyframe may be a line not drawn yet
+      else {
+        a.pause();
+        a.currentTime = since(last);
+      }
+    }
+  });
+  // fresh on every frame: motion that has ended, or was hidden, is not listed again, and frames may be drawn in any order
+  return (
+    <div key={f} ref={root} style={{ display: 'contents' }}>
+      <style dangerouslySetInnerHTML={{ __html: css }} />
+      {children}
+    </div>
+  );
 };
 
 export type GroundCue = {
@@ -322,6 +389,8 @@ const Grounds: React.FC<{ cues: GroundCue[] }> = ({ cues }) => {
 
 /** The share of a line that may be crossed: a cursor, a spark, the tip of something passing. */
 const CROSSED = 0.06;
+/** The share of a line that may stand on a box of its own colour: about one letter. A film that reads well has none. */
+const LOST = 0.03;
 
 /** Stops the render, on one line: the render prints only the first line of an error, and the film's own words may hold line
  *  breaks, which would hide the fix. */
@@ -354,31 +423,6 @@ const isThing = (e: Element, root: Element, R: DOMRect) => {
   const b = boxOf(e, R);
   return (Math.min(b.r, W) - Math.max(b.l, 0)) * (Math.min(b.b, H) - Math.max(b.t, 0)) < W * H * 0.5;
 };
-/** Which of the frames drawn so far stood empty. A cut may leave the ground bare for up to 7 frames; longer, the film has stopped.
- *  One frame can't tell how long, and a render hands its frames out to several pages: frames up to 8 apart count as one stretch. */
-const EMPTY = new Map<number, boolean>();
-const EMPTY_FOR = 9;
-/** Nothing at all on the ground: no word, no drawing, no picture, no box with a colour or a border. */
-const isEmpty = (root: Element, R: DOMRect) => {
-  // one colour from edge to edge is a ground, whatever drew it; a pattern or a picture from edge to edge is not
-  const on = (e: Element, plain = true) => {
-    const b = boxOf(e, R);
-    const [w, h] = [Math.min(b.r, W) - Math.max(b.l, 0), Math.min(b.b, H) - Math.max(b.t, 0)];
-    return w > 24 && h > 24 && (!plain || w * h < W * H * 0.9);
-  };
-  for (const e of Array.from(root.querySelectorAll('*'))) {
-    if (e.closest('[data-ground]') || visible(e, root) < 0.2) continue;
-    if (e instanceof SVGGeometryElement || e.matches('img, video, canvas, image')) {
-      if (on(e, e instanceof SVGRectElement && !getComputedStyle(e).fill.startsWith('url'))) return false;
-      continue;
-    }
-    if (Array.from(e.childNodes).some((n) => n.nodeType === 3 && (n.textContent ?? '').trim())) return false;
-    const st = getComputedStyle(e);
-    const clear = /^(transparent|rgba\(0, 0, 0, 0\))$/.test(st.backgroundColor) && st.backgroundImage === 'none' && parseFloat(st.borderTopWidth) < 1;
-    if (!clear && on(e)) return false;
-  }
-  return true;
-};
 /** A filled box (a sheet of paper, a card, a panel): it hides what is under it, and words may stand on it. */
 const isPanel = (e: Element, root: Element, R: DOMRect) => {
   if (e === root || !root.contains(e) || e.closest('[data-ground]') || visible(e, root) < 0.5) return false;
@@ -388,12 +432,19 @@ const isPanel = (e: Element, root: Element, R: DOMRect) => {
   const b = boxOf(e, R);
   return (Math.min(b.r, W) - Math.max(b.l, 0)) * (Math.min(b.b, H) - Math.max(b.t, 0)) < W * H * 0.5;
 };
-/** How much of a line (0 to 1) is tangled with a drawing or a picture, over it or under it, so neither can be read: points along its
- *  rows, against what the browser finds there. Paper that piles up over a line buries it, which is a picture of its own. */
+/** The colour a filled box paints behind what stands on it; none for a see-through one, a picture or the film's ground. */
+const paints = (e: Element, root: Element) => {
+  if (e === root || !root.contains(e) || e.closest('[data-ground]') || visible(e, root) < 0.5) return '';
+  const st = getComputedStyle(e);
+  return st.backgroundImage !== 'none' || /^(transparent|rgba\(.+, 0(\.[0-4]\d*)?\))$/.test(st.backgroundColor) ? '' : st.backgroundColor;
+};
+/** How much of a line (0 to 1) can't be read: `tangled` with a drawing or a picture, over it or under it, or `lost` on a box of nearly
+ *  the words' own colour. Points along its rows, against what the browser finds there. Paper that piles up over a line buries it,
+ *  which is a picture of its own. */
 const crossed = (line: Element, root: Element, R: DOMRect) => {
   const range = document.createRange();
   range.selectNodeContents(line);
-  let [all, tangled] = [0, 0];
+  let [all, tangled, lost] = [0, 0, 0];
   for (const r of Array.from(range.getClientRects())) {
     if (r.width < 6 || r.height < 6) continue;
     const n = Math.max(3, Math.round((r.width / r.height) * 5));
@@ -404,10 +455,13 @@ const crossed = (line: Element, root: Element, R: DOMRect) => {
         if (own < 0) continue;
         all++;
         const over = found.slice(0, own);
-        if (!over.some((e) => isPanel(e, root, R)) && [...over, ...found.slice(own + 1)].some((e) => isThing(e, root, R))) tangled++;
+        if (over.some((e) => isPanel(e, root, R))) continue;
+        if ([...over, ...found.slice(own + 1)].some((e) => isThing(e, root, R))) tangled++;
+        const box = found.slice(own + 1).map((e) => paints(e, root)).find(Boolean);
+        if (box && contrast(getComputedStyle(found[own]).color, box) < 1.5) lost++;
       }
   }
-  return all ? tangled / all : 0;
+  return all ? { tangled: tangled / all, lost: lost / all } : { tangled: 0, lost: 0 };
 };
 
 /**
@@ -509,7 +563,9 @@ export const Stage: React.FC<{
             problems.push(`${label(x)} and ${label(words[j])} overprint at frame ${f}: end the first before the second starts, or give them different places`);
         }
         // while it rests: for a frame or two at a cut, one scene may still be going as the next comes
-        const on = x.getAttribute('data-rest') === '1' ? crossed(x, el, R) : 0;
+        const { tangled: on, lost } = x.getAttribute('data-rest') === '1' ? crossed(x, el, R) : { tangled: 0, lost: 0 };
+        if (lost > LOST)
+          problems.push(`${Math.round(lost * 100)}% of ${label(x)} stands at frame ${f} on a box of nearly its own colour and can't be read: give the box a place clear of the words, or the words another place (a <Part>'s box only tells the checks where the scene stands: position what is inside yourself)`);
         if (on > CROSSED) problems.push(`${label(x)} and a drawing or a picture lie on each other at frame ${f} (${Math.round(on * 100)}% of the line): words stand on calm ground. End the line before the thing arrives, or give each its own place. When the thing only passes there (a wall still moving), bring the line in once it has settled`);
         if (x.getAttribute('data-over') === '1') return;
         for (const c of cards) {
