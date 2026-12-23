@@ -26,7 +26,9 @@ import struct
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from datetime import datetime, timezone
+from itertools import accumulate, groupby
 from typing import NoReturn
 from urllib.parse import urlparse
 
@@ -522,27 +524,95 @@ def cmd_assemble(spec_path, out):
     print(json.dumps(measure(out)))
 
 
+def alike(one, other):
+    """Two colours nobody could tell apart, whatever the compression did to them."""
+    return max(abs(a - b) for a, b in zip(one, other)) <= 4
+
+
+def share_of(colour, px):
+    """How many of these pixels, 0 to 1, have that colour."""
+    return sum(alike(p, colour) for p in px) / len(px)
+
+
+def main_colour(px):
+    """The colour most of these pixels have."""
+    near = [tuple(v >> 3 for v in p) for p in px]
+    most = Counter(near).most_common(1)[0][0]
+    same = [p for p, q in zip(px, near) if q == most]
+    return [sorted(plane)[len(same) // 2] for plane in zip(*same)]
+
+
+def corner_colours(strips):
+    """The colour one corner of the film shows, frame by frame, or None while it shows several. `strips`: the pixels along the film's
+    side there. A colour counts from where three quarters of a strip have it, for as long as a third does."""
+    colours, now = [], None
+    for px in strips:
+        if not (now and share_of(now, px) > 0.33):
+            mid = [sorted(plane)[len(px) // 2] for plane in zip(*px)]
+            now = mid if share_of(mid, px) > 0.75 else None
+        colours.append(now)
+    return colours
+
+
+def lasting(colours):
+    """Only what stays for a third of a second: a pattern, or a thing passing by, shows one colour for a few frames, then another."""
+    kept = []
+    for colour, run in groupby(colours):
+        frames = len(list(run))
+        kept += [colour if frames >= 10 else None] * frames
+    return kept
+
+
 def edge_grounds(film):
-    """Two raw videos, 8 x 8 px a frame: the colour most of the film's top edge has in each frame, and most of its bottom edge.
-    Kept in the film's own YUV, so the bands made of them meet the picture without a seam."""
-    w, h = 96, 54
-    raw = subprocess.run([ffmpeg(), "-nostdin", "-v", "error", "-i", film, "-vf", f"fps=30,scale={w}:{h}:flags=area,format=yuv444p",
-                          "-f", "rawvideo", "-"], capture_output=True, timeout=600).stdout
-    plane, bands = w * h, ([], [])
-    for i in range(len(raw) // (plane * 3)):
-        y, u, v = (raw[(i * 3 + k) * plane:(i * 3 + k + 1) * plane] for k in range(3))
-        for band, rows in zip(bands, (slice(0, w * 2), slice(plane - w * 2, plane))):
-            px = list(zip(y[rows], u[rows], v[rows]))
-            bins = [(a >> 3, b >> 3, c >> 3) for a, b, c in px]
-            most = max(set(bins), key=bins.count)
-            same = [p for p, b in zip(px, bins) if b == most]
-            band.append(b"".join(bytes([sorted(p[k] for p in same)[len(same) // 2]]) * 64 for k in range(3)))
+    """Two raw videos as wide as the vertical cut and 2 px high: the ground above the film and the ground below it, frame by frame.
+    It is read at the film's corners, along its sides: a card that runs off the top covers most of that edge and leaves the sides
+    alone, and a colour that only one corner shows is a thing standing there. When the sides differ (a column of colour beside the
+    product) the ground has both colours, parted where the film parts them. When a picture or a pattern covers the corners, it is
+    the last ground while one of them or the edge still shows that, else the main colour of what is there. Kept in the film's own
+    YUV, so the bands meet the picture without a seam."""
+    w, h = STORY[0], 608  # the film's size in the cut
+    raw = memoryview(subprocess.run([
+        ffmpeg(), "-nostdin", "-v", "error", "-i", film, "-filter_complex",
+        f"[0:v]fps=30,scale={w}:{h}:flags=area,format=yuv444p,split=4[a][b][c][d];"
+        f"[a]crop={w}:2:0:0[top];[b]crop={w}:2:0:{h - 2}[low];[c]crop=2:{h}:6:0,transpose=0,pad={w}:2[left];"
+        f"[d]crop=2:{h}:{w - 8}:0,transpose=0,pad={w}:2[right];[top][low][left][right]vstack=4",
+        "-f", "rawvideo", "-"], capture_output=True, timeout=600).stdout)
+    plane, quarter = w * 8, h // 4
+    frames = range(len(raw) // (plane * 3))
+
+    def pixels(i, y, part=slice(None)):
+        starts = [(i * 3 + k) * plane + y * w for k in range(3)]
+        return list(zip(*(raw[start:start + w][part] for start in starts)))
+
+    # top left, top right, bottom left, bottom right; what only one of them shows is not the ground
+    corners = [corner_colours(pixels(i, side, slice(y, y + quarter, 4)) for i in frames) for y in (0, h - quarter) for side in (4, 6)]
+    grounds = [lasting([colour if colour and sum(alike(colour, other) for other in shown if other) > 1 else None
+                        for colour, shown in zip(corner, zip(*corners))]) for corner in corners]
+    bands, held = ([], []), [None, None]
+    for i in frames:
+        pairs = [[corner[i] for corner in pair] for pair in (grounds[:2], grounds[2:])]
+        edges = pixels(i, 0), pixels(i, 2)
+        for n, edge in enumerate(edges):
+            left, right = pairs[n]
+            if not (left or right):
+                alone = not any(pairs[1 - n])
+                px = edges[0] + edges[1] if alone else edge
+                seen = [corner[i] for corner in (corners if alone else corners[n * 2:n * 2 + 2]) if corner[i]]
+                still = held[n] and (any(alike(held[n], colour) for colour in seen) or share_of(held[n], px) > 0.1)
+                left = held[n] if still else main_colour(px)
+            left, right, part = left or right, right or left, w
+            if not alike(left, right):
+                # the place that leaves the fewest pixels on the wrong side of it
+                score = list(accumulate((1 if math.dist(p, left) <= math.dist(p, right) else -1 for p in edge), initial=0))
+                part = score.index(max(score))
+            held[n] = left if part * 2 > w else right
+            bands[n].append(b"".join((bytes([a]) * part + bytes([b]) * (w - part)) * 2 for a, b in zip(left, right)))
     return [b"".join(band) for band in bands]
 
 
 def cmd_vertical(film, out):
-    """The film across the middle of a 9:16 frame, on its own ground: above and below it the colour its edges have, frame by
-    frame. A blurred copy of the film behind itself showed half words, and stretched edges made bars of whatever they cut."""
+    """The film across the middle of a 9:16 frame, on its own ground, which goes on above and below it. A blurred copy of the film
+    behind itself showed half words, and stretched edges made bars of whatever they cut."""
     w, h = STORY
     # the same colour tags on all three: without them ffmpeg converts one to match the other, and the ground shows a seam
     same = "format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"
@@ -552,7 +622,7 @@ def cmd_vertical(film, out):
             path = os.path.join(folder, name)
             with open(path, "wb") as f:
                 f.write(frames)
-            flat += ["-f", "rawvideo", "-pix_fmt", "yuv444p", "-s", "8x8", "-r", "30", "-i", path]
+            flat += ["-f", "rawvideo", "-pix_fmt", "yuv444p", "-s", f"{w}x2", "-r", "30", "-i", path]
         run_ffmpeg(["-i", film, *flat, "-filter_complex",
                     f"[1:v]scale={w}:{h // 2}:flags=neighbor,{same}[top];[2:v]scale={w}:{h // 2}:flags=neighbor,{same}[low];"
                     f"[top][low]vstack[bg];[0:v]fps=30,scale={w}:-2:flags=lanczos,{same}[fg];"
