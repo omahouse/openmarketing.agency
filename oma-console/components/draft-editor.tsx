@@ -389,7 +389,7 @@ export function DraftEditor({ campaign, item, from, author, hashtags = [] }: {
         {editable && <EditGuide ready />}
       </footer>
 
-      {toast && <p key={toast.at} className="de-toast" role="status">
+      {toast && <p key={toast.at} className="ds-notice de-toast" role="status">
         {toast.done && <Check size={16} strokeWidth={2.4} aria-hidden="true" />}{toast.words}</p>}
     </div>
   );

@@ -91,6 +91,6 @@ export function ProfileKitReview({ entry, pager, campaign, onClose, onDone }: {
         Open your {platformName(publication.platform)} settings<ArrowUpRight size={14} strokeWidth={2} aria-hidden="true" /></a>}
       <button type="button" className="pkr-done" disabled={busy} onClick={finish}>{busy ? "Marking…" : "Mark as done"}</button>
     </footer>
-    {toast && <p key={toast.at} className="pkr-toast" role="status"><Check size={16} strokeWidth={2.6} aria-hidden="true" />{toast.words}</p>}
+    {toast && <p key={toast.at} className="ds-notice pkr-toast" role="status"><Check size={16} strokeWidth={2.6} aria-hidden="true" />{toast.words}</p>}
   </div>;
 }
