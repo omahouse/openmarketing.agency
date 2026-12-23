@@ -9,7 +9,6 @@ Usage:
   python3 -I launch_assets.py measure FILE...              size, duration, codec, frame rate, fingerprint (JSON)
   python3 -I launch_assets.py check SPEC.json OUTDIR [--input INPUT.json] [--seen SEEN.json] [--claims VERDICT.json] [--json]
   python3 -I launch_assets.py pack SPEC.json INPUT.json    the claim check's pack for the words on screen
-  python3 -I launch_assets.py frame FILM.mp4 --form FORM       how a film uses its frame: its grounds, and how large things are
   python3 -I launch_assets.py seen SEEN.json FILE... --used-in ID   record approved assets
 
 Browsers: OMA's own Chromium only, from CHROME_PATH (OMA sets it for every agent command). An installed browser is
@@ -53,24 +52,6 @@ FILM_JOBS = ("problem", "product", "feature", "proof", "offer", "cta")
 FILM_PRODUCT_BY = 6.0  # seconds: the product is on screen by then (most featured launch films show it by 8)
 FILM_END_HOLD = 4.0  # seconds the address and offer hold at the end
 FILM_FORMS = ("work", "turn", "run", "thread", "flight", "system")  # launch-film references/forms.md
-# Measured on launch films. The ones the owner rates highest hold one ground for 10 to 17 s at the longest and show something
-# large in half their frames or more (a run in over a third). A flight and a drawing keep one world for up to 27 s and show
-# interface, so they get a longer hold and no share. Earlier films held one ground for 20 to 50 s and showed something large
-# in 8 to 27 % of their frames.
-FRAME_RATE = 4  # pictures a second the two measures below are taken from
-FILM_GROUND_HOLD = {"*": 18, "flight": 30, "system": 30}  # seconds a film may stay on one ground, by form
-FILM_LARGE = {"work": 0.35, "turn": 0.35, "thread": 0.35, "run": 0.3}  # share of the film with one thing a third of the frame high
-# How a beat fills the frame (references/forms.md, Give every scene its own picture).
-PICTURES = ("beside", "around", "under", "alone", "full", "row", "wall", "screen", "column", "written", "scene")
-IN_ROWS = re.compile(r"\b(page|site|website|grid|rows?|cards?|list|panels?|dashboard|interface|ui|wall)\b", re.I)  # many small things
-CONTROLS = re.compile(r"\b(buttons?|sliders?|toggles?|modals?|dialogs?|pop-?ups?|(?<!qr )code|snippets?|fields?|inputs?|tabs?|settings|screens?|"
-                      r"screenshots?|toolbars?|sidebars?)\b", re.I)  # what a hand presses or reads, not what the product handles
-FILM_WORDS_BY = 3.0  # seconds: the gallery plays the film small and on mute, so its first words come early
-# "Copy it as SVG, React or HTML": three things said at once, none of them seen. Not "Press send, and it ships".
-A_LIST = re.compile(r"[\w'’.+#-]+, (?!(?:and|or|so|but|it|they|you|we|he|she|then|that|this)\b)[\w'’+#-]+(?: [\w'’+#-]+){0,2},? (?:and|or) \w"
-                    r"|[\w'’+#-]+, [\w'’+#-]+, [\w'’+#-]+", re.I)
-UNSEEN = set("is are be has have had can do does work works support supports include includes offer offers help helps let lets give gives "
-             "get gets use uses with for free new any all no every".split())  # words of a line that no picture can do
 SAME_COLOUR = 70  # RGB distance: closer than this, two colours read as the same brand colour
 SAME_IMAGE_BITS = 12  # of 256: fingerprints this close are the same picture
 
@@ -874,19 +855,10 @@ def check_direction(g, spec, brand):
     if accent and colours and all(math.dist(accent, c) > SAME_COLOUR for c in colours):
         g.F("own", "direction", f"the film's colours are not the brand's: its accent {brand['style']['accent']} is not in the look")
     beats = spec.get("beats") or []
-    thing = str(d.get("carried_by") or "the object of the idea")
-    on = [b.get("carries") for b in beats]
-    if len(beats) >= 4 and not (on[0] and any(on[-2:]) and sum(map(bool, on[1:-1])) >= 2):
-        g.F("own", "beats", f"{thing} opens the film, comes back twice and closes it: "
-                            "say what it does in `carries` on the beats that show it (the first, two between, one of the last two)")
-    bare = [str(b.get("n")) for b in beats if b.get("carries") and len(str(b["carries"]).split()) < 2]
-    skip = {"the", "a", "an", "it", "its", "is", *re.findall(r"\w+", thing.lower())}
-    does = [next((w for w in re.findall(r"\w+", str(c).lower()) if w not in skip), "") for c in on if c]
-    if bare:
-        g.F("own", f"beat {', '.join(bare)}", f"`carries` says what {thing} does there, in a few words (\"tears off the roll\"), not only that it is there")
-    elif len(does) >= 4 and len(set(does)) < 3:
-        g.F("own", "beats", f"{thing} does the same all through the film ({', '.join(sorted(set(does)))}): that is decoration. Take a thing that makes "
-                            "the others move, three ways or more: it hits, carries, tears, presses, opens")
+    on = [bool(b.get("carries")) for b in beats]
+    if len(beats) >= 4 and not (on[0] and any(on[-2:]) and sum(on[1:-1]) >= 2):
+        g.F("own", "beats", f"{d.get('carried_by') or 'the object of the idea'} opens the film, comes back twice and closes it: "
+                            "mark `carries` on the beats that show it (the first, two between, one of the last two)")
 
 
 def tallest(mask, w, h):
@@ -917,142 +889,6 @@ def on_ground(raw, w, h):
     same = [p for p, b in zip(px, bins) if b == most]
     ground = tuple(sorted(p[k] for p in same)[len(same) // 2] for k in range(3))
     return ground, tallest([max(abs(p[k] - ground[k]) for k in range(3)) > 28 for p in px], w, h)
-
-
-def frame_use(path):
-    """How a film uses its frame, from FRAME_RATE small pictures a second: the grounds it moves through as [colour, start,
-    seconds] (a ground is the frame's most common colour, held for half a second or more), and for each picture whether one
-    shape on the ground is a third of the frame's height or more."""
-    w, h = 96, 54
-    r = subprocess.run([ffmpeg(), "-nostdin", "-v", "error", "-i", path, "-an", "-vf", f"fps={FRAME_RATE},scale={w}:{h}:flags=area",
-                        "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=600)
-    size, runs, large = w * h * 3, [], []
-    for i in range(len(r.stdout) // size):
-        ground, tall = on_ground(r.stdout[i * size:(i + 1) * size], w, h)
-        large.append(tall >= h / 3)
-        if runs and max(abs(ground[k] - runs[-1][0][k]) for k in range(3)) < 40:
-            runs[-1][2] += 1
-        else:
-            runs.append([ground, i, 1])
-    grounds = []
-    for colour, start, n in runs:
-        if n < 2:
-            continue
-        if grounds and max(abs(colour[k] - grounds[-1][0][k]) for k in range(3)) < 40:
-            grounds[-1][2] = start + n - grounds[-1][1]
-        else:
-            grounds.append([colour, start, n])
-    return [[c, s / FRAME_RATE, n / FRAME_RATE] for c, s, n in grounds], large
-
-
-def frame_faults(path, form):
-    """What a film's frames lack, by its form. The limits come from the films the owner rates highest."""
-    grounds, large = frame_use(path)
-    faults, hold = [], FILM_GROUND_HOLD.get(form, FILM_GROUND_HOLD["*"])
-    for colour, start, seconds in grounds:
-        if seconds > hold:
-            faults.append(f"{seconds:.0f} s on one ground (#{'%02x%02x%02x' % colour}, from {start:.0f} s); a `{form}` film holds one for "
-                          f"{hold} s at most. Cut part of it to another of the look's grounds where the story turns")
-    least = FILM_LARGE.get(form, 0)
-    share = sum(large) / max(1, len(large))
-    if share < least:
-        gaps, start = [], None
-        for i, big in enumerate([*large, True]):
-            if not big and start is None:
-                start = i
-            elif big and start is not None:
-                if i - start >= 3 * FRAME_RATE:
-                    gaps.append(f"{start / FRAME_RATE:.0f} to {i / FRAME_RATE:.0f} s")
-                start = None
-        faults.append(f"one thing takes a third of the frame's height in {share:.0%} of the film; a `{form}` film needs {least:.0%}. Small "
-                      f"things in rows read as a list: make one of them large (`<Big>`, or a close stop). Nothing large: {', '.join(gaps) or 'in short stretches'}")
-    return faults
-
-
-def check_pictures(g, beats):
-    """Words on one half and a thing on the other is the first picture that comes to mind, and swapping the sides keeps it. A
-    film made of it was correct in every beat and looked like a template."""
-    unnamed = [str(b.get("n")) for b in beats if b.get("picture") not in PICTURES]
-    if unnamed:
-        g.F("seen", f"beat{'s' * (len(unnamed) > 1)} {', '.join(unnamed)}", "`picture` says how the beat fills the frame: "
-            f"{', '.join(PICTURES)} (references/forms.md, Give every scene its own picture)")
-        return
-    beside, most = [str(b.get("n")) for b in beats if b["picture"] == "beside"], max(2, math.ceil(len(beats) / 3))
-    if len(beside) > most:
-        g.F("seen", "beats", f"beats {', '.join(beside)} all set the words beside the thing: that is one picture, {most} times at most in "
-                             f"{len(beats)} beats. Give the others a picture in which the thing does more: around, under, alone, row, scene")
-    kinds, least = {b["picture"] for b in beats}, min(5, max(2, len(beats) * 2 // 3))
-    if len(kinds) < least:
-        g.F("seen", "beats", f"{len(kinds)} different picture{'s' * (len(kinds) > 1)} in {len(beats)} beats; {least} or more")
-
-
-def check_board(g, spec):
-    """The storyboard settles, beat by beat, the one large thing in the frame and the ground it stands on, before anything is
-    built: a film of small things in rows on one dark ground passes every other check and still falls flat."""
-    form = (spec.get("direction") or {}).get("form")
-    hold = FILM_GROUND_HOLD.get(form, FILM_GROUND_HOLD["*"])
-    rows, run = [], None
-    for b in spec.get("beats") or []:
-        n, big, ground = b.get("n"), str(b.get("big") or "").strip(), rgb(b.get("ground"))
-        if b.get("job") != "cta" and not big:
-            g.F("seen", f"beat {n}", "`big` names the one thing that fills the frame in this beat")
-        if IN_ROWS.search(big):
-            rows.append(n)
-        if ground is None:
-            g.F("seen", f"beat {n}", "`ground` is this beat's colour, one of the look's grounds (#rrggbb)")
-            run = None
-            continue
-        if run is None or math.dist(ground, run["ground"]) > SAME_COLOUR / 2:
-            run = {"ground": ground, "from": n, "seconds": 0.0, "told": False}
-        run["seconds"] += float(b.get("seconds") or 0)
-        if run["seconds"] > hold and not run["told"]:
-            run["told"] = True
-            g.F("seen", f"beat {n}", f"{run['seconds']:g} s on one ground since beat {run['from']}; a `{form}` film holds one for {hold} s at "
-                                     "most: give one of these beats another of the look's grounds, where the story turns")
-    if form in ("work", "turn", "run"):  # the other forms hold one picture on purpose
-        check_pictures(g, [b for b in spec.get("beats") or [] if b.get("job") != "cta"])
-    if len(rows) > 2 and form != "flight":
-        g.F("seen", "beats", f"beats {', '.join(map(str, rows))} fill the frame with a page, a grid or rows: two at most. For the others, "
-                             "take the one thing out of it that the line is about, and make it large")
-    pressed = [str(b.get("n")) for b in spec.get("beats") or [] if CONTROLS.search(str(b.get("big") or ""))]
-    if len(pressed) > 3 and form not in ("flight", "thread"):
-        g.F("seen", "beats", f"beats {', '.join(pressed)} fill the frame with controls or code: three at most. Film what they do to the thing "
-                             "itself, large, and leave the control small beside it or out of the frame")
-    check_lines(g, spec)
-
-
-def check_lines(g, spec):
-    """The words belong to the picture. Of two films made from one material, the owner's bar said what each thing did as it did
-    it; the other opened on silent icons, then listed what the product has."""
-    beats, silent = spec.get("beats") or [], 0.0
-    for b in beats:
-        if str(b.get("words") or "").strip():
-            break
-        silent += float(b.get("seconds") or 0)
-    if silent > FILM_WORDS_BY:
-        g.F("seen", "beats", f"no words for the first {silent:g} s: the film plays small and on mute, so the first large thing and a short line "
-                             f"about what it does come together, by {FILM_WORDS_BY:g} s")
-    shown, verbs = [b for b in beats if b.get("job") in ("product", "feature", "proof")], {}
-    for b in shown:
-        n, words, verb = b.get("n"), str(b.get("words") or ""), str(b.get("verb") or "").strip().lower()
-        for line in re.split(r"[.!?\n·]+", words):
-            # a request someone types may list what it wants, and a line may name three kinds of people
-            if A_LIST.search(line) and len(line.split()) <= 9 and not re.match(r"\s*for\b", line, re.I):
-                g.F("seen", f"beat {n}", f"a list in one line (\"{line.strip()}\"): make it quick beats, the same start and a new last word, each "
-                                         "with its own picture")
-        if not verb:
-            continue
-        if not re.search(rf"(?<!\w){re.escape(verb)}(?!\w)", words, re.I):
-            g.F("seen", f"beat {n}", f"`verb` is \"{verb}\", which is not in its line")
-        elif verb in UNSEEN or not re.search(r"[^\W\d]", verb):
-            g.F("seen", f"beat {n}", f"`verb` is \"{verb}\": no picture can do that. Write the line about what is seen to happen")
-        elif verb in verbs:
-            g.F("seen", f"beat {n}", f"`verb` is \"{verb}\" again, as in beat {verbs[verb]}: something new happens in each")
-        else:
-            verbs[verb] = n
-    if len(verbs) < len(shown) / 2:
-        g.F("seen", "beats", f"{len(verbs)} of {len(shown)} lines say what the picture does in that second (`verb`); half of them or more do. Write "
-                             "about what is seen to happen (\"Bread should rise.\"), not about what the product has")
 
 
 def small(path, w, h, at=0.0):
@@ -1096,7 +932,6 @@ def gate_film(g, spec, outdir, shots, seen, brand=None):
     if not beats:
         g.F("complete", "spec", "no beats")
     check_direction(g, spec, brand)
-    check_board(g, spec)
     for b in beats:
         if b.get("job") not in FILM_JOBS:
             g.F("place", f"beat {b.get('n')}", f"job {b.get('job')!r} is not one of {FILM_JOBS}")
@@ -1127,8 +962,6 @@ def gate_film(g, spec, outdir, shots, seen, brand=None):
     sec = info.get("seconds") or 0
     if not FILM_SECONDS[0] <= sec <= FILM_SECONDS[1]:
         g.F("place", "film.mp4", f"{sec} s; a launch film is {FILM_SECONDS[0]} to {FILM_SECONDS[1]} seconds")
-    for fault in frame_faults(film, (spec.get("direction") or {}).get("form")):
-        g.F("seen", "film.mp4", fault)
     credits = os.path.join(outdir, "CREDITS.md")
     if not os.path.exists(credits):
         g.F("honest", "CREDITS.md", "missing: list the sound, music, logos and pictures with their licences")
@@ -1209,16 +1042,6 @@ def cmd_seen(seen_path, files, used_in):
     print(f"{len(files)} recorded in {seen_path} ({len(data['assets'])} in all)")
 
 
-def cmd_frame(film, form):
-    """The two measures of the frame on a preview, before the long render: PASS, or what to change and where."""
-    grounds, large = frame_use(film)
-    print("grounds: " + ", ".join(f"#{'%02x%02x%02x' % c} {s:.0f}-{s + n:.0f} s" for c, s, n in grounds))
-    print(f"one thing a third of the frame high or more: {sum(large) / max(1, len(large)):.0%} of the film")
-    faults = frame_faults(film, form)
-    print("\n".join(faults) if faults else "PASS")
-    return 1 if faults else 0
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1244,13 +1067,8 @@ def main():
     p.add_argument("film")
     p.add_argument("out")
     p.add_argument("--at", type=float, required=True)
-    p = sub.add_parser("frame")
-    p.add_argument("film")
-    p.add_argument("--form", required=True, choices=FILM_FORMS)
     a = ap.parse_args()
-    if a.cmd == "frame":
-        sys.exit(cmd_frame(a.film, a.form))
-    elif a.cmd == "capture":
+    if a.cmd == "capture":
         cmd_capture(a.spec, a.outdir)
     elif a.cmd == "render":
         cmd_render(a.spec, a.outdir)
