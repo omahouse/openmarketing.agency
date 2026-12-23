@@ -189,6 +189,8 @@ type Registry = {
   cues: SoundCue[];
   /** Frames at which the ground changes. */
   grounds: number[];
+  /** The whole film as the last pass left it, for a block that must know what is written after it. Null on the first pass. */
+  film: Pick<Registry, 'sections' | 'lines' | 'grounds'> | null;
   uses: number;
   scored: boolean;
 };
@@ -335,10 +337,16 @@ export const Stage: React.FC<{
   const { fps, durationInFrames } = useVideoConfig();
   const l = fullLook(look);
   const cues = [...(grounds?.length && grounds[0].at <= 0 ? [] : [{ at: 0, color: look.ground }]), ...(grounds ?? [])].sort((a, b) => a.at - b.at);
-  const reg: Registry = { sections: [], lockups: [], lines: [], does: [], moves: [], cues: [], grounds: cues.slice(1).map((c) => c.at), uses: 0, scored: false };
+  const film = React.useRef<Registry['film']>(null);
+  const [, draw] = React.useState(0);
+  const reg: Registry = { sections: [], lockups: [], lines: [], does: [], moves: [], cues: [], grounds: cues.slice(1).map((c) => c.at), film: film.current, uses: 0, scored: false };
   const ink = (c: GroundCue) => c.ink ?? (c.color === look.ground ? look.ink : inkOn(c.color, look.ink));
   const root = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
+    // the first pass learns what is in the film, in whatever order it is written; the second draws it, before the frame is taken
+    const learned = film.current !== null;
+    film.current = { sections: reg.sections, lines: reg.lines, grounds: reg.grounds };
+    if (!learned) return draw(1);
     const problems: string[] = [];
     const ss = reg.sections.filter((x) => x.kind !== 'Over');
     for (let i = 0; i < ss.length; i++)
@@ -485,8 +493,8 @@ const sizeFor = (text: string, b: Box, place: Place) => {
  * How long a line takes to leave: the look's pace, or less when the next line, the next ground or the end of the scene it
  * stands on comes first, so no line is left behind on the next one.
  */
-const leavesIn = (reg: Registry, until: number, out: number) =>
-  Math.min(out, ...[...reg.grounds, ...reg.lines.map((x) => x.at), ...reg.sections.map((x) => x.to)].filter((a) => a >= until).map((a) => a - until));
+const leavesIn = (film: NonNullable<Registry['film']>, until: number, out: number) =>
+  Math.min(out, ...[...film.grounds, ...film.lines.map((x) => x.at), ...film.sections.map((x) => x.to)].filter((a) => a >= until).map((a) => a - until));
 
 /** The words of the film. Several lines may live in one <Say>; two on screen at once need places of their own. */
 export const Say: React.FC<{ lines: SayLine[] }> = ({ lines }) => {
@@ -507,7 +515,7 @@ export const Say: React.FC<{ lines: SayLine[] }> = ({ lines }) => {
   }
   return (
     <>
-      {lines.map((s, i) => (f >= s.at && f < s.until + leavesIn(reg, s.until, l.pace.out) ? <SayOne key={i} s={s} /> : null))}
+      {lines.map((s, i) => (f >= s.at && f < s.until + leavesIn(reg.film ?? reg, s.until, l.pace.out) ? <SayOne key={i} s={s} /> : null))}
     </>
   );
 };
@@ -524,7 +532,8 @@ const SayOne: React.FC<{ s: SayLine }> = ({ s }) => {
   const how = s.how ?? l.words;
   const { in: IN, curve } = l.pace;
   const reg = useRegistry();
-  const OUT = leavesIn(reg, s.until, l.pace.out);
+  const film = reg.film ?? reg;
+  const OUT = leavesIn(film, s.until, l.pace.out);
   const q = f >= s.until ? at(f, s.until, OUT, ease.in) : 0;
   if (q >= 1) return null;
   const inkNow = s.color ?? g.ink;
@@ -577,7 +586,7 @@ const SayOne: React.FC<{ s: SayLine }> = ({ s }) => {
   // words grow from the edge they are set on (a cut lands a touch large, a hold comes forward at one pace), and only into the
   // room their box leaves inside the frame's margin. Words alone on their ground are the scene, so they live as a held shot
   // does: they drift, roll and come forward 2% a second, the pace of the film the owner chose. Beside a shot they only creep.
-  const alone = !reg.sections.some((x) => Math.min(x.to, s.until) - Math.max(x.from, s.at) > 12);
+  const alone = !film.sections.some((x) => Math.min(x.to, s.until) - Math.max(x.from, s.at) > 12);
   const [toLeft, toRight] = [b.x - 44, W - 44 - b.x - b.w];
   const sway = alone ? clamp(Math.min(toLeft, toRight) * 0.5, 0, l.pace.drift * 0.6) : 0;
   const room = clamp((b.align === 'center' ? 2 * (Math.min(toLeft, toRight) - sway) : (b.align === 'right' ? toLeft : toRight) - sway) / b.w, 0, 0.12);
