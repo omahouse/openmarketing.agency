@@ -1,0 +1,10 @@
+# Function versions that this play calls. A pin moves only after the new version passes its gates
+# (picks_check.py, qa_clip.py, the claim check) on recordings of four kinds: a podcast with one
+# speaker at a time, two people side by side, a screen recording with a small camera picture, and slides with a voice.
+play: clips
+play_version: 1
+claim_check: 1
+functions:
+  brand-look: 1     # look.json from the brand folder
+  clip-make: 10     # YouTube fetch, picture check, transcript in any language, units, same-story check, picks, edge review, real pictures and drawn scenes, styles, four screen layouts, a view for every camera shot, fast silent waits, QA
+  media-shelf: 1    # recordings, rights, used stretches, the posting book
