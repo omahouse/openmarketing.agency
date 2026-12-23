@@ -18,6 +18,10 @@ Open `http://umami.localhost:18080` for the example above. The username is `admi
 
 If you change the administrator password in the dashboard, update `UMAMI_ADMIN_PASSWORD` in the app environment too so setup and verification can continue to authenticate. Enabling two-factor authentication requires configuring Umami's encryption key through an override and adapting the hooks to use a dedicated API credential. The catalog does not configure two-factor authentication.
 
+## Connect a campaign
+
+Connecting Umami in a campaign issues an API key named `OMA Workspace` and revokes the previous one. Umami refuses API keys on its user, admin and key routes. Deleting that key in the dashboard disconnects the campaigns until the next Connect.
+
 ## Track a website
 
 Add a website in the dashboard and copy its tracking code into your site's HTML. For example, after replacing the website ID and deployment URL:

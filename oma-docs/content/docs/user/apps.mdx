@@ -143,7 +143,9 @@ The admin user is `oma-admin`. Installing Listmonk does not set up a mail provid
 </Accordion>
 <Accordion title="Umami">
 
-The username is `admin`, with a generated password. To track a site, add it in the Umami dashboard and copy its tracking code into your site. For a public site, give Umami an HTTPS domain that visitors can reach. If you change the admin password in the dashboard, OMA's own check can no longer sign in.
+The username is `admin`, with a generated password. To track a site, add it in the Umami dashboard and copy its tracking code into your site. For a public site, give Umami an HTTPS domain that visitors can reach. If you change the admin password in the dashboard, OMA's own check can no longer sign in, and a new campaign can't connect.
+
+Connect Umami to a campaign in **Setup → Connections**. OMA makes a limited key for it: agents can read the numbers and add a site, but they can't delete a site or its data. When Umami has a lasting public address, a campaign can also prepare the tracking code for your site: as a pull request that you merge, or as steps for your CMS. Umami counts visits from the day the code is live.
 
 </Accordion>
 <Accordion title="Shlink">

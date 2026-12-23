@@ -54,7 +54,12 @@ class ShlinkCredentials:
     api_key: str = field(repr=False)
 
 
-ManagedCredentials = WordPressCredentials | ListmonkCredentials | GhostCredentials | ShlinkCredentials
+@dataclass(frozen=True)
+class UmamiCredentials:
+    api_key: str = field(repr=False)
+
+
+ManagedCredentials = WordPressCredentials | ListmonkCredentials | GhostCredentials | ShlinkCredentials | UmamiCredentials
 
 
 class AppSetupRequired(ConnectionError):
@@ -100,6 +105,12 @@ def _parse_shlink_credentials(value: dict) -> ShlinkCredentials:
     if value.keys() != {"api_key"} or not isinstance(value["api_key"], str) or not re.fullmatch(r"[A-Za-z0-9_-]{64}", value["api_key"]):
         raise ValueError("The managed Shlink credential was invalid.")
     return ShlinkCredentials(value["api_key"])
+
+
+def _parse_umami_credentials(value: dict) -> UmamiCredentials:
+    if value.keys() != {"api_key"} or not isinstance(value["api_key"], str) or not re.fullmatch(r"umami_[A-Za-z0-9]{32}", value["api_key"]):
+        raise ValueError("The managed Umami credential was invalid.")
+    return UmamiCredentials(value["api_key"])
 
 
 def _bridge_json(method: str, route: str, key_env: str, *, limit: int, timeout: int, body: bytes | None = None,
@@ -338,6 +349,8 @@ def local_status(home, key, catalog, binding, inventory):
                 from .managed_mcp import upstream
 
                 ready = upstream(home, binding)
+                if ready is None and key == "umami":
+                    ready = _read_credential_for_app(home, binding, row["url"])
             else:
                 ready = _read_credential_for_app(home, binding, row["url"])
             if ready is None:
@@ -459,6 +472,11 @@ def _read_credential_for_app(home: Path, binding: Mapping, url: str) -> ManagedC
             return _parse_shlink_credentials(payload) if payload is not None else None
         except ValueError:
             raise ConnectionError("The saved Shlink credential is invalid.") from None
+    if binding["app_id"] == "umami":
+        try:
+            return _parse_umami_credentials(payload) if payload is not None else None
+        except ValueError:
+            raise ConnectionError("The saved Umami credential is invalid.") from None
     try:
         return _parse_listmonk_credentials(payload) if payload is not None else None
     except ValueError:
@@ -698,6 +716,61 @@ def resolve_shlink(home: Path, binding: Mapping) -> dict:
     return {"url": target["url"], "api_key": credentials.api_key}
 
 
+def _probe_umami(url: str, credentials: UmamiCredentials) -> bool:
+    """Read one website page with the key: True when Umami accepts it, False when it refuses the key."""
+    import httpx
+
+    from .app_api import _target
+
+    target, params, headers = _target("umami", url, "/api/websites", {"pageSize": 1})
+    try:
+        with httpx.Client(timeout=15, trust_env=False, follow_redirects=False) as client:
+            response = client.get(target, params=params, headers={**headers, "Authorization": f"Bearer {credentials.api_key}",
+                                                                    "Accept": "application/json"})
+    except httpx.HTTPError:
+        raise ConnectionError("Umami did not respond. Check the app and retry Connect.") from None
+    if response.status_code in (401, 403):
+        return False
+    if response.status_code != 200:
+        raise ConnectionError(f"Umami answered {response.status_code} while checking its API key. Check the app and retry Connect.")
+    return True
+
+
+def preflight_umami(home: Path, binding: Mapping, check_current: Callable[[], None]) -> tuple[str, UmamiCredentials | None]:
+    checked, target = _managed_target(binding, "umami", "Umami")
+    url = target["url"]
+
+    def recheck():
+        if _managed_target(checked, "umami", "Umami")[1]["url"] != url:
+            raise ConnectionError("The Umami URL changed during Connect. Reload its tools and retry.")
+
+    previous = _credential_at_new_address(home, checked, url)
+    if isinstance(previous, UmamiCredentials) and _probe_umami(url, previous):
+        recheck()
+        return url, None
+    check_current()
+    try:
+        fresh = _parse_umami_credentials(_provision_app_credentials(checked))
+    except AppSetupRequired:
+        raise ConnectionError("Umami refused its saved admin password. If you changed it in the dashboard, set the same "
+                              "password as UMAMI_ADMIN_PASSWORD on the host, then retry Connect.") from None
+    except (OSError, ValueError, http.client.HTTPException, RecursionError):
+        raise ConnectionError("The trusted host could not provide an Umami API key. Check the app and retry Connect.") from None
+    recheck()
+    if not _probe_umami(url, fresh):
+        raise ConnectionError("Umami refused its new API key. Check the app and retry Connect.")
+    recheck()
+    return url, fresh
+
+
+def resolve_umami(home: Path, binding: Mapping) -> dict:
+    checked, target = _managed_target(binding, "umami", "Umami")
+    credentials = _read_credential_for_app(home, checked, target["url"])
+    if not isinstance(credentials, UmamiCredentials):
+        raise ConnectionError("Connect Umami in Campaign Tools before reading analytics.")
+    return {"url": target["url"], "api_key": credentials.api_key}
+
+
 _OPENSCREEN_AUTH = re.compile(r"Bearer [A-Za-z0-9_-]{64}")
 
 
@@ -737,7 +810,7 @@ def save_credentials(home: Path, binding: Mapping, url: str, credentials: Manage
     previous = _read_private(path)
     if isinstance(credentials, GhostCredentials):
         payload = {"admin_api_key": credentials.admin_api_key}
-    elif isinstance(credentials, ShlinkCredentials):
+    elif isinstance(credentials, (ShlinkCredentials, UmamiCredentials)):
         payload = {"api_key": credentials.api_key}
     elif isinstance(credentials, WordPressCredentials):
         payload = {"username": credentials.username, "application_password": credentials.application_password}
