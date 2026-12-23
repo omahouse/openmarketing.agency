@@ -36,6 +36,9 @@ SOURCE_READS = {
                 "sent campaign its sent count, views (opens), link clicks and bounces.",
     "shlink": "Shlink API: the campaign's short links (filter by tag or search term) and, for each link or tag, its "
               "visits over a date range with referrer and bot flag, so clicks per link, per tag and per day.",
+    "umami": "Umami API: visits, visitors and pageviews over a date range, by page, landing page, referrer, channel or UTM "
+             "tag; how often each event, such as a signup, happened; and, from the sessions that had that event, the "
+             "landing page each one started on. Only from the day the site got the Umami script.",
     "google-analytics": "GA4 reports: sessions, users, engagement, events and conversions, landing pages, and traffic "
                         "filtered by source, medium or campaign (for example utm_source=newsletter).",
     "google-search-console": "Search Console: clicks, impressions, CTR and position by query and page; and, through "

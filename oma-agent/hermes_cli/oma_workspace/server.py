@@ -2224,7 +2224,8 @@ def preflight_integration_binding(root, campaign, key, binding, check_current):
             if key not in connection_state.CONNECTORS or not catalog.get("local") or binding["app_id"] != key:
                 raise ValueError("This integration does not have an OMA-managed connector for that app.")
             preflight = {"wordpress": bindings.preflight_wordpress, "ghost": bindings.preflight_ghost, "listmonk": bindings.preflight_listmonk,
-                         "openscreen": bindings.preflight_openscreen, "shlink": bindings.preflight_shlink}.get(key)
+                         "openscreen": bindings.preflight_openscreen, "shlink": bindings.preflight_shlink,
+                         "umami": bindings.preflight_umami}.get(key)
             mcp_endpoint = managed_mcp.upstream(root.parent, binding) if managed_mcp.configured(root.parent) else None
             if mcp_endpoint:
                 from .managed_mcp_protocol import probe
@@ -2232,7 +2233,8 @@ def preflight_integration_binding(root, campaign, key, binding, check_current):
                 _, row = bindings._managed_target(binding, key, key)
                 probe(mcp_endpoint)
                 check_current()
-                if not preflight:
+                # An endpoint the operator registered for Umami stays its route, so it needs no key.
+                if not preflight or key == "umami":
                     return row["url"], None
             if not preflight:
                 raise ValueError("Ask the host administrator to configure the managed MCP endpoint for this app deployment.")

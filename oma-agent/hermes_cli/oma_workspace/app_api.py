@@ -12,12 +12,13 @@ import os
 from pathlib import Path
 import re
 import stat
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
+from uuid import UUID
 
 import httpx
 
 from . import integration_bindings
-from .integration_bindings import resolve_listmonk, resolve_shlink, resolve_wordpress, site_url
+from .integration_bindings import resolve_listmonk, resolve_shlink, resolve_umami, resolve_wordpress, site_url
 from .openscreen_files import _NAME, _saves_dir
 
 _METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
@@ -62,6 +63,39 @@ APPS = {
         "prefix": "/rest/",
         "uploads": False,
     },
+    "umami": {
+        "tool": "umami_api",
+        "description": (
+            "Read this campaign's Umami website analytics. `path` starts with /api/websites. List sites with GET "
+            "/api/websites (query `search`). Every report takes `startAt` and `endAt` in milliseconds: "
+            "/api/websites/{id}/stats for visits and visitors, /pageviews with `unit` and `timezone` for a series, and "
+            "/metrics with `type` path, entry (landing page), referrer, channel, event, utmSource or utmCampaign. For signups by "
+            "landing page, page through /sessions with `event` set to the signup event's name, then read "
+            "/sessions/{sessionId}/activity and take the oldest row with eventType 1. POST creates goals and funnels. Get the tag "
+            "for a site's pages from umami_tracking. Returns the HTTP status and the response body."
+        ),
+        "resolve": resolve_umami,
+        "prefix": "/api/websites",
+        "uploads": False,
+        # Collected visits cannot be recovered, so removing or moving a site stays with the owner in the dashboard.
+        "methods": ("GET", "POST"),
+        "refused": re.compile(r"/api/websites/[^/]+/(?:reset|transfer)/?"),
+    },
+}
+_DOMAIN = re.compile(r"(?=.{4,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]")
+
+_TRACKING_TOOL = {
+    "name": "umami_tracking",
+    "description": (
+        "Get the script tag that counts visits to one of the brand's own websites. Give its `domain`, such as "
+        "example.com. OMA uses the site already in Umami for that domain or adds it, and returns `website_id` and "
+        "`script`, the exact tag for the <head> of every page. It returns no tag while Umami has no lasting public "
+        "address, because visitors' browsers could not reach it. The tag counts page views; a signup counts when "
+        "the page calls umami.track('signup') after it succeeds."
+    ),
+    "inputSchema": {"type": "object", "properties": {"domain": {"type": "string"}}, "required": ["domain"],
+                    "additionalProperties": False},
+    "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": True},
 }
 
 
@@ -96,8 +130,9 @@ def _configurable(binding: dict) -> bool:
 def tools(app: str, binding: dict | None = None) -> list[dict]:
     spec = APPS[app]
     settings = [_settings_tool(app)] if binding and _configurable(binding) else []
+    extra = [_TRACKING_TOOL] if app == "umami" else []
     properties = {
-        "method": {"type": "string", "enum": list(_METHODS)},
+        "method": {"type": "string", "enum": list(spec.get("methods", _METHODS))},
         "path": {"type": "string", "description": "API path, beginning with /."},
         "query": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean"]}},
         "body": {"description": "JSON request body."},
@@ -114,7 +149,7 @@ def tools(app: str, binding: dict | None = None) -> list[dict]:
             "additionalProperties": False,
         },
         "annotations": {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": True},
-    }]
+    }, *extra]
 
 
 def _result(payload: dict, *, error: bool = False) -> dict:
@@ -193,15 +228,55 @@ def settings(app: str, binding: dict, agent: str, arguments: dict) -> dict:
     return _result({"fields": fields, "last_change": result.get("last_config")})
 
 
+def tracking(home: Path, binding: dict, agent: str, arguments: dict) -> dict:
+    domain = arguments.get("domain")
+    domain = domain.strip().lower() if isinstance(domain, str) else ""
+    if not _DOMAIN.fullmatch(domain):
+        return _message("domain must be a website's host name, such as example.com.")
+    try:
+        url = urlsplit(APPS["umami"]["resolve"](home, binding)["url"])
+    except (ConnectionError, ValueError):
+        return _message("The campaign's umami connection is unavailable. Reconnect it in Campaign → Tools.")
+    if url.scheme != "https" or (url.hostname or "").endswith((".trycloudflare.com", ".localhost")):
+        return _message("Umami has no lasting public HTTPS address yet, so visitors' browsers can't reach it. The owner "
+                        "gives it one in Settings → Apps → Umami → Domains, or with `oma tunnel setup` on the server. "
+                        "Don't add a tag before that.")
+
+    def request(method, **details):
+        result = call(home, "umami", binding, agent, "umami_api", {"method": method, "path": "/api/websites", **details})
+        return result, None if result.get("isError") else json.loads(result["content"][0]["text"])["body"]
+
+    try:
+        # Umami keeps the domain as typed; www and the bare domain are one site.
+        wanted = domain.removeprefix("www.")
+        result, listed = request("GET", query={"search": wanted, "pageSize": 100})
+        if listed is None:
+            return result
+        site = next((row for row in listed["data"] if (row.get("domain") or "").lower().removeprefix("www.") == wanted), None)
+        if site is None:
+            result, site = request("POST", body={"name": domain, "domain": domain})
+            if site is None:
+                return result
+        website_id = str(UUID(site["id"]))
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return _message("Umami did not return the website. Check the app and retry.")
+    return _result({"website_id": website_id, "domain": site["domain"],
+                    "script": f'<script defer src="{url.geturl().rstrip("/")}/script.js" data-website-id="{website_id}"></script>'})
+
+
 def call(home: Path, app: str, binding: dict, agent: str, name: str, arguments: dict) -> dict:
     if name == f"{app}_settings":
         return settings(app, binding, agent, arguments)
+    if app == "umami" and name == _TRACKING_TOOL["name"]:
+        return tracking(home, binding, agent, arguments)
     method, path, query = arguments.get("method"), arguments.get("path"), arguments.get("query", {})
-    prefix = APPS[app].get("prefix", "/")
-    if (method not in _METHODS or not isinstance(path, str) or len(path) > 2048 or not _PATH.fullmatch(path)
+    prefix, methods = APPS[app].get("prefix", "/"), APPS[app].get("methods", _METHODS)
+    if (method not in methods or not isinstance(path, str) or len(path) > 2048 or not _PATH.fullmatch(path)
             or "//" in path or any(part in (".", "..") for part in path.split("/"))
             or not path.startswith(prefix)):
-        return _message(f"Use method GET, POST, PUT, PATCH or DELETE and an API path beginning with {prefix}.")
+        return _message(f"Use method {', '.join(methods[:-1])} or {methods[-1]} and an API path beginning with {prefix}.")
+    if "refused" in APPS[app] and APPS[app]["refused"].fullmatch(unquote(path)):
+        return _message(f"The owner does this in the {app} dashboard; it can't be undone.")
     if "file" in arguments and not APPS[app].get("uploads", True):
         return _message(f"The {app} API takes no file uploads.")
     if not isinstance(query, dict) or any(not isinstance(key, str) or type(value) not in (str, int, float, bool)
@@ -224,10 +299,12 @@ def call(home: Path, app: str, binding: dict, agent: str, name: str, arguments: 
             request["headers"] = {"Content-Type": content_type, "Content-Disposition": f'attachment; filename="{filename}"'}
     elif "body" in arguments:
         request["json"] = arguments["body"]
-    # Shlink authenticates with its own header; the others use HTTP basic auth.
-    auth = None if app == "shlink" else (target["username"], target.get("application_password") or target["api_token"])
+    # Shlink authenticates with its own header and Umami with a bearer; the others use HTTP basic auth.
+    auth = None if app in ("shlink", "umami") else (target["username"], target.get("application_password") or target["api_token"])
     if app == "shlink":
         request["headers"] = {**request.get("headers", {}), "X-Api-Key": target["api_key"], "Accept": "application/json"}
+    elif app == "umami":
+        request["headers"] = {"Authorization": f"Bearer {target['api_key']}", "Accept": "application/json"}
     try:
         url, params, headers = _target(app, target["url"], path, {k: str(v).lower() if type(v) is bool else v
                                                                   for k, v in query.items()})

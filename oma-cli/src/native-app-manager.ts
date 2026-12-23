@@ -14,6 +14,7 @@ import { ghostCredentialSchema, provisionGhost } from './app-manager/ghost-provi
 import { provisionListmonk } from './app-manager/listmonk-provision';
 import { openScreenEndpointSchema, provisionOpenScreen } from './app-manager/openscreen-provision';
 import { provisionShlink, shlinkCredentialSchema } from './app-manager/shlink-provision';
+import { provisionUmami, umamiCredentialSchema } from './app-manager/umami-provision';
 import type { IncidentReader } from './incidents';
 import { readConsoleEditPolicy } from './console-edit-policy';
 
@@ -141,6 +142,18 @@ export function createNativeAppBackend(home: string, guard: (target: DeploymentT
         try { return await provisionShlink(ctx, target); }
         catch (error) {
           if (error instanceof OmaError && error.code === 'SHLINK_TARGET_CHANGED') throw new AppBridgeError('stale');
+          throw new AppBridgeError('unavailable');
+        }
+      }),
+      umami: defineCredentialAdapter('umami', umamiCredentialSchema, async target => {
+        await ensureReady();
+        const ctx = context();
+        checkManagerHome(ctx);
+        try { return await provisionUmami(ctx, target); }
+        catch (error) {
+          if (error instanceof OmaError && error.code === 'UMAMI_TARGET_CHANGED') throw new AppBridgeError('stale');
+          if (error instanceof OmaError && error.code === 'UMAMI_SETUP_REQUIRED') throw new AppBridgeError('appSetup');
+          if (error instanceof OmaError && error.code === 'LOCK_HELD') throw new AppBridgeError('busy');
           throw new AppBridgeError('unavailable');
         }
       }),
