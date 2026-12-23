@@ -139,6 +139,39 @@
 .de-where { display: flex; align-items: center; gap: 6px; min-width: 0; color: #8a9299; font-size: 12px; white-space: nowrap; }
 .de-where strong { overflow: hidden; color: #14232e; font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; }
 .de-where > span { overflow: hidden; text-overflow: ellipsis; }
+
+/* The show-how (components/edit-guide.tsx): "How to edit" at the end of the footer, and over the page a ring on the
+   step's target, the design's pointer with its click ripple, and a note that rises 6 pixels as it fades in. */
+.eg-replay { display: inline-flex; flex: none; align-items: center; gap: 5px; margin-left: auto; padding: 4px 8px; border: 0; border-radius: 6px; background: none;
+  color: #8a9299; font: inherit; font-size: 12px; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+.de-when + .eg-replay { margin-left: 8px; }
+.eg-replay:hover { background: #f4f2ee; color: #14232e; }
+@media (max-width: 720px) { .eg-replay > span { display: none; } }
+.eg { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+.eg-ring { position: fixed; border-radius: 12px; box-shadow: 0 0 0 2px #3858e9, 0 0 0 6px rgba(56, 88, 233, 0.16), 0 0 0 100vmax rgba(20, 35, 46, 0.18);
+  opacity: 0; transition: opacity 0.25s ease-out, top 0.3s ease, left 0.3s ease, width 0.3s ease, height 0.3s ease; }
+.eg[data-shown] .eg-ring { opacity: 1; }
+.eg-pointer { position: fixed; top: 0; left: 0; width: 22px; height: 24px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25)); opacity: 0; }
+.eg-pointer > svg { display: block; transform-origin: 2px 2px; }
+.eg-pointer[data-still] { display: none; }
+.eg-ripple { position: fixed; top: 0; left: 0; width: 40px; height: 40px; }
+.eg-ripple > span { display: block; width: 100%; height: 100%; border-radius: 50%; background: #3858e9; opacity: 0; }
+.eg-note { position: fixed; width: 300px; box-sizing: border-box; padding: 14px 16px 12px; border-radius: 12px; background: #14232e;
+  box-shadow: 0 12px 32px rgba(20, 35, 46, 0.28); color: #fff; pointer-events: auto; animation: eg-note 0.25s ease-out both; }
+.eg-note:not([data-below]) { animation-name: eg-note-up; }
+@keyframes eg-note { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes eg-note-up { from { opacity: 0; transform: translateY(6px); } }
+.eg-note strong { display: block; font-size: 14px; font-weight: 600; line-height: 19px; }
+.eg-note p { margin: 4px 0 12px; color: rgba(255, 255, 255, 0.78); font-size: 13px; line-height: 18px; }
+.eg-acts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.eg-count { flex: 1; color: rgba(255, 255, 255, 0.5); font-size: 12px; }
+.eg-acts button { height: 28px; padding: 0 12px; border: 0; border-radius: 7px; font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+.eg-skip { background: none; color: rgba(255, 255, 255, 0.72); }
+.eg-skip:hover { color: #fff; }
+.eg-next { background: #fff; color: #14232e; }
+.eg-next:hover { background: #ecebe8; }
+.eg-acts button:focus-visible { outline: 2px solid #8fa3ff; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .eg-ring, .eg-note { transition: none; animation: none; } }
 .de-dot { flex: none; width: 6px; height: 6px; margin: 0 1px 0 4px; border-radius: 50%; background: var(--harbor-dot, #aea28c); }
 .de-when { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-left: auto; color: #8a9299; font-size: 12px; font-weight: 500; }
 
