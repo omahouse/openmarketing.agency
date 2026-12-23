@@ -8,7 +8,7 @@ clip.json:
    "start": 138.1, "end": 170.9,              # first word start and last word end, from the picked units
    "hook": "One API call makes the deck",      # readable with the sound off; people: first seconds, screens: the whole clip
    "style": "brand",                           # brand | light | glass | headline: how the words and the ground look
-   "fix": {"present on": "Presenton"},         # caption spellings (lower-case key, words joined by one space)
+   "fix": {"rota fox": "Rotafox"},             # caption spellings (lower-case key, words joined by one space)
    "open_with": {"from": "the AI ended", "to": "for itself"},       # optional, people only: play this line of the clip first
    "skip": [{"from": "it's such a", "to": "experience I mean"}],    # optional: leave out a stumble or a side remark
    "beats": [{"at": 0, "show": "half", "scene": "counter", "args": {"to": 8000000, "prefix": "$"}},
@@ -120,10 +120,10 @@ elif people >= 0.8:
 else:
     layout = "stack" if fz and len(_in) >= 0.4 * max(1, len(_f)) else "center"
 # Several cameras: the views change from shot to shot. (A recording that has both people side by side all the time is "duo".)
-KINDS = shot_kinds(L["people"], shots, FIRST, LAST, (SRC_W, SRC_H)) if L.get("people") else []
+KINDS = shot_kinds(L["people"], shots, FIRST, LAST, (SRC_W, SRC_H), L.get("alone")) if L.get("people") else []
 _long = {k: sum(max(0.0, min(b, s["to"]) - max(a, s["from"])) for s in KINDS if s["kind"] == k for a, b in ranges) for k in ("one", "two", "whole")}
 _seen = {k for k, v in _long.items() if v > 0.2}
-if KINDS and layout != "stack" and _long["one"] + _long["two"] >= 0.2 * sum(_long.values()) and _seen != {"one"} and not (duo and duo["share"] >= 0.6) and not (_seen == {"two"} and layout == "duo"):
+if KINDS and layout != "stack" and _long["one"] + _long["two"] >= 0.2 * sum(_long.values()) and (_seen != {"one"} or any(s.get("far") for s in KINDS)) and not (duo and duo["share"] >= 0.6) and not (_seen == {"two"} and layout == "duo"):
     layout = "shots"
 TALL = SRC_H >= 1.6 * SRC_W                      # filmed or recorded upright: the picture fills the phone as it is
 if TALL and KINDS and layout != "face":
@@ -146,7 +146,7 @@ MUSIC = choose_bed(C["music"], DUR) if C.get("music") else None
 
 # ---------- 2b. Beats: what the viewer sees, and when ----------
 # The arguments each scene needs, and those that hold words which must be said while the scene is on.
-SCENES = {"counter": ["to"], "call": ["name"], "collect": ["items"], "pitch": ["to"], "chat": ["name", "messages"], "article": ["source", "title", "url"], "versus": ["few", "fewLabel", "many"],
+SCENES = {"counter": ["to"], "call": ["name"], "collect": ["items"], "list": ["items"], "pitch": ["to"], "chat": ["name", "messages"], "article": ["source", "title", "url"], "versus": ["few", "fewLabel", "many"],
           "bars": ["from", "to"], "hello": ["items"], "photo": ["file"], "photos": ["items"], "tag": ["name", "sub"], "trend": ["label"]}
 BEATS, problems, FACE = [], [], ("speaker", "close")      # FACE: the people fill the picture (close: nearer to the one who speaks)
 PLAIN = FACE + ("screen", "person")              # shows that need no scene (a scene may lie over them on a clear ground)
@@ -274,7 +274,7 @@ if layout == "face":
     CAP_Y = int(min(1430, max(1290, max(chin) + 110)))      # under the chin, above the platform's buttons
 elif layout == "shots":
     SHOT = shot_of_frames(C["source"], ranges, cut.speed, src_times, KINDS); one = [i for i, s in enumerate(KINDS) if s["kind"] == "one"]
-    path, about = follow_face(C["source"], faces, shots, src_times, (SRC_W, SRC_H), FIRST, LAST, zooms); camera_cuts = sum(x != y for x, y in zip(SHOT, SHOT[1:]))
+    path, about = follow_face(C["source"], faces, shots, src_times, (SRC_W, SRC_H), FIRST, LAST, zooms, [(s["from"], s["to"]) for s in KINDS if s.get("far")]); camera_cuts = sum(x != y for x, y in zip(SHOT, SHOT[1:]))
     told_at = [sum(1 for s in KINDS[1:] if t >= s["from"] - 1e-6) for t in src_times]       # a change that moved by a frame takes the window of its own shot
     for k in [k for k in range(N) if told_at[k] != SHOT[k]]:
         path[k] = path[min((j for j in range(N) if told_at[j] == SHOT[k]), key=lambda j: abs(j - k), default=k)]

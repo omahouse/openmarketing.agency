@@ -86,31 +86,50 @@ def closer_at(words, duration):
     return out
 
 
-def follow_face(source, faces, shots, src_times, size, first, last, closer=()):
+def far_height(face_h, size):
+    """How much of the picture's height is shown when a person is seen from further away: the head and the body, never softer than SOFT."""
+    return min(size[1], size[0] * H / W, max(face_h / 0.125, H / SOFT))
+
+
+def glide(here, lo, hi, calm):
+    """The path of a speaker who walks fast: the places of the face, smoothed over calm seconds. The end is known, so the window never lags."""
+    ts, xs = zip(*here); grid = np.arange(lo, hi + 0.1, 0.1); at = np.interp(grid, ts, xs)
+    return lambda t: float(np.average(at, weights=np.exp(-0.5 * ((grid - min(max(t, lo), hi)) / calm) ** 2)))
+
+
+def follow_face(source, faces, shots, src_times, size, first, last, closer=(), far=()):
     """One window per frame on the one speaker, and what the captions and the hook need to know about it: the height of the brow and
     the chin on the phone screen in every shot (and the second the shot starts from), the number of camera cuts, and how many times the picture is enlarged.
-    Inside a shot the window stands still on the middle of the face's places. It follows only a speaker who walks."""
+    Inside a shot the window stands still on the middle of the face's places. It follows only a speaker who walks.
+    far: the shots (from, to) where the one person is seen from further away: the head and the body are shown."""
     SRC_W, SRC_H = size; BIG = SUBJECT * SRC_W * SRC_H; path, brow, chin, begin, cuts = [], [], [], [], 0
     VA = W / H; edges = [0.0] + [x for x in shots] + [1e9]; cur = last_shot = None
-    cx_at = [(t, b[0] + b[2] / 2) for t, b in faces if b and b[2] * b[3] >= BIG]
+    seen = [(t, b) for t, b in faces if b and (b[2] * b[3] >= BIG or any(a <= t <= z for a, z in far))]; cx_at = [(t, b[0] + b[2] / 2) for t, b in seen]
     for k, t in enumerate(src_times):
         n_shot = next(i for i in range(len(edges) - 1) if edges[i] <= t < edges[i + 1])
-        if n_shot != last_shot:
+        new = n_shot != last_shot
+        if new:
             lo, hi = max(edges[n_shot], first), min(edges[n_shot + 1], last)
-            px0, py0, px1, py1 = picture(source, faces, lo, hi, size); ch = min(py1 - py0, (px1 - px0) / VA); cw = ch * VA; top_y = float(py0)
+            fb_ = [b for t_, b in seen if lo <= t_ <= hi]; away = bool(fb_) and any(a <= (lo + hi) / 2 <= z for a, z in far)
+            px0, py0, px1, py1 = (0, 0, SRC_W, SRC_H) if away else picture(source, faces, lo, hi, size); ch = min(py1 - py0, (px1 - px0) / VA)
+            if away:
+                fy_, fh_ = np.median(np.array(fb_), axis=0)[[1, 3]]; ch = far_height(fh_, size); py0 = min(max(0, fy_ - 0.16 * ch), SRC_H - ch)
+            cw = ch * VA; top_y = float(py0)
             xs = [x for tt, x in cx_at if lo + 0.1 <= tt <= hi - 0.1] or [x for tt, x in cx_at if lo - 0.6 <= tt <= hi + 0.6] or [cur or SRC_W / 2]
-            mid_, walk = float(np.median(xs)), (np.percentile(xs, 92) - np.percentile(xs, 8)) > 0.3 * cw
-            here = [(tt, x) for tt, x in cx_at if lo <= tt <= hi]
+            here = [(tt, x) for tt, x in cx_at if lo <= tt <= hi]; wide_ = float(np.median([b[2] for b in fb_])) if fb_ else 0.0; tight = wide_ > 0.62 * cw
+            mid_, walk = float(np.median(xs)), (np.percentile(xs, 92) - np.percentile(xs, 8)) > (max(0.12 * cw, cw - 1.15 * wide_) if tight else 0.3 * cw)
+            fast = glide(here, lo, hi, 0.25 if tight else 0.4) if walk and len(here) > 2 and max(abs(np.interp(tt + 1, *zip(*here)) - x) for tt, x in here) > 0.35 * cw else None
             cuts += 1 if last_shot is not None else 0; last_shot = n_shot; cur = mid_ if not walk or not here else here[0][1]
-            fb_ = [b for t_, b in faces if b and lo <= t_ <= hi and b[2] * b[3] >= BIG]
             fy_, fh_ = np.median(np.array(fb_), axis=0)[[1, 3]] if fb_ else (py0 + 0.3 * ch, 0.3 * ch)
             mid_y = fy_ + fh_ / 2
             chin.append((mid_y + CLOSER * fh_ / 2 - top_y) * H / ch); brow.append((mid_y - CLOSER * 0.36 * fh_ - top_y) * H / ch); begin.append(lo)
-        elif walk:
+        if fast:
+            cur = fast(t)
+        elif walk and not new:
             near = [x for tt, x in here if abs(tt - t) <= 0.8]
             if near and abs(np.mean(near) - cur) > 0.08 * cw:
                 cur += max(-14.0, min(14.0, (np.mean(near) - cur) * 0.06))
-        z = CLOSER if sum(1 for x in closer if x <= k / FPS) % 2 else 1.0
+        z = CLOSER if not tight and sum(1 for x in closer if x <= k / FPS) % 2 else 1.0
         w_, h_ = cw / z, ch / z
         path.append((min(max(cur, px0 + w_ / 2), px1 - w_ / 2) - w_ / 2, mid_y - (mid_y - top_y) / z, w_, h_))   # the eyes keep their height
     return path, {"brow": brow, "chin": chin, "from": begin, "cuts": cuts, "enlarged": H / min(p[3] for p in path) * 1.0}
@@ -125,9 +144,9 @@ def person(duo, i, w, h):
     return min(max(fx + fw / 2 - cw / 2, px), px + pw - cw), min(max(fy + fh * 0.5 - ch * 0.5, py), py + ph - ch), cw, ch
 
 
-def shot_kinds(people, shots, first, last, size):
-    """The camera shots between first and last: [{"from", "to", "kind", "duo"}, ...]. people: [(second, [large faces]), ...] from analyze.py.
-    one: a person to fill the phone screen. two: two people, shown one over the other. whole: a drawing, a wide view, or nobody."""
+def shot_kinds(people, shots, first, last, size, alone=None):
+    """The camera shots between first and last: [{"from", "to", "kind", "duo"}, ...]. people: [(second, [large faces]), ...] and
+    alone: [(second, face), ...] from analyze.py. one: a person to fill the phone screen ("far": seen from further away). two: two people, shown one over the other. whole: a drawing, a wide view, or nobody."""
     W0, H0 = size; edges = [first] + [t for t in shots if first < t < last] + [last]; out = []
     for lo, hi in zip(edges, edges[1:]):
         here = [f for t, f in people if lo + 0.05 <= t <= hi - 0.05] or [f for t, f in people if lo - 0.5 <= t <= hi + 0.5]
@@ -140,6 +159,10 @@ def shot_kinds(people, shots, first, last, size):
                 shot.update(kind="two", duo={"faces": [a, b], "panels": [[0, 0, line, H0], [line, 0, W0 - line, H0]]})
         if shot["kind"] == "whole" and sum(1 for f in here if big(f)) >= 0.5 * n:
             shot["kind"] = "one"
+        if shot["kind"] == "whole" and alone:
+            far = [b for t, b in alone if lo + 0.05 <= t <= hi - 0.05]; near = sum(1 for f in here if len(big(f)) == 1)
+            if far and len(far) + near >= 0.5 * n and median(b[3] for b in far) * H / far_height(median(b[3] for b in far), size) >= 110:
+                shot.update(kind="one", far=True)
         out.append(shot)
     return out
 

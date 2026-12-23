@@ -19,7 +19,8 @@ For people the renderer looks at the picture during the clip and chooses. For a 
 | What the recording shows | On the phone | Name |
 |---|---|---|
 | One speaker, or an interview that cuts between speakers | the speaker fills the whole screen, a little closer on every second sentence | `face` |
-| Several cameras, or people with drawings and wide views between them | each camera shot has its own view: one person fills the screen, two people stand one over the other, a drawing or a wide view is shown whole in the middle | `shots` |
+| Several cameras, or people with drawings and wide views between them | each camera shot has its own view: one person fills the screen, two people stand one over the other, a drawing, a slide or a wide view with more people is shown whole in the middle | `shots` |
+| A talk on a stage or in a room, with the speaker far away | the picture follows the speaker, from head to knees or closer; slides are shown whole | `shots` |
 | An upright recording (a phone film, a phone screen) | the picture fills the screen as it is | `shots` |
 | Two people side by side | the one who speaks is large, the other one small above or below; when the recording is sharp enough, the one who speaks fills the screen | `duo` |
 | A shared screen with a small camera picture in a corner | one of the four layouts below, chosen by you for each clip | `show_as` |
@@ -35,6 +36,8 @@ For people the renderer looks at the picture during the clip and chooses. For a 
 | `center` | the whole screen in the middle, as it was recorded (the camera picture stays in its corner), a large hook over it | slides, or a screen with much to read |
 
 On every layout the screen starts whole, so the viewer knows where they are; when the recording's own camera picture is still in a corner and the layout shows the speaker apart, it starts on the most of the screen without that corner, so nobody is seen twice. Then it zooms to the place where something happens, and goes back when that is over. It zooms only where no word is cut. A silent wait of more than 4 seconds while the screen changes (a deck that generates, a page that loads) plays fast, in about 2.5 seconds, with a "12×" mark; a wait where nothing changes is cut. `render --plan` shows each fast wait. A camera picture that is too small to show the speaker large: `render --plan` says so, then use one of the other three.
+
+**A slide beside the speaker.** In `shots` the picture goes to the speaker, so a slide on the wall behind them is cut. When the clip needs that slide, set `"show_as": "center"`: the whole picture stays in the middle.
 
 **A small recording** (360p to 720p) works: a person still fills the screen, only softer. Before you start, ask the shelf or the source for the largest version of the file; do not ask the owner for it in the middle of the job.
 

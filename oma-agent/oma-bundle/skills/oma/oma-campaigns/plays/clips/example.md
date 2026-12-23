@@ -16,6 +16,7 @@ description: Cuts the moments worth retelling from Kilnwright's webinars and pod
 orchestrator: clips__orchestrator
 agents: [clips__orchestrator, clips__producer, clips__writer, clips__publisher]
 integrations: [youtube, instagram, linkedin]
+integration_categories: ["video & audio", "social media accounts"]
 goals:
   - Studio owners discover Kilnwright through clips from its webinars and podcast, watch the full recordings and start a trial; track visits and trials from clip links, with targets after a 4-week baseline.
 plans:

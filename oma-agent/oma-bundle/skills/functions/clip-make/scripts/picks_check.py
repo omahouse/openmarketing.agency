@@ -68,7 +68,9 @@ for p in picks:
         lines.append(f"FAIL {pid}: first_words {p.get('first_words')!r} are not the first words of {f} ({' '.join(first)!r})")
     if not same_edge(norm(p.get("last_words", "")), heard, True):
         lines.append(f"FAIL {pid}: last_words {p.get('last_words')!r} are not the last words of {t} ({' '.join(last)!r})")
-    talk = sum((u.get("people") or 0) * (u["e"] - u["s"]) for u in span) >= 0.8 * sum(u["e"] - u["s"] for u in span)
+    faces_ = sum(max(0.0, min(e, b) - max(s, a_)) for a_, b, kind in U.get("views") or [] if kind != "whole") / max(0.1, dur)
+    own_view = faces_ >= 0.2 and not U.get("camera")          # several cameras, or people between drawings: every shot gets its own view
+    talk = own_view or sum((u.get("people") or 0) * (u["e"] - u["s"]) for u in span) >= 0.8 * sum(u["e"] - u["s"] for u in span)
     best = a.best or ([25, 60] if talk else [15, 30])
     # The length on the phone: the renderer cuts long pauses, and on a shared screen it plays a wait over 4 s fast (about 2.5 s).
     shorter = sum(max(0.0, u["pause"] - (0.5 if talk or u["pause"] <= 4 else 2.5)) for u in span[1:] if u["pause"] > 0.7)
@@ -91,8 +93,7 @@ for p in picks:
     if len(chs) > 1:
         lines.append(f"WARN {pid}: crosses a chapter edge ({' / '.join(sorted(chs))})")
     shown = sum((u.get("people") or 0) * (u["e"] - u["s"]) for u in span) / max(0.1, sum(u["e"] - u["s"] for u in span))
-    faces_ = sum(max(0.0, min(e, b) - max(s, a_)) for a_, b, kind in U.get("views") or [] if kind != "whole") / max(0.1, dur)
-    if shown < 0.8 and (U.get("upright") or faces_ >= 0.2 and not U.get("camera")):      # several cameras, or people between drawings: every shot gets its own view
+    if shown < 0.8 and (U.get("upright") or own_view):
         if p.get("show_as") not in (None, "", "shots"):
             lines.append(f"WARN {pid}: show_as {p['show_as']} shows the whole picture small also where a person speaks: leave show_as out")
         shown = 1.0

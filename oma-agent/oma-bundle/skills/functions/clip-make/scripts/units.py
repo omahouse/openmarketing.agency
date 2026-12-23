@@ -99,7 +99,7 @@ for u in out:
 usable = sum(u["e"] - u["s"] for u in out if u["act"] is None)
 json.dump({"source": T.get("source"), "language": T.get("language"), "duration": T.get("duration"), "people_seconds": round(usable),
            "camera": bool(L.get("facecam")) and L["facecam"][2] >= 0.07 * L["size"][0], "upright": L["size"][1] >= 1.6 * L["size"][0],
-           "views": [[round(s["from"], 2), round(s["to"], 2), s["kind"]] for s in shot_kinds(L.get("people") or [], shots, 0.0, L["duration"], L["size"])] if L.get("people") else [],
+           "views": [[round(s["from"], 2), round(s["to"], 2), s["kind"]] for s in shot_kinds(L.get("people") or [], shots, 0.0, L["duration"], L["size"], L.get("alone"))] if L.get("people") else [],
            "units": out}, open(a.out, "w"), indent=0)
 with open(a.out.replace(".json", ".txt"), "w") as f:
     last_ch = None
@@ -112,4 +112,4 @@ with open(a.out.replace(".json", ".txt"), "w") as f:
                 f"{' LAUGH' if u['laugh'] else ''}{who} | {u['text']}\n")
 print(f"{len(out)} units, median {sorted(x['e'] - x['s'] for x in out)[len(out) // 2]:.1f} s")
 print(f"people fill the picture for {usable / 60:.1f} of {sum(u['e'] - u['s'] for u in out) / 60:.1f} minutes of speech"
-      + ("; the rest shows a screen" if any(u["act"] is not None for u in out) else ""))
+      + ("; the rest shows " + ("drawings, wide views or a screen" if L.get("people") and not L.get("facecam") else "a screen") if any(u["act"] is not None for u in out) else ""))

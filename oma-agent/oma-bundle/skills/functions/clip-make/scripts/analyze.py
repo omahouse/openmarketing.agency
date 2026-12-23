@@ -12,6 +12,7 @@ Output (times in seconds, boxes as [x, y, w, h] in source pixels):
   shots         shot edges from PySceneDetect (content detector)
   faces         [[t, box or null], ...]: the largest face per sample
   pairs         [t, ...]: samples where both people of the duo are in view
+  alone         [[t, box], ...]: the face of one person who is seen from further away (on a stage, in a room) with nobody else in view, and who moves
   activity      [[t, box or null], ...]: where the picture changed since the sample before (face cam and caption band left out)
   moved         the share of the picture that changed, per sample
   caption_band  [y0, y1] when a screen recording has burned-in captions, else null
@@ -36,7 +37,8 @@ probe = json.loads(subprocess.run(
 W, H = probe["streams"][0]["width"], probe["streams"][0]["height"]
 if any(abs(int(d.get("rotation") or 0)) % 180 == 90 for d in probe["streams"][0].get("side_data_list") or []):      # filmed with an upright phone: stored lying down
     W, H = H, W
-if probe["streams"][0].get("sample_aspect_ratio", "1:1") not in ("1:1", "0:1", "N/A"):
+sar = [int(x) for x in probe["streams"][0].get("sample_aspect_ratio", "1:1").split(":") if x.isdigit()]
+if len(sar) == 2 and all(sar) and abs(sar[0] / sar[1] - 1) > 0.02:          # a difference below 2% is a rounding of the size: nobody sees it
     sys.exit("this recording has pixels that are not square. Convert it once: ffmpeg -i <source> -vf scale=iw*sar:ih,setsar=1 -c:a copy <new source>, and use that file in every step")
 DUR = float(probe["format"]["duration"])
 SW = 960; SH = round(H * SW / W / 2) * 2          # analysis size
@@ -191,15 +193,23 @@ if head < 0.5 and not duo:
     if p and p[2] * p[3] >= 0.2 * SW * SH:
         stage = src(p)
 
+# One person seen from further away: one face, nobody else of a like size, and something moves where the body is (a photo on a slide stands still).
+alone = []
+for t, found, boxes in zip(times, found_all, parts) if not facecam and not duo else []:
+    if found and found[0][2] * found[0][3] < LARGE and found[0][3] >= 0.035 * SH and not (len(found) > 1 and found[1][2] * found[1][3] >= 0.25 * found[0][2] * found[0][3]):
+        x, y, w, h = found[0]; bx0, bx1, by0, by1 = x - 1.5 * w, x + 2.5 * w, y - 0.5 * h, y + 7 * h
+        if any(min(bx1, b[0] + b[2]) > max(bx0, b[0]) and min(by1, b[1] + b[3]) > max(by0, b[1]) for b in boxes):
+            alone.append([t, src(found[0])])
+
 from scenedetect import ContentDetector, detect  # noqa: E402
-shots = [round(getattr(s, "seconds", None) or s.get_seconds(), 2) for s, _ in detect(a.src, ContentDetector(threshold=27.0))][1:]
+shots = [round(s.seconds if hasattr(s, "seconds") else s.get_seconds(), 2) for s, _ in detect(a.src, ContentDetector(threshold=27.0))][1:]
 
 json.dump({
     "source": Path(a.src).name, "size": [W, H], "duration": round(DUR, 2), "fps": a.fps,
     "facecam": facecam, "facecam_zone": zone, "head": round(head, 2), "duo": duo, "stage": stage,
     "caption_band": caption_band, "shots": shots, "faces": [[t, src(b) if b else None] for t, b in zip(times, faces)],
     "people": [[t, [src(b) for b in found[:3] if b[2] * b[3] >= 0.6 * LARGE]] for t, found in zip(times, found_all)],      # every large face, the largest first
-    "pairs": pairs, "activity": activity, "moved": moved,
+    "pairs": pairs, "alone": alone, "activity": activity, "moved": moved,
 }, open(a.out, "w"))
 print(f"{a.src}: facecam={facecam} head={head:.2f} duo={duo} stage={stage} captions={caption_band} shots={len(shots)} samples={n_s}")
 big = 0.012 * W * H

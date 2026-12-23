@@ -26,7 +26,8 @@ Take the first line that fits. A real picture wins over a drawing.
 | a few against many | `versus` | `few` (a number), `fewLabel`, `many` (up to 240), `manyLabel`, `on` |
 | what people wrote or said to each other | `chat` (set `"captions": false` on the beat) | `name`, `sub`, `messages`: `[{"text", "on", "me"}]`, or `{"on", "doc": {"title", "sum", "sign"}}` |
 | a call or a talk with a voice assistant | `call` | `name`, `sub` |
-| things that get collected or remembered | `collect` | `title`, `items`: `[{"icon": "phone" or "mail" or "linkedin" or "check", "text", "on"}]`, three at most |
+| two to four things that a person names: steps, reasons, jobs | `list` | `title` (optional), `items`: `[{"text", "on"}]`, 1 to 4 words each |
+| things that an AI or a product collects or remembers (a robot is in the picture) | `collect` | `title`, `items`: `[{"icon": "phone" or "mail" or "linkedin" or "check", "text", "on"}]`, three at most |
 | raising money, or getting a yes from several people | `pitch` | `to`, `prefix`, `aside`: `{"text", "on"}`, `paper`: `{"title", "on"}` |
 | many people, languages, opinions | `hello` | `title`, `items`: up to 8 short words |
 | who or what this is (over the speaker) | `tag` with `"show": "speaker"` | `name`, `sub`, `icon`: `person`, `bot` or `play`; `sec`: how long it stays |

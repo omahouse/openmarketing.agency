@@ -64,6 +64,13 @@ export const SCENES = {
       g(540, cy + (1 - on(t, -.1, .45)) * 500, 1, phone(P, 540, h, `${g(0, -h * .17, full ? 1.05 : .8, bot(P, t, her ? 'talk' : 'happy'))}${text(0, h * .1, A.name, 70, '#fff', { font: 'Display' })}${text(0, h * .1 + 56, A.sub || '', 34, '#aab4c8', { w: 700 })}${text(0, h * .1 + 110, `00:${String(sec).padStart(2, '0')}`, 40, P.accent, { w: 700 })}${g(0, h * .1 + 190, 1, wave(t, 17, 380, 90, P.accent, 1))}${full ? `<circle cx="0" cy="${h / 2 - 92}" r="50" fill="#E5484D"/>${g(0, h / 2 - 92, .62, ICON.phone('#fff'), 135)}` : ''}`)) +
       side(148, her ? 1 : 0, P.accent2, cy - 150) + side(932, her ? 0 : 1, '#2a6df4', cy + 60);
   },
+  // Two to four things, one under the other, each when it is said. No robot: for people and their stories. A: {title, items: [{text, on}]}
+  list(t, A, S) {
+    const P = S.P, L = A.items.length, full = S.H > 1200, h = full ? 150 : 118, gap = full ? 34 : 22, rows = L * (h + gap) - gap, y0 = Math.max(A.title ? 200 : 60, S.H * (full ? .4 : A.title ? .52 : .45) - rows / 2), top = y0 - (full ? 90 : 40);
+    const size = Math.min(full ? 68 : 56, ...A.items.map(i => (full ? 68 : 56) * 700 / Math.max(700, wide(i.text, full ? 68 : 56))));
+    return ground(S, P.ink2, P.ink, P.accent) + `<circle cx="540" cy="${top}" r="620" fill="url(#gl)"/>` + (A.title ? text(540, top - (full ? 40 : 30), A.title, Math.min(full ? 84 : 66, (full ? 84 : 66) * 940 / wide(A.title, full ? 84 : 66, 800, 'Display')), P.accent, { font: 'Display', o: on(t, .05) }) : '') +
+      A.items.map((it, i) => { const a = S.at(it.on), k = pop((t - a + .05) / .4), y = y0 + i * (h + gap) + h / 2; return k <= 0 ? '' : g(540, y, k, `<g filter="url(#sh)">${rr(-450, -h / 2, 900, h, 34, '#fff')}</g><circle cx="${-450 + h / 2 + 6}" cy="0" r="${h * .3}" fill="${P.accent2}"/>${text(-450 + h / 2 + 6, h * .13, String(i + 1), h * .36, '#fff')}${text(-450 + h + 22, size * .34, it.text, size, '#14181f', { a: 'start' })}`); }).join('');
+  },
   // Things that the AI (or a product) keeps or collects. Each card lands when its word is said. A: {title, items: [{icon, text, on}], done}
   collect(t, A, S) {
     const P = S.P, cy = S.H * (S.H > 1200 ? .36 : .34), hits = A.items.map(i => S.at(i.on)), n = hits.filter(h => t >= h).length, pulse = Math.max(0, ...hits.map(h => t >= h ? 1 - clamp((t - h) / .5) : 0)), L = A.items.length;
