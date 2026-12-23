@@ -745,6 +745,8 @@ def setup_body(campaign_id: str, tool: str, changed: bool) -> str:
 # Composio categories whose toolkits only make or answer things (an image model, an LLM): people send the campaign
 # nothing through them, so they get no watcher.
 NO_ACTIVITY_CATEGORIES = frozenset({"artificial intelligence", "media generation"})
+# OMA's own apps with nothing from people in them: Shlink only counts clicks.
+NO_ACTIVITY_APPS = frozenset({"shlink"})
 
 
 @lru_cache(maxsize=1)
@@ -758,7 +760,10 @@ def _toolkit_categories() -> dict[str, frozenset[str]]:
 
 
 def carries_no_activity(tool: str) -> bool:
-    """True when every Composio category of the tool's toolkit is one that people send nothing through."""
+    """True for a tool people send nothing through: such an app of OMA's, or a toolkit whose every Composio category
+    is one of those."""
+    if tool in NO_ACTIVITY_APPS:
+        return True
     toolkit = (integration_catalog().get(tool) or {}).get("composio") or tool
     categories = _toolkit_categories().get(toolkit)
     return bool(categories) and categories <= NO_ACTIVITY_CATEGORIES
@@ -776,7 +781,7 @@ def queue_setup(home: Path, campaign_id: str, *, ask: bool = True) -> list[str]:
             _code_path(directory, tool).unlink(missing_ok=True)
         for tool, binding in tools.items():
             if carries_no_activity(tool) and (status.get(tool) or {}).get("binding") != binding:
-                status[tool] = {"skipped": f"{tool} only makes things; people send the campaign nothing through it.",
+                status[tool] = {"skipped": f"People send the campaign nothing through {tool}.",
                                 "binding": binding, "skipped_at": _stamp(_now())}
         _write_status(directory, status)
     board = _board(home, campaign_id, config) if ask else None
