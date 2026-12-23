@@ -243,7 +243,7 @@ export async function approveCampaignPublication(campaignId: string, id: string,
 }
 
 /** The publication schema's limits: a post's text and its title. */
-export const editLimits = { text: 16000, title: 256 } as const;
+export const editLimits = { text: 40000, title: 256 } as const;
 
 export async function editCampaignPublication(campaignId: string, id: string, input: unknown) {
   if (!workspaceId.safeParse(campaignId).success || !publicationId.safeParse(id).success) {

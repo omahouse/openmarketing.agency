@@ -676,7 +676,7 @@ export const publicationWidget: WidgetSource = {
   function words(view, cls, lines, label) {
     var edit = view.edit;
     if (edit && edit.editing) {
-      var area = h("textarea", { class: "np-edit-area", "aria-label": "The post", maxlength: 16000, value: edit.text, onInput: function (event) {
+      var area = h("textarea", { class: "np-edit-area", "aria-label": "The post", maxlength: 40000, value: edit.text, onInput: function (event) {
         edit.change(event.target.value);
         area.style.height = "auto";
         area.style.height = area.scrollHeight + "px";
