@@ -4,7 +4,7 @@ Usage:
   python3 -I shortlist.py --directories DIRS.json [--directories MORE.json] --existing EXISTING.json
                           --listings LISTINGS.json --today 2027-01-12 --started 2027-01-11 [--utc-offset +05:45]
                           [--niche "General startups/SaaS" ...] [--exclude ID ...] [--queued ID ...] [--min-dr 0]
-                          [--badges github|owner|skip|wait] [--first 5] [--daily 3]
+                          [--badges github|owner|skip|wait] [--refill-empty] [--first 5] [--daily 3]
 
 Inputs are the commands' own output, saved as they print:
   DIRS.json      `directories --niche "<niche>" --limit 1000` per niche that fits, and `--niche "Added by a campaign"`
@@ -17,7 +17,11 @@ and are not picked again). The badge route comes from LISTINGS.json, as the owne
 request once the free listings without a badge are done), owner (the owner adds each badge from its approval card,
 so badge directories are picked like the others, after them), skip (left out) or wait (until GitHub is connected).
 --badges overrides it; a bare --badges means github. A form read that found a badge (`directory-existing badge`)
-makes the directory a badge directory whatever the catalog said.
+makes the directory a badge directory whatever the catalog said. --refill-empty says the last refill searched the
+catalog and the web and found no new directory that fits, so there is nothing more to ask for.
+
+A directory with a direct route has two names: its catalog ID (curlship-com) and the route's own (curlship), which its
+drafts and records carry. The catalog row names its route, so every name given here counts as that one directory.
 
 Prints JSON: today's picks, the queue left, what is in flight, parked, stuck, set aside and why, the badge batch,
 whether to refill the shortlist, the existing listings to review, and done. The orchestrator follows it; the
@@ -35,6 +39,8 @@ BADGE_ONLY = "badge_only"
 IN_FLIGHT = {"drafting", "waiting_approval", "scheduled", "submitting", "confirming", "in_review"}
 DONE_STAGES = {"live", "submitted", "already_listed"}
 CLOSED = {"skipped", "failed"}
+# How `directory-existing list` marks what OMA itself sent, from any campaign (its launch boards included).
+SENT_BY_OMA = "OMA already submitted"
 NOT_COUNTED = {"parked", "skipped", "already_listed", "refused", "failed"}
 # Directories a refill added from the web (`directory-add`) carry this niche; they were picked for this product,
 # so the plan's niches never set them aside.
@@ -116,18 +122,43 @@ def candidates_from(files):
     return found
 
 
+def route_names(directories):
+    """The catalog ID behind each direct route's own ID, from the rows' `automation`."""
+    return {entry["automation"]["platform"]: did for did, entry in directories.items()
+            if (entry.get("automation") or {}).get("platform")}
+
+
+def one_record_each(existing, names):
+    """One record per directory. Of two saved under its two names, the listing that was found counts, not the "no"."""
+    records = {}
+    for entry in sorted((e for e in existing if isinstance(e, dict) and e.get("directory")),
+                        key=lambda e: (bool(e.get("listed")), bool(e.get("skipped")))):
+        records.setdefault(names.get(entry["directory"], entry["directory"]), {}).update(entry)
+    return records
+
+
+def to_review(records, latest, directories, queued):
+    """Existing listings nobody has compared with the approved deck yet: every one found, whatever its niche, but not
+    the listings this campaign made, nor what another campaign sent outside this campaign's directories."""
+    return [{"id": record["directory"], "name": record.get("name") or did, "url": record.get("url")}
+            for did, record in sorted(records.items())
+            if record.get("listed") and not record.get("reviewed_at") and did not in queued
+            and latest.get(did, {}).get("stage", "already_listed") == "already_listed"
+            and (did in directories or record.get("how") != SENT_BY_OMA)]
+
+
 def plan(directories, existing, listings, *, today, started, tz, niches=(), exclude=(), queued=(), min_dr=None,
-         badges="wait", first=5, daily=3):
+         badges="wait", refill_empty=False, first=5, daily=3):
     if badges is True or badges is False:
         badges = "github" if badges else "wait"
     if badges not in BADGE_ROUTES:
         raise ValueError(f"The badge route is one of {', '.join(BADGE_ROUTES)}.")
-    existing = {e["directory"]: e for e in existing if isinstance(e, dict) and e.get("directory")}
-    by_dir = {}
-    for item in listings:
-        by_dir.setdefault(item.get("directory"), []).append(item)
-    latest = {key: items[-1] for key, items in by_dir.items()}
-    set_aside, queue, review = [], [], []
+    names = route_names(directories)
+    exclude, queued = ({names.get(did, did) for did in ids} for ids in (exclude, queued))
+    existing = one_record_each(existing, names)
+    latest = {names.get(item.get("directory"), item.get("directory")): item for item in listings}
+    review = to_review(existing, latest, directories, queued)
+    set_aside, queue = [], []
     for entry in directories.values():
         did = entry["id"]
         record = existing.get(did) or {}
@@ -137,8 +168,6 @@ def plan(directories, existing, listings, *, today, started, tz, niches=(), excl
         if (did in latest and not back) or did in queued:
             continue
         if record.get("listed"):
-            if not record.get("reviewed_at"):
-                review.append({"id": did, "name": record.get("name") or did, "url": record.get("url")})
             continue
         if record.get("skipped"):
             set_aside.append(brief(entry, f"skipped: {record['skipped']}" + (f" ({record['detail']})" if record.get("detail") else "")))
@@ -160,13 +189,14 @@ def plan(directories, existing, listings, *, today, started, tz, niches=(), excl
     new_today = [i for i in listings if local_day(i.get("created_at"), tz) == today and i.get("stage") not in NOT_COUNTED]
     first_day = today <= started or not (listings or queued)
     quota = first if first_day else daily
-    room = max(0, quota - len(new_today) - len(set(queued) - set(latest)))
+    open_cards = queued - set(latest)
+    room = max(0, quota - len(new_today) - len(open_cards))
     picks = [brief(e) for e in plain[:room]]
     left = plain[len(picks):]
 
     in_flight, parked, stuck, redraft = [], [], [], []
-    for did, item in latest.items():
-        stage = item.get("stage")
+    for item in latest.values():
+        did, stage = item.get("directory"), item.get("stage")
         row = {"id": did, "name": item.get("name") or did, "stage": stage, "publication_id": item.get("publication_id")}
         if stage in IN_FLIGHT:
             in_flight.append(row)
@@ -187,9 +217,9 @@ def plan(directories, existing, listings, *, today, started, tz, niches=(), excl
         elif plain:
             batch["waiting_for"] = "the free listings without a badge, which go first"
         else:
-            batch = {"ready": True, "directories": [brief(e) for e in badge[:10]], "waiting_for": None}
-    refill = len(left) < 2 * daily
-    done = not plain and not batch["ready"] and not in_flight and not redraft
+            batch = {"ready": True, "directories": [brief(e) for e in badge], "waiting_for": None}
+    refill = not refill_empty and len(left) < 2 * daily
+    done = not (plain or open_cards or batch["ready"] or in_flight or redraft or review or refill)
     return {
         "today": today.isoformat(), "quota": quota, "new_today": len(new_today), "picks": picks,
         "queue_left": len(left), "next": [brief(e) for e in left[:daily]],
@@ -219,6 +249,7 @@ def main():
     ap.add_argument("--queued", action="append", default=[])
     ap.add_argument("--min-dr", type=int)
     ap.add_argument("--badges", nargs="?", const="github", choices=BADGE_ROUTES)
+    ap.add_argument("--refill-empty", action="store_true")
     ap.add_argument("--first", type=int, default=5)
     ap.add_argument("--daily", type=int, default=3)
     a = ap.parse_args()
@@ -228,8 +259,7 @@ def main():
     listings = listings.get("listings", []) if isinstance(listings, dict) else listings
     result = plan(candidates_from(a.directories), load(a.existing), listings, today=a.today, started=a.started,
                   tz=offset(a.utc_offset), niches=set(a.niche), exclude=set(a.exclude), queued=set(a.queued),
-                  min_dr=a.min_dr,
-                  badges=route, first=a.first, daily=a.daily)
+                  min_dr=a.min_dr, badges=route, refill_empty=a.refill_empty, first=a.first, daily=a.daily)
     print(json.dumps(result, indent=1, ensure_ascii=False))
     return 0
 

@@ -11,6 +11,9 @@ Input (JSON):
   page           {"name", "tagline", "description", "topics", "pricing", "thumbnail_url", "gallery_urls",
                   "video_url", "first_comment"}           the launch draft as saved
   approved       {"page": true, "gallery": true, "film": true}
+                                                          the page and its gallery: approved in Approvals; the film:
+                                                          its YouTube upload approved in the social campaign that made
+                                                          it, or the maker uploaded it from the card
   youtube        true                                     the film goes on YouTube (a running social campaign with YouTube
                                                           uploads it, or the maker does); false when launching without_video
   film_live_at   "2027-01-10T15:00:00Z" | null            when the film's YouTube upload went public
@@ -18,7 +21,8 @@ Input (JSON):
                    "confirmed": true}, ...]               whether it answered what it posts for the launch day
                                                           (a single {"campaign", "confirmed"} still reads as one entry)
   badge_pr       "ready" | "merged" | "none"
-  maker_ready    true                                     the maker confirmed the first four hours and has the run sheet
+  maker_ready    true                                     the plan holds the maker's yes to the first four hours (asked
+                                                          once, on the profile kit's card) and they have the run sheet
 
 Prints {"go": bool, "fails": [...], "warns": [...]}; exits 1 on a no-go. A no-go names what to finish; it never
 moves the launch day by itself.
@@ -79,7 +83,8 @@ def check(inp):
         if not page.get("video_url"):
             fails.append("The launch film's YouTube link is not in the page (video_url).")
         if approved.get("film") is not True:
-            fails.append("The launch film is not approved.")
+            fails.append("The launch film is not approved: its YouTube upload is approved in the social campaign that "
+                         "posts it, or the maker uploads it from the card.")
         film_at = inp.get("film_live_at")
         if not film_at:
             fails.append("The film is not on YouTube yet; it must be public 12 hours before the launch.")
@@ -103,7 +108,8 @@ def check(inp):
                 warns.append(f"The {entry['campaign']} campaign hasn't said what it posts on launch day: ask its team "
                              "lead with oma-campaign-comms.")
         if inp.get("maker_ready") is not True:
-            fails.append("The maker has not confirmed the first four hours or has no run sheet.")
+            fails.append("The maker has not confirmed the first four hours (the question on the profile kit's card) or "
+                         "has no run sheet.")
         if not (page.get("first_comment") or "").strip():
             fails.append("The page has no first comment: the writer drafts it for the maker to edit and approve.")
         if inp.get("badge_pr") == "none":

@@ -1,10 +1,10 @@
 ---
 name: listening-setup
-version: 7
+version: 8
 description: >-
   The files and programs of the buying-intent-listening play: the venue table, the business-type profiles,
-  apply_profile.py, discover.py and calibrate.py. Use it at kickoff (business type, profile, venue search, research, first calibration)
-  and at each recalibration (day 14, then every 30 days).
+  apply_profile.py, discover.py, calibrate.py and drop_answers.py. Use it at kickoff (business type, profile, venue search, research, first calibration),
+  at each recalibration (day 14, then every 30 days), and to take skipped and late drafts out of the daily caps.
 ---
 
 # Listening setup
@@ -14,7 +14,7 @@ Paths are relative to this skill's folder. "The campaign folder" is `oma/campaig
 | File | What it holds | Who writes it |
 |---|---|---|
 | `listening/venues.json` | the venue table, the caps and the `listen` block, with the owner's choices in `listen.owner` | this skill's programs; the learn step for venue rows |
-| `listening/record.json` | `seen` thread ids, `answers` (venue_key, at, mode) | the scout (seen), the publisher (answers) |
+| `listening/record.json` | `seen` thread ids, `answers` (thread, venue_key, at, mode, text, url) | the scout (seen), answer_publication.py (answers), drop_answers.py (`dropped`), the publisher (`url`) |
 | `listening/threads.jsonl` | one line per thread read: id, venue, community, url, intent, action, reason | the scout |
 | `listening/candidates.json` | the seeds and the candidate communities that discover.py reads | the orchestrator |
 | `listening/stats.json` | the counts that calibrate.py reads | the orchestrator |
@@ -47,6 +47,11 @@ Setup notes, research notes and earlier runs are history: where they say somethi
 The scout reads only in the posting hours: 08:00 to 22:00 (or the owner's `--hours`) in every time zone of the market for a local brand (all of the country's zones, so a US-only shop runs from the east coast's morning to Hawaii's evening), and in the owner's time zone for a global brand. Before each read:
 `python3 -I scripts/apply_profile.py data/profiles.json <campaign folder>/listening/venues.json --hours-now --owner-zone <the owner's time zone>`
 Outside: read nothing and stop with nothing to report. The program decides this; do not work it out from the clock. The owner's hours ("only 10 to 8") go in with `--hours 10:00-20:00 --date <today> --said "<the owner's words>"`; a new market ("we ship worldwide now") with `--market global`. The market is where the buyers are, never the owner's own time zone.
+
+## Skipped and late drafts
+A draft that never went out does not count for the caps. Take it out of the count:
+- At the start of each listening run, before decide.py: `python3 -I scripts/drop_answers.py <campaign folder>/listening/record.json --skips <campaign folder>/skipped-publications.jsonl`. It finds the answers whose draft the owner skipped.
+- In the daily review, for each draft past its deadline that the owner did not post: `python3 -I scripts/drop_answers.py <campaign folder>/listening/record.json --thread <thread id> --why late`. Use `--why skipped` for a skipped draft without a link (a pasted post), `--why rejected` for a rejected one, and `--why not_saved` when `publications save` refused the draft and it was dropped.
 
 ## Recalibration
 The job runs each day. First: `python3 -I scripts/calibrate.py due <campaign folder>/listening/venues.json <campaign folder>/listening/record.json --date <today>`. "not due": stop, with nothing to report. "due": count from `threads.jsonl`, `record.json` and the cards since the last calibration (`stats.json`, with `days` and `cards`), run the venue search again (step 4: new communities are added), then step 6 with `--mode review` (and `--mode groups` when it gives `find_more`), and post the changes.

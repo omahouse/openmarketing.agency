@@ -51,6 +51,12 @@ def query_misses(query, page_type, text):
         out.append(f"<{page_type} marker: {'/'.join(marker)}>")
     return out
 
+def only_the_title(old, new):
+    """Whether the refresh changes the title or the description and nothing else on the page (a title fix)."""
+    return all(old.get(k) == new.get(k) for k in ("body_md", "h1", "answer", "faq", "slug")) and \
+        (old.get("title") != new.get("title") or old.get("meta_description") != new.get("meta_description"))
+
+
 def check(inp, out, expect=None):
     F, W = [], []
     mat = {m["id"]: m for m in inp.get("material") or []}
@@ -81,6 +87,13 @@ def check(inp, out, expect=None):
     aged = [x for x in af if "more than 90 days before" in x and any(f"uses {i}," in x for i in kept)]
     af = [x for x in af if x not in aged]
     aw = aw + [x.replace("FAIL", "WARN", 1) + " (kept from the published page)" for x in aged]
+    # A title fix changes only the title and the description. What the published page already failed, such as the claims
+    # list that a page older than the play doesn't have, is no fault of the fix.
+    title_only = only_the_title(old, a)
+    if title_only:
+        before, _ = ga.check(inp, dict(out, function="article-write", status="ok", article=old))
+        aw = aw + [x.replace("FAIL", "WARN", 1) + " (the published page has it too)" for x in af if x in before]
+        af = [x for x in af if x not in before]
     F += [f"article: {x}" for x in af]
     W += [f"article: {x}" for x in aw]
     # the page stays the same page
@@ -129,9 +142,6 @@ def check(inp, out, expect=None):
     same_facts = all(mat[n]["text"] == mat[o]["text"] for o, n in replaced.items()) and replaced and \
         all(n in replaced.values() for n in new_ids)
     real = out.get("updated") not in (None, "")
-    oa, na = inp["page"]["article"], out.get("article") or {}
-    title_only = all(oa.get(k) == na.get(k) for k in ("body_md", "h1", "answer", "faq", "slug")) and \
-        (oa.get("title") != na.get("title") or oa.get("meta_description") != na.get("meta_description"))
     if title_only:
         # a new title and description is not a change of the page: no "Updated" date
         if real or out.get("changelog"):

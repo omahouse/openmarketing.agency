@@ -25,6 +25,7 @@ discover, calibrate = _script("discover"), _script("calibrate")
 
 PROFILES = json.loads((SKILL / "data/profiles.json").read_text(encoding="utf-8"))
 VENUES = json.loads((SKILL / "data/venues.json").read_text(encoding="utf-8"))
+PLAYS_SCRIPT = SKILL.parents[1] / "oma/oma-campaigns/scripts/plays.py"
 SOFTWARE_ROWS = {"reddit:r/saas", "reddit:r/startups", "reddit:r/webdev", "reddit:r/devops", "reddit:r/sales"}
 
 
@@ -183,3 +184,55 @@ def test_the_setup_builds_the_query_list_in_the_market_words():
     assert "build the query list, in the words and languages the market writes" in setup
     venues = next(task["task"] for task in play["kickoff"] if task.get("title") == "Find the communities")
     assert "the market's real asks (never sellers' listings or ads)" in venues
+
+
+def _plays():
+    loaded = importlib.util.spec_from_file_location("oma_plays_hours", PLAYS_SCRIPT)
+    module = importlib.util.module_from_spec(loaded)
+    loaded.loader.exec_module(module)
+    return module
+
+
+def test_the_group_reads_always_fall_in_the_posting_hours():
+    """The rules let the scout read groups only from 08:00 to 22:00, so both reads of the day are at those hours."""
+    import hermes_yaml as yaml
+
+    plays = _plays()
+    play = yaml.safe_load((PLAYS_SCRIPT.parents[1] / "plays/buying-intent-listening/play.yaml").read_text(encoding="utf-8"))
+    job = next(job for job in play["jobs"] if job["id"] == "group-listening")
+    first_hours = set()
+    for campaign in range(200):
+        schedule = plays.schedule_for(job["cadence"], f"shop|{campaign}|group-listening", True, job["hours"])
+        first, second = map(int, schedule.split()[1].split(","))
+        assert 8 <= first < second < 22 and second - first == 7, schedule
+        first_hours.add(first)
+    assert len(first_hours) == 7  # still spread over the campaigns
+    # A job without `hours` keeps the schedule it had.
+    assert plays.schedule_for("2/day", "shop|1|campaign-review", True) == "24 9,21 * * *"
+    assert plays.schedule_for("weekly", "shop|1|learn", False) == "2 15 * * 5"
+
+
+@pytest.mark.parametrize("cadence, hours, problem", [
+    ("2/day", [8, 22], None), ("daily", [9, 10], None), ("weekly on monday", None, None), ("weekly on friday", None, None),
+    ("weekly on someday", None, "invalid cadence"), ("daily on monday", None, "invalid cadence"),
+    ("2/day", [22, 8], "two whole hours"), ("2/day", "8-22", "two whole hours"), ("2/day", [8, 25], "two whole hours"),
+    ("hourly", [8, 22], "only applies to the cadences daily and N/day"), ("custom", [8, 22], "only applies"),
+    ("6/day", [8, 12], "does not fit in 4 hours")])
+def test_a_job_may_name_its_weekday_and_its_hours(cadence, hours, problem):
+    import re
+
+    plays = _plays()
+    report = plays.Report()
+    pattern = re.compile(plays.load_vocab(None, report)["cadence_pattern"])
+    job = {"id": "campaign-review", "owner": "orchestrator", "cadence": cadence, "checks": ["New replies"], "max_items": 5,
+           "schedule_note": "By hand", **({"hours": hours} if hours is not None else {})}
+    plays._check_jobs({"jobs": [job]}, "play", report, {"orchestrator"}, pattern)
+    assert (len(report.errors), problem is None) in {(0, True), (1, False)}, report.errors
+    assert problem is None or problem in report.errors[0]
+
+
+def test_a_named_weekday_is_the_day_of_the_schedule():
+    plays = _plays()
+    days = [plays.schedule_for(f"weekly on {day}", "shop|1|review", True).split()[-1] for day in plays.WEEKDAYS]
+    assert days == ["0", "1", "2", "3", "4", "5", "6"]
+    assert plays.per_day("weekly on monday") == plays.per_day("weekly")

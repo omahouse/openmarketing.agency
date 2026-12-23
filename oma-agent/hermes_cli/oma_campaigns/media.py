@@ -115,6 +115,11 @@ def _media_key(item: dict, digest: str | None) -> str | None:
     return "url:" + url.strip() if isinstance(url, str) and url.strip() else None
 
 
+def _without_ids(content: object) -> str:
+    """The content without publication IDs: one post saved for two accounts differs only by the ID in its links."""
+    return re.sub(r"[0-9a-f]{32}", "", json.dumps(content, ensure_ascii=False, sort_keys=True))
+
+
 def _check_media_is_new(home: Path, campaign_id: str, draft: dict, publication_id: str | None,
                         digests: dict[int, str]) -> None:
     from .storage import connect_campaign_data
@@ -143,10 +148,11 @@ def _check_media_is_new(home: Path, campaign_id: str, draft: dict, publication_i
             (*_HOLDING_STATUSES, publication_id or ""),
         ).fetchall() if conn else []
     read: dict[tuple, str | None] = {}
+    content = _without_ids(draft.get("content"))
     for other_id, status, other_draft in rows:
         other = json.loads(other_draft)
         # The same post sent to another account is one post with several destinations, not media reused.
-        if other.get("kind") not in _OWN_MEDIA_KINDS or other.get("content") == draft.get("content"):
+        if other.get("kind") not in _OWN_MEDIA_KINDS or _without_ids(other.get("content")) == content:
             continue
         for item in (other.get("content") or {}).get("media") or []:
             if not isinstance(item, dict) or item.get("role") == PAGE:

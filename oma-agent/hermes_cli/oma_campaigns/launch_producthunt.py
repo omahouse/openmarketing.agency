@@ -153,10 +153,11 @@ PAGE_PARTS = (("gallery_urls", "the gallery images"), ("video_url", "the video's
               ("first_comment", "the maker's first comment"))
 
 
-def page_waits_for(description: str, *, video: bool = True) -> list[str]:
+def page_waits_for(description: str, *, video: bool = True, planned_day: bool = False) -> list[str]:
     """The page parts a launch draft still lacks, in the order a visitor meets them. `video` is False when the
     campaign has no film to wait for; a page marked `without_video` (the person chose to launch without the film)
-    never waits for it either."""
+    never waits for it either. `planned_day` is True when the campaign's plan chose the launch day: a page without
+    that day would go out on the next open one, not on the day the supporters were told."""
     try:
         data = json.loads(description)
     except (TypeError, ValueError, RecursionError):
@@ -164,7 +165,10 @@ def page_waits_for(description: str, *, video: bool = True) -> list[str]:
     if not isinstance(data, dict):
         return []
     video = video and data.get("without_video") is not True
-    return [label for key, label in PAGE_PARTS if not data.get(key) and (video or key != "video_url")]
+    parts = [label for key, label in PAGE_PARTS if not data.get(key) and (video or key != "video_url")]
+    if planned_day and _day(data.get("launch_date")) is None:
+        parts.append("the plan's launch day (launch_date, YYYY-MM-DD)")
+    return parts
 
 
 def _mapping(value):

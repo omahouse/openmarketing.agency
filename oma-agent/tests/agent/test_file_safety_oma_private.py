@@ -20,6 +20,7 @@ PRIVATE = (
     "app-inventory-private/inventory.key",
     "app-provision-private/provision.key",
     "keys/workspace.key",
+    "agent/.oma/workspace.key",
 )
 
 
@@ -33,7 +34,7 @@ def oma(tmp_path) -> Path:
     return oma
 
 
-@pytest.mark.parametrize("name", [*PRIVATE, *dict.fromkeys(name.split("/")[0] for name in PRIVATE)])
+@pytest.mark.parametrize("name", [*PRIVATE, *dict.fromkeys(name.split("/")[0] for name in PRIVATE[:-1])])
 def test_private_files_and_folders_are_refused(oma, name):
     path = str(oma / name)
     assert "Console" in get_read_block_error(path)

@@ -4,6 +4,8 @@ Usage: python3 -I plan.py PLAN_INPUT.json [--out PLAN.json]
 
 Input (JSON):
   today          "2026-12-16"
+  launch_day     "2027-01-14"   the day an earlier run chose, from the saved plan; leave it out on the first run
+  started        "2026-12-16"   the first day of week 1, from the saved plan (default today); goes with launch_day
   maker_tz       the maker's IANA time zone ("Europe/Madrid"); the owner's time zone when the maker is the owner
   account        {"exists": true, "age_days": 1100, "real_name": true, "photo": true, "followers": 40,
                   "last_launch": "2026-03-02" | null, "real_update_since": true}
@@ -19,6 +21,8 @@ Input (JSON):
   maker_days     ["Tue", "Wed", "Thu"]   weekdays the maker can be online for the first four hours (default all)
   audience       [{"tz": "America/New_York", "share": 0.5}, ...]   where the launch's audience lives (optional)
 
+A chosen launch_day is kept: people were told it. It moves only when it has passed or the maker can't do its weekday,
+and day_changed says from which day and why. earlier_day is a day a week or more sooner that the reach now allows.
 Every rule is here. The orchestrator does not change the length, the day or the waves by hand.
 """
 import json
@@ -74,8 +78,7 @@ def eligibility(today, acc):
     return reasons, notes
 
 
-def pick_day(today, weeks, board, busy, maker_days, supporters):
-    earliest = today + timedelta(days=7 * weeks)
+def pick_day(earliest, board, busy, maker_days, supporters):
     by_weekday = {}
     for row in board:
         wd = WEEKDAYS[d(row["date"]).weekday()]
@@ -94,6 +97,14 @@ def pick_day(today, weeks, board, busy, maker_days, supporters):
             why += "; weekends are quieter and smaller"
         return day, why
     return earliest, "the earliest day the plan allows"
+
+
+def day_lost(chosen, today, maker_days):
+    """Why a day an earlier run chose can't be the launch day any more, or None while it still can."""
+    if chosen < today:
+        return "it has passed"
+    weekday = WEEKDAYS[chosen.weekday()]
+    return None if weekday in maker_days else f"the maker can't be online on a {weekday}"
 
 
 def waves(day, maker_tz, audience):
@@ -121,31 +132,50 @@ def plan(inp):
     engaged, supporters = estimate(inp.get("reach") or {}, share)
     weeks = weeks_for(supporters, target)
     maker_days = inp.get("maker_days") or WEEKDAYS
-    day, why = pick_day(today, weeks, inp.get("leaderboard") or [], set(inp.get("busy_days") or []), maker_days, supporters)
-    schedule_by = today + timedelta(days=7)
+    busy = set(inp.get("busy_days") or [])
+    chosen = d(inp["launch_day"]) if inp.get("launch_day") else None
+    lost = day_lost(chosen, today, maker_days) if chosen else None
+    passed = chosen is not None and chosen < today
+    started = d(inp["started"]) if chosen and inp.get("started") and not passed else today
+    earliest = today + timedelta(days=7 * weeks)
+    # A day still ahead that can't be used moves to the next one that can; a day that passed plans again from today.
+    day, why = pick_day(chosen if lost and not passed else earliest, inp.get("leaderboard") or [], busy, maker_days,
+                        supporters)
+    changed = earlier = None
+    if lost:
+        changed = {"from": chosen.isoformat(), "why": lost}
+        notes.append(f"The launch day moved from {chosen} to {day}, because {lost}: tell everyone who had the old day.")
+    elif chosen:
+        earlier = day.isoformat() if day <= chosen - timedelta(days=7) else None
+        day, why = chosen, "chosen by an earlier run and kept"
+        if chosen.isoformat() in busy:
+            notes.append(f"A big launch in the topics or a holiday is now on {chosen}; the day stays.")
+    if chosen and not passed:
+        weeks = min(4, max(2, (day - started).days // 7))
+    schedule_by = started + timedelta(days=7)
     if (day - schedule_by).days > SCHEDULE_DAYS_MAX:
         notes.append(f"The launch is more than {SCHEDULE_DAYS_MAX} days after week 1: schedule it on "
                      f"{day - timedelta(days=SCHEDULE_DAYS_MAX)} at the earliest, with the page complete.")
     build_up = weeks - 2
-    weeks_out = [{"week": 1, "from": today.isoformat(), "to": (today + timedelta(days=6)).isoformat(),
+    weeks_out = [{"week": 1, "from": started.isoformat(), "to": (started + timedelta(days=6)).isoformat(),
                   "work": "account check, reach estimate, past-launch study, captures, page, gallery, film; schedule the launch"}]
     for i in range(build_up):
-        start = today + timedelta(days=7 * (i + 1))
+        start = started + timedelta(days=7 * (i + 1))
         weeks_out.append({"week": i + 2, "from": start.isoformat(), "to": (start + timedelta(days=6)).isoformat(),
-                          "work": "build-up: 3 posts a week per account, each with new media; the maker's daily habit; count reach again"})
+                          "work": "build-up: the maker's daily picks; the social campaigns kept current; count reach again"})
     lw = day - timedelta(days=6)
     weeks_out.append({"week": "launch", "from": lw.isoformat(), "to": day.isoformat(),
-                      "work": "countdown posts 7, 3 and 1 day before; site badge; every wave's posts approved and scheduled"})
+                      "work": "site badge, launch email and Forums kit; each social campaign's posts and times confirmed"})
     weeks_out.append({"week": "follow-up", "from": (day + timedelta(days=1)).isoformat(),
                       "to": (day + timedelta(days=7)).isoformat(),
-                      "work": "late-comment notes, results post, review asks, feedback digest, recap"})
+                      "work": "late-comment notes, results shared with the social campaigns, review asks, feedback digest, recap"})
     return {"go": not blockers, "blockers": blockers, "notes": notes,
             "estimate": {"engaged": engaged, "share": share, "supporters": supporters, "target": target},
             "weeks_before": weeks, "build_up_weeks": build_up,
             "target_note": None if supporters >= target / 4 or weeks < 4 else
             f"Even 4 weeks may not reach {target}: launch with the lower target ({supporters}) stated in the plan.",
             "schedule_by": schedule_by.isoformat(), "launch_day": day.isoformat(),
-            "weekday": WEEKDAYS[day.weekday()], "why_day": why,
+            "weekday": WEEKDAYS[day.weekday()], "why_day": why, "day_changed": changed, "earlier_day": earlier,
             "maker_online": "the first four hours after 12:01 a.m. Pacific, and answering comments through the day",
             "waves": waves(day, inp.get("maker_tz") or "UTC", inp.get("audience")), "weeks": weeks_out}
 

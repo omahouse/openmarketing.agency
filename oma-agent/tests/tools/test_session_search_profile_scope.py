@@ -104,3 +104,24 @@ def test_standalone_secondary_profile_is_unchanged(two_profiles, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(eva))
     result = json.loads(session_search(session_id="s_owner", profile="default"))
     assert result["success"] is True and result["messages"][0]["content"] == "owner secret marker"
+
+
+def test_a_campaign_role_is_confined_in_a_process_of_its_own(two_profiles, monkeypatch):
+    """Each campaign card runs in its own process, which serves one profile: the role still reads only its own chats."""
+    from agent import secret_scope
+    root, _eva = two_profiles
+    monkeypatch.setattr(secret_scope, "_MULTIPLEX_ACTIVE", False)
+    for name in ("social__writer", "helper"):
+        _seed(root / "profiles" / name, f"s_{name}", "own marker")
+
+    def ask(name: str, **kwargs) -> dict:
+        monkeypatch.setenv("HERMES_HOME", str(root / "profiles" / name))
+        return json.loads(session_search(**kwargs))
+
+    for kwargs in ({"query": "secret", "profile": "default"}, {"session_id": "s_owner", "profile": "default"},
+                   {"query": "own", "profile": "helper"}):
+        result = ask("social__writer", **kwargs)
+        assert result["success"] is False and "owner secret marker" not in json.dumps(result), kwargs
+    assert ask("social__writer", query="own")["count"] == 1
+    # A profile the owner made for themselves keeps the reach it had.
+    assert "owner secret marker" in json.dumps(ask("helper", session_id="s_owner", profile="default"))

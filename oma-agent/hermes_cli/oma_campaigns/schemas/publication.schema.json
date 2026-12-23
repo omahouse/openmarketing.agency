@@ -27,7 +27,7 @@
       "type": "object", "additionalProperties": false, "required": ["text"],
       "properties": {
         "title": {"type": "string", "maxLength": 256, "pattern": "\\S"},
-        "text": {"type": "string", "maxLength": 16000},
+        "text": {"type": "string", "maxLength": 40000},
         "media": {
           "type": "array", "maxItems": 320,
           "description": "At most 20 items, plus a document's page pictures (role page), up to 300.",
@@ -54,13 +54,18 @@
         },
         "fields": {
           "type": "array", "maxItems": 20,
-          "description": "In a profile-update: each profile field to set, as the platform names it (Name, Bio, Website), with the exact new value and, when known, the current one. In a blog article (a post on wordpress, ghost or webflow): the page fields the publisher sets, such as URL, Slug, Description, H1, Byline, Updated or Schema, each with the page's current value when the page is live.",
+          "description": "In a profile-update: each profile field to set, as the platform names it (Name, Bio, Website), with the exact new value and, when known, the current one. In a blog article (a post on wordpress, ghost or webflow): the page fields the publisher sets, such as URL, Slug, Description, H1, Byline, Updated or Schema, each with the page's current value when the page is live. A part of the page (`Section: <heading>`) that goes has an empty value beside its current text.",
           "items": {
             "type": "object", "additionalProperties": false, "required": ["label", "value"],
             "properties": {
-              "label": {"type": "string", "minLength": 1, "maxLength": 60},
-              "value": {"type": "string", "minLength": 1, "maxLength": 2000},
-              "current": {"type": "string", "maxLength": 2000}
+              "label": {"type": "string", "minLength": 1, "maxLength": 160},
+              "value": {"type": "string", "maxLength": 8000},
+              "current": {"type": "string", "maxLength": 8000}
+            },
+            "if": {"properties": {"value": {"maxLength": 0}}},
+            "then": {
+              "required": ["current"],
+              "properties": {"label": {"pattern": "^Section:"}, "current": {"minLength": 1}}
             }
           }
         },

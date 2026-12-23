@@ -1,5 +1,5 @@
 id: buying-intent-listening
-version: 14
+version: 15
 name: Buying-Intent Listening
 summary: For any kind of business, find people who ask for a product or service like this one on Hacker News, Reddit, X, Threads, Stack Exchange and public Facebook groups while the thread is young, and write the answer. On Reddit OMA posts it from the connected account as the campaign's approval mode allows; on the other sites the owner posts it from their own account ("you post"). It first researches the communities where this business's buyers ask; the business type's profile and that research set which sites, how often and how many answers, and a recalibration on day 14, then every 30 days, adjusts them. The answer comes first; it names the product in passing only where the community allows it, without saying it is the owner's, and helps without the product where it does not.
 ideas: [2, 99, 16, 44]
@@ -49,7 +49,7 @@ roster:
     per_run: Each assigned thread with one answer in Approvals (OMA's or "you post"), or a skip with its reason in the thread log.
     toolsets: [file, web, skills, memory, kanban]
     untrusted_input: true
-    skills: [answer-write]
+    skills: [answer-write, intent-check]
   - role: publisher
     does: Posts each approved Reddit answer as a reply from the campaign's connected Reddit account (the connector's reply tool, to the thread's t3_/t1_ id), reads it back logged out and records its link; never posts again what moderators removed, and waits when Reddit says to. Posts nothing on the other sites. When the owner taps "I posted it" without a link, OMA gives it a card to find the owner's reply in the thread by their user name; it records the link with publications found. Records each posted answer (its link, its final text, the time, the venue, the community and the mode) in the answers log; for a pasted post, the tap is the record. Checks each posted answer again after 48 hours and marks it up or removed.
     per_run: Each approved Reddit answer posted and read back, each posted answer in the answers log with its text and link, each link card done, and each 1-hour and 48-hour check marked up or removed (removed_by site or mod, and removed_at, in the answers log).
@@ -72,6 +72,7 @@ jobs:
     cadence: hourly
     checks:
       - "First run apply_profile.py --hours-now with the owner's time zone (--owner-zone): outside the posting hours, read nothing and stop with nothing to report"
+      - "Before the first decide.py of the run: drop_answers.py --skips, so drafts the owner skipped leave the caps"
       - "Inside the posting hours: new threads on each site whose interval in the profile has passed, that match the query list, since that site's last read"
       - "Threads already in the thread log are not read again, except threads skipped as too old that the owner's longer age limit now covers"
       - "Questions from askers under the owner's answers of the last 48 hours"
@@ -80,8 +81,9 @@ jobs:
   - id: group-listening
     owner: scout
     cadence: 2/day
+    hours: [8, 22]
     checks:
-      - "Inside the posting hours only (apply_profile.py --hours-now): new posts in each chosen Facebook group and page since the last read; with reads_per_day 1 in the profile, the first run of the day only"
+      - "Inside the posting hours only (apply_profile.py --hours-now): new posts in each chosen Facebook group and page since the last read; with reads_per_day 1 in the profile, the first run inside the posting hours only"
       - "The comments under the new posts that show or ask for what this business sells, at most 10 posts a run: each comment that asks where to get it is a thread"
       - "paid posts read today against the paid-read cap"
       - "Groups and pages that can no longer be read"
@@ -91,6 +93,7 @@ jobs:
     cadence: daily
     checks:
       - "Drafts posted, skipped (skipped-publications.jsonl) and past their deadline since the last review, and answers that were removed"
+      - "Each draft past its deadline that the owner did not post: out of the caps with drop_answers.py --thread <id> --why late"
       - "Answers marked posted with no link found yet"
       - "Buyer threads skipped as too old: when the owner has not chosen about older posts, tell them once (how many, how old) that OMA can answer posts up to 15 days old"
       - Caps used per community and the product share per community, against the profile

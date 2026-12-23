@@ -35,6 +35,7 @@ def _match_user_deny_rule(command: str) -> str | None:
     the dangerous-pattern detector uses so quoting tricks (``r\\m``,
     ``git st""atus``) can't sidestep a rule. Rules that may exist but could not be
     read block every command (:func:`approval.context._get_approval_config`)."""
+    from agent.file_safety import campaign_role_denied_commands
     from hermes_cli.config_home import OMA_PRIVATE_DENIED_COMMANDS
     approvals = _ctx._get_approval_config()
     if isinstance(approvals, FailedConfigRead):
@@ -45,7 +46,7 @@ def _match_user_deny_rule(command: str) -> str | None:
         return _POLICY_UNVERIFIED_DESCRIPTION
     user_globs = [p.strip() for p in deny_patterns if isinstance(p, str) and p.strip()]
     # OMA's private-key globs hold on every command, also when the saved list predates them.
-    globs = list(dict.fromkeys([*OMA_PRIVATE_DENIED_COMMANDS, *user_globs]))
+    globs = list(dict.fromkeys([*OMA_PRIVATE_DENIED_COMMANDS, *campaign_role_denied_commands(), *user_globs]))
     # An unfinished read refuses only for the user's own rules: OMA's built-in globs alone must not
     # turn every oversized command into a hard block; the hardline scan-incomplete path asks a person.
     parser_limit = _PARSER_LIMIT_DESCRIPTION if user_globs else None
@@ -72,7 +73,12 @@ def _match_user_deny_rule(command: str) -> str | None:
 def _user_deny_block_result(pattern: str) -> dict:
     """Build the standard block result for an ``approvals.deny`` match, or for a command the deny
     matcher could not finish reading (*pattern* is then the parser-limit description)."""
+    from agent.file_safety import campaign_role_denied_commands
     from hermes_cli.config_home import OMA_PRIVATE_DENIED_COMMANDS
+    if pattern in campaign_role_denied_commands():
+        return {"approved": False, "user_deny": True, "message": (
+            "BLOCKED: this command names the main agent's chats or memory, which are the owner's. A campaign's agents "
+            "use their own campaign's records. Do NOT retry it another way.")}
     if pattern in OMA_PRIVATE_DENIED_COMMANDS:
         return {"approved": False, "user_deny": True, "message": (
             "BLOCKED: this command names OMA's private keys or connection credentials, which only the Workspace "

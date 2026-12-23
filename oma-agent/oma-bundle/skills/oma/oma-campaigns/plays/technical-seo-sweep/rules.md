@@ -55,6 +55,7 @@ A fix that waits for the owner is not in progress: the review starts the next on
 
 ## After a fix
 - The auditor runs `check` for each issue of the fix as soon as it is applied. Pass: `check` makes it `live`, also for an issue that only a full crawl finds. Do not wait for the weekly crawl. Fail: undo it when the site is worse than before, and go back to the cause. A check that says the pages did not answer proves nothing: run it again in the next run.
+- `google-other-canonical` and `key-page-not-indexed` are Google's own answer, so their check passes only after Google has read the pages again. Leave the issue in `applied`, and in each weekly crawl inspect its pages again and run `check` with the new rows (`--inspect`).
 - An issue that stays in `applied` (the pages did not answer, a cache still served the old page, or the owner applied it before a check ran) gets `check` again in each daily watch until it passes. The review runs `check` for each one that the watch did not check that day.
 - For a rule on a host or a proxy, open three pages of the real site and the CMS connection first, before anything else. When one fails, undo the rule at once.
 - The publisher saves the old value before each change, in the fix's folder.
@@ -78,7 +79,7 @@ Look in `oma/campaigns/` for a campaign from the `seo-blog-engine` play. The tea
 
 ## Non-negotiables
 - No change to the live site without approval of that exact change under the campaign's OMA approval mode.
-- **OMA opens pull requests and never merges them.** No merge, no auto-merge, no push or file write to the main branch, in any mode, also when the fix is urgent, small or already approved. An approval opens the pull request; it is not a yes to merge. The owner merges on GitHub.
+- **OMA opens pull requests and never merges them.** No merge, no auto-merge, no push or file write to the main branch, in any mode, also when the fix is urgent, small or already approved. An approval opens the pull request; it is not a yes to merge. The owner merges on GitHub, or orders that merge in their own words on its merge card (`channels/github.md`).
 - Fix the source. Never change a canonical, a noindex, a redirect or a title with a script in the browser or a tag manager.
 - Never add `Disallow: /` or a site-wide noindex. Never close a host with robots.txt alone.
 - Never change, or offer to change, the WordPress Address, the Site Address, the main host name or the permalink structure of a blog that another app loads. It can take the blog down, lock the owner out and cut OMA's own connection.
@@ -97,7 +98,7 @@ Count fixes by state, never by a tool's score: **found → proposed → applied 
 | Measure | Source | What it counts |
 |---|---|---|
 | `p0_open` | `report` | open P0 issues; the goal is none |
-| `fixes_live`, `fixes_confirmed` | `report` | issues the script no longer finds, and those that Google agrees with |
+| `issues_live`, `issues_confirmed` | `report` | issues the script no longer finds, and those that Google agrees with |
 | `days_to_live`, `days_to_confirmed` | the history in `ISSUES.json` | how long the owner's site was at fault |
 | `caught` | `times_back` and new P0 issues after week 2 | faults that a release brought and the watch found |
 | `page_clicks` | Search Console, 28 days against the 28 days before | the fixed pages, next to pages of the same kind that nobody touched |

@@ -761,6 +761,8 @@ def _cross_profile_reads_confined(*policy) -> bool:
     standalone process for one profile has no such boundary, and neither does the operator's own
     CLI/TUI/Desktop/ACP session (its frozen launch policy), whose All-profiles sidebar offers
     ``@session:`` chips from every profile; A2A peers, hosted rooms, cron and messaging stay confined.
+    An OMA campaign role (``<campaign>__<role>``) is always confined: each of its cards runs in a process of its own,
+    and it reads public pages that could ask it for the owner's chats.
     The caller is the active scope (``get_hermes_home()``), never ``os.environ``, which holds the
     launch profile's home. *policy*: the session's frozen policy (``None``: none) when it is not
     bound yet; omitted, the bound one is judged.
@@ -769,9 +771,11 @@ def _cross_profile_reads_confined(*policy) -> bool:
     from hermes_cli.profiles import get_profile_dir
     from hermes_constants import get_hermes_home, hermes_home_key
     from approval.context import is_local_interactive_session
-    if not serves_routed_profile() or is_local_interactive_session(*policy):
+    home = get_hermes_home()
+    campaign_role = home.parent.name == "profiles" and "__" in home.name
+    if not (campaign_role or serves_routed_profile()) or is_local_interactive_session(*policy):
         return False
-    return hermes_home_key(get_hermes_home()) != hermes_home_key(get_profile_dir("default"))
+    return hermes_home_key(home) != hermes_home_key(get_profile_dir("default"))
 
 
 def _resolve_profile_db(profile: str, handles: ExitStack):

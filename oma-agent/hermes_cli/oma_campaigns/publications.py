@@ -22,12 +22,13 @@ from hermes_constants import get_hermes_home
 from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing, write_txn
 from hermes_cli.oma_campaigns import account_choice, directory_ledger, platform_rules, product_analytics, reply_targets
-from hermes_cli.oma_campaigns.directory_catalog import get_directory, has_captcha
+from hermes_cli.oma_campaigns.directory_catalog import directory_names, get_directory, has_captcha
 from hermes_cli.oma_campaigns.directory_routes import DIRECTORY_ROUTES
 from hermes_cli.oma_campaigns.launch_catalog import (
     LAUNCH_KIND, LISTING_KIND, SUBMISSION_KINDS, browser_launch, get_launch,
 )
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _status
+from hermes_cli.oma_campaigns.kickoff import campaign_play
 from hermes_cli.oma_campaigns.publication_tasks import (
     FINAL_STEPS, MAX_DELIVERY_WAITS, MERGED_ON_GITHUB, NEXT_STEPS, NOT_MERGING, _merge_body, _task_body,
 )
@@ -70,7 +71,7 @@ LISTING_FACTS = "listing-facts.json"
 _MAX_QUESTIONS = 8
 _MAX_ANSWER = 1000
 # The publication schema's own limits, checked first so a reviewer reads what to change.
-_MAX_EDIT_TEXT = 16000
+_MAX_EDIT_TEXT = 40000
 _MAX_EDIT_TITLE = 256
 _NO_DESTINATION = ("Name where this goes: its platform, one of the campaign's connected accounts as account, and the "
                    "target for a reply. If no connected account fits, block the card and ask the operator to connect "
@@ -294,8 +295,10 @@ def _person_step(row: sqlite3.Row) -> dict | None:
 
 
 def _directory_terms(draft: dict) -> str:
-    route = DIRECTORY_ROUTES.get(draft.get("platform")) if draft.get("kind") in SUBMISSION_KINDS else None
-    return route.review_terms_url if route else ""
+    """The terms a person accepts for this directory, whichever of its routes the draft takes."""
+    names = directory_names(draft.get("platform")) if draft.get("kind") in SUBMISSION_KINDS else ()
+    routes = (DIRECTORY_ROUTES.get(name) for name in names)
+    return next((route.review_terms_url for route in routes if route and route.review_terms_url), "")
 
 
 def person_delivery(draft: dict) -> bool:
@@ -313,12 +316,13 @@ def _connected_platforms(config: dict) -> set[str]:
 
 
 def person_sends(config: dict, draft: dict) -> bool:
-    """Whether the owner sends this draft, decided now rather than when it was written. Only an action the platform
-    keeps from apps stays with the owner. A missing connection is never a reason: on a platform OMA can connect to,
-    the draft waits for that connection (:func:`needs_connection`) and OMA sends it."""
+    """Whether the owner sends this draft, decided now rather than when it was written. An action the platform keeps
+    from apps stays with the owner, and so does an answer in someone else's thread that was saved for them to post.
+    A missing connection is never a reason: on a platform OMA can connect to, the draft waits for that connection
+    (:func:`needs_connection`) and OMA sends it."""
     if not person_delivery(draft):
         return False
-    if platform_rules.person_only(draft):
+    if platform_rules.person_only(draft) or platform_rules.owners_choice(draft):
         return True
     platform = draft.get("platform")
     if isinstance(platform, str) and platform_rules.connect_route(platform):
@@ -330,7 +334,8 @@ def needs_connection(config: dict, draft: dict) -> str | None:
     """The platform to connect before this draft can be approved, because OMA sends it through that connection.
     None when the platform is connected, has no connection to make, or keeps this action for a person."""
     platform = draft.get("platform")
-    if not isinstance(platform, str) or not platform_rules.connect_route(platform) or platform_rules.person_only(draft):
+    if (not isinstance(platform, str) or not platform_rules.connect_route(platform) or platform_rules.person_only(draft)
+            or person_sends(config, draft)):
         return None
     return None if platform in _connected_platforms(config) else platform
 
@@ -347,6 +352,8 @@ def _with_delivery(config: dict, view: dict) -> dict:
         if person_sends(config, view):
             if platform_rules.person_only(view):
                 return {**view, "person_reason": "platform"}
+            if platform_rules.owners_choice(view):
+                return view
             return {**view, "person_reason": "not_connected",
                     "connect": platform_rules.connect_route(str(view.get("platform") or "")) or "composio"}
         view = {key: value for key, value in view.items() if key not in ("delivery", "post_by")}
@@ -718,7 +725,8 @@ def _page_waits_for(home: Path, campaign_id: str, draft: dict, config: dict) -> 
     """What a Product Hunt launch page still lacks before the owner can review it whole (launch_producthunt). The
     page waits for the film's link when the campaign posts on YouTube itself, has a video maker making the film, or
     has made a launch film, which another campaign (the brand's social team) or the person may post. The page often
-    finishes before the film, so the film's preview existing is not enough to know one is coming."""
+    finishes before the film, so the film's preview existing is not enough to know one is coming. In a campaign of the
+    Product Hunt play it also waits for the launch day its plan chose."""
     if draft.get("kind") != LAUNCH_KIND or draft.get("platform") != "product-hunt":
         return []
     from hermes_cli.oma_workspace.previews import previews_root
@@ -728,7 +736,8 @@ def _page_waits_for(home: Path, campaign_id: str, draft: dict, config: dict) -> 
     film = ((previews_root(home) / campaign_id / "launch-film").is_dir()
             or any(str(agent).endswith("__video-maker") for agent in config.get("agents") or []))
     return page_waits_for((draft.get("content") or {}).get("text", ""),
-                          video=film or "youtube" in (config.get("integrations") or []))
+                          video=film or "youtube" in (config.get("integrations") or []),
+                          planned_day=campaign_play(home, {"id": campaign_id, **config}) == "product-hunt-launch")
 
 
 def _listed(items: list[str]) -> str:
@@ -772,6 +781,15 @@ def _check_opening(directory: Path, config: dict, scheduled_at: str | None, publ
 _REPEAT_DAYS = 90
 _REPEAT_LINE = 25  # characters; shorter lines (a sign-off, "New:") may repeat
 _REPEAT_TEXT = 80  # characters; a short post such as "Shipped." may say what another said
+_PAGE_PLATFORMS = ("wordpress", "ghost", "webflow")
+
+
+def _changes_a_live_page(draft: dict) -> bool:
+    """A publication that changes a page which is live already: its fields name the page's `URL`. Its text is a line to
+    the owner about the change (a title fix, a refresh, a thumbnail) or the same page written again, not a new post."""
+    fields = (draft.get("content") or {}).get("fields") or []
+    return draft.get("platform") in _PAGE_PLATFORMS and any(
+        str(field.get("label", "")).strip().lower() == "url" for field in fields)
 
 
 def _post_lines(text: str) -> set[str]:
@@ -783,8 +801,11 @@ def _post_lines(text: str) -> set[str]:
 def _check_repeat(directory: Path, draft: dict, publication_id: str | None) -> None:
     """A post never repeats another post of the campaign from the last 90 days, on its platform or another one:
     two shared long lines, or long text that is mostly the same, are refused. The same post sent to two chosen
-    accounts of one platform is one post."""
+    accounts of one platform is one post. Two pages of a blog may share lines (the brand's own row in every price
+    table is one fact), but not most of their text; a change to a live page is no new post at all."""
     if draft.get("kind") != "post" or not isinstance((draft.get("content") or {}).get("text"), str):
+        return
+    if _changes_a_live_page(draft):
         return
     from difflib import SequenceMatcher
 
@@ -803,18 +824,37 @@ def _check_repeat(directory: Path, draft: dict, publication_id: str | None) -> N
         other = json.loads(row["revision_draft"])
         if other.get("kind") != "post" or not isinstance((other.get("content") or {}).get("text"), str):
             continue
+        if _changes_a_live_page(other):
+            continue
         accounts = ((other.get("account") or {}).get("id"), (draft.get("account") or {}).get("id"))
         if other.get("platform") == draft.get("platform") and None not in accounts and accounts[0] != accounts[1]:
             continue  # one post sent to two chosen accounts of a platform
         shared = sorted(mine & _post_lines(other["content"]["text"]), key=len, reverse=True)
         theirs = other["content"]["text"]
-        similar = min(len(text), len(theirs)) >= _REPEAT_TEXT and SequenceMatcher(None, text, theirs).ratio() >= 0.75
-        if len(shared) >= 2 or similar:
+        matcher = SequenceMatcher(None, text, theirs)
+        similar = (min(len(text), len(theirs)) >= _REPEAT_TEXT and matcher.real_quick_ratio() >= 0.75
+                   and matcher.ratio() >= 0.75)
+        pages = draft.get("platform") in _PAGE_PLATFORMS and other.get("platform") in _PAGE_PLATFORMS
+        if (len(shared) >= 2 and not pages) or similar:
             when = f" for {scheduled[:10]}" if (scheduled := _column(row, "scheduled_at")) else ""
             line = f": \"{shared[0]}\"" if shared else ""
             raise PublicationError(422, f"This post repeats the {other.get('platform', 'other')} post{when}{line}. "
                                         "Write it again in new words for its platform: no two posts of a campaign "
                                         "share their text, on one platform or across platforms.")
+
+
+# A draft writes its own ID as this, for example in a link's ``utm_content``: the ID exists only once OMA saves it.
+OWN_ID = "{publication_id}"
+
+
+def _with_own_id(value: object, publication_id: str) -> object:
+    if isinstance(value, str):
+        return value.replace(OWN_ID, publication_id).replace("%7Bpublication_id%7D", publication_id)
+    if isinstance(value, list):
+        return [_with_own_id(item, publication_id) for item in value]
+    if isinstance(value, dict):
+        return {key: _with_own_id(item, publication_id) for key, item in value.items()}
+    return value
 
 
 def _remake_source(conn: sqlite3.Connection, skipped_id: object) -> str:
@@ -863,6 +903,9 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         draft = {key: value for key, value in draft.items() if key != "scheduled_at"}
     draft = account_choice.resolve(draft) if isinstance(draft, dict) else draft
     draft = account_choice.known_picture(directory, draft)
+    item_id = publication_id if publication_id is not None else uuid4().hex
+    if isinstance(draft, dict) and "content" in draft:
+        draft = {**draft, "content": _with_own_id(draft["content"], item_id)}
     payload, ready, warnings = _prepare_draft(draft)
     # The play's quota counts drafts by their deliverable, so a paced play's draft must name it.
     if problem := unnamed_deliverable(home, config, draft):
@@ -875,17 +918,8 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         raise PublicationError(422, _NO_DESTINATION)
     from .media import check_draft_media  # media imports this module, so it is resolved at call time
     check_draft_media(home, campaign_id, draft, publication_id=publication_id)
-    if publication_id is None and draft["kind"] == "directory-listing":
-        from .directory_existing import SKIP_REASONS, already_listed, skipped
-
-        if existing := already_listed(home, campaign_id, draft["platform"]):
-            where = f" ({existing['url']})" if existing.get("url") else ""
-            raise PublicationError(409, f"The product is already listed on {existing['name']}{where}. Don't draft it: "
-                                        "it waits in the update queue until every new listing is done.")
-        if passed := skipped(home, campaign_id, draft["platform"]):
-            later = (" Paid listings wait for one question once every free listing is done."
-                     if passed["skipped"] == "paid" else "")
-            raise PublicationError(409, f"OMA skips {passed['name']}: {SKIP_REASONS[passed['skipped']]}.{later}")
+    if publication_id is None and draft["kind"] == LISTING_KIND:
+        _check_new_listing(home, campaign_id, config, draft["platform"])
     if publication_id is None and draft["kind"] == LAUNCH_KIND:
         _check_new_launch(directory, draft["platform"])
     if draft["kind"] == LAUNCH_KIND and draft["platform"] == "product-hunt":
@@ -895,7 +929,6 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
             check_topics(home, draft["content"].get("text", ""), draft["target"]["url"])
         except ValueError as error:
             raise PublicationError(422, str(error)) from None
-    item_id = publication_id if publication_id is not None else uuid4().hex
     waits = _page_waits_for(home, campaign_id, draft, config)
     if waits:
         warnings = [*warnings, f"Saved, but not in Approvals yet: the launch page still needs {_listed(waits)}. "
@@ -1295,6 +1328,26 @@ def _edited_draft(row: sqlite3.Row, revision: int, text: str, title: str | None)
 def _routed_listing(draft: dict) -> bool:
     """Listings and launches with a dedicated adapter run through directory-submit; the rest use the browser."""
     return draft.get("kind") in SUBMISSION_KINDS and draft.get("platform") in DIRECTORY_ROUTES
+
+
+def _check_new_listing(home: Path, campaign_id: str, config: dict, platform: str) -> None:
+    """A new listing goes only to a directory that doesn't list the product yet, that OMA doesn't skip, and that the
+    campaign can reach by the route the draft names."""
+    from .directory_existing import SKIP_REASONS, already_listed, skipped
+
+    if existing := already_listed(home, campaign_id, platform):
+        where = f" ({existing['url']})" if existing.get("url") else ""
+        raise PublicationError(409, f"The product is already listed on {existing['name']}{where}. Don't draft it: "
+                                    "it waits in the update queue until every new listing is done.")
+    if passed := skipped(home, campaign_id, platform):
+        later = (" Paid listings wait for one question once every free listing is done."
+                 if passed["skipped"] == "paid" else "")
+        raise PublicationError(409, f"OMA skips {passed['name']}: {SKIP_REASONS[passed['skipped']]}.{later}")
+    if platform in DIRECTORY_ROUTES:
+        from .directory_listings import route_problem  # directory_listings imports this module
+
+        if problem := route_problem(config, platform):
+            raise PublicationError(409, problem)
 
 
 def _check_new_launch(directory: Path, platform: str) -> None:

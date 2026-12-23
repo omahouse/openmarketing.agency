@@ -69,7 +69,8 @@ _PREVIOUS_OMA_SOUL_SHA256 = frozenset({
     "e9b85175260843aff89ce95b69a2bc90800b9cc12a798f6f3ab15f9854dd6620",  # before the owner's preferences
     "6a4d479712c8e699f4a196fbd6a50a375d97a73a9da0145d6243d9ef63321798",  # before posts change from the chat
     "14bd1321a4b7772e8c7a390b5cc9084137b9ca939f3f4f778b3f9e776cae34d5",  # before tasks are dismissed from the chat
-    "1da27e3b0758238b6d99ad881e95c4b81fdec35c674f355d7da12031d9760be7",  # before drafts come in approval rounds
+    "1da27e3b0758238b6d99ad881e95c4b81fdec35c674f355d7da12031d9760be7",  # before the control mode sentence names the owner's Refresh
+    "0f5a7cc45a45a2661ab0817f2617350e29548fc6538ce06a3beaacc72f4feabc",  # before drafts come in approval rounds
 })
 
 # Auto-seeded SOUL.md content that carries zero user intent, so a matching file is safe to upgrade

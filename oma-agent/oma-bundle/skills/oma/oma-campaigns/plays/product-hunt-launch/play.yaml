@@ -1,5 +1,5 @@
 id: product-hunt-launch
-version: 21
+version: 22
 name: Product Hunt Launch
 summary: Launch the product on Product Hunt as a campaign of its own, aimed at being featured. A week plan sized by the maker's account and the brand's measured reach; a complete page, gallery and launch film made from real captures with pinned functions; the maker's first comment drafted for them to edit; a launch email to the brand's opted-in list; a finished reply for every comment and a finished comment for each day's picks, which the maker reads and posts; and a fallback when the launch isn't featured. This campaign has no social tools, so it finds the brand's running social campaigns and asks them, by campaign messages, to post about the launch at its times in their own words and, when one has YouTube connected, to upload the film.
 ideas: [109, 110]
@@ -78,7 +78,7 @@ deliverables:
   - {id: profile-kit, what: "The maker's Product Hunt profile kit (headline, about, links, their own photo) with the logo, thumbnail and gallery images to download", cadence: once, owner: writer, approval: none}
   - {id: launch-page, what: "The Product Hunt draft from launch-page: name, tagline, description, topics, pricing, offer, the drafted first comment the maker edits, images and film link; in Approvals only once whole", cadence: once, owner: writer, approval: per_item}
   - {id: gallery, what: "Thumbnail 240 x 240 and gallery 1270 x 760 (4 to 8) from ph-gallery", cadence: once, owner: designer, approval: per_item}
-  - {id: launch-film, what: "A 40 to 75 second film that tells the product's whole story, with CREDITS.md and a 9:16 cut, from launch-film; on YouTube 12 hours before launch, uploaded by a running social campaign with YouTube connected or else by the maker from a card", cadence: once, owner: video-maker, approval: per_item}
+  - {id: launch-film, what: "A 40 to 75 second film that tells the product's whole story, with CREDITS.md and a 9:16 cut, from launch-film; on YouTube 12 hours before launch, uploaded by a running social campaign with YouTube connected, where the owner approves it, or else by the maker from a card", cadence: once, owner: video-maker, approval: per_item}
   - {id: social-handoff, what: "Asks to the brand's running social campaigns (oma-campaign-comms): their reach and whether they will post (day 2); the film upload and its YouTube link, to one with YouTube connected; once the launch is booked, posts about it at the launch times in their own words, with what each will post, where and when; shares when any of it changes, and the results after launch", cadence: per_event, owner: orchestrator, approval: none}
   - {id: launch-email, what: "One launch-day email to the opted-in list, from launch-email", cadence: once, owner: writer, approval: per_item}
   - {id: site-badge, what: "Product Hunt badge and launch banner on the site, as a pull request", cadence: once, owner: writer, approval: per_item}
@@ -94,7 +94,7 @@ jobs:
     cadence: daily
     checks:
       - Week-plan items done and open, and the readiness checklist for the launch day
-      - The launch draft, gallery, film and badge are approved and the launch is scheduled by the end of week 1 (ready.py stage schedule)
+      - The launch page, with its gallery and the plan's launch day, is approved and the launch is scheduled by the end of week 1 (ready.py stage schedule)
       - The brand's running social and community campaigns, found again by their connected tools whatever their names; a new, resumed or newly connected one gets the current step's ask
       - Each running social campaign's open ask (reach, the film's YouTube link, its launch-day posts and times), and the film's link, or without_video, in the page
       - Send the queued asks and shares in the outbox, and read messages for answers and messages to the launch
@@ -132,7 +132,8 @@ limits:
   schedule_days_ahead_max: 30
   launch_day_waves: 4
   gallery_images_max: 8
-  film_seconds_max: 60
+  film_seconds_min: 40
+  film_seconds_max: 75
   reply_notes_minutes_max: 30
   launch_emails_per_list: 2
 
@@ -142,6 +143,7 @@ slots:
   - {id: release, required: true, source: research, ask: "What people can try today that the launch is about."}
   - {id: maker, required: true, source: integration, ask: "The maker who posts on Product Hunt and answers comments: the connected Product Hunt account's name and username (get_my_account). A card asks only when no account, or several, are connected."}
   - {id: maker_story, required: false, source: user, ask: "In a sentence or two, the moment or problem that made the maker build the product, and any numbers they're glad to share (users, results, a past launch's rank). It opens the first comment when the maker offers it; never asked for, and the draft works without it."}
+  - {id: maker_hours, required: false, source: user, ask: "Whether the maker can answer comments for the first four hours of the launch (from 12:01 a.m. Pacific). Asked once, on the profile kit's card on day 2, with the day plan.py picked and the time in the maker's time zone; the answer is kept in the plan and ready.py reads it the day before."}
   - {id: conversion, required: true, source: playbook, ask: "What launch visitors should do, such as start the free plan."}
   - {id: offer, required: false, source: user, ask: "A Product Hunt-only offer, if the brand has one."}
   - {id: email_list, required: false, source: integration, ask: "The opted-in list for the launch email, in the connected newsletter platform."}
@@ -151,11 +153,11 @@ kickoff:
   - {owner: orchestrator, title: "Plan the launch", task: "Run launch-plan's plan.py on the researcher's inputs: set the week plan, the launch day and the waves, save them into the plan with plan-save, and queue week 1's work. Then find the brand's running social campaigns (oma-campaign-comms, rules.md The social campaigns) and send each one ask: the launch day and times, what's coming, its accounts' followers and recent engagement, and whether it will post for the launch."}
   - {owner: designer, task: "Capture the live product with product-capture: the main result first, then each feature, setup and the offer page, with a free account the designer signs up for itself, filled with data that looks real (the brand's own product and its public competitors, or a brand it sets up; never labelled as sample or mock) (the public pages and free tools when the product has no free signup). Check each capture for personal data."}
   - {owner: researcher, task: "Study 15 to 20 past launches in the product's topics from the last 12 months (taglines, gallery order, film length and style, the first comment's shape, weekday, votes, featuring), and write the first-comment and Forums notes with maker-notes."}
-  - {owner: writer, task: "Write the maker's Product Hunt profile kit and the launch page with launch-page from the study and the captures, with the maker's first comment drafted for them to edit."}
+  - {owner: writer, task: "Write the maker's Product Hunt profile kit and the launch page with launch-page from the study and the captures, with the maker's first comment drafted for them to edit. The kit's card asks whether the maker can answer comments for the first four hours of the plan's launch day (rules.md, Asking the maker). The page carries that day as launch_date."}
 
 plan:
-  - "Week 1: account check, reach and plan.py (length, day, waves), captures, past-launch study, the page with its first comment, gallery and film made, gated and approved; the film's YouTube link from a social campaign with YouTube or from the maker (or without_video); ready.py, then the launch scheduled with a complete page; then each running social campaign asked to post about it at the launch times."
-  - "Build-up weeks (only when plan.py adds them): the maker's daily picks; reach counted again at the end of each week; the social campaigns kept current with oma-campaign-comms."
+  - "Week 1: account check, reach and plan.py (length, day, waves), captures, past-launch study, the page with its first comment, gallery and film made and gated; the film's YouTube link from a social campaign with YouTube or from the maker (or without_video); the page approved; ready.py, then the launch scheduled for the plan's day with a complete page; then each running social campaign asked to post about it at the launch times."
+  - "Build-up weeks (only when plan.py adds them): the maker's daily picks; reach counted again at the end of each week, with the launch day kept; the social campaigns kept current with oma-campaign-comms."
   - "Launch week: the badge pull request, the launch email and the Forums kit ready; each social campaign's launch-day posts and times confirmed; ready.py the day before."
   - "Launch day: the launch at 12:01 a.m. Pacific, the email, reply notes for every comment within 30 minutes, desk.py's hourly note, and the fallback after four hours when not featured."
   - "Follow-up week: notes for late comments, review asks, the feedback digest, the results shared with the social campaigns, and recap.py with the measured share in learnings.md."

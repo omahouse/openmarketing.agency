@@ -16,7 +16,7 @@ import { fieldCount, nameKey, submissionData, submissionFields, submissionText, 
 import { answerFailures } from "@/lib/action-failure";
 
 /** The publication schema's limits, as the agent checks them. */
-const limits = { text: 16000, title: 256 } as const;
+const limits = { text: 40000, title: 256 } as const;
 const kinds: Record<string, string> = { reply: "Reply", comment: "Comment", email: "Email",
   "directory-listing": "Listing copy", "product-launch": "Launch copy" };
 const submissions = new Set(["directory-listing", "product-launch"]);

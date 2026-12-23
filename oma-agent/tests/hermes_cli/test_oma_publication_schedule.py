@@ -311,7 +311,7 @@ def test_a_reviewer_rewords_a_post_before_approving_exactly_that_revision(bundle
     with pytest.raises(WorkspaceError, match="changed"):
         campaign_publications(home / "oma", "demo", publication_id=saved["id"], operation="edit", request=edit)
     for bad, message in (({"text": "Reworded copy"}, "Change the wording"), ({"text": " "}, "Write the post"),
-                         ({"text": "x" * 16001}, "at most 16,000"), ({"text": "Other", "title": "t" * 257}, "at most 256"), ({"text": "Other", "unknown": 1}, "Invalid")):
+                         ({"text": "x" * 40001}, "at most 40,000"), ({"text": "Other", "title": "t" * 257}, "at most 256"), ({"text": "Other", "unknown": 1}, "Invalid")):
         with pytest.raises(WorkspaceError, match=message):
             campaign_publications(home / "oma", "demo", publication_id=saved["id"], operation="edit",
                                   request={"revision": 2, "approver": "operator", **bad})

@@ -1699,6 +1699,27 @@ def test_campaign_helper_uses_installed_runtime(bundle, run_campaign_script):
     assert json.loads(result.stdout) == {"kind": "campaign", "valid": True}
 
 
+def test_jobs_are_drafted_from_the_staging_file_of_a_new_campaign(bundle, run_campaign_script):
+    from hermes_cli._startup_fast import project_root_str
+
+    home, _, _ = bundle
+    root = Path(project_root_str())
+
+    def draft(campaign_id):
+        return run_campaign_script(root / "oma-bundle/skills/oma/oma-campaigns/scripts/plays.py", "jobs", campaign_id,
+                                   "--home", str(home), "--json", "--play", "seo-blog-engine", "--agent", "orchestrator",
+                                   "--sources", "Verified Search Console property", PYTHONPATH=str(root))
+
+    assert draft("seo").returncode != 0
+    staged = home / "oma/staging/seo.yaml"
+    staged.parent.mkdir(parents=True, exist_ok=True)
+    staged.write_text("id: seo\nplay: seo-blog-engine\nname: SEO\norchestrator: seo__orchestrator\nagents: [seo__orchestrator, seo__writer]\n")
+    result = draft("seo")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "campaign-review" in {entry["job"]["id"] for entry in json.loads(result.stdout)["scheduled"]}
+    assert not (home / "oma/campaigns/seo").exists()
+
+
 def test_social_play_drafts_its_jobs_without_installing(bundle, run_campaign_script):
     from cron.jobs import parse_schedule
     from hermes_cli._startup_fast import project_root_str
@@ -1732,7 +1753,8 @@ def test_social_play_drafts_its_jobs_without_installing(bundle, run_campaign_scr
         assert "OMA publication workflow" in job["prompt"]
         assert "publication mode" not in job["prompt"]
     assert jobs["campaign-review"]["job"]["schedule"].split()[2:] == ["*"] * 3  # the team lead reviews daily
-    assert jobs["weekly-review"]["job"]["schedule"].split()[-1] != "*"
+    assert jobs["weekly-review"]["job"]["schedule"].split()[2:] == ["*", "*", "1"]  # "Review, Monday" in its rules
+    assert jobs["intake"]["job"]["schedule"].split()[-1] != "*"  # a plain weekly job keeps the weekday the script picks
     assert campaign.read_bytes() == before
     assert not (home / "profiles").exists()
 
