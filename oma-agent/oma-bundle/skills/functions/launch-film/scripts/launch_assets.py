@@ -56,6 +56,14 @@ FRAME_RATE = 4  # pictures a second the two measures below are taken from
 FILM_GROUND_HOLD = {"*": 18, "flight": 30, "system": 30}  # seconds a film may stay on one ground, by form
 FILM_LARGE = {"work": 0.35, "turn": 0.35, "thread": 0.35, "run": 0.3}  # share of the film with one thing a third of the frame high
 IN_ROWS = re.compile(r"\b(page|site|website|grid|rows?|cards?|list|panels?|dashboard|interface|ui|wall)\b", re.I)  # many small things
+CONTROLS = re.compile(r"\b(buttons?|sliders?|toggles?|modals?|dialogs?|pop-?ups?|(?<!qr )code|snippets?|fields?|inputs?|tabs?|settings|screens?|"
+                      r"screenshots?|toolbars?|sidebars?)\b", re.I)  # what a hand presses or reads, not what the product handles
+FILM_WORDS_BY = 3.0  # seconds: the gallery plays the film small and on mute, so its first words come early
+# "Copy it as SVG, React or HTML": three things said at once, none of them seen. Not "Press send, and it ships".
+A_LIST = re.compile(r"[\w'’.+#-]+, (?!(?:and|or|so|but|it|they|you|we|he|she|then|that|this)\b)[\w'’+#-]+(?: [\w'’+#-]+){0,2},? (?:and|or) \w"
+                    r"|[\w'’+#-]+, [\w'’+#-]+, [\w'’+#-]+", re.I)
+UNSEEN = set("is are be has have had can do does work works support supports include includes offer offers help helps let lets give gives "
+             "get gets use uses with for free new any all no every".split())  # words of a line that no picture can do
 SAME_COLOUR = 70  # RGB distance: closer than this, two colours read as the same brand colour
 SAME_IMAGE_BITS = 12  # of 256: fingerprints this close are the same picture
 
@@ -751,10 +759,19 @@ def check_direction(g, spec, brand):
     if accent and colours and all(math.dist(accent, c) > SAME_COLOUR for c in colours):
         g.F("own", "direction", f"the film's colours are not the brand's: its accent {brand['style']['accent']} is not in the look")
     beats = spec.get("beats") or []
-    on = [bool(b.get("carries")) for b in beats]
-    if len(beats) >= 4 and not (on[0] and any(on[-2:]) and sum(on[1:-1]) >= 2):
-        g.F("own", "beats", f"{d.get('carried_by') or 'the object of the idea'} opens the film, comes back twice and closes it: "
-                            "mark `carries` on the beats that show it (the first, two between, one of the last two)")
+    thing = str(d.get("carried_by") or "the object of the idea")
+    on = [b.get("carries") for b in beats]
+    if len(beats) >= 4 and not (on[0] and any(on[-2:]) and sum(map(bool, on[1:-1])) >= 2):
+        g.F("own", "beats", f"{thing} opens the film, comes back twice and closes it: "
+                            "say what it does in `carries` on the beats that show it (the first, two between, one of the last two)")
+    bare = [str(b.get("n")) for b in beats if b.get("carries") and len(str(b["carries"]).split()) < 2]
+    skip = {"the", "a", "an", "it", "its", "is", *re.findall(r"\w+", thing.lower())}
+    does = [next((w for w in re.findall(r"\w+", str(c).lower()) if w not in skip), "") for c in on if c]
+    if bare:
+        g.F("own", f"beat {', '.join(bare)}", f"`carries` says what {thing} does there, in a few words (\"tears off the roll\"), not only that it is there")
+    elif len(does) >= 4 and len(set(does)) < 3:
+        g.F("own", "beats", f"{thing} does the same all through the film ({', '.join(sorted(set(does)))}): that is decoration. Take a thing that makes "
+                            "the others move, three ways or more: it hits, carries, tears, presses, opens")
 
 
 def tallest(mask, w, h):
@@ -858,6 +875,45 @@ def check_board(g, spec):
     if len(rows) > 2 and form != "flight":
         g.F("seen", "beats", f"beats {', '.join(map(str, rows))} fill the frame with a page, a grid or rows: two at most. For the others, "
                              "take the one thing out of it that the line is about, and make it large")
+    pressed = [str(b.get("n")) for b in spec.get("beats") or [] if CONTROLS.search(str(b.get("big") or ""))]
+    if len(pressed) > 3 and form not in ("flight", "thread"):
+        g.F("seen", "beats", f"beats {', '.join(pressed)} fill the frame with controls or code: three at most. Film what they do to the thing "
+                             "itself, large, and leave the control small beside it or out of the frame")
+    check_lines(g, spec)
+
+
+def check_lines(g, spec):
+    """The words belong to the picture. Of two films made from one material, the owner's bar said what each thing did as it did
+    it; the other opened on silent icons, then listed what the product has."""
+    beats, silent = spec.get("beats") or [], 0.0
+    for b in beats:
+        if str(b.get("words") or "").strip():
+            break
+        silent += float(b.get("seconds") or 0)
+    if silent > FILM_WORDS_BY:
+        g.F("seen", "beats", f"no words for the first {silent:g} s: the film plays small and on mute, so the first large thing and a short line "
+                             f"about what it does come together, by {FILM_WORDS_BY:g} s")
+    shown, verbs = [b for b in beats if b.get("job") in ("product", "feature", "proof")], {}
+    for b in shown:
+        n, words, verb = b.get("n"), str(b.get("words") or ""), str(b.get("verb") or "").strip().lower()
+        for line in re.split(r"[.!?\n·]+", words):
+            # a request someone types may list what it wants, and a line may name three kinds of people
+            if A_LIST.search(line) and len(line.split()) <= 9 and not re.match(r"\s*for\b", line, re.I):
+                g.F("seen", f"beat {n}", f"a list in one line (\"{line.strip()}\"): make it quick beats, the same start and a new last word, each "
+                                         "with its own picture")
+        if not verb:
+            continue
+        if not re.search(rf"(?<!\w){re.escape(verb)}(?!\w)", words, re.I):
+            g.F("seen", f"beat {n}", f"`verb` is \"{verb}\", which is not in its line")
+        elif verb in UNSEEN or not re.search(r"[^\W\d]", verb):
+            g.F("seen", f"beat {n}", f"`verb` is \"{verb}\": no picture can do that. Write the line about what is seen to happen")
+        elif verb in verbs:
+            g.F("seen", f"beat {n}", f"`verb` is \"{verb}\" again, as in beat {verbs[verb]}: something new happens in each")
+        else:
+            verbs[verb] = n
+    if len(verbs) < len(shown) / 2:
+        g.F("seen", "beats", f"{len(verbs)} of {len(shown)} lines say what the picture does in that second (`verb`); half of them or more do. Write "
+                             "about what is seen to happen (\"Bread should rise.\"), not about what the product has")
 
 
 def gate_film(g, spec, outdir, shots, seen, brand=None):

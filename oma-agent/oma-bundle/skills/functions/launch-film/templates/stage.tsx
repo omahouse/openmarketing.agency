@@ -183,7 +183,7 @@ type SoundCue = { at: number; kind: CueKind; gain: number; seq: number };
 type Registry = {
   sections: Section[];
   lockups: { at: number }[];
-  lines: { at: number; until: number; text: string; role?: Role }[];
+  lines: { at: number; until: number; text: string; role?: Role; acts?: number }[];
   does: { at: number; text: string }[];
   moves: number[];
   cues: SoundCue[];
@@ -384,6 +384,14 @@ export const Stage: React.FC<{
         `the viewer sees ${reg.does.length} thing${reg.does.length === 1 ? '' : 's'} the product does: show 4 or more, each on its own shot, stop or message with ` +
           `\`does="<what it does for the viewer>"\` and said in words on screen while it happens`,
       );
+    // large things move, and the words beside them say so
+    const bigs = reg.sections.filter((x) => x.kind === 'Big').length;
+    const acting = reg.lines.filter((x) => x.acts).length;
+    if (bigs >= 3 && acting < 3)
+      problems.push(
+        `${bigs} large things, and ${acting || 'no'} line${acting === 1 ? '' : 's'} in which a word does what the thing does: make it three or more. Say what is ` +
+          `seen to happen ("Bread should rise.") and give that word the same act on the same frame: acts: { rise: { how: 'grow', at } }`,
+      );
     if (!reg.lockups.length) problems.push('the film has no end card: end on <Lockup> held 4 seconds or more');
     else if (durationInFrames - Math.max(...reg.lockups.map((x) => x.at)) < fps * 4.4)
       problems.push('the end card holds under 4 seconds: start it earlier, or lengthen the film');
@@ -509,6 +517,9 @@ const sizeFor = (text: string, b: Box, place: Place) => {
 const leavesIn = (film: NonNullable<Registry['film']>, until: number, out: number) =>
   Math.min(out, ...[...film.grounds, ...film.lines.map((x) => x.at), ...film.sections.map((x) => x.to)].filter((a) => a >= until).map((a) => a - until));
 
+/** Three things said at once ("Sends it by email, text or post"), so none of them is seen. Not "Press send, and it ships". */
+const A_LIST = /[\p{L}\p{N}'’+#-]+, (?!(?:and|or|so|but|it|they|you|we|he|she|then|that|this)\b)[\p{L}\p{N}'’+#-]+(?: [\p{L}\p{N}'’+#-]+){0,2},? (?:and|or) [\p{L}\p{N}]|[\p{L}\p{N}'’+#-]+, [\p{L}\p{N}'’+#-]+, [\p{L}\p{N}'’+#-]+/iu;
+
 /** The words of the film. Several lines may live in one <Say>; two on screen at once need places of their own. */
 export const Say: React.FC<{ lines: SayLine[] }> = ({ lines }) => {
   const f = useCurrentFrame();
@@ -516,7 +527,9 @@ export const Say: React.FC<{ lines: SayLine[] }> = ({ lines }) => {
   const reg = useRegistry();
   const { fps } = useVideoConfig();
   for (const s of lines) {
-    if (!reg.lines.some((x) => x.at === s.at && x.text === s.text)) reg.lines.push({ at: s.at, until: s.until, text: `${s.text} ${s.sub ?? ''}`, role: s.role });
+    if (!reg.lines.some((x) => x.at === s.at && x.text === s.text)) reg.lines.push({ at: s.at, until: s.until, text: `${s.text} ${s.sub ?? ''}`, role: s.role, acts: Object.keys(s.acts ?? {}).length });
+    if (s.role !== 'who' && s.role !== 'offer' && A_LIST.test(s.text))
+      refuse(`<Say> "${s.text}" is a list in one line: make it quick lines, the same start and a new last word, each with its own picture`);
     const n = s.text.split(/\s+/).length + (s.sub ? s.sub.split(/\s+/).length * 0.7 : 0);
     // a viewer reads about 4 words a second, after a beat to find the line
     if (s.until - s.at < fps * (0.45 + n / 4.6))

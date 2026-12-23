@@ -60,6 +60,9 @@ const viewAt = (f: number, keys: View[], glide = 1) => {
 const leaving = (f: number, leave: number, cut?: boolean) => (f < leave ? 0 : cut ? 1 : at(f, leave, 8, ease.in));
 /** The frame it is off the screen, for the checks. */
 const offBy = (leave: number, cut?: boolean) => leave + (cut ? 0 : 6);
+/** What is inside a piece while the piece is off the screen: mounted and hidden, so the clicks, keys, counts and changes in it
+ *  stay in the score and in the checks. */
+const Offstage: React.FC<{ children?: React.ReactNode }> = ({ children }) => (children ? <div style={{ display: 'none' }}>{children}</div> : null);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // run: the request
@@ -412,7 +415,7 @@ export const Talk: React.FC<{
   useSection('Talk', enter + 1, offBy(leave, cut), `the thread entering at frame ${enter}`, { x: x0, y: 0, w: x1 - x0, h: H });
   const small = vs.find((k) => phone && k.zoom * 46 < MIN_TEXT - 1);
   if (small) refuse(`<Talk> view at frame ${small.at}: a zoom of ${small.zoom} shows its messages at ${(small.zoom * 46).toFixed(0)} px; use 0.65 or more`);
-  if (f < enter || f > leave + 8) return null;
+  if (f < enter || f > leave + 8) return <Offstage>{messages.map((m, i) => <React.Fragment key={i}>{m.card}</React.Fragment>)}</Offstage>;
   const pIn = at(f, enter, l.pace.in + 8, l.pace.curve);
   const q = leaving(f, leave, cut);
   const mine = me ?? l.accent;
@@ -424,7 +427,7 @@ export const Talk: React.FC<{
   const typedText = typing ? (typing.text ?? '').slice(0, Math.max(0, Math.min((typing.text ?? '').length, Math.ceil(((f - (typing.at - 6 - typedFrames(typing))) / typedFrames(typing)) * (typing.text ?? '').length)))) : '';
   const list = messages.map((m, i) => {
     const waitFrom = m.from === 'them' ? m.at - typedFrames(m) : m.at;
-    if (f < waitFrom) return null;
+    if (f < waitFrom) return <Offstage key={i}>{m.card}</Offstage>;
     const open = at(f, waitFrom, 9, ease.out);
     const pop = f >= m.at ? at(f, m.at, 12, l.pace.curve) : 1;
     const right = m.from === 'me';
@@ -449,6 +452,7 @@ export const Talk: React.FC<{
       <div key={i} style={{ display: 'grid', gridTemplateRows: `${clamp(open)}fr`, width: '100%' }}>
         <div style={{ minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: right ? 'flex-end' : 'flex-start', paddingTop: gap }}>
           <div style={bubble}>{dots ? <Dots f={f} color={onTheirs} /> : (m.card ?? m.text)}</div>
+          {dots && <Offstage>{m.card}</Offstage>}
           {m.meta && f >= m.at + 10 && <div style={{ fontSize: phone ? 30 : 38, opacity: 0.55 * at(f, m.at + 10, 8, ease.out), padding: '8px 12px 0', color: phone ? (l.dark ? '#fff' : '#333') : g.ink }}>{m.meta}</div>}
         </div>
       </div>
@@ -553,7 +557,8 @@ export const Big: React.FC<{
   useMove(start, ...(act ? [act.at] : []));
   useDoes(act?.at ?? start, does);
   useSection('Big', start, until, `the large thing at frame ${start}`, side === 'centre' ? FULL : { x: room.x, y: 0, w: room.w, h: H });
-  if (f < start || f >= until) return null;
+  const inside = typeof children === 'function' ? children(clamp(f - start, 0, until - start)) : children;
+  if (f < start || f >= until) return <Offstage>{inside}</Offstage>;
   // a bleeding thing keeps its inner edge clear of the words and runs off the outer one
   const cx = side === 'centre' ? W / 2 : bleeds ? (side === 'right' ? room.x + shown.w / 2 : room.w - shown.w / 2) : room.x + (side === 'right' ? (room.w - 60) / 2 : (room.w + 60) / 2);
   const p = at(f, start, arrive === 'cut' ? 8 : l.pace.in + 4, arrive === 'drop' ? ease.in : l.pace.curve);
@@ -567,7 +572,7 @@ export const Big: React.FC<{
     <div data-big="" style={{ position: 'absolute', left: cx - w / 2, top: H / 2 - h / 2, width: w, height: h, transform: `${from} translate(${idle.x}px, ${idle.y}px) rotate(${idle.rotate}deg) scale(${k * idle.scale * (arrive === 'cut' ? 1 + 0.05 * away : 1)})` }}>
       <div style={{ width: w, height: h, transform: mirrored }}>
         <div style={{ width: w, height: h, ...moving }}>
-          <div style={{ width: w, height: h, transform: mirrored }}>{typeof children === 'function' ? children(f - start) : children}</div>
+          <div style={{ width: w, height: h, transform: mirrored }}>{inside}</div>
         </div>
       </div>
     </div>
@@ -710,10 +715,10 @@ export const Sheet: React.FC<{
   const g = useGround(start + 4);
   pushCue(reg, start + 7, 'tick', 2.4);
   useMove(start, ...moves.map((m) => m[0]));
-  if (f < start) return null;
+  if (f < start) return <Offstage>{children}</Offstage>;
   const p = at(f, start, 12, ease.out);
   const q = f >= leave ? (exit === 'cut' ? 1 : at(f, leave, 14, ease.in)) : 0;
-  if (q >= 1) return null;
+  if (q >= 1) return <Offstage>{children}</Offstage>;
   let X = x;
   let Y = y;
   let R = rotate;
@@ -764,11 +769,11 @@ export const Lift: React.FC<{ pieces: { at: number; from: Box; to: Box; old: Rea
   pieces.forEach((p) => pushCue(reg, p.at + (p.dur ?? 22) - 2, 'pop', 0.9));
   useMove(...pieces.map((p) => p.at));
   useDoes(pieces[0]?.at ?? 0, does);
-  if (f >= until) return null;
+  if (f >= until) return <Offstage>{pieces.map((p, i) => <React.Fragment key={i}>{p.old}{p.now}</React.Fragment>)}</Offstage>;
   return (
     <>
       {pieces.map((p, i) => {
-        if (f < p.at) return null;
+        if (f < p.at) return <Offstage key={i}><>{p.old}{p.now}</></Offstage>;
         const d = p.dur ?? 22;
         const t = at(f, p.at, d, ease.inOut);
         const arc = Math.sin(t * Math.PI) * 90;
@@ -845,7 +850,7 @@ export const Wires: React.FC<{
   const low = cam.find((k) => k.zoom * LS < 28);
   if (low) refuse(`<Wires> camera at frame ${low.at}: a zoom of ${low.zoom} shows its labels at ${(low.zoom * LS).toFixed(0)} px; use ${(28 / LS).toFixed(2)} or more, a larger \`label\`, or draw the boxes closer together`);
   useSection('Wires', enter + 1, offBy(leave, cut), `the drawing entering at frame ${enter}`, FULL);
-  if (f < enter || f > leave + 8) return null;
+  if (f < enter || f > leave + 8) return <Offstage>{nodes.map((n) => <React.Fragment key={n.id}>{n.node ?? n.icon}</React.Fragment>)}</Offstage>;
   const v = viewAt(f, cam, 1);
   const idle = live(f, { fps, drift: l.pace.drift, push: 0, start: enter, roll: 0, seed: 11 });
   const q = leaving(f, leave, cut);
@@ -894,7 +899,7 @@ export const Wires: React.FC<{
           )}
         </svg>
         {nodes.map((n) => {
-          if (f < n.at) return null;
+          if (f < n.at) return <Offstage key={n.id}>{n.node ?? n.icon}</Offstage>;
           const p = at(f, n.at, l.pace.in, l.pace.curve);
           const s = size(n);
           const t = toneAt(n.tone, n.then);

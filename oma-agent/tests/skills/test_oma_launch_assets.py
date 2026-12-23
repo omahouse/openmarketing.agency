@@ -176,12 +176,15 @@ def test_film_gates_need_size_length_credits_and_the_vertical_cut(tmp_path):
     out = tmp_path / "out"
     out.mkdir()
     _film(out / "film.mp4", ("white", 15, 500, 600), ("0x3B5BDB", 15, 500, 600), ("white", 15, 500, 600))
-    beats = [{"n": 1, "job": "problem", "big": "the lost note", "ground": "#FFFFFF", "words": "Decisions get lost", "seconds": 2},
-             *({"n": n, "job": "product", "captures": ["s1", "s2"], "big": "the Linear issue", "ground": ground, "carries": True,
-                "words": "Each decision becomes a Linear issue", "seconds": 13}
-               for n, ground in ((2, "#3B5BDB"), (3, "#FFFFFF"), (4, "#0B1020"))),
-             {"n": 5, "job": "cta", "ground": "#3B5BDB", "words": "tidewell.app", "seconds": 4, "carries": True}]
-    beats[0]["carries"] = True
+    beats = [{"n": 1, "job": "problem", "big": "the lost note", "ground": "#FFFFFF", "words": "Decisions get lost", "seconds": 2,
+              "carries": "slips off the desk"},
+             *({"n": n, "job": "product", "captures": ["s1", "s2"], "big": big, "ground": ground, "carries": carries, "words": words,
+                "verb": verb, "seconds": 13}
+               for n, big, ground, carries, words, verb in (
+                   (2, "the Linear issue", "#3B5BDB", "opens the issue", "Each decision becomes a Linear issue", "becomes"),
+                   (3, "the owner's name", "#FFFFFF", "lands on the owner", "It lands with its owner", "lands"),
+                   (4, "the release", "#0B1020", "stamps the release", "And on Friday, it ships", "ships"))),
+             {"n": 5, "job": "cta", "ground": "#3B5BDB", "words": "tidewell.app", "seconds": 4, "carries": "becomes the logo"}]
     spec = _spec(tmp_path, "f", function="launch-film", beats=beats, direction=DIRECTION)
     fails = "\n".join(_check(spec, out)["fails"])
     assert "CREDITS.md" in fails and "film-9x16.mp4" in fails
@@ -208,23 +211,52 @@ def test_a_film_of_small_things_on_one_ground_goes_back_with_the_seconds(tmp_pat
     assert _run(TOOL, "frame", tmp_path / "weak.mp4", "--form", "flight").returncode == 0
 
 
-def test_a_storyboard_names_one_large_thing_and_a_ground_for_every_beat(tmp_path):
+BAKERY = [  # job, ground, words, the verb the picture does
+    ("product", "#FFFFFF", "Bread should rise", "rise"), ("feature", "#FFFFFF", "The crust cracks", "cracks"),
+    ("feature", "#0B1020", "Out it comes", "comes"), ("proof", "#3B5BDB", "Gone by noon", "gone"), ("cta", "#FFFFFF", "bakery.app", "")]
+
+
+def _seen(tmp_path):
+    """What the gate says of a storyboard's picture and words: seen(name, change) checks BAKERY's with `change(n)` over beat n."""
     _captures(tmp_path)
     out = tmp_path / "out"
     out.mkdir()
-    grounds = ("#FFFFFF", "#FFFFFF", "#0B1020", "#3B5BDB", "#FFFFFF")
-    beats = [{"n": n, "job": job, "captures": ["s1"], "words": "Decided", "seconds": 8, "carries": True, "big": "the loaf", "ground": ground}
-             for n, (job, ground) in enumerate(zip(("product", "feature", "feature", "proof", "cta"), grounds), 1)]
+    beats = [{"n": n, "job": job, "captures": ["s1"], "words": words, "verb": verb, "seconds": 8, "big": "the loaf", "ground": ground}
+             for n, (job, ground, words, verb) in enumerate(BAKERY, 1)]
 
     def seen(name, change):
         spec = _spec(tmp_path, name, function="launch-film", beats=[{**b, **change(b["n"])} for b in beats], direction=DIRECTION)
         return "\n".join(x for x in _check(spec, out)["fails"] if x.startswith("FAIL seen"))
 
+    return seen
+
+
+def test_a_storyboard_names_one_large_thing_and_a_ground_for_every_beat(tmp_path):
+    seen = _seen(tmp_path)
     assert seen("good", lambda n: {}) == ""
     assert "`big` names the one thing" in seen("empty", lambda n: {"big": ""} if n == 2 else {})
     assert "`ground` is this beat's colour" in seen("groundless", lambda n: {"ground": "dark"} if n == 2 else {})
     assert "24 s on one ground since beat 1" in seen("held", lambda n: {"ground": "#FFFFFF"} if n == 3 else {})
     assert "beats 1, 2, 3 fill the frame with a page, a grid or rows" in seen("rows", lambda n: {"big": "a grid of cards"} if n < 4 else {})
+    assert "beats 1, 2, 3, 4 fill the frame with controls or code" in seen("pressed", lambda n: {"big": "the oven's Start button"} if n < 5 else {})
+    assert seen("one-press", lambda n: {"big": "the oven's Start button"} if n < 4 else {}) == ""
+
+
+def test_the_words_of_a_film_say_what_the_picture_does(tmp_path):
+    """A film opened on five seconds of silent icons, then listed what the product has. The bar says what each thing does, as
+    it does it."""
+    seen = _seen(tmp_path)
+    assert "no words for the first 8 s" in seen("silent", lambda n: {"words": "", "verb": ""} if n == 1 else {})
+    assert "0 of 4 lines say what the picture does" in seen("told", lambda n: {"verb": ""})
+    assert "which is not in its line" in seen("elsewhere", lambda n: {"verb": "bakes"} if n == 2 else {})
+    assert "no picture can do that" in seen("claimed", lambda n: {"words": "It supports sourdough", "verb": "supports"} if n == 2 else {})
+    assert "\"rise\" again, as in beat 1" in seen("twice", lambda n: {"words": "And they rise", "verb": "rise"} if n == 2 else {})
+    for line in ("Order by phone, text or email", "Rye, spelt, sourdough", "Sliced, boxed, and sent"):
+        assert "a list in one line" in seen("list", lambda n: {"words": f"{line}.", "verb": ""} if n == 2 else {}), line
+    # spoken lines with a comma, the people it is for, and what someone types are not lists of features
+    for line in ("Press send, and it ships", "And on Friday, it bakes and sells", "For cafés, shops and hotels",
+                 "Plan a week of dinners for five people with lentils, rice and greens"):
+        assert seen("spoken", lambda n: {"words": f"{line}.", "verb": ""} if n == 2 else {}) == "", line
 
 
 def test_a_film_is_directed_for_its_own_product(tmp_path):
@@ -247,8 +279,11 @@ def test_a_film_is_directed_for_its_own_product(tmp_path):
     copied = {**DIRECTION["look"], "grounds": ["#08090B", "#FF5147"], "accent": "#C9F24B"}
     assert "are not the brand's" in own("copied", direction={**DIRECTION, "look": copied})
     assert "the sentence opens the film" in own("unheld")
-    carried = [{**b, "carries": b["n"] != 3} for b in beats]
-    assert own("good", beats=carried) == ""
+    does = {1: "slips off the desk", 2: "opens the issue", 4: "stamps the release", 5: "becomes the logo"}
+    assert own("good", beats=[{**b, "carries": does.get(b["n"])} for b in beats]) == ""
+    # it is there and does nothing, or the same thing in every shot: then it is decoration
+    assert "`carries` says what the sentence does there" in own("there", beats=[{**b, "carries": True} for b in beats])
+    assert "the sentence does the same all through the film (shows)" in own("same", beats=[{**b, "carries": f"The sentence shows beat {b['n']}"} for b in beats])
 
 
 def test_every_form_the_gate_accepts_is_explained_and_has_a_worked_film():

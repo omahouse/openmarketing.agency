@@ -1,6 +1,6 @@
 ---
 name: launch-film
-version: 18
+version: 19
 contract: 7
 description: >-
   Makes a Product Hunt launch film (40 to 75 seconds, 1920 x 1080, with a 9:16 cut and CREDITS.md) whose form,
@@ -10,7 +10,7 @@ description: >-
 humanize: false
 ---
 
-# Launch film (v18)
+# Launch film (v19)
 
 Read `references/contract-7.md` (the input, the spec, the programs, the gates), then `references/forms.md` (what launch
 films really do, the six forms, and how to choose). Product Hunt plays the film first in the gallery, small and on mute.
@@ -26,14 +26,15 @@ white card, a numbered feature, the next headline, the next card.
 | `direction.form` | `work`, `turn`, `run`, `thread`, `flight` or `system` (`references/forms.md` § Choose the form) |
 | `direction.why` | Why this product asks for it, and the form you passed over |
 | `direction.idea` | The film's idea in one sentence: the one object that opens it, changes, and closes it |
-| `direction.carried_by` | That object in a word or two ("the petal", "the receipt") |
+| `direction.carried_by` | That object in a word or two ("the petal", "the receipt"): a thing that makes the others move, not a line, a glow or a rhythm |
 | `direction.look` | `{"grounds": [3 or 4 colours], "accent", "font", "display", "radius", "motion", "from": "<the pages it was read from>"}` |
 | `beats[].job` | `problem`, `product`, `feature`, `proof`, `offer`, `cta`, in the order the form wants. The first `product` or `feature` beat starts by 6 s; the last beat is a `cta` of 4 s or more |
-| `beats[].carries` | `true` on every beat where that object is on screen: the first, the last, and two or more between |
-| `beats[].big` | The one thing that fills the frame in the beat ("the loaf", "the total"); on every beat but the `cta`. Never a page, a grid or a row of cards |
+| `beats[].carries` | What that object does in the beat, in a few words ("tears off the roll", "lands on the shelf"), on every beat where it is on screen: the first, the last, and two or more between. Three different things or more |
+| `beats[].big` | The one thing that fills the frame in the beat ("the loaf", "the total"); on every beat but the `cta`. A page, a grid or a row of cards in two beats at most, a control or code in three |
 | `beats[].ground` | The beat's ground, one of the look's `grounds`. Beats in a row on one ground run 18 s at most (30 for `flight` and `system`) |
 | `beats[].captures` | Capture ids the beat shows or was rebuilt from; required for `product` and `feature` beats |
-| `beats[].words` | The words on screen, from the named items; read by the claim check |
+| `beats[].words` | The words on screen, from the named items; read by the claim check. The first come by 3 s; never a list in one line |
+| `beats[].verb` | The word in `words` that the picture does in that second ("rise", "fills", "ships"), a new one each time; on half of the `product`, `feature` and `proof` beats or more |
 | `beats[].seconds` | All beats together: 40 to 75 seconds |
 | `music` | `{"source", "license"}` from cinetic's licensed shortlist, or `{"source": "none"}` |
 
@@ -44,11 +45,12 @@ white card, a numbered feature, the next headline, the next card.
 2. **Direct** it. From `references/forms.md`: write one line for each of the two forms that could fit, take the one a
    competitor could not use, find the idea, and fill the look from the brand's own pages. Write `direction` in the spec
    before anything else. If the captures cannot show the product doing its main job, return `needs_input`.
-3. **Storyboard** the beats, 8 to 14 of them, each with its `big`, its `ground` and its `words` (`references/forms.md` § What
-   separates the best from the correct). Load `cinetic-studio` with `skill_view`, then its `references/launch.md`
-   (§ Direct the hardest second: draw the five frames of the film's main change) and `references/effects.md` (rhythm).
-   Read the storyboard once with a rival's name in it; if it still works, go back to step 2. Then run the gates on it
-   (`check`, below): only the lines about missing files may remain before you build.
+3. **Storyboard** the beats, 8 to 14 of them, each with its `big`, its `ground`, its `words` and what the film's object does
+   in it (`references/forms.md` § What separates the best from the correct). Load `cinetic-studio` with `skill_view`, then its
+   `references/launch.md` (§ Direct the hardest second: draw the five frames of the film's main change) and
+   `references/effects.md` (rhythm). Read the storyboard once with a rival's name in it; if it still works, go back to step 2.
+   Then run the gates on it (`check`, below): only the lines about missing files may remain before you build. A line they send
+   back needs a new idea for that beat, not a new word in the spec.
 4. **Build** with `cinetic`: load it with `skill_view` and scaffold a new project (`new-film.mjs`; never reuse an earlier
    film's). Copy `templates/stage.tsx` and `templates/forms.tsx` into `src/films/main/`. Read the head of each file for what
    its blocks do, then your form's worked film in `templates/films/` for how they fit together: take its craft, never its
@@ -57,9 +59,10 @@ white card, a numbered feature, the next headline, the next card.
      through, and the checks.
    - The words are `<Say>` lines: any place, any size, one idea each. Say what it is by 8 seconds (`role="what"`), who it
      is for (`role="who"`) and the offer (`role="offer"`), wherever your form puts them.
-   - One thing, large, doing what its line says: `<Big>` beside a `<Say>` at `half-left` or `half-right`, the same act on the
-     same frame. The set pieces of your form are in `forms.tsx` too: `<Ask>`, `<Flight>`, `<Talk>`, `<Rapid>`, `<Wall>`,
-     `<Sheet>`, `<Lift>`, `<Wires>`. Give a set piece `cut` when the next shot cuts in on its last frame.
+   - One thing, large, doing what its line says: `<Big>` beside a `<Say>` at `half-left` or `half-right`, the `verb` of the line in
+     its `acts` with the same act on the same frame. The set pieces of your form are in `forms.tsx` too: `<Ask>`, `<Flight>`,
+     `<Talk>`, `<Rapid>`, `<Wall>`, `<Sheet>`, `<Lift>`, `<Wires>`. Give a set piece `cut` when the next shot cuts in on its
+     last frame.
    - Real screens: `<Screen>` when a 2x capture shows the moment, the camera moving between boxes measured on the capture
      (read each edge off a crop; an edge runs between elements); `<Product>` when a component must be rebuilt, at its own
      size, from the capture's layout and real strings.

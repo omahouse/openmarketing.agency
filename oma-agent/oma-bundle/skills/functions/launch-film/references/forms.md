@@ -27,26 +27,29 @@ remembers a dashboard on a white card. This one choice does more for a film than
 
 ## What separates the best from the correct
 
-Two films were made for one product from the same material, and both passed every check. One of them is the bar the owner
-set; the other is correct and flat. Measured, they differ in three things:
+Films were made for one product from the same material, and all passed every check. One is the bar the owner set. The others
+are correct and flat: each falls short in two or more of these four things.
 
-| | The bar | The other |
+| | The bar | The others |
 |---|---|---|
 | Size | one thing takes a third of the frame's height or more in half of the film | in a quarter of it |
 | Ground | changes 9 times, never more than 16 s on one | 3 times, 20 s on black |
-| Words | short lines whose verb the picture acts out on the same frame | what the product has, and how many |
+| Words | short lines whose verb the picture acts out on the same frame | silence, then what the product has, and how many |
+| Idea | the object hits each thing, and that is why it moves | the object is there, and nothing happens because of it |
 
-So write three things down for every beat before you build it:
+So write four things down for every beat before you build it:
 
 - **`big`**: the one thing that fills the frame: the loaf, the total, the van. "The page", "a grid" or "three cards" is not a
-  thing. A wall of everything is worth one beat, to say how many.
+  thing, and nor is a button, a slider or a line of code: film what it does to the loaf. A wall of everything is worth one
+  beat, to say how many.
 - **`ground`**: its colour. A new one every two or three beats, where the story turns.
-- **`words`**: what the big thing does in that second, as a person would say it: "Bread should rise." "Gone by Friday." Not
-  what the product has: "Smart scheduling", "Export as PDF or CSV". Where a verb can be seen (rise, land, close, leave), let
-  the word do it with the picture (`<Big>` and `acts`), in three lines or more.
+- **`words`**, and the **`verb`** in them: what the big thing does in that second, as a person would say it: "Bread should
+  *rise*." "*Gone* by Friday." Not what the product has: "Smart scheduling", "Export as PDF or CSV". The word does it with the
+  picture (`<Big>` and `acts`), and the first line comes with the first thing, not after it.
+- **`carries`**: what the film's object does there, and to what: "tears off the roll", "slams the oven door".
 
 A fact that is a list ("works with A, B and C") is three quick beats, each with one of them large and doing its job, never a
-row of three small ones.
+row of three small ones, and never one line of words.
 
 ## Choose the form
 
@@ -73,6 +76,10 @@ One sentence: **the one object that opens the film, changes, and closes it.**
 - one sentence said in a meeting becomes the decision, the issue and the shipped button;
 - the line between two boxes snaps, and is mended.
 
+**The object makes things happen.** It is a thing you could point at, and the others move because of it: the petal is stamped
+and the cloth fills, the sentence lands and the issue opens. If you could take it out and every scene would still run, it is
+decoration. A line, a glow, a rhythm or "motion" is not a thing.
+
 Test it by swapping: put a rival's name on your storyboard. If the film still works, the idea is not found yet. Then name
 what the brand gives you that no one else has (its material, its hour of the day, its sound, its colour, a shape in its
 logo) and build on that.
@@ -95,7 +102,8 @@ Open the brand's own site and design system and fill `Look` from what is there, 
 The order is the form's; the facts are not optional. By the end a stranger knows:
 
 - **what it is**, in one plain line that names it, by 8 seconds (`role="what"`);
-- **who it is for** (`role="who"`), four or more **things it does**, each seen happening and said in words (`does`);
+- **who it is for** (`role="who"`): people, by what they do ("for salons with their hands full"), never a platform or a market;
+- four or more **things it does**, each seen happening and said in words (`does`);
 - **what it costs** or how to start free (`role="offer"`), and the address, held 4 seconds.
 
 ## The forms
@@ -106,8 +114,9 @@ Times are for a film of 45 seconds. They are where to start, not slots to fill.
 Open full-frame on the work itself, one after another, faster (`<Rapid>`, 2 to 3 s, no words). Stop on nothing but the first
 mark, and make one piece from it, large, with the brand's own control in a hand (10 to 15 s). Change it three ways. Put it
 where it ends up: on the shelf, on the wall, on the phone, one flat colour a cut (`<Part>`). Pull back to all of it
-(`<Wall>`). End on the first mark as the logo. **Words** stand on calm ground beside the work, never on a plate over it.
-**Kills it:** a small picture in a card; more interface than work.
+(`<Wall>`). End on the first mark as the logo. A new piece every time: only the one being made comes back. **Words** stand on
+calm ground beside the work, never on a plate over it.
+**Kills it:** a small picture in a card; more interface than work; the same piece in shot after shot.
 
 ### turn: the old way becomes the new way
 Open on the old thing piling up (`<Sheet>`: receipts, forms, sticky notes, printouts), drawn in its own material with real
