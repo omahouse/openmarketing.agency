@@ -167,8 +167,9 @@
 .rail-handle:focus-visible { outline: none; }
 .rail-handle:focus-visible span { opacity: 1; outline: 2px solid #191919; outline-offset: 2px; }
 
-/* Pages sit to the right of the sidebar, open or closed. */
+/* Pages sit to the right of the sidebar, open or closed. A draft's editor has no sidebar: it starts at the screen's edge. */
 .workbench-stage { position: relative; z-index: 1; min-width: 0; padding-left: calc(var(--workbench-rail) + 1px); transition: padding-left 0.22s ease; }
+.workbench[data-editor] .workbench-stage { padding-left: 0; }
 .workbench-bar { display: none; }
 
 .workbench-content, .workbench-single { scroll-margin-top: var(--workbench-header); }

@@ -17,7 +17,7 @@ import { OmaIcon, type OmaIconName } from "@/components/oma-icons";
 import { OmaLogo } from "@/components/oma-logo";
 import { useApprovalsWaiting } from "@/components/use-approvals-waiting";
 import { chatMinimizedCookieValue, chatPageHref, chatPagePath } from "@/lib/chat-panel";
-import { helpIssueUrl } from "@/lib/console-links";
+import { helpIssueUrl, isDraftEditorPath } from "@/lib/console-links";
 import { greetingName } from "@/lib/greeting-name";
 import { railDestinationOf, railGroups, railOpenCookieValue, type RailId } from "@/lib/console-rail";
 import "./console-shell.css";
@@ -145,9 +145,12 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
   }
   // A campaign's page and a draft's editor have the campaign's chat beside them. Home is the chat's own page.
   const hasConversation = Boolean(conversation) && pathname !== "/incidents";
+  // A draft's editor takes the screen beside its chat: no sidebar, and the chat stays open there, with no way to fold it
+  // away or take it to its own page.
+  const editor = isDraftEditorPath(pathname);
   const chatOpen = hasConversation && (mobilePane?.pathname === pathname ? mobilePane.chat : Boolean(chatLinked) || chatPage);
   // The chat page is the chat, so it can't be folded away there.
-  const folded = minimized && !chatPage;
+  const folded = minimized && !chatPage && !editor;
 
   function fold(next: boolean) {
     setMinimized(next);
@@ -157,7 +160,7 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
   const approvalsWaiting = useApprovalsWaiting(pathname);
   // Beside a page the chat is a panel that greets the person on that page and goes to its own page or folds away; on
   // its own page it takes the screen.
-  const expandHref = chatPage ? undefined : chatPageHref(pathname, search, selectedChat ?? null);
+  const expandHref = chatPage || editor ? undefined : chatPageHref(pathname, search, selectedChat ?? null);
   const name = greetingName(email);
   // What a page handed to the chat, such as a blocked card on the calendar, with the words to put in its box.
   const [about, setAbout] = useState<ChatAbout>();
@@ -175,9 +178,9 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
     ...sideChat, about, scope, editing,
     side: chatPage ? { mode: "page", name } : {
       mode: "panel", page: scope ?? active?.label, name, expandHref,
-      close: () => { setMinimized(true); document.cookie = chatMinimizedCookieValue(true); },
+      ...(!editor && { close: () => { setMinimized(true); document.cookie = chatMinimizedCookieValue(true); } }),
     },
-  }), [chatPage, name, active?.label, expandHref, about, scope, editing]);
+  }), [chatPage, editor, name, active?.label, expandHref, about, scope, editing]);
 
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1001px)");
@@ -230,19 +233,21 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
 
   return (
     <div className="workbench" data-sidebar-open={sidebarOpen || undefined} data-chat-open={chatOpen} data-chat-minimized={hasConversation && folded}
-      data-chat-page={hasConversation && chatPage || undefined}>
+      data-chat-page={hasConversation && chatPage || undefined} data-editor={editor || undefined}>
       {/* The calm sea along the bottom of every page, its lighthouse at the right, under a pale sky. */}
       <Sea horizon={36} calm className="workbench-sea" />
-      <nav className="rail" aria-label="Main">{navigation()}</nav>
-      {/* The handle on the sidebar's edge opens it to its names and closes it to its icons. */}
-      <button type="button" className="rail-handle" onClick={toggleSidebar} aria-expanded={sidebarOpen}
-        aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"} title={sidebarOpen ? "Close sidebar" : "Open sidebar"}>
-        <span aria-hidden="true" />
-      </button>
+      {!editor && <>
+        <nav className="rail" aria-label="Main">{navigation()}</nav>
+        {/* The handle on the sidebar's edge opens it to its names and closes it to its icons. */}
+        <button type="button" className="rail-handle" onClick={toggleSidebar} aria-expanded={sidebarOpen}
+          aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"} title={sidebarOpen ? "Close sidebar" : "Open sidebar"}>
+          <span aria-hidden="true" />
+        </button>
+      </>}
       <div className="workbench-stage">
         <header className="workbench-bar">
           <div className="workbench-location">
-            <Sheet open={navigationPath === pathname} onOpenChange={(open) => setNavigationPath(open ? pathname : undefined)}>
+            {!editor && <Sheet open={navigationPath === pathname} onOpenChange={(open) => setNavigationPath(open ? pathname : undefined)}>
               <SheetTrigger asChild>
                 <button type="button" className="ds-icon-btn workbench-menu" aria-label="Open navigation">
                   <Menu aria-hidden="true" />
@@ -258,7 +263,7 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
                   })}
                 </nav>
               </SheetContent>
-            </Sheet>
+            </Sheet>}
             {active && <span className="workbench-location-page">{active.label}</span>}
           </div>
           {hasConversation && !chatPage && (
@@ -275,7 +280,7 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
               {children}</ChatEditingContext.Provider></ChatScopeContext.Provider></AskOmaContext.Provider></div>
           {hasConversation && <aside id="workspace-conversation" className="workbench-chat" aria-label="Workspace conversation">
             {/* Desktop only, while the chat is folded away: the launcher that brings it back. The chat stays mounted. */}
-            {!chatPage && minimized && <button type="button" className="workbench-chat-fold" aria-controls="workspace-conversation-body"
+            {!chatPage && !editor && minimized && <button type="button" className="workbench-chat-fold" aria-controls="workspace-conversation-body"
               aria-expanded={false} aria-label="Open chat" title="Open chat" onClick={() => fold(false)}>
               {/* eslint-disable-next-line @next/next/no-img-element -- a decorative object from public/ */}
               <img src={objects.askOma.src ?? undefined} alt="" className="workbench-chat-launcher-art" />
