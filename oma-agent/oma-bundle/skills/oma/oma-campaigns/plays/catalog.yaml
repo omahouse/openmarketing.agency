@@ -170,7 +170,7 @@ plays:
     api_posts_only: []
     path: plays/technical-seo-sweep/play.yaml
   - id: tutorials
-    version: 2
+    version: 3
     name: Product Tutorials
     summary: Find the tasks that users ask how to do, record a narrated tutorial of the real product for each task with the pinned functions, cut it into the shape each channel needs (16:9, 9:16, slides, a written guide), publish under the campaign's OMA approval mode, record it again when the product's screens change, and count watch time, signups and activation from the tutorials.
     product_types:

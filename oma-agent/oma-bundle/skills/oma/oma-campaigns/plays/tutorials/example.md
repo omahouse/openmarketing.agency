@@ -38,5 +38,5 @@ plans:
 ## First job (made-up output)
 - **Task:** "Split a bill unevenly" (asked 11 times in 30 days; docs page exists; no video).
 - **Pick:** `pick.mjs` measured 5 steps, a 9 s wait for the export, targets 28 px, read text 14 px. Landscape: `step-rail` (the step list helps a 5-step task). Vertical: `vertical-stack` (the split dialog needs the whole width). The wait plays fast in both, under a badge that counts the real seconds (`speed.mjs`).
-- **Files:** `split-unevenly.step-rail.mp4` (1:12), `split-unevenly.vertical-stack.mp4` (0:41), each with a preview under 10 MB; the guide as a pull request with 5 screenshots.
-- **Card:** the preview, `qa.py` PASS (−16 LUFS, script match 0.97, 148 wpm), the frame sheet, the title "How to split a bill unevenly in Tallyloop", chapters from the step times.
+- **Files:** `split-unevenly.step-rail.mp4` (1:12), `split-unevenly.vertical-stack.mp4` (0:41), each published as a preview at full quality (31 MB and 18 MB); the guide as a pull request with 5 screenshots.
+- **Card:** the videos, `qa.py` PASS (−16 LUFS, script match 0.97, 148 wpm), the frame sheet, the title "How to split a bill unevenly in Tallyloop", chapters from the step times.

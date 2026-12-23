@@ -1,5 +1,5 @@
 id: tutorials
-version: 2
+version: 3
 name: Product Tutorials
 summary: Find the tasks that users ask how to do, record a narrated tutorial of the real product for each task with the pinned functions, cut it into the shape each channel needs (16:9, 9:16, slides, a written guide), publish under the campaign's OMA approval mode, record it again when the product's screens change, and count watch time, signups and activation from the tutorials.
 ideas: [26, 86, 87, 92]
@@ -48,7 +48,7 @@ roster:
     untrusted_input: true
   - role: producer
     does: Sets up the tutorial kit in the campaign's work folder (screen-tutorial, Setup), makes the brand look once (brand-look), and makes every tutorial with the pinned functions. It explores the product off camera in its own browser, plans, rehearses, records one clean take, picks the formats from measurements (pick.mjs), styles each format, and runs the QA gate and the frame check. It signs in only with the saved test account (screen-tutorial, Sign in), and it opens only the product URL from the slot. It uses the Higgsfield host tier only when the job says so, within the job's credit cap. Weekly, it replays every live tutorial's plan with no recording (the screen check).
-    per_run: The finished files for one job (one MP4 per format, a preview under 10 MB per MP4, the slide PDF, the plan, the QA and frame-check report), or a re-record, or the screen-check list of plans that broke.
+    per_run: The finished files for one job (one MP4 per format, each published as a preview at full quality, the slide PDF, the plan, the QA and frame-check report), or a re-record, or the screen-check list of plans that broke.
     toolsets: [file, terminal, browser, skills, memory, kanban, integrations]
     untrusted_input: false
     skills: [brand-look, screen-tutorial, motion-explainer]
@@ -68,7 +68,7 @@ deliverables:
   - {id: job, what: "The next tutorial job: the task, why now, the channels, and the host tier yes or no", cadence: per_event, owner: orchestrator, approval: none}
   - {id: tasks, what: "The task list: tasks people ask about, with their words, sources and counts", cadence: weekly, owner: researcher, approval: none}
   - {id: tutorial, what: "The 16:9 tutorial for YouTube and the site, in the format pick.mjs picked", cadence: 1/week, owner: producer, approval: per_item, standing_ok: true}
-  - {id: short, what: "The 9:16 cut of the same take for Shorts, Reels and TikTok", cadence: 1/week, owner: producer, approval: per_item, standing_ok: true}
+  - {id: short, what: "A 9:16 cut of the same take for each connected vertical channel (Shorts, Reels, TikTok): its own render for each, never the same file twice", cadence: 1/week, owner: producer, approval: per_item, standing_ok: true}
   - {id: slides, what: "The slide version for LinkedIn documents and docs pages", cadence: per_event, owner: producer, approval: per_item, standing_ok: true}
   - {id: guide, what: "The written guide with screenshots, for docs or the blog", cadence: 1/week, owner: writer, approval: per_item, standing_ok: true}
   - {id: host-video, what: "A Higgsfield host version (H1 short, H2 landscape) for a demo or a launch, within the job's credit cap", cadence: per_event, owner: producer, approval: per_item}
@@ -124,7 +124,7 @@ limits:
 
 slots:
   - {id: brand, required: true, source: brand, ask: "The product name, what it does in one line, and its site URL."}
-  - {id: product_url, required: true, source: research, ask: "The URL where the product's app opens in a browser (a staging URL is best)."}
+  - {id: product_url, required: true, source: research, ask: "The URL where the brand's users open the product's app. A staging address only when the owner asks for it: a tutorial shows the version people have."}
   - {id: test_account, required: false, source: user, ask: "A test account for the app with sample data. Set the campaign's app_login to the product URL, and OMA asks the owner for it before the first start. Not needed when the app works without a login."}
   - {id: audience, required: true, source: playbook, ask: "Who the tutorials are for, in one line."}
   - {id: conversion, required: true, source: playbook, ask: "What a viewer should do next, such as start a trial."}
@@ -138,8 +138,7 @@ kickoff:
   - {owner: producer, title: "Read the brand's look", task: "Run brand-look on the brand folder and save look.json."}
   - {owner: researcher, task: "Build the task list from the docs, help pages, changelog, onboarding emails and public questions; save each task with its words, sources and counts."}
   - {owner: producer, task: "Open the product URL off camera, with the saved test account when it needs a sign-in; list the screens, the sign-in steps, any pop-ups to close and the sample data; save it as the product notes."}
-  - {owner: orchestrator, task: "Pick the first task (order in rules.md) and queue it as one card."}
-  - {owner: producer, task: "Make the first tutorial in the picked formats; the writer adds the words; save all for approval."}
+  - {owner: orchestrator, task: "Pick the first task (order in rules.md) and queue it as one card for the producer: the first tutorial in the picked formats. The writer adds the words, and all of it is saved for approval."}
 
 plan:
   - Build the brand look, the task list and the product notes.

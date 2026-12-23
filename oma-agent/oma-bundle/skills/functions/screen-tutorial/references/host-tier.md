@@ -76,7 +76,7 @@ Kit parts that stay ours (0 cr): the clean take, camera, brand look, formats, ca
 4. A retake only for a hard fail: wrong words, a broken face, or the wrong voice. "Could be nicer" is not a reason.
 5. Make the expensive part once and reuse it: one take set feeds every shape (H1 + H2).
 6. Pay for pixels only where they show (Seedance default):
-   - `full` scenes: 1080p, made as a draft and then finished.
+   - `full` scenes: 720p. 1080p, made as a draft and then finished, only when the run's budget is 400 credits or more.
    - `split` scenes: 720p.
    - `off` scenes: a 480p draft, voice only.
    - Cost for a 45 s short with 12 s full, 17 s split and 14 s off: about 192 + 119 + 42 = 353 cr. All at 720p with off scenes as drafts: about 245 cr.

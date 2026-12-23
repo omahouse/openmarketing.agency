@@ -10,7 +10,7 @@ Each tutorial teaches one task that people asked about, in the product as it is 
 2. **Pick (orchestrator, in the daily review, when no job is in progress):** see "Picking the next task".
 3. **Make (producer):** the pinned `screen-tutorial` function, from the tutorial kit in the campaign's work folder (its `scripts/setup.sh` sets it up once, and again after an OMA upgrade): explore, plan, rehearse, record, pick formats, style, QA, frame check. See "Recording".
 4. **Words (writer):** see "Words".
-5. **Approve:** under the campaign's OMA approval mode, from the approval card only. The card shows the preview file, the QA line and the frame sheet.
+5. **Approve:** under the campaign's OMA approval mode, from the approval card only. The card shows the finished video, the QA line and the frame sheet.
 6. **Publish (publisher):** see "Publishing".
 7. **Screen check (producer, weekly):** replay every live plan. A failed step or a changed screen is a re-record job.
 8. **Review (orchestrator, weekly):** see "Measuring".
@@ -27,6 +27,7 @@ Take the first task that matches, in this order:
 
 - Skip a task that needs real customer data on screen, a paid plan the test account lacks, or more than 5 minutes.
 - Skip a task when a tutorial for it went live in the last 60 days and the screens did not change.
+- Skip a task whose last job ended blocked, dropped or refused, until what stopped it has changed: a new release, a working sign-in, an answer. Write the reason and the date on the task's line. This holds for a re-record too.
 - Use the host tier only for a demo or a launch, and only when the `host_tier` slot says yes. Write the credit cap on the job card.
 
 ## Recording
@@ -47,11 +48,11 @@ Take the first task that matches, in this order:
 - Explore and rehearse change the product's data. Reset the test account's sample data before the clean take, or the take shows duplicates.
 - A real wait of 3 s or more plays fast (`speed.mjs`), never cut silently: the badge counts the real seconds and says how much faster.
 - A video passes `qa.py` before it goes on a card; `qa.py` runs the frame check (`frames.py`) and makes the frame sheet. Fix and repeat at most 3 rounds; then the card goes to the founder as blocked, with the reasons.
-- Every MP4 gets a preview under 10 MB (`preview.mjs`), so the approval card opens fast.
+- Publish each finished MP4 as a campaign preview, at full quality: the owner approves that file, and the publication posts that same file. A preview file holds up to 100 MB. Run `preview.mjs` on each MP4 first: it says when no copy is needed, and makes a copy that fits when the MP4 is larger. Then the copy is what the owner approves and what goes out.
 
 ## Host tier (Higgsfield)
 - Only when the slot says yes, within the job's credit cap. Quote every paid call first and write it in the ledger. Stop at 90 % of the cap.
-- Default model: Seedance 2.5. Pay for pixels only where they show: 1080p for full-frame host scenes (draft first), 720p for host-card scenes, a 480p draft for off-screen lines.
+- Default model: Seedance 2.5. Pay for pixels only where they show: 720p for scenes with the host, a 480p draft for off-screen lines. A 45 s short then costs about 245 credits, which fits the default cap of 300. 1080p for full-frame host scenes (about 353 credits) only when the owner's cap is 400 or more.
 - The host is a made-up person. An "AI presenter" label shows in every frame. The host never says they are a customer, never gives a result as their own, and never praises the product beyond what the steps show.
 
 ## Words
@@ -61,13 +62,13 @@ Take the first task that matches, in this order:
 - The written guide uses the rehearsal screenshots and the same steps, with each control named as the product labels it.
 
 ## Publishing
-- One video file per publication. Each channel gets its own cut and its own words (OMA refuses the same file with different words).
+- One video file per publication. Each channel gets its own cut and its own words (OMA refuses the same file with different words). So Shorts, Reels and TikTok each get their own 9:16 render of the same take, in another vertical format or with another hook. Make one only for a channel that is connected; a render takes about a minute.
 - YouTube: the 16:9 film as a video, the 9:16 cut as a Short. Add the chapters, the captions file (from the script, not from speech recognition) and the thumbnail.
 - A re-record: replace the old video where the platform allows it; otherwise publish the new one and unlist the old one after approval. Update the guide in the same job.
 
 ## Definition of done
 - Every tutorial job ends with one of these, on its card:
-  - its files (one MP4 per picked format, a preview under 10 MB for each, the plan, and the `qa.py` PASS line with the frame sheet), approved and published with every URL recorded;
+  - its files (one MP4 per picked format, each published as a preview at full quality, the plan, and the `qa.py` PASS line with the frame sheet), approved and published with every URL recorded;
   - refused, with the refusal kind and the next step;
   - blocked, with the reason (a `MISSING` tool from setup, a test account that is missing or can't sign in, 3 failed fix rounds), and the step that unblocks it.
 - Every live tutorial is in the tutorial record with its task, plan, formats, URLs and the product version it shows.
