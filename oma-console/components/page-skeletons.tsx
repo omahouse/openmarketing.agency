@@ -148,9 +148,9 @@ export function DraftSkeleton() {
   </div>;
 }
 
-/** Calendar: the month and its filters on the left, then the title and the week, day by day. */
+/** Calendar: the month and its filters on the left, then the title and the week, each day in its morning, afternoon and evening. */
 export function CalendarSkeleton() {
-  const cards: Record<number, number[]> = { 0: [48], 1: [120, 300], 3: [200], 4: [72, 260], 6: [160] };
+  const parts = [[0, 1, 2, 3, 4, 5, 6], [0, 2, 3, 4], []];
   return <div className="cal-page">
     <aside className="cal-side" aria-hidden="true">
       <span className="sk-lines sk-calendar-side">
@@ -168,16 +168,16 @@ export function CalendarSkeleton() {
           <h1><OmaIcon name="railCalendar" />Calendar</h1>
           <p>Every Plan OMA will post, publish or send, on the day it goes live.</p>
         </div>
-        <Bone w={124} h={40} r={999} />
+        <span className="cal-head-side"><Bone w={139} h={38} r={14} /><Bone w={126} h={36} r={8} /></span>
       </header>
       <Busy label="Loading calendar…" className="sk-week">
         <span className="sk-week-head"><span />{count(7).map((day) => <span key={day} className="sk-lines sk-center"><Bone w={28} h={10} /><Bone w={24} h={22} r={8} /></span>)}</span>
-        <span className="sk-week-body">
-          <span className="sk-week-hours">{count(8).map((hour) => <Bone key={hour} w={30} h={10} />)}</span>
+        {parts.map((busy, part) => <span key={part} className="sk-week-part">
+          <span className="sk-lines"><Bone w={44} h={10} /><Bone w={32} h={8} /></span>
           {count(7).map((day) => <span key={day} className="sk-week-day">
-            {(cards[day] ?? []).map((top) => <span key={top} className="sk-week-card" style={{ top }}><Bone h={64} r={10} /></span>)}
+            {busy.includes(day) && <><Bone w={46} h={9} /><Bone h={part || day > 1 ? 50 : 66} r={12} /></>}
           </span>)}
-        </span>
+        </span>)}
       </Busy>
     </div>
   </div>;
