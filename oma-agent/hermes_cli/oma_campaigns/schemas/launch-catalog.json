@@ -31,7 +31,7 @@
         "topics": "1-3 topic names, resolved to Product Hunt topic IDs",
         "thumbnail_url": "HTTPS image, square 240 x 240, PNG, JPEG, WebP or GIF (animated works)",
         "gallery_urls": "Optional, up to 8 HTTPS images at 1270 x 760",
-        "video_url": "Optional YouTube link, uploaded at least 12 hours before launch",
+        "video_url": "The film's full YouTube watch link, public at least 12 hours before launch. OMA fills it in when the campaign's own YouTube upload has gone out",
         "launch_date": "next-open or a YYYY-MM-DD day in Pacific time",
         "additional_links": "Optional HTTPS links",
         "maker": "true to add the connected account as maker"

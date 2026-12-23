@@ -1,6 +1,6 @@
 ---
 name: launch-plan
-version: 2
+version: 3
 description: >-
   Sizes a Product Hunt launch and decides go or no-go with two programs: plan.py turns the maker's account,
   the brand's measured reach and 8 weeks of leaderboards into the plan's length (2 to 4 weeks before
@@ -9,7 +9,7 @@ description: >-
 humanize: false
 ---
 
-# Launch plan (v2)
+# Launch plan (v3)
 
 Two decisions shape a launch: how long the build-up is, and whether everything is ready. Both are rules, so programs
 make them; the team lead gathers the facts and acts on the answer. Nobody shortens a plan or schedules a half-done
@@ -22,7 +22,7 @@ Gather the input (its fields are in the script's docstring):
 | Field | Where it comes from |
 |---|---|
 | `account` | Product Hunt MCP `get_my_account` and `get_launch_context` (eligibility, earlier launches); the maker's public profile in Camofox for followers |
-| `reach.channels` | Each running social campaign's answer to the launch's first ask: its accounts' median engagements over their last 10 posts (the launch campaign has no social tools of its own) |
+| `reach.channels` | Each running social campaign's answer to the launch's first ask: its accounts' median engagements over their last 10 posts (the launch campaign has no tool for them) |
 | `reach.community_active` | Members of the brand's own community (Discord, Slack, forum) active in the last 30 days |
 | `reach.email_optins` | The opted-in list's size, when the campaign has a launch email |
 | `leaderboard` | `get_leaderboard` for each day of the last 8 weeks: votes at the top and at eighth place |
@@ -50,7 +50,7 @@ tell everyone who has the old day.
 
 Run `python3 -I scripts/ready.py READY_INPUT.json` twice:
 - `stage: schedule`, before the launch is submitted: the page complete and within Product Hunt's limits, topics
-  read from Product Hunt, gallery (4 or more), thumbnail, film on YouTube 12 hours before launch, all approved,
+  read from Product Hunt, gallery (4 or more), thumbnail, film on YouTube 12 hours before launch with its own cover, all approved,
   signup working, the day within 30 days. Product Hunt's editors can read a scheduled page early: never schedule
   a page with missing parts.
 - `stage: launch`, the day before: also the maker's yes to the first four hours (asked once, on the profile kit's

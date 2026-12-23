@@ -491,7 +491,10 @@ def test_ready_refuses_an_incomplete_page_and_a_late_film(tmp_path):
     code, ready = _program(tmp_path, "launch-plan", "ready.py", data)
     assert code == 1 and any("less than 12 hours" in f for f in ready["fails"])
     code, ready = _program(tmp_path, "launch-plan", "ready.py", {**data, "film_live_at": "2027-01-10T09:00:00Z"})
-    assert code == 0 and ready["go"]
+    assert code == 0 and ready["go"] and ready["warns"] == []
+    # Product Hunt copies the film's picture when it gets the link: worth a word before scheduling, never a hold.
+    code, ready = _program(tmp_path, "launch-plan", "ready.py", {**data, "film_live_at": "2027-01-10T09:00:00Z", "film_cover": False})
+    assert code == 0 and any("a picture YouTube picked" in w for w in ready["warns"])
     launch = {**data, "stage": "launch", "film_live_at": "2027-01-10T09:00:00Z", "maker_ready": True}
     code, ready = _program(tmp_path, "launch-plan", "ready.py", launch)
     # The first comment is drafted for the maker, so a page without one is not ready.

@@ -11,12 +11,13 @@ Input (JSON):
   page           {"name", "tagline", "description", "topics", "pricing", "thumbnail_url", "gallery_urls",
                   "video_url", "first_comment"}           the launch draft as saved
   approved       {"page": true, "gallery": true, "film": true}
-                                                          the page and its gallery: approved in Approvals; the film:
-                                                          its YouTube upload approved in the social campaign that made
-                                                          it, or the maker uploaded it from the card
-  youtube        true                                     the film goes on YouTube (a running social campaign with YouTube
-                                                          uploads it, or the maker does); false when launching without_video
-  film_live_at   "2027-01-10T15:00:00Z" | null            when the film's YouTube upload went public
+                                                          the page with its gallery, and the film's YouTube upload:
+                                                          approved in Approvals (a film the maker uploads is approved)
+  youtube        true                                     the film goes on YouTube; false when launching without_video
+  film_live_at   "2027-01-10T15:00:00Z" | null            when the film's YouTube upload went public (its publication's
+                                                          published_at)
+  film_cover     true                                     the film has its own cover on YouTube; false when YouTube still
+                                                          shows a picture it picked (the upload's note says so)
   social         [{"campaign": "adlume-social",          one entry per running social or community campaign, and
                    "confirmed": true}, ...]               whether it answered what it posts for the launch day
                                                           (a single {"campaign", "confirmed"} still reads as one entry)
@@ -83,13 +84,15 @@ def check(inp):
         if not page.get("video_url"):
             fails.append("The launch film's YouTube link is not in the page (video_url).")
         if approved.get("film") is not True:
-            fails.append("The launch film is not approved: its YouTube upload is approved in the social campaign that "
-                         "posts it, or the maker uploads it from the card.")
+            fails.append("The launch film is not approved: its YouTube upload waits in Approvals.")
         film_at = inp.get("film_live_at")
         if not film_at:
             fails.append("The film is not on YouTube yet; it must be public 12 hours before the launch.")
         elif ts(film_at) > live_at - timedelta(hours=12):
             fails.append("The film goes public less than 12 hours before the launch: Product Hunt may not embed it.")
+        if stage == "schedule" and inp.get("film_cover") is False:
+            warns.append("The film shows a picture YouTube picked. Product Hunt copies it when it gets the link, so set the film's "
+                         "own cover first if the maker can verify the channel now (youtube.com/verify).")
     else:
         warns.append("No film on YouTube: the launch goes without one (noted once, never a delay).")
     if stage == "schedule":

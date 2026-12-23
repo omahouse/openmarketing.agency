@@ -241,9 +241,22 @@ def _merge_body(number: str, repository: str, url: str) -> str:
             "request, never turn on auto-merge, and never push to the base branch.")
 
 
+def _film_upload_guidance(publication_id: str, revision: int) -> str:
+    """How the launch film gets onto YouTube. Product Hunt copies the video's picture when it gets the link, so the cover
+    comes before the receipt: the receipt is what hands the link over."""
+    return ("This is the launch film, and Product Hunt plays it from this upload. Do it in this order (channels/youtube.md, "
+            "\"How an upload goes out\"): run `hermes --run-module hermes_cli.oma_campaigns.media upload "
+            f"{publication_id} {revision} --files` with a timeout of 600 seconds, since YouTube takes a file and never a "
+            "link; upload the video once with `YOUTUBE_UPLOAD_VIDEO`, public; set its cover with "
+            "`YOUTUBE_UPDATE_THUMBNAIL`; read the video back and check that it is public, embeddable and has its own cover. "
+            "Only then record the receipt, with the video's ID as `provider_id` and "
+            "`https://www.youtube.com/watch?v=<id>` as `url`; when YouTube refused the cover, add a `note` that says why. "
+            "OMA puts the link into the launch page itself, so change nothing there. ")
+
+
 def _task_body(publication_id: str, revision: int, *, directory_listing: bool = False, web_listing: bool = False,
                launch_platform: str | None = None, listing_platform: str | None = None, captcha: str = "ask",
-               pull_request: bool = False, badges: str = "wait") -> str:
+               pull_request: bool = False, badges: str = "wait", film_upload: bool = False) -> str:
     command = "hermes --run-module hermes_cli.oma_campaigns.publications"
     intro = f"Publication ID: {publication_id}; revision: {revision}. {PUBLICATION_APPROVAL_GUIDANCE} "
     if pull_request:
@@ -265,7 +278,8 @@ def _task_body(publication_id: str, revision: int, *, directory_listing: bool = 
                 "Record the returned status in this task. OMA follows verification and launch in the background. "
                 "If the command reports a blocker, record it on this task and use the same command after it is resolved.")
     return (f"{intro}Claim the saved revision with `{command} claim {publication_id} {revision}`. "
-            f"{PUBLICATION_DELIVERY_GUIDANCE} Before completing this task, run `{command} finish {publication_id} {revision}`. "
+            f"{PUBLICATION_DELIVERY_GUIDANCE} "
+            f"{_film_upload_guidance(publication_id, revision) if film_upload else ''}Before completing this task, run `{command} finish {publication_id} {revision}`. "
             "Pass JSON on stdin with `claim_token` from claim and `result` containing the verified `provider_id` "
             "and optional `url` (plus `note`, one plain sentence for the owner, only when the channel's rules sent "
             "it in another form than approved, and `account` only when it went out from another account than the saved one), or `error` for a definitive blocker or rejection, with `next_step` "

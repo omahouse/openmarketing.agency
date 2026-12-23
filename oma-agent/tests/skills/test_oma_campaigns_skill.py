@@ -1957,20 +1957,26 @@ def test_bundled_plays_show_valid_existing_campaign_records():
         assert set(record["integration_categories"]) <= categories.keys(), path
 
 
-def test_product_hunt_launch_has_no_social_tools():
-    """The launch asks the brand's running social campaigns for its posts and the film's YouTube upload: the play
-    itself never needs, reads or writes a social channel."""
+def test_product_hunt_launch_posts_its_film_on_youtube_and_nothing_else():
+    """Product Hunt plays a film only from its YouTube link, so the play uploads the film itself, through Approvals. Every
+    other social channel is the brand's running social campaigns', which the launch asks for its posts."""
     import hermes_yaml as yaml
 
     skill = Path(__file__).resolve().parents[2] / "oma-bundle/skills/oma/oma-campaigns"
     play = yaml.safe_load((skill / "plays/product-hunt-launch/play.yaml").read_text(encoding="utf-8"))
-    social = {"x", "linkedin", "instagram", "facebook", "threads", "tiktok", "youtube", "pinterest"}
-    assert not {item["channel"] for item in play["requires"]} & social
+    social = {"x", "linkedin", "instagram", "facebook", "threads", "tiktok", "pinterest"}
+    needs = {(item["channel"], item["mode"]): item for item in play["requires"]}
+    assert not {channel for channel, _mode in needs} & social
+    assert not needs["youtube", "write"].get("optional")
     for agent in play["roster"]:
         assert not set(agent.get("reads") or []) & social, agent["role"]
         assert not set(agent.get("writes") or []) & social, agent["role"]
+        assert ("youtube" in (agent.get("writes") or [])) == (agent["role"] == "publisher")
+    made = {item["id"]: item for item in play["deliverables"]}
+    assert made["film-upload"]["approval"] == "per_item" and play["limits"]["youtube_videos"] == 1
     rules = (skill / "plays/product-hunt-launch/rules.md").read_text(encoding="utf-8")
-    assert "## The social campaigns" in rules and "## The film's YouTube link" in rules
+    assert "## The social campaigns" in rules and "## The film on YouTube" in rules
+    assert "Film ask" not in rules
     assert "lifecycle_state` is `resumed`" in rules
     assert "**Send from the daily review.**" in rules and "<saves>/outbox/" in rules
 

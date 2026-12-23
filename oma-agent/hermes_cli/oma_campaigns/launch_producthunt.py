@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 from tools.mcp_approved_http import approved_https_url
 
 from .directory_provider import DirectoryProviderError, _call_router
+from .launch_film import VIDEO_LINK
 
 SERVER = "product-hunt"
 MCP_URL = "https://mcp.producthunt.com/mcp"
@@ -149,7 +150,7 @@ def maker_handle(description: str) -> str | None:
 
 # What a Product Hunt visitor sees beyond the required fields. A launch page missing any of them is kept out of
 # Approvals: the owner reviews the whole page once, since an approved draft can no longer take the missing part.
-PAGE_PARTS = (("gallery_urls", "the gallery images"), ("video_url", "the video's YouTube link"),
+PAGE_PARTS = (("gallery_urls", "the gallery images"), ("video_url", VIDEO_LINK),
               ("first_comment", "the maker's first comment"))
 
 
