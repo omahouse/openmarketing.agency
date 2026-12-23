@@ -307,8 +307,8 @@ def test_the_guide_builds_every_picture_with_blocks_that_exist():
 
 @needs_ffmpeg
 def test_the_vertical_cut_stands_on_the_films_own_ground(tmp_path):
-    """Over a blurred copy of the film, half words showed above and below it. The bands take the colour most of the film's edge
-    has, frame by frame, and nothing shifts that colour on the way."""
+    """Over a blurred copy of the film, half words showed above and below it. The bands carry the film's ground on, frame by
+    frame, and nothing shifts its colour on the way."""
     tool = runpy.run_path(str(TOOL))
     film, cut = tmp_path / "film.mp4", tmp_path / "cut.mp4"
     _film(film, ("white", 1, 500, 600), ("0xFF4D2E", 1, 500, 1080), ("0x18181B", 1, 500, 600))
@@ -322,6 +322,53 @@ def test_the_vertical_cut_stands_on_the_films_own_ground(tmp_path):
         ground = rows[17][1]
         for y in (0, 8, 14, 34, 40, 47):
             assert all(max(abs(a - b) for a, b in zip(px, ground)) <= 3 for px in rows[y]), (at, y)
+
+
+@needs_ffmpeg
+def test_the_vertical_cut_knows_the_ground_from_what_stands_on_it(tmp_path):
+    """A film with a column of colour beside the product: the bands took whatever most of the edge showed, so the column stopped
+    dead at the film's edge, and a card that ran off the top gave the band its own colour and took it back as it moved."""
+    tool = runpy.run_path(str(TOOL))
+    film, cut = tmp_path / "film.mp4", tmp_path / "cut.mp4"
+    red, paper = "0xE8432A", "0xF4EFE4"
+    _ffmpeg("-f", "lavfi", "-i",
+            f"color=c={paper}:s=1920x1080:r=30:d=1,drawbox=x=0:y=0:w=560:h=1080:c={red}:t=fill[column];"
+            f"color=c={red}:s=1920x1080:r=30:d=1,drawbox=x=560:y=0:w=1200:h=900:c=0xDDDDDD:t=fill[card];[column][card]concat=n=2",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(film))
+    assert _run(TOOL, "vertical", film, cut).returncode == 0
+    w, h = 27, 48
+    for at in (0.5, 1.5):
+        picture = tool["small"](str(cut), w, h, at)
+        rows = [[picture[(y * w + x) * 3:(y * w + x) * 3 + 3] for x in range(w)] for y in range(h)]
+        # the film is rows 17 to 30; its left side is the red ground in both shots, its right side paper, then red
+        left, right = rows[24][0], rows[24][w - 1]
+        assert (max(abs(a - b) for a, b in zip(left, right)) > 60) == (at < 1)
+        for y in (0, 8, 15, 32, 40, 47):
+            # the column's edge falls in the eighth of the 27 cells
+            assert all(max(abs(a - b) for a, b in zip(px, left)) <= 3 for px in rows[y][:7]), (at, y)
+            assert all(max(abs(a - b) for a, b in zip(px, right)) <= 3 for px in rows[y][8:]), (at, y)
+
+
+@needs_ffmpeg
+def test_the_vertical_cuts_ground_does_not_flash(tmp_path):
+    """Receipts pile up on a lamplit table. For one frame a receipt lay over a corner the ground was read at, and everything above and
+    below the film went paper white for that frame."""
+    tool = runpy.run_path(str(TOOL))
+    film, cut = tmp_path / "film.mp4", tmp_path / "cut.mp4"
+    _ffmpeg("-f", "lavfi", "-i",
+            "nullsrc=s=32x18:r=30:d=1.5,format=yuv444p,geq=lum='200-3*X':cb=100:cr=150,scale=1920:1080:flags=bilinear,format=yuv420p,"
+            "drawbox=x=0:y=600:w=860:h=480:c=0xF9F5EC:t=fill,"
+            "drawbox=x=1500:y=700:w=420:h=380:c=0xF9F5EC:t=fill:enable='between(n,20,21)'",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(film))
+    assert _run(TOOL, "vertical", film, cut).returncode == 0
+
+    def bands(frame):
+        picture = tool["small"](str(cut), 27, 48, (frame - 0.5) / 30)
+        return picture[:3], picture[-3:]
+
+    before = bands(15)
+    for frame in (19, 20, 21, 22):
+        assert all(max(abs(a - b) for a, b in zip(now, was)) <= 3 for now, was in zip(bands(frame), before)), frame
 
 
 def test_the_words_of_a_film_say_what_the_picture_does(tmp_path):
