@@ -20,6 +20,7 @@ import { YouPost } from "@/app/(console)/(workspace)/approvals/you-post";
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { useAskOma, useChatEditing, useChatScope } from "@/components/ask-oma";
 import { WritingTools, withTag, type TagOffer } from "@/components/draft-tools";
+import { EditGuide } from "@/components/edit-guide";
 import { NativePreview, PlatformMark, characterBudget, titleBudget, type WordsTools } from "@/components/native-preview";
 import { Visual, visuals } from "@/components/native/parts";
 import { canEditCopy } from "@/components/publication-editor";
@@ -385,6 +386,7 @@ export function DraftEditor({ campaign, item, from, author, hashtags = [] }: {
         </span>
         {when && <span className="de-when" title={zone || undefined} suppressHydrationWarning>
           <Clock size={14} strokeWidth={1.8} aria-hidden="true" />{when}</span>}
+        {editable && <EditGuide ready />}
       </footer>
 
       {toast && <p key={toast.at} className="de-toast" role="status">
