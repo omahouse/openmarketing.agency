@@ -15,7 +15,7 @@
 import React from 'react';
 import { AbsoluteFill, Img, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { at, clamp, ease, live, logMix, luminance, mix, settle, softShadow } from '../../kit';
-import { Box, cardDepth, H, MIN_TEXT, pushCue, useDoes, useGround, useLook, useMove, useRegistry, useSection, W } from './stage';
+import { Box, cardDepth, H, MIN_TEXT, pushCue, refuse, useDoes, useGround, useLook, useMove, useRegistry, useSection, W } from './stage';
 
 const FULL: Box = { x: 0, y: 0, w: W, h: H };
 
@@ -87,7 +87,7 @@ export const Ask: React.FC<{
   const reg = useRegistry();
   const per = fps / cps;
   const typedBy = start + Math.ceil(text.length * per);
-  if (typedBy > send - 4) throw new Error(`<Ask> "${text.slice(0, 40)}" is still typing when it is sent: send it at frame ${typedBy + 8} or later, or raise cps`);
+  if (typedBy > send - 4) refuse(`<Ask> "${text.slice(0, 40)}" is still typing when it is sent: send it at frame ${typedBy + 8} or later, or raise cps`);
   reg.uses++;
   for (let i = 0; i < text.length; i++) pushCue(reg, start + Math.round(i * per), 'key', 1);
   pushCue(reg, send, 'click', 1.1);
@@ -233,14 +233,14 @@ export const Flight: React.FC<{
   const byId = Object.fromEntries(planes.map((p) => [p.id, p]));
   const keys = stops.map((s) => {
     const p = byId[s.on];
-    if (!p) throw new Error(`<Flight> stop at frame ${s.at}: no plane has the id "${s.on}"`);
+    if (!p) refuse(`<Flight> stop at frame ${s.at}: no plane has the id "${s.on}"`);
     const side = s.clear === 'left' || s.clear === 'right';
     const room = { w: W * (side ? 0.62 : 0.9), h: H * (s.clear && !side ? 0.72 : 0.86) };
     const zoom = Math.min(room.w / s.box.w, room.h / s.box.h);
-    if (p.src && zoom > 1.3) throw new Error(`<Flight> stop at frame ${s.at}: the capture would show at ${zoom.toFixed(2)}x its pixels. Frame at least ${Math.ceil(room.w / 1.3)} px across or ${Math.ceil(room.h / 1.3)} px down`);
+    if (p.src && zoom > 1.3) refuse(`<Flight> stop at frame ${s.at}: the capture would show at ${zoom.toFixed(2)}x its pixels. Frame at least ${Math.ceil(room.w / 1.3)} px across or ${Math.ceil(room.h / 1.3)} px down`);
     const next = stops[stops.indexOf(s) + 1];
-    if (s.wide && (!next || next.at - s.at > 52)) throw new Error(`<Flight> the wide view at frame ${s.at} stays ${next ? next.at - s.at : leave - s.at} frames: its text is too small to read, so move on within 52`);
-    if (!s.wide && zoom * p.minText < MIN_TEXT - 4) throw new Error(`<Flight> stop at frame ${s.at}: its ${p.minText} px text shows at ${(zoom * p.minText).toFixed(0)} px. Frame a smaller region (at most ${Math.floor((room.w * p.minText) / 26)} px across)`);
+    if (s.wide && (!next || next.at - s.at > 52)) refuse(`<Flight> the wide view at frame ${s.at} stays ${next ? next.at - s.at : leave - s.at} frames: its text is too small to read, so move on within 52`);
+    if (!s.wide && zoom * p.minText < MIN_TEXT - 4) refuse(`<Flight> stop at frame ${s.at}: its ${p.minText} px text shows at ${(zoom * p.minText).toFixed(0)} px. Frame a smaller region (at most ${Math.floor((room.w * p.minText) / 26)} px across)`);
     const to = s.to ?? { x: W * (s.clear === 'left' ? 0.67 : s.clear === 'right' ? 0.33 : 0.5), y: H * (s.clear === 'top' ? 0.6 : s.clear === 'bottom' ? 0.4 : 0.5) };
     return { ...s, to, x: p.x + s.box.x + s.box.w / 2, y: p.y + s.box.y + s.box.h / 2, zoom, z0: p.z ?? 0 };
   });
@@ -400,7 +400,7 @@ export const Talk: React.FC<{
   const x1 = Math.max(...vs.map((k) => k.x + (phone ? (PW / 2) * k.zoom : 600)));
   useSection('Talk', enter + 1, leave + 6, `the thread entering at frame ${enter}`, { x: x0, y: 0, w: x1 - x0, h: H });
   const small = vs.find((k) => phone && k.zoom * 46 < MIN_TEXT - 1);
-  if (small) throw new Error(`<Talk> view at frame ${small.at}: a zoom of ${small.zoom} shows its messages at ${(small.zoom * 46).toFixed(0)} px; use 0.65 or more`);
+  if (small) refuse(`<Talk> view at frame ${small.at}: a zoom of ${small.zoom} shows its messages at ${(small.zoom * 46).toFixed(0)} px; use 0.65 or more`);
   if (f < enter || f > leave + 8) return null;
   const pIn = at(f, enter, l.pace.in + 8, l.pace.curve);
   const q = leaving(f, leave);
@@ -762,7 +762,7 @@ export const Wires: React.FC<{
   for (const k of cam) useDoes(k.at, k.does);
   useMove(...nodes.map((n) => n.at), ...wires.map((w) => w.at), ...runs.map((r) => r.at), ...cam.map((k) => k.at));
   const low = cam.find((k) => k.zoom * LS < 28);
-  if (low) throw new Error(`<Wires> camera at frame ${low.at}: a zoom of ${low.zoom} shows its labels at ${(low.zoom * LS).toFixed(0)} px; use ${(28 / LS).toFixed(2)} or more, a larger \`label\`, or draw the boxes closer together`);
+  if (low) refuse(`<Wires> camera at frame ${low.at}: a zoom of ${low.zoom} shows its labels at ${(low.zoom * LS).toFixed(0)} px; use ${(28 / LS).toFixed(2)} or more, a larger \`label\`, or draw the boxes closer together`);
   useSection('Wires', enter + 1, leave + 6, `the drawing entering at frame ${enter}`, FULL);
   if (f < enter || f > leave + 8) return null;
   const v = viewAt(f, cam, 1);
@@ -778,7 +778,7 @@ export const Wires: React.FC<{
   const paths = wires.map((e) => {
     const a = at0[e.from];
     const b = at0[e.to];
-    if (!a || !b) throw new Error(`<Wires> a wire joins "${e.from}" and "${e.to}": one of them is not in \`nodes\``);
+    if (!a || !b) refuse(`<Wires> a wire joins "${e.from}" and "${e.to}": one of them is not in \`nodes\``);
     const sa = size(a);
     const sb = size(b);
     const across = Math.abs(b.x - a.x) - (sa.w + sb.w) / 2 > Math.abs(b.y - a.y) - (sa.h + sb.h) / 2;

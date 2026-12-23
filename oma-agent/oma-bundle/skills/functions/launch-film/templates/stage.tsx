@@ -157,7 +157,7 @@ export const fullLook = (l: Look): FullLook => {
 const LookContext = React.createContext<FullLook | null>(null);
 export const useLook = () => {
   const l = React.useContext(LookContext);
-  if (!l) throw new Error('make <Stage look={LOOK} product="Name"> the root of Film.tsx: every block reads the look from it');
+  if (!l) refuse('make <Stage look={LOOK} product="Name"> the root of Film.tsx: every block reads the look from it');
   return l;
 };
 
@@ -197,7 +197,7 @@ type Registry = {
 const StageContext = React.createContext<Registry | null>(null);
 export const useRegistry = () => {
   const reg = React.useContext(StageContext);
-  if (!reg) throw new Error('make <Stage look={LOOK} product="Name"> the root of Film.tsx: every block lives inside it');
+  if (!reg) refuse('make <Stage look={LOOK} product="Name"> the root of Film.tsx: every block lives inside it');
   return reg;
 };
 
@@ -299,6 +299,13 @@ const Grounds: React.FC<{ cues: GroundCue[] }> = ({ cues }) => {
       })}
     </>
   );
+};
+
+/** Stops the render, on one line: the render prints only the first line of an error, and the film's own words may hold line
+ *  breaks, which would hide the fix. */
+export const refuse: (message: string) => never = (message) => {
+  const error = new Error(message.replace(/\s+/g, ' '));
+  throw error;
 };
 
 // in the film's own px, also when a contact sheet draws the film scaled down
@@ -423,7 +430,7 @@ export const Stage: React.FC<{
         }
       });
     }
-    if (problems.length) throw new Error(`<Stage>: ${problems.slice(0, 4).join('; ')}.`);
+    if (problems.length) refuse(`<Stage>: ${problems.slice(0, 4).join('; ')}.`);
   });
   return (
     <StageContext.Provider value={reg}>
@@ -507,7 +514,7 @@ export const Say: React.FC<{ lines: SayLine[] }> = ({ lines }) => {
     const n = s.text.split(/\s+/).length + (s.sub ? s.sub.split(/\s+/).length * 0.7 : 0);
     // a viewer reads about 4 words a second, after a beat to find the line
     if (s.until - s.at < fps * (0.45 + n / 4.6))
-      throw new Error(`<Say> "${s.text}" is up for ${s.until - s.at} frames: ${Math.ceil(n)} words need ${Math.ceil(fps * (0.45 + n / 4.6))} or more, or fewer words`);
+      refuse(`<Say> "${s.text}" is up for ${s.until - s.at} frames: ${Math.ceil(n)} words need ${Math.ceil(fps * (0.45 + n / 4.6))} or more, or fewer words`);
     // the second line arriving is a change of its own
     const later = s.at + Math.round(l.pace.in * 0.6) + 10;
     if (s.sub && !reg.moves.includes(later)) reg.moves.push(later);
@@ -538,7 +545,7 @@ const SayOne: React.FC<{ s: SayLine }> = ({ s }) => {
   if (q >= 1) return null;
   const inkNow = s.color ?? g.ink;
   if (!s.over && contrast(inkNow, g.color) < (size >= 100 ? 2.4 : 3))
-    throw new Error(`<Say> "${s.text}" can't be read: ${inkNow} on ${g.color}. Give that ground an \`ink\` that stands out, or the line a \`color\``);
+    refuse(`<Say> "${s.text}" can't be read: ${inkNow} on ${g.color}. Give that ground an \`ink\` that stands out, or the line a \`color\``);
   // the accent marks a word only where it can be seen; on a ground of its own colour the word keeps the ink, underlined
   const marked = contrast(l.accent, g.color) >= 1.9;
   const small = size < 90;
@@ -985,7 +992,7 @@ export const Product: React.FC<
   const shot = useShot({ enter, leave, arrive, exit, from, stage });
   useDoes(enter, does);
   for (const k of focus) useDoes(k.at, k.does);
-  if (!focus.length) throw new Error('<Product> needs at least one focus box');
+  if (!focus.length) refuse('<Product> needs at least one focus box');
   const keys = focus.map((k) => {
     const z = zoomFor(k.box, stage, minText, maxZoom);
     // a focus box must fit the stage at the zoom that keeps its text readable; a bigger one would be cropped through
@@ -994,14 +1001,14 @@ export const Product: React.FC<
     const sw = (k.box.w + 2 * PAD) * z;
     const sh = (k.box.h + 2 * PAD) * z;
     if (sw < stage.w * 0.6 || sh < stage.h * 0.45) {
-      throw new Error(
+      refuse(
         `<Product> focus at frame ${k.at}: a ${k.box.w} x ${k.box.h} region fills only ${Math.round(sw)} x ${Math.round(sh)} px ` +
           `of the ${stage.w} x ${stage.h} stage. Frame a region of at least ${Math.ceil((stage.w * 0.6) / z - 2 * PAD)} x ` +
           `${Math.ceil((stage.h * 0.45) / z - 2 * PAD)} px (a whole card, a list with its header), or build the component larger.`,
       );
     }
     if ((k.box.w + 2 * PAD) * z > stage.w * 1.02 || (k.box.h + 2 * PAD) * z > stage.h * 1.02) {
-      throw new Error(
+      refuse(
         `<Product> focus at frame ${k.at}: a ${k.box.w} x ${k.box.h} region shows its ${minText} px text at 30 px only at ` +
           `${Math.round(k.box.w * z)} x ${Math.round(k.box.h * z)} px, larger than the ${stage.w} x ${stage.h} stage. ` +
           `Frame a smaller region (at most ${Math.floor(stage.w / z - 2 * PAD)} x ${Math.floor(stage.h / z - 2 * PAD)} px of the component), ` +
@@ -1083,7 +1090,7 @@ export const Product: React.FC<
     const problems = checkText(root, minText, settled ? { x: shown.x - PAD, y: shown.y - PAD, w: shown.w + 2 * PAD, h: shown.h + 2 * PAD } : null, surface);
     if (f >= enter + 20 && pOut === 0 && card.current) problems.push(...checkShot(card.current, root, settled, bleed, building));
     if (problems.length) {
-      throw new Error(
+      refuse(
         `<Product> at frame ${f} (focus from frame ${keys[active].at}, region ${shown.x},${shown.y} ${shown.w} x ${shown.h}): ` +
           problems.slice(0, 6).join('; ') +
           (problems.some((x) => x.includes('minText') || x.includes("region's edge"))
@@ -1213,7 +1220,7 @@ export const Screen: React.FC<
   const shot = useShot({ enter, leave, arrive, exit, from, stage });
   useDoes(enter, does);
   for (const k of focus) useDoes(k.at, k.does);
-  if (!focus.length) throw new Error('<Screen> needs at least one focus box');
+  if (!focus.length) refuse('<Screen> needs at least one focus box');
   const MAX = 1.15;
   const keys = focus.map((k, i) => {
     const fit = Math.min((stage.w - 36) / k.box.w, (stage.h - 36) / k.box.h);
@@ -1222,7 +1229,7 @@ export const Screen: React.FC<
     // the region fills the stage: at least 60% of its width and 45% of its height on screen, and a held close-up
     // covers 60% of the stage's area (no thin strip on an empty ground)
     if (k.box.w * z < stage.w * 0.6 || k.box.h * z < stage.h * 0.45 || (i > 0 && k.box.w * k.box.h * z * z < stage.w * stage.h * 0.6)) {
-      throw new Error(
+      refuse(
         `<Screen> ${src} focus at frame ${k.at}: a ${k.box.w} x ${k.box.h} region shows at ${Math.round(k.box.w * z)} x ` +
           `${Math.round(k.box.h * z)} px, too small for the ${stage.w} x ${stage.h} stage (a close-up fills 60% of it; the capture is shown at ${MAX}x at most, to ` +
           `stay sharp). Frame at least ${Math.ceil((stage.w * 0.6) / z)} x ${Math.ceil((stage.h * 0.45) / z)} capture px, or use a ` +
@@ -1230,7 +1237,7 @@ export const Screen: React.FC<
       );
     }
     if (i > 0 && onScreenText < 27.5) {
-      throw new Error(
+      refuse(
         `<Screen> ${src} focus at frame ${k.at}: its ${textPx} px text shows at ${onScreenText.toFixed(0)} px. A close-up shows ` +
           `text at 28 px or more: frame a region of at most ${Math.floor(stage.w / (28 / textPx))} x ${Math.floor(stage.h / (28 / textPx))} ` +
           `capture px (only the first focus may show the whole screen).`,
@@ -1239,7 +1246,7 @@ export const Screen: React.FC<
     return { at: k.at, z, box: k.box, hl: clamp(k.speed ?? 9, 4, 14) };
   });
   if (keys[0].z * textPx < 27.5 && (keys.length < 2 || keys[1].at - Math.max(enter, 0) > 45))
-    throw new Error(
+    refuse(
       `<Screen> ${src}: the whole-screen view holds ${keys.length < 2 ? 'to the end of the shot' : `${keys[1].at - Math.max(enter, 0)} frames`}; ` +
         `its text is too small to read, so it is a glimpse: move to a close-up within 45 frames (1.5 s) of the shot's start.`,
     );
@@ -1671,7 +1678,7 @@ export const Score: React.FC<{ sounds?: Sounds; music?: { src: string; startFrom
       break;
     }
   }
-  if (problems.length) throw new Error(`<Score>: ${problems.join('; ')}.`);
+  if (problems.length) refuse(`<Score>: ${problems.join('; ')}.`);
   const hits = cues.filter((c) => c.kind === 'impact').map((c) => c.at);
   // keys: a different key each time, a touch of pitch variation, so typing never sounds like one sample repeated
   let k = 0;
