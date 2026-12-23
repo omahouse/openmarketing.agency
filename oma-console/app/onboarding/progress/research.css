@@ -210,7 +210,7 @@
 }
 .flow-card-pill[data-tone="peach"] { border-color: var(--harbor-peach); background: var(--harbor-peach-top); color: #6a3320; font-weight: 600; }
 .flow-card-problem { margin: 0; color: var(--ds-body); font-size: 14px; }
-.flow-card-problem a { color: var(--ds-link); font-weight: 600; }
+.flow-card-problem .flow-link-button { color: var(--ds-link); font-weight: 600; text-decoration: none; }
 
 /* The drafting skeleton, with a sheen that sweeps across it. */
 .flow-skeleton { display: flex; flex-direction: column; gap: 12px; }
