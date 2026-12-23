@@ -143,57 +143,98 @@
 .de-where strong { overflow: hidden; color: #14232e; font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; }
 .de-where > span { overflow: hidden; text-overflow: ellipsis; }
 
-/* The show-how (components/edit-guide.tsx), played as the design's demo is: "How to edit" at the end of the footer, and
-   over the page the demo's pointer with its click ripple, a soft blue ring on what it clicked (the demo's caption ring,
-   #3858e9 at 28%), a caption beside the pointer, the chat's "Caption" chip that pops in from 0.6, a request typed out
-   letter by letter, the sent message rising 10 pixels, and a bar at the bottom with the steps and Skip. */
+/* The show-how (components/edit-guide.tsx), played as the design's demo is, in the design system's white cards: "How to
+   edit" at the end of the footer, and over the page the demo's pointer with its click ripple, a soft blue ring on what
+   it clicked (the demo's caption ring, #3858e9 at 28%), a caption card beside the pointer, the chat's "Caption" chip
+   that pops in from 0.6, a request typed out letter by letter, the example thread (your message rising 10 pixels, OMA's
+   reply with its versions, the chosen one outlined on the warm fill), the new photo and slide fading in, the
+   "Approved" notice dropping 10 pixels, and a white bar at the bottom with the steps and Skip. */
 .eg-replay { display: inline-flex; flex: none; align-items: center; gap: 5px; margin-left: auto; padding: 4px 8px; border: 0; border-radius: 6px; background: none;
   color: #8a9299; font: inherit; font-size: 12px; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
 .de-when + .eg-replay { margin-left: 8px; }
 .eg-replay:hover { background: #f4f2ee; color: #14232e; }
 @media (max-width: 720px) { .eg-replay > span { display: none; } }
-.eg { position: fixed; inset: 0; z-index: 90; pointer-events: none; font-family: var(--ds-sans, Figtree, system-ui, sans-serif); }
+.eg { position: fixed; inset: 0; z-index: 90; pointer-events: none; color: var(--ds-ink); font-family: var(--ds-sans, Figtree, system-ui, sans-serif); }
 .eg-ring { position: fixed; border: 1.5px solid rgba(56, 88, 233, 0.28); border-radius: 10px; background: rgba(56, 88, 233, 0.03); opacity: 0;
   transition: opacity 0.25s ease-out; }
 .eg-ring[data-on] { opacity: 1; }
-.eg-pointer { position: fixed; top: 0; left: 0; z-index: 2; width: 22px; height: 24px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25)); opacity: 0; }
+.eg-pointer { position: fixed; top: 0; left: 0; z-index: 4; width: 22px; height: 24px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25)); opacity: 0; }
 .eg-pointer > svg { display: block; transform-origin: 2px 2px; }
-.eg-ripple { position: fixed; top: 0; left: 0; z-index: 1; width: 40px; height: 40px; }
+.eg-ripple { position: fixed; top: 0; left: 0; z-index: 3; width: 40px; height: 40px; }
 .eg-ripple > span { display: block; width: 100%; height: 100%; border-radius: 50%; background: #3858e9; opacity: 0; }
-.eg-say { position: fixed; z-index: 3; max-width: 280px; margin: 0; padding: 7px 12px; border-radius: 10px; background: #14232e; box-shadow: 0 8px 20px rgba(20, 35, 46, 0.22);
-  color: #fff; font-size: 13px; font-weight: 500; line-height: 18px; animation: eg-say 0.25s ease-out both; }
+/* The caption beside the pointer: a white card, as the design system's notices are. */
+.eg-say { position: fixed; z-index: 5; max-width: 280px; margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--ds-paper);
+  box-shadow: var(--harbor-card-shadow), 0 12px 28px -10px rgba(10, 37, 48, 0.18); color: var(--ds-ink); font-size: 13px; font-weight: 600;
+  line-height: 18px; animation: eg-say 0.25s ease-out both; }
 @keyframes eg-say { from { opacity: 0; transform: translateY(-6px); } }
-.eg-chip { position: fixed; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 6px; border: 1px solid #e3e9ff; border-radius: 99px;
-  background: #f0f3ff; color: #3858e9; font-size: 12px; font-weight: 600; opacity: 0; transform: scale(0.6); transform-origin: 0 50%;
-  transition: opacity 0.25s ease-out, transform 0.25s ease-out; }
+.eg-chip { position: fixed; z-index: 2; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 6px; border: 1px solid #e3e9ff;
+  border-radius: 99px; background: #f0f3ff; color: #3858e9; font-size: 12px; font-weight: 600; transform-origin: 0 50%;
+  animation: eg-chip 0.25s ease-out both; }
+@keyframes eg-chip { from { opacity: 0; transform: scale(0.6); } }
 .eg-chip > span { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #3858e9; color: #fff; font-size: 10px; }
-.eg-chip[data-on] { opacity: 1; transform: none; }
-.eg-type { position: fixed; display: flex; align-items: center; height: 22px; overflow: hidden; background: #fff; color: #14232e; font-size: 14px; line-height: 22px;
-  white-space: nowrap; opacity: 0; }
-.eg-type[data-on] { opacity: 1; }
+.eg-type { position: fixed; z-index: 2; display: flex; align-items: center; overflow: hidden; color: var(--chat-ink, #14232e); font-size: 14px;
+  line-height: 22px; white-space: nowrap; }
 .eg-type > i { flex: none; width: 1.5px; height: 17px; margin-left: 1px; background: #3858e9; animation: eg-caret 0.9s steps(1) infinite; }
 @keyframes eg-caret { 50% { opacity: 0; } }
-.eg-sent { position: fixed; max-width: 260px; padding: 9px 14px; border-radius: 16px 16px 4px 16px; background: #14232e; color: #fff; font-size: 13.5px; line-height: 19px;
-  opacity: 0; transform: translateY(10px); transition: opacity 0.3s ease-out, transform 0.3s ease-out; }
-.eg-sent[data-on] { opacity: 1; transform: none; }
-.eg-bar { position: fixed; bottom: 52px; left: 50%; z-index: 3; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border-radius: 99px;
-  background: #14232e; box-shadow: 0 10px 28px rgba(20, 35, 46, 0.25); transform: translateX(-50%); pointer-events: auto; animation: eg-bar 0.3s ease-out both; }
+/* The example thread, over the chat's own: the design's "Editing caption" case, marked as an example. */
+.eg-thread { position: fixed; z-index: 1; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px;
+  padding: 16px 18px 8px; overflow: hidden; background: var(--chat-surface, #fff); animation: ds-fade-in 0.2s ease-out both; }
+.eg-thread-line { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--chat-faint, #9aa3aa); font-size: 11px; font-weight: 500; }
+.eg-thread-line > i { flex: 1; height: 1px; background: var(--chat-edge, #ece9e4); }
+.eg-you { align-self: flex-end; box-sizing: border-box; max-width: min(260px, 85%); margin: 0; padding: 9px 14px; border-radius: 16px; background: #37d3e91a;
+  color: var(--chat-ink, #14232e); font-size: 15px; font-weight: 500; line-height: 1.45; animation: eg-rise 0.3s ease-out both; }
+@keyframes eg-rise { from { opacity: 0; transform: translateY(10px); } }
+.eg-writing { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--chat-muted, #6b7680); font-size: 12px; animation: ds-fade-in 0.2s ease-out both; }
+.eg-writing > span { display: inline-flex; gap: 3px; }
+.eg-writing > span > i { width: 5px; height: 5px; border-radius: 50%; background: var(--chat-faint, #9aa3aa); animation: eg-dot 1s ease-in-out infinite; }
+.eg-writing > span > i:nth-child(2) { animation-delay: 0.15s; }
+.eg-writing > span > i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes eg-dot { 50% { opacity: 0.3; transform: translateY(-2px); } }
+.eg-oma { display: flex; flex-direction: column; gap: 10px; animation: ds-fade-in 0.3s ease-out both; }
+.eg-oma > b, .eg-writing > b { color: var(--chat-muted, #6b7680); font-size: 12px; font-weight: 600; line-height: 1.2; }
+.eg-oma > p { margin: 0; color: var(--chat-ink, #14232e); font-size: 15px; line-height: 1.45; }
+.eg-versions { display: flex; flex-direction: column; gap: 8px; }
+.eg-version { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--chat-edge, #ece9e4); border-radius: 12px;
+  background: var(--chat-surface, #fff); transition: background 0.2s ease, border-color 0.2s ease; }
+.eg-version[data-on] { padding: 13.5px; border: 1.5px solid var(--ds-hairline, #d1d9eb); background: var(--chat-subtle, #f7f5f1); }
+.eg-version > b { color: var(--chat-ink, #14232e); font-size: 14px; font-weight: 600; line-height: 19px; }
+.eg-version > span { color: var(--chat-muted, #6b7680); font-size: 12.5px; line-height: 16px; }
+.eg-follow { display: flex; flex-wrap: wrap; gap: 8px; animation: ds-fade-in 0.3s ease-out both; }
+.eg-follow > span { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid var(--chat-edge, #ece9e4);
+  border-radius: 999px; background: var(--chat-surface, #fff); color: var(--chat-ink, #14232e); font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+.eg-follow > span > i { color: var(--chat-faint, #9aa3aa); font-style: normal; }
+/* The photo that replaces the first and the slide added, fading in where they would go. */
+.eg-photo { position: fixed; z-index: 1; object-fit: cover; animation: ds-fade-in 0.45s ease-out both; }
+.eg-tile { position: fixed; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; background: #fff; animation: eg-tile 0.45s ease-out both; }
+.eg-tile > span { box-sizing: border-box; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 8px; box-shadow: 0 0 0 1px var(--chat-edge, #ece9e4); }
+.eg-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.eg-tile > b { color: #8a9299; font-size: 11px; font-weight: 500; }
+@keyframes eg-tile { from { opacity: 0; transform: scale(0.92); } }
+.eg-approved { position: fixed; z-index: 5; top: 76px; transform: translateX(-50%); animation: eg-approved 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes eg-approved { from { opacity: 0; transform: translate(-50%, -10px); } }
+/* The bar at the bottom, in the footer's empty middle: a white pill with the steps, ink for where it is, and Skip. */
+.eg-bar { position: fixed; bottom: 2px; left: 50%; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 3px 3px 3px 14px; border-radius: 99px;
+  background: var(--ds-paper); box-shadow: var(--harbor-card-shadow), 0 12px 28px -10px rgba(10, 37, 48, 0.18); transform: translateX(-50%);
+  pointer-events: auto; animation: eg-bar 0.3s ease-out both; }
 @keyframes eg-bar { from { opacity: 0; transform: translate(-50%, 10px); } }
+/* A phone's footer has no empty middle: the bar sits just above it. */
+@media (max-width: 720px) { .eg-bar { bottom: 42px; } }
 .eg-steps { display: flex; align-items: center; gap: 5px; }
-.eg-steps > i { width: 6px; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.3); transition: width 0.3s ease, background 0.3s ease; }
-.eg-steps > i[data-state="done"] { background: rgba(255, 255, 255, 0.7); }
-.eg-steps > i[data-state="now"] { width: 20px; background: #fff; }
-.eg-skip { height: 28px; padding: 0 12px; border: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.12); color: #fff; font: inherit; font-size: 12.5px;
-  font-weight: 500; cursor: pointer; }
-.eg-skip:hover { background: rgba(255, 255, 255, 0.2); }
-.eg-skip:focus-visible { outline: 2px solid #8fa3ff; outline-offset: 2px; }
+.eg-steps > i { width: 6px; height: 6px; border-radius: 99px; background: var(--ds-well-deep, #ece8e1); transition: width 0.3s ease, background 0.3s ease; }
+.eg-steps > i[data-state="done"] { background: var(--ds-faint, #8a969b); }
+.eg-steps > i[data-state="now"] { width: 20px; background: var(--ds-ink); }
+.eg-skip { height: 24px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--ds-well); color: var(--ds-ink); font: inherit; font-size: 12.5px;
+  font-weight: 600; cursor: pointer; }
+.eg-skip:hover { background: var(--ds-well-deep, #ece8e1); }
+.eg-skip:focus-visible { outline: 2px solid var(--ds-focus, #3366f0); outline-offset: 2px; }
 /* While the demo points at them: a campaign hashtag takes the picked colour, and the photo shows its actions. */
 .de-add-tag.eg-picked, .de-add.eg-picked, .dt-chip.eg-picked { background: #cdd7fa; }
 .np-slides[data-eg-hover] .de-photo-acts { opacity: 1; }
 .np-slides[data-eg-hover] .de-photo-acts button { transform: none; }
 @media (prefers-reduced-motion: reduce) {
-  .eg-ring, .eg-chip, .eg-sent { transition: none; }
-  .eg-say, .eg-bar, .eg-type > i { animation: none; }
+  .eg-ring, .eg-version { transition: none; }
+  .eg-say, .eg-bar, .eg-chip, .eg-type > i, .eg-thread, .eg-you, .eg-writing, .eg-writing > span > i, .eg-oma, .eg-follow, .eg-photo, .eg-tile,
+  .eg-approved { animation: none; }
 }
 .de-dot { flex: none; width: 6px; height: 6px; margin: 0 1px 0 4px; border-radius: 50%; background: var(--harbor-dot, #aea28c); }
 .de-when { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-left: auto; color: #8a9299; font-size: 12px; font-weight: 500; }

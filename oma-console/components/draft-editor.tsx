@@ -164,6 +164,9 @@ export function DraftEditor({ campaign, item, from, author, hashtags = [] }: {
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
   const [toast, setToast] = useState<{ words: string; done?: boolean; at: number }>();
+  // While the show-how plays, the words it types and the versions it picks show on the page for a moment: never in the
+  // history, never saved, and gone when it ends.
+  const [demo, setDemo] = useState<string>();
   // A new revision comes from the reviewer's own save or from the agents; the words on the page become it.
   const [seen, setSeen] = useState(item.revision);
   const [saving, setSaving] = useState(false);
@@ -180,7 +183,8 @@ export function DraftEditor({ campaign, item, from, author, hashtags = [] }: {
   const editable = canEditCopy(item);
   const submission = item.kind === "directory-listing" || item.kind === "product-launch";
   const dirty = text !== item.content.text || title !== (item.content.title ?? "");
-  const shown = useMemo(() => ({ ...item, content: { ...item.content, text, ...(title || item.content.title ? { title } : {}) } }), [item, text, title]);
+  const shown = useMemo(() => ({ ...item, content: { ...item.content, text: demo ?? text, ...(title || item.content.title ? { title } : {}) } }),
+    [item, text, title, demo]);
   const budget = characterBudget(shown);
   const titles = titleBudget(shown);
   const slides = visuals(item);
@@ -386,7 +390,7 @@ export function DraftEditor({ campaign, item, from, author, hashtags = [] }: {
         </span>
         {when && <span className="de-when" title={zone || undefined} suppressHydrationWarning>
           <Clock size={14} strokeWidth={1.8} aria-hidden="true" />{when}</span>}
-        {editable && <EditGuide ready />}
+        {editable && <EditGuide ready demo={!reply && !submission && shape !== "pull-request" ? { words: text, show: setDemo } : undefined} />}
       </footer>
 
       {toast && <p key={toast.at} className="ds-notice de-toast" role="status">
