@@ -1764,6 +1764,7 @@ def test_social_play_drafts_its_jobs_without_installing(bundle, run_campaign_scr
     ("founder-posts", "daily", None),        # already daily: kept
     ("buying-intent-listening", "daily", None),
     ("tutorials", "daily", None),
+    ("clips", "daily", None),
     ("directory-listings", "2/day", None),  # listings keep their pace by program; two reviews a day, not 2n
     ("product-social", "2/day", None),      # about one post a day: two reviews
 ])

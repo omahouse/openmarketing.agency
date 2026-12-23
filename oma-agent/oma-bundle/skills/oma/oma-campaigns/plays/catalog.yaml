@@ -31,6 +31,35 @@ plays:
     human_posted: []
     api_posts_only: []
     path: plays/buying-intent-listening/play.yaml
+  - id: clips
+    version: 1
+    name: Clips
+    summary: Take the long recordings that the brand's other campaigns and the owner make (podcasts, interviews, talks, webinars, tutorials, demos), cut the few moments worth retelling or worth seeing, post them as vertical clips that lead back to the full recording, and tell the team that made the recording what viewers watched and asked.
+    product_types:
+      - saas
+      - devtool
+      - b2b
+      - consumer_app
+      - creator
+      - ecommerce
+      - local
+    stages:
+      - launch
+      - early
+      - growth
+    horizon: ongoing
+    core_channels:
+      - youtube
+    optional_channels:
+      - instagram
+      - linkedin
+      - facebook
+      - tiktok
+      - x
+      - analytics
+    human_posted: []
+    api_posts_only: []
+    path: plays/clips/play.yaml
   - id: directory-listings
     version: 4
     name: Public Directory Listings

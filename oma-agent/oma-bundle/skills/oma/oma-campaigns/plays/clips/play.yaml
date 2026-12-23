@@ -1,0 +1,130 @@
+id: clips
+version: 1
+name: Clips
+summary: Take the long recordings that the brand's other campaigns and the owner make (podcasts, interviews, talks, webinars, tutorials, demos), cut the few moments worth retelling or worth seeing, post them as vertical clips that lead back to the full recording, and tell the team that made the recording what viewers watched and asked.
+ideas: [6, 88]
+example: example.md
+
+fits:
+  product_types: [saas, devtool, b2b, consumer_app, creator, ecommerce, local]
+  stages: [launch, early, growth]
+  best_when:
+    - Another campaign or the owner makes long recordings (a webinar series, a podcast, talks, customer interviews, tutorials), at least one a month.
+    - The brand has a back catalogue of such recordings that few people watched.
+  avoid_when:
+    - There is no recording and nobody will make one. A campaign that makes its own short shows fits better.
+    - The recordings show customer data or people who did not agree to clips.
+
+outcome: "{audience} discover {brand} through short clips from its {recording_kinds}, watch the full recordings, and go on to {conversion}."
+horizon: ongoing
+time_to_signal: Views and watch time of a clip within a week; visits to the full recordings over 2 to 4 weeks; signups or leads over 4 to 12 weeks.
+
+requires:
+  - {channel: youtube, mode: write, fallback: assisted, note: "Clips go out as Shorts. The related video or the first line of the description leads to the full recording."}
+  - {channel: youtube, mode: read, fallback: research_only, optional: true, note: "Views, average view duration and comments per clip."}
+  - {channel: instagram, mode: write, fallback: assisted, optional: true, note: "Reels on a Business or Creator account."}
+  - {channel: linkedin, mode: write, fallback: assisted, optional: true, note: "Best for webinars and B2B podcasts, with the point of the clip in the text."}
+  - {channel: facebook, mode: write, fallback: assisted, optional: true}
+  - {channel: tiktok, mode: write, fallback: assisted, optional: true}
+  - {channel: x, mode: write, fallback: assisted, optional: true}
+  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups from clip links (UTM per clip). When the brand's site was checked and has no analytics, list OMA's own app `umami` in the integrations, connected or not (references/umami.md)."}
+
+tools: [video_render]
+
+roster:
+  - role: orchestrator
+    does: Runs the desk between this campaign and the others. Reads the media shelf and the messages from other team leads, picks the next recording in the order in rules.md, queues it as one job, settles clashes of topic or day with the other team leads, sends each recording's maker what viewers watched and asked, and runs the weekly review. It never edits another campaign's work.
+    per_run: One recording picked and queued with the reason, or the messages sent and answered, or the review note with its plan changes.
+    toolsets: [file, web, skills, memory, session_search, kanban, integrations]
+    reads: [youtube, analytics]
+    untrusted_input: true
+    skills: [media-shelf, analytics-and-reporting]
+  - role: producer
+    does: Puts the owner's own recordings on the shelf, gets or makes the transcript, and makes the clips of one recording with the pinned clip-make function. When people talk, it also finds real pictures and plans what the viewer sees at each sentence. It looks at the frames of every clip itself, records each used stretch on the shelf, and replaces a clip that fails a check with a reserve pick. It returns fewer clips when there are fewer good moments.
+    per_run: The clips of one recording (up to 5 MP4 files) with the report, the frame sheets and the checks, or a note that the recording has nothing worth a clip and why.
+    toolsets: [file, terminal, vision, skills, memory, kanban, integrations]
+    untrusted_input: false
+    skills: [media-shelf, brand-look, clip-make]
+  - role: writer
+    does: Writes the title and the post text of each clip for each channel from the words said in the clip, with the link to the full recording, and runs the claim check on the hook, the title and the text. Checks what the clip says against the brand's pages of today.
+    per_run: The words for each clip and channel, saved as OMA publications that name the clip file each one uses, with the claim check's result.
+    toolsets: [file, skills, memory, kanban]
+    untrusted_input: false
+    skills: [clip-make]
+  - role: publisher
+    does: Publishes each approved clip through its channel connection at its booked time, reads it back, and records the URL on the publication.
+    per_run: Every approved clip published with its URL recorded, or finished with its refusal kind and next step.
+    toolsets: [file, web, skills, memory, kanban, integrations]
+    writes: [youtube, instagram, linkedin, facebook, tiktok, x]
+    untrusted_input: false
+
+deliverables:
+  - {id: source-job, what: "The next recording to cut, with the reason and what its maker said about it", cadence: per_event, owner: orchestrator, approval: none}
+  - {id: clip, what: "A vertical clip of 15 to 60 seconds from a recording on the shelf, with its words for each channel", cadence: 5/week, owner: producer, approval: per_item, standing_ok: true}
+  - {id: handback, what: "One message to the recording's maker: the moment that held viewers, what viewers asked, the numbers", cadence: per_event, owner: orchestrator, approval: none}
+  - {id: weekly-review, what: "Each clip's result against the median of the account, by recording, kind, style and opening, with plan changes", cadence: weekly, owner: orchestrator, approval: none}
+
+jobs:
+  - id: campaign-review
+    owner: orchestrator
+    cadence: daily
+    checks:
+      - New recordings on the shelf, and questions and shares from other team leads
+      - Recordings marked outdated or withdrawn since the last review, and the live clips made from them
+      - The recording in progress, its card and its age; clips refused, waiting or failed, and the next step each needs
+      - New comments under the clips, for questions that another campaign can answer with a recording
+      - When no recording is in progress and fewer than 6 clips wait for approval, the next recording (order in rules.md), queued as one job
+      - "When `umami_tracking` is among the tools and the notes have no first day of data or no `signups_since` yet: the open step in references/umami.md"
+    max_items: 30
+  - id: weekly-review
+    owner: orchestrator
+    cadence: weekly
+    checks:
+      - "Saved results since last week for each clip: views, average view duration, share that stayed, visits to the full recording, signups"
+      - Each clip after its first 7 days against the median of the account's last 20 videos, by recording, kind, style and opening
+      - Recordings whose clips have results and whose maker has no handback yet
+      - Facts on the brand's pages that changed since a live clip was made
+    max_items: 40
+
+kpis:
+  leading: ["Clips live against the pace", "Views of each clip against the account's median", "Average view duration"]
+  lagging: ["Visits to the full recordings from clips", "Signups or leads from clip links", "Viewer questions that became a recording"]
+  targets: after_baseline
+  baseline_weeks: 4
+
+limits:
+  recordings_in_progress: 1
+  max_clips_per_recording: 5
+  min_styles_per_recording: 3
+  max_clips_per_week: 5
+  max_clips_waiting_for_approval: 6
+  max_videos_per_account_per_day_all_campaigns: 1
+  min_clip_seconds: 15
+  max_clip_seconds: 60
+  max_messages_per_campaign_per_week: 2
+
+slots:
+  - {id: brand, required: true, source: brand, ask: "The brand's name, what it does in one line, and its site URL."}
+  - {id: audience, required: true, source: playbook, ask: "Who should find the brand through the clips, in one line."}
+  - {id: conversion, required: true, source: playbook, ask: "What a viewer should do after the full recording, such as start a trial or book a table."}
+  - {id: recording_kinds, required: true, source: research, ask: "The kinds of recordings that exist: podcast episodes, interviews, talks, webinars, tutorials, demos."}
+  - {id: recordings, required: true, source: user, ask: "Where the recordings are: campaigns of this brand that make them, a shared folder, or files already on this machine."}
+  - {id: speakers, required: true, source: user, ask: "Who speaks in them, and who agreed to short clips."}
+  - {id: accounts, required: true, source: integration, ask: "The accounts to post on."}
+  - {id: look, required: true, source: brand, ask: "The brand's colours, fonts and logo (brand-look reads them from the brand folder)."}
+
+kickoff:
+  - {owner: orchestrator, task: "List what is on the shelf, and read the other campaigns' states to find those that make recordings. Ask the owner for everything that is still missing in one message: where the recordings are, who speaks in them and agreed to clips, and the accounts to connect. Start with what is there already."}
+  - {owner: producer, task: "Run brand-look on the brand folder. Put each of the owner's recordings on the shelf with its speakers and what it shows: people, a shared screen with a camera picture, or slides."}
+  - {owner: orchestrator, task: "Send each campaign that makes recordings one share: what this campaign does with a recording, and that it finds them on the shelf."}
+  - {owner: orchestrator, task: "Pick the first recording (order in rules.md) and queue it as one job."}
+  - {owner: producer, task: "Make the clips of the first recording; the writer adds the words; save all for approval."}
+
+plan:
+  - "Find the recordings: the shelf, the campaigns that make them, and the owner's own files; settle who agreed to clips."
+  - "One recording in progress at a time: the team lead picks it, the producer cuts up to 5 clips, the writer adds the words, and the publisher posts when the campaign's approval mode allows."
+  - "Every clip leads to its full recording. Days are booked on the shelf, so all campaigns together post at most one video a day on an account."
+  - "Hand back to the recording's maker what viewers watched and asked; a recording that goes out of date takes its clips with it."
+  - "Weekly review compares each clip with the account's median and changes which recordings, moments and openings to use."
+
+rules: rules.md
