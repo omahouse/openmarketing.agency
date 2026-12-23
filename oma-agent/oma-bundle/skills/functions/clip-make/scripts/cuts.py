@@ -34,6 +34,27 @@ def join_words(transcript):
     return words
 
 
+def lost_speech(source, words, start=0.0, end=None):
+    """[[from, to], ...]: more than 0.9 s of voice (or laughter) for which the transcript has no word: another language, or people who
+    speak at the same time. A word that lasts very long hides such a place too. The same limits as in Cut."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", *(["-t", f"{end - start:.3f}"] if end else []), "-i", source,
+                          "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, np.int16); n = int(8000 * HOP); x = x[:len(x) // n * n].reshape(-1, n)
+    level = np.concatenate([10 * np.log10((x[i:i + 3000].astype(np.float32) ** 2).mean(1) / 32768 ** 2 + 1e-10) for i in range(0, len(x), 3000)] or [np.zeros(0)])
+    out, w30 = [], int(30 / HOP)
+    for a, b in zip(words, words[1:]):
+        lo, hi = min(a["e"], a["s"] + 1.0), b["s"]
+        if hi - lo < 0.9 or lo < start or end and hi > end:
+            continue
+        i0, i1 = int((lo - start) / HOP) + 5, int((hi - start) / HOP) - 5
+        near = level[max(0, i0 - w30):i1 + w30]
+        if len(near) and i1 > i0:
+            loud = level[i0:i1] > np.percentile(near, 75) - 14; sound = float(loud.sum()) * HOP
+            if sound > 0.9 and sound > 0.3 * (hi - lo):
+                out.append([round(lo, 2), round(hi, 2)])
+    return out
+
+
 def find(words, phrase, lo, hi, n=1):
     """The first and the last word of a phrase that is said between lo and hi."""
     near = [w for w in words if lo - 0.05 <= w["s"] and w["e"] <= hi + 0.05 and plain(w["w"])]; hits = said_runs([plain(w["w"]) for w in near], phrase)
@@ -46,6 +67,11 @@ def stretches(words, start, end, skip=None, open_with=None):
     """One clip is one stretch of speech. "open_with" plays its strongest line first; "skip" leaves a stumble or a side remark out."""
     parts, t_ = [], start
     for s_ in skip or []:
+        if "at" in s_:                          # the place without words around this time (the check prints it)
+            i = max([k for k, w in enumerate(words) if w["s"] <= float(s_["at"]) + 0.05] or [0])
+            if not (t_ < words[i]["e"] <= end) or i + 1 == len(words) or words[i + 1]["s"] - min(words[i]["e"], words[i]["s"] + 1.0) < 0.9:
+                sys.exit(f"skip: there is no place without words at {s_['at']} s in this part of the clip")
+            parts.append([t_, words[i]["e"]]); t_ = words[i + 1]["s"]; continue
         out_, in_ = find(words, s_["from"], t_, end)[0], find(words, s_["to"], t_, end)[1]
         if in_["e"] <= out_["s"]:
             sys.exit(f"skip: \"{s_['to']}\" comes before \"{s_['from']}\"")

@@ -11,6 +11,8 @@ clip.json:
    "fix": {"rota fox": "Rotafox"},             # caption spellings (lower-case key, words joined by one space)
    "open_with": {"from": "the AI ended", "to": "for itself"},       # optional, people only: play this line of the clip first
    "skip": [{"from": "it's such a", "to": "experience I mean"}],    # optional: leave out a stumble or a side remark
+                                               # {"at": 3082.6}: leave out a voice for which the transcript has no words
+   "no_words": "laughter",                     # optional: such a place stays, because this is what is heard there
    "beats": [{"at": 0, "show": "half", "scene": "counter", "args": {"to": 8000000, "prefix": "$"}},
              {"at": "I don't know", "show": "speaker"}],            # optional: what the viewer sees, from the moment these
                                                # words are said. Every phrase is searched after the beat before it.
@@ -64,12 +66,13 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import burned  # noqa: E402
 import screens  # noqa: E402  (the kit runs with -I, which leaves its own folder off the path)
 import who  # noqa: E402
 from brand import WHITE, Brand, as_layer, hexrgb, lum, mix, wrap  # noqa: E402
 from captions import Captions  # noqa: E402
-from crop import SOFT, SOFTEST, both_box, closer_at, follow_face, half_box, nearer, person, shot_kinds, shot_of_frames, shrink, window  # noqa: E402
-from cuts import Cut, join_words  # noqa: E402
+from crop import SOFT, SOFTEST, both_box, closer_at, content, follow_face, lean, half_box, nearer, person, shot_kinds, shot_of_frames, shrink, window  # noqa: E402
+from cuts import Cut, join_words, lost_speech  # noqa: E402
 from letters import join, noto_for, plain, said_runs  # noqa: E402
 from sound import choose_bed, write_sound  # noqa: E402
 
@@ -90,6 +93,18 @@ FASTER = C.get("show_as") in SCREENS or not C.get("show_as") and sum(1 for b in 
 _moving = [t for (t, b), m in zip(L.get("activity") or [], L.get("moved") or [1.0] * len(L.get("activity") or [])) if b and m >= 0.0012]
 cut = Cut(C["source"], words, C.get("start"), C.get("end"), C.get("parts"), C.get("skip"), C.get("open_with"), C.get("fix"), FASTER, _moving, L["duration"], T.get("language"))
 ranges, inside, DUR, FIRST, LAST = cut.ranges, cut.inside, cut.duration, cut.first, cut.last
+FULL_H = SRC_H
+# The recording's own captions, in this clip: cut the picture above them. An upright film keeps them, and we draw none.
+OWN = burned.burned(C["source"], ranges, (SRC_W, SRC_H)) if C.get("captions") is not False and not L.get("facecam") and not L.get("caption_band") and C.get("show_as") not in SCREENS else None
+if OWN and SRC_H >= 1.6 * SRC_W and C.get("captions") is None:
+    C["captions"] = False; print("the recording has its own captions in this clip: they stay, and no others are drawn (\"captions\": true draws them)")
+elif OWN and SRC_H < 1.6 * SRC_W and OWN[0] >= 0.66 * SRC_H:
+    SRC_H = OWN[0] // 2 * 2; L["size"] = [SRC_W, SRC_H]; print(f"the recording has its own captions in this clip: the picture ends above them, at {SRC_H} of {OWN[1]} px")
+    for p_ in (L.get("duo") or {}).get("panels") or []:
+        p_[3] = min(p_[3], SRC_H - p_[1])
+elif OWN and SRC_H < 1.6 * SRC_W:
+    print("WARN the recording has its own captions high in the picture: look at the frame sheet, two captions may stand over each other")
+LOST = [[a, b] for a, b in lost_speech(C["source"], words, max(0.0, FIRST - 30), LAST + 30) if sum(max(0.0, min(b, r[1]) - max(a, r[0])) for r in ranges) > 0.9]
 
 
 # ---------- 2. Layout ----------
@@ -158,6 +173,17 @@ if C.get("beats"):
         hits = [said[i][1] for i, _ in said_runs([x for x, _ in said], phrase) if lo - 0.1 <= said[i][1] < hi]
         return hits[n - 1] if len(hits) >= n else None
 
+    # A drawing or a film that the recording itself shows while somebody speaks is a new picture too.
+    DRAWN = [(cut.out_time(max(s["from"], FIRST)), cut.out_time(min(s["to"], LAST))) for s in KINDS if s["kind"] == "whole" and min(s["to"], LAST) - max(s["from"], FIRST) >= 1.5] if layout == "shots" else []
+
+    def only_face(lo, hi):
+        """The longest time in lo..hi without a picture that the recording shows."""
+        t, best = lo, 0.0
+        for d0, d1 in sorted(DRAWN) + [(hi, hi)]:
+            if d1 > lo and d0 <= hi:
+                best = max(best, min(d0, hi) - t); t = max(t, d1)
+        return best
+
     for i, b in enumerate(C["beats"]):
         t_ = 0.0 if i == 0 else b["at"] if isinstance(b.get("at"), (int, float)) else said_at(b.get("at") or "", BEATS[-1]["t"] + 0.2 if BEATS else 0, n=b.get("n", 1))
         if t_ is None:
@@ -174,9 +200,9 @@ if C.get("beats"):
         b["end"] = after["t"]; long_ = b["end"] - b["t"]; who_ = f"beat at {b['t']:.1f} s ({b.get('scene') or b['show']})"
         if long_ < (1.1 if b.get("scene") and b["show"] not in PLAIN else 0.6):
             problems.append(f"FAIL {who_}: only {long_:.1f} s long, nobody can read it: join it with the next one")
-        elif b["show"] in FACE + ("person",) and long_ > 12:
-            problems.append(f"FAIL {who_}: {long_:.1f} s of the same face. Show what is said, or go \"close\" and back to \"speaker\" at a new sentence")
-        elif long_ > (9 if b.get("scene") and b["show"] not in PLAIN else 8) and b["show"] != "screen":      # the screen zooms by itself
+        elif b["show"] in FACE + ("person",) and only_face(b["t"], b["end"]) > 12:
+            problems.append(f"FAIL {who_}: {only_face(b['t'], b['end']):.1f} s of the same face. Show what is said, or go \"close\" and back to \"speaker\" at a new sentence")
+        elif (only_face(b["t"], b["end"]) if b["show"] in FACE else long_) > (9 if b.get("scene") and b["show"] not in PLAIN else 8) and b["show"] != "screen":      # the screen zooms by itself
             problems.append(f"WARN {who_}: {long_:.1f} s without a new picture")
         s_, args_ = b.get("scene"), b.get("args") or {}
         if s_ and s_ not in SCENES and not C.get("scenes"):
@@ -211,8 +237,8 @@ if C.get("beats"):
         if b["show"] in FACE and not b.get("scene"):
             run_ = b["t"] if run_ is None else run_
         elif run_ is not None:
-            if b["t"] - run_ > 16 and not SCREEN:
-                problems.append(f"FAIL {b['t'] - run_:.0f} s of only the speaker ({run_:.1f} to {b['t']:.1f} s): show what is said there "
+            if only_face(run_, b["t"]) > 16 and not SCREEN:
+                problems.append(f"FAIL {only_face(run_, b['t']):.0f} s of only the speaker ({run_:.1f} to {b['t']:.1f} s): show what is said there "
                                 "(a name, a number, a list, a headline), take a shorter stretch, or the reserve pick")
             run_ = None
 NAMED = {"port", "version", "v", "model", "localhost", "build", "error", "code", "http", "https", "api", "gpt", "iphone", "windows", "macos", "python", "node", "ios", "android"}
@@ -224,6 +250,10 @@ for i, w in enumerate(inside):      # the transcript writes some numbers as amou
     if re.fullmatch(r"\d{1,3}(,\d{3})+[.,!?]?", num) and near & NAMED and not any(f'"{key}"' in x for x in problems):
         problems.append(f"WARN \"{key}\" at {w['os']:.1f} s, next to \"{' / '.join(sorted(near & NAMED))}\": a port, version or model number has "
                         f"no comma. Check it, then \"fix\": {{\"{key}\": \"{num.strip('.,!?').replace(',', '')}\"}}")
+for a, b in LOST:                   # the captions would have a hole here
+    if not C.get("no_words"):
+        problems.append(f"FAIL a voice or laughter of {b - a:.1f} s has no words in the transcript (at {cut.out_time(a):.1f} s of the clip): another language, or "
+                        f"people who speak at once. Take other edges. When the clip says the same without it: \"skip\": [{{\"at\": {a}}}]. Is it laughter: \"no_words\": \"laughter\"")
 if not (BRAND.look.get("type") or {}).get("set"):
     problems.append("FAIL the look has no type set: pick one as Fonts says and write it into look.json, "
                     "\"type\": {\"set\": \"clean\", \"why\": \"...\"}; every clip and tutorial of the brand then uses it")
@@ -264,6 +294,28 @@ def panel(w, h):
 
 PANEL_X, PANEL_W = 0, W
 
+
+def drawings():
+    """{shot number: (part of the picture, place on the phone)} for the shots that show a drawing with empty ground around it: larger than the whole picture."""
+    out, run = {}, []
+    for i, s in enumerate(KINDS + [{"kind": "end"}]):
+        if s["kind"] == "whole":
+            lo, hi = max(s["from"], FIRST), min(s["to"], LAST); w_ = 480; h_ = round(SRC_H * w_ / SRC_W); fh_ = round(FULL_H * w_ / SRC_W)
+            raw = subprocess.run(["ffmpeg", "-v", "fatal", "-ss", f"{lo + 0.1:.3f}", "-t", f"{max(0.3, hi - lo - 0.2):.3f}", "-i", C["source"], "-vf", f"fps=2,scale={w_}:{fh_}:flags=area",
+                                  "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True).stdout
+            g = np.frombuffer(raw[:len(raw) // (w_ * fh_) * w_ * fh_], np.uint8).reshape(-1, fh_, w_)[:, :h_]; run.append((i, g))
+            continue
+        found = [(n_, content(g)) for n_, g in run if len(g)]; run = []
+        if not found or any(c is None for _, c in found):
+            continue
+        r = SRC_W / 480; x0, y0 = min(c[0] for _, c in found) * r, min(c[1] for _, c in found) * r        # one window for all steps of the drawing
+        x1, y1 = max(c[0] + c[2] for _, c in found) * r, max(c[1] + c[3] for _, c in found) * r
+        cw = min(SRC_W, max((x1 - x0) + 0.08 * SRC_W, (y1 - y0) * 1.04 * W / 1000, 0.45 * SRC_W)); high = int(min(1000, SRC_H * W / cw)) // 2 * 2; ch = high * cw / W
+        if cw <= 0.85 * SRC_W and y1 - y0 <= ch:
+            box = (min(max(0, (x0 + x1 - cw) / 2), SRC_W - cw), min(max(0, (y0 + y1 - ch) / 2), SRC_H - ch), cw, ch)
+            out.update({n_: (box, (max(430, (H - high) // 2 - 70), high)) for n_, _ in found})
+    return out
+
 # ---------- 3. The window on the speaker ----------
 CAP_PERSON = None                               # where captions go over the speaker's card (screen layouts with a camera)
 path, camera_cuts, boxes, brow, chin = [], 0, [], [], []      # brow and chin: their height on the screen, for the hook and the captions
@@ -281,7 +333,7 @@ elif layout == "shots":
     face_at = {t: (b, c) for t, b, c in zip(about["from"], about["brow"], about["chin"])}; mine = [face_at.get(KINDS[i]["from"], (300, 1180)) for i in one]
     HALF_TILE = {i: [person(s["duo"], j, W, H // 2) for j in (0, 1)] for i, s in enumerate(KINDS) if s["kind"] == "two"}
     PANEL_X, PANEL_Y, PANEL_W, PANEL_H = panel(SRC_W, SRC_H)
-    CAP_Y = int(min(1430, max(1290, max([c for _, c in mine] or [0]) + 110))) if not TALL or one else 1430
+    CAP_Y = int(min(1430, max(1290, max([c for _, c in mine] or [0]) + 110))) if not TALL or one else 1430; DRAWING = {} if TALL else drawings()
     # The hook lies over the first shots: over the hair of one person or of the upper one of two, or in the room over a whole picture.
     for i in sorted({SHOT[k] for k in range(min(N, int(3.6 * FPS)))}):
         s = KINDS[i]; tile = HALF_TILE[i][0] if s["kind"] == "two" else None
@@ -333,7 +385,7 @@ elif SCREEN:
 else:
     ALONE = max(H / person(duo, i, W, H)[3] for i in (0, 1)) <= 2.9 and C.get("people") != "both"      # sharp enough to fill the phone screen
     SIDE = []
-    for (a, b), line in zip(ranges, who.speaking(C["source"], ranges, duo["faces"], (SRC_W, SRC_H), L["duration"])):
+    for (a, b), line in zip(ranges, who.speaking(C["source"], ranges, duo["faces"], (SRC_W, FULL_H), L["duration"])):
         SIDE += [line[min(len(line) - 1, int(k / FPS * who.FPS))] for k in range(int(round((b - a) * FPS)))]
     SIDE = (SIDE + SIDE[-1:] * N)[:N]; camera_cuts = sum(x != y for x, y in zip(SIDE, SIDE[1:]))
     # The listener's part is as high as their whole picture at full width, so no logo or name in it is cut.
@@ -356,6 +408,18 @@ if blur > SOFTEST and not SCREEN:               # the speaker is too small to fi
     print(f"{OUT.stem}: the speaker would be enlarged {blur:.1f} times, so the whole picture goes in the middle")
     again = Path(str(OUT) + ".center.clip.json"); json.dump({**C, "show_as": "center"}, open(again, "w"), indent=1)
     sys.exit(subprocess.run([sys.executable, "-I", __file__, str(again)]).returncode)
+
+LEAN = [0.0] * N
+if layout in ("face", "shots"):       # a speaker who leans out of the window takes it along, also when a "close" beat makes it smaller
+    LEAN = lean(path, src_times, faces, shots, [1.3 if any(b["show"] == "close" and b["t"] <= k / FPS < b["end"] for b in BEATS) else 1.0 for k in range(N)], (SRC_W, SRC_H))
+    if layout == "shots":
+        LEAN = [v if KINDS[SHOT[k]]["kind"] == "one" and told_at[k] == SHOT[k] else 0.0 for k, v in enumerate(LEAN)]
+
+
+def on_face(k, close=False):
+    """The window on the one speaker at this frame."""
+    x, y, w, h = nearer(path[k], close); return (min(max(x + LEAN[k], 0), SRC_W - w), y, w, h) if LEAN[k] else (x, y, w, h)
+
 
 # ---------- 4. The hook ----------
 hook = (C.get("hook") or "").strip()
@@ -459,6 +523,12 @@ if BEATS:
             fy, fh = duo["faces"][1][1], duo["faces"][1][3]; low = [split[min(N - 1, int(t * FPS))] for t in np.arange(b["t"], b["end"], 0.1)]
             under = max(y + (fy + fh - person(duo, 1, W, H - y)[1]) * (H - y) / person(duo, 1, W, H - y)[3] for y in low)
             args_.setdefault("y", int(min(1580, max(1500, under + 120))))
+        elif b["scene"] == "tag" and b["show"] in FACE and layout in ("face", "shots") and not TALL:
+            # over the hair at most: when the eyes stand as high as the tag, it goes under the caption
+            eyes = [(f[1] + 0.14 * f[3] - box[1]) * H / box[3] for k_ in range(int(b["t"] * FPS), min(N, int(b["end"] * FPS)), 6) for box in [on_face(k_, b["show"] == "close")]
+                    for f in [min(((abs(t - src_times[k_]), f) for t, f in faces if f), key=lambda x: x[0], default=(9, None))] if f[0] < 0.6 for f in [f[1]]]
+            if eyes and min(eyes) < 300 + 86 + 12 or HOOK and b["t"] < HOOK_S:      # the hook has the place at the top
+                args_.setdefault("y", min(1610, CAP_Y + 210))
         with_pictures(args_)
         jobs.append({"dir": b["dir"], "scene": b["scene"], "args": args_, "w": W, "h": H // 2 if b["show"] == "half" else H, "dur": b["end"] - b["t"], "clear": b["show"] in PLAIN,
                      "words": [[p, round(t - b["t"], 3)] for p, t in said if b["t"] - 0.1 <= t < b["end"]]})
@@ -468,7 +538,7 @@ if BEATS:
                "colours": {"accent": css(ACCENT), "accent2": css(PRIMARY), "ink": css(mix(INK, PRIMARY, 0.06)), "ink2": css(mix(INK, PRIMARY, 0.34)), "paper": "#FFFFFF", "warm1": css(g0_), "warm2": css(g1_)}}, open(work_ / "jobs.json", "w"))
     if jobs and subprocess.run(["node", str(Path(__file__).with_name("scenes") / "draw.mjs"), str(work_ / "jobs.json")]).returncode:
         sys.exit("the scenes were not drawn")
-    if not SCREEN and (BEATS[0]["show"] not in FACE or BEATS[0].get("scene")):
+    if not SCREEN and (BEATS[0]["show"] not in FACE or BEATS[0].get("scene") and not (BEATS[0]["scene"] == "tag" and layout in ("face", "shots") and not TALL)):
         HOOK = None                             # the first scene is the opening (over a screen the hook is the title of the whole clip)
 
 CAPS.break_at([b["t"] for b in BEATS] + cut.starts)      # a new picture or a new part starts a new caption line
@@ -491,15 +561,19 @@ def people_now(frame, k, close=False):
     if layout == "shots":
         kind = KINDS[SHOT[k]]["kind"]
         if kind == "one":
-            return window(frame, nearer(path[k], close), W, H).astype(np.float32)
+            return window(frame, on_face(k, close), W, H).astype(np.float32)
         if kind == "two":
             return np.concatenate([window(frame, box, W, H // 2) for box in HALF_TILE[SHOT[k]]]).astype(np.float32)
         if TALL:
             h_ = min(SRC_H, SRC_W * H / W); w_ = h_ * W / H; return window(frame, ((SRC_W - w_) / 2, (SRC_H - h_) / 2, w_, h_), W, H).astype(np.float32)
-        view = blurred(frame); view[PANEL_Y:PANEL_Y + PANEL_H, PANEL_X:PANEL_X + PANEL_W] = shrink(frame, (0, 0, SRC_W, SRC_H), PANEL_W, PANEL_H)
+        view = blurred(frame)
+        if SHOT[k] in DRAWING:
+            box, (y, h) = DRAWING[SHOT[k]]; view[y:y + h] = shrink(frame, box, W, h)
+        else:
+            view[PANEL_Y:PANEL_Y + PANEL_H, PANEL_X:PANEL_X + PANEL_W] = shrink(frame, (0, 0, SRC_W, SRC_H), PANEL_W, PANEL_H)
         return view
     if layout == "face":
-        return window(frame, nearer(path[k], close), W, H).astype(np.float32)
+        return window(frame, on_face(k, close), W, H).astype(np.float32)
     if ALONE:
         return window(frame, nearer(person(duo, SIDE[k], W, H), close), W, H).astype(np.float32)
     s = split[k]
@@ -513,7 +587,7 @@ enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_f
                         "-r", str(FPS), "-i", "-", "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "20",
                         "-maxrate", f"{RATE}k", "-bufsize", f"{RATE * 2}k",
                         "-pix_fmt", "yuv420p", str(OUT) + ".video.mp4"], stdin=subprocess.PIPE)
-fsize = SRC_W * SRC_H * 3
+fsize = SRC_W * FULL_H * 3
 
 
 if SCREEN:                                      # a soft shadow over and under the screen; round corners for a small camera picture
@@ -556,7 +630,7 @@ for (a, b), (early, late), sp in zip(ranges, stand, cut.speed):
             break
         buf = dec.stdout.read(fsize); now_ = a + j_ * sp / FPS
         buf = still_ if early and now_ < early + 0.05 else b"" if late and now_ > late - 0.05 else buf
-        frame = np.frombuffer(buf, np.uint8).reshape(SRC_H, SRC_W, 3) if len(buf) == fsize else last
+        frame = np.frombuffer(buf, np.uint8).reshape(FULL_H, SRC_W, 3)[:SRC_H] if len(buf) == fsize else last
         last = frame; t_out = k / FPS
         beat = beat_at(t_out); pic = None
         if beat and beat.get("scene"):
@@ -594,7 +668,8 @@ for (a, b), (early, late), sp in zip(ranges, stand, cut.speed):
             canvas[HOOK_Y:HOOK_Y + h_] = canvas[HOOK_Y:HOOK_Y + h_] * (1 - al[:h_]) + rgb[:h_] * al[:h_]
         beat = beat_at(t_out)
         if C.get("captions") is not False and not (beat and beat.get("captions") is False):
-            CAPS.lay(canvas, t_out, {"half": HALF + 20, "full": 1480, "person": CAP_PERSON}.get(beat["show"] if beat else "person" if layout == "person" else "", H // 2 + 20 if layout == "shots" and KINDS[SHOT[k]]["kind"] == "two" else CAP_Y or split[k] + 20))
+            under_ = DRAWING.get(SHOT[k]) if layout == "shots" and (not beat or beat["show"] in FACE) and KINDS[SHOT[k]]["kind"] == "whole" else None
+            CAPS.lay(canvas, t_out, max(CAP_Y, sum(under_[1]) + 84) if under_ else {"half": HALF + 20, "full": 1480, "person": CAP_PERSON}.get(beat["show"] if beat else "person" if layout == "person" else "", H // 2 + 20 if layout == "shots" and KINDS[SHOT[k]]["kind"] == "two" else CAP_Y or split[k] + 20))
         fz = next((sp_ for t0, t1, sp_ in cut.waits if t0 <= t_out < t1), None)
         if fz:
             rgb, al = CAPS.fast_badge(fz); y = (CAP_PERSON if beat and beat["show"] == "person" else CAP_Y or 1480) - rgb.shape[0] // 2
@@ -615,7 +690,7 @@ if MUSIC:
 os.remove(str(OUT) + ".video.mp4")
 
 json.dump({"layout": layout, "style": STYLE, "duration": round(DUR, 2), "ranges": [[round(a, 2), round(b, 2)] + ([sp] if sp > 1 else []) for (a, b), sp in zip(ranges, cut.speed)],
-           "captions": join([w["w"] for w in CAPS.shown]), "words": len(inside), "caption_groups": len(CAPS.groups),
+           "captions": join([w["w"] for w in CAPS.shown]), "own_captions": OWN, "words": len(inside), "caption_groups": len(CAPS.groups),
            "people": round(people, 2), "enlarged": round(blur, 2), "camera_cuts": camera_cuts, "shots": [{"from": round(s["from"], 2), "to": round(s["to"], 2), "show": s["kind"]} for s in KINDS] if layout == "shots" else [],
            "closer_at": [round(t, 1) for t in zooms], "zooms": [{"t": round(t, 1), "view": [int(v) for v in view], "closer": round(area[2] / view[2], 2)} for t, view, _ in keys] if SCREEN else [],
            "fillers_cut": cut.cut_fillers, "fillers_left_in_sound": cut.kept_fillers,

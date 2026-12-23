@@ -48,10 +48,10 @@ export const SCENES = {
   // A number that counts up. A: {to, prefix, label: what it counts ("months", "raised"), on: the word that starts it, icon: "bot" only when an AI did it}
   // Without the bot the number is the picture: large, in the middle. Bills fall only for money ($, €, £, ₹, ¥ as prefix) next to the robot.
   counter(t, A, S) {
-    const P = S.P, a = A.on ? S.at(A.on) : .1, k = io((t - a + .25) / (A.sec || 1)), n = Math.round(A.to * k), done = clamp((t - a - (A.sec || 1) + .35) / .3), robot = A.icon === 'bot', cy = robot ? S.H * .37 : S.H * .3;
+    const P = S.P, a = A.on ? S.at(A.on) : .1, k = io((t - a + .25) / (A.sec || 1)), dec = (String(A.to).split('.')[1] || '').length, num = v => v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + (A.suffix || ''), n = Math.round(A.to * k * 10 ** dec) / 10 ** dec, done = clamp((t - a - (A.sec || 1) + .35) / .3), robot = A.icon === 'bot', cy = robot ? S.H * .37 : S.H * .3;
     const money = robot && /^[$€£₹¥]/.test(A.prefix || '');      // bills fall beside the robot only: without it they cross the number
     const bills = !money ? '' : Array.from({ length: 26 }, (_, i) => { const s = (i * 37 % 100) / 100, x = (i % 2 ? 0 : 860) + (i * 83) % 220, k2 = t - a - .35 - s * .5; if (k2 < 0) return ''; return g(x, -60 + k2 * (620 + s * 420), .8 + s * .5, `${rr(-46, -25, 92, 50, 8, '#39c17e')}<circle r="14" fill="#1f8f58"/>`, Math.sin(k2 * 4 + i) * 40); }).join('');
-    const big = robot ? 190 : 260, s = (A.prefix || '') + n.toLocaleString('en-US'), size = Math.min(big, big * 960 / wide((A.prefix || '') + A.to.toLocaleString('en-US'), big, 800, 'Display'));
+    const big = robot ? 190 : 260, s = (A.prefix || '') + num(n), size = Math.min(big, big * 960 / wide((A.prefix || '') + num(+A.to), big, 800, 'Display'));
     const ny = robot ? cy + 370 : cy + 230;
     return ground(S, P.ink2, P.ink, P.accent) + `<circle cx="540" cy="${cy}" r="620" fill="url(#gl)"/>` + bills + (robot ? g(540, cy - 60 + Math.sin(t * 5) * 8, 1.35 * pop((t + .12) / .4), bot(P, t, done > .5 ? 'proud' : 'happy')) : '') +
       g(540, ny, (1 + .06 * Math.sin(done * Math.PI)) * (robot ? 1 : pop((t - a + .3) / .35)), text(0, 0, s, size, P.accent, { font: 'Display' })) + (A.label ? text(540, ny + size * .5 + 40, A.label, robot ? 56 : 66, '#fff', { o: done, w: 700 }) : '');

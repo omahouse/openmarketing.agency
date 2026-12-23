@@ -20,7 +20,7 @@ Take the first line that fits. A real picture wins over a drawing.
 | a known person, company, place, thing, event, work of art | `photo` | `file`; `label` (2 to 5 words, optional); for a slow move over a tall picture `from` and `to`: `[x, y, zoom]`, x and y from 0 to 1 |
 | two or three known things, one after the other | `photos` | `items`: `[{"file", "label", "on"}]` |
 | something that the press wrote about | `article` | `source` ("TechCrunch, January 2025"), `title` (the exact headline), `url`, `mark` (the part to mark), `on` |
-| an amount, a count, a record | `counter` | `to` (a number), `prefix` ("$"), `label`: what is counted ("months", "raised", "users"), never the topic; `icon: "bot"` only when an AI did it; `sec` |
+| an amount, a count, a record | `counter` | `to` (a number, with its decimals: 1.5 stays 1.5), `prefix` ("$"), `suffix` ("%"), `label`: what is counted ("months", "raised", "users"), never the topic; `icon: "bot"` only when an AI did it; `sec` |
 | from this much to that much | `bars` | `from`: `{"value", "label"}`, `to`: `{"value", "label", "on"}`, `unit`, `title` |
 | something that grew or fell, with no numbers said | `trend` | `label`: what it counts ("Users"), `from` and `to`: the ends of the time ("2015", "today"), `shape`: `even` (the default), `down`, or `faster` / `slower` with `said`: the speaker's words for it |
 | a few against many | `versus` | `few` (a number), `fewLabel`, `many` (up to 240), `manyLabel`, `on` |
@@ -60,7 +60,7 @@ A drawing says something, so it needs the same proof as a sentence. Draw only wh
 
 ## Rhythm
 
-- The first beat is the strongest picture of the clip, or the face when the line itself is the surprise. The opening picture replaces the hook text.
+- The first beat is the strongest picture of the clip, or the face when the line itself is the surprise. The opening picture replaces the hook text. A `tag` over the speaker does not: it goes under the caption until the hook is gone.
 - A new picture every 2 to 7 seconds. The speaker comes back for opinions, jokes and the last line, and is in view for at least a third of the clip.
 - Three to eight beats in 30 seconds. At least two kinds of scenes. Never the same scene twice, except `photo`.
 - Never more than 12 seconds of the same face: the plan check fails it. A strong sentence, a joke or a turn is a good moment for `close`.
@@ -90,6 +90,6 @@ Why it is good: the last line opens the clip and makes a stranger ask who she is
 ## A bad list, and what is wrong (made up)
 
 - `photo` of a smiling chef from a stock page while the speaker says "she fixed it": it is not her, and the viewer thinks it is.
-- `counter` to 250 while the speaker says "two hundred".
+- `counter` to 250 while the speaker says "two hundred". Or to 2 when they say "two percent": without the `suffix` it is another number.
 - Eleven beats in 20 seconds: nobody can follow.
 - `full` scenes from start to end: the person who tells the story is never seen.
