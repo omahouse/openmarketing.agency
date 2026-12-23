@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import Module, { createRequire } from "node:module";
 import { test } from "node:test";
-import { createElement, useContext } from "react";
+import { createElement, useContext, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
@@ -40,8 +40,8 @@ const shell = (pathname: string, chatMinimized = false) => renderToStaticMarkup(
   createElement(AppRouterContext.Provider, { value: router as never },
     createElement(PathnameContext.Provider, { value: pathname },
       createElement(SearchParamsContext.Provider, { value: new URLSearchParams("from=approvals") as never },
-        createElement(ConsoleShell, { email: "owner@example.com", conversation: createElement(Chat), chatMinimized, railOpen: true,
-          children: createElement("div", { id: "page" }, "The page") })))));
+        createElement(ConsoleShell, { email: "owner@example.com", conversation: createElement(Chat), chatMinimized, railOpen: true } as
+          ComponentProps<typeof ConsoleShell>, createElement("div", { id: "page" }, "The page"))))));
 
 test("a draft's editor is told apart from the campaign pages around it", () => {
   assert.ok(isDraftEditorPath("/campaigns/launch/drafts/x1"));
