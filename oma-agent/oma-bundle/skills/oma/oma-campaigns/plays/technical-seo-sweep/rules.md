@@ -55,6 +55,7 @@ A fix that waits for the owner is not in progress: the review starts the next on
 
 ## After a fix
 - The auditor runs `check` for each issue of the fix as soon as it is applied. Pass: `check` makes it `live`, also for an issue that only a full crawl finds. Do not wait for the weekly crawl. Fail: undo it when the site is worse than before, and go back to the cause. A check that says the pages did not answer proves nothing: run it again in the next run.
+- `google-other-canonical` and `key-page-not-indexed` are Google's own answer, so their check passes only after Google has read the pages again. Leave the issue in `applied`, and in each weekly crawl inspect its pages again and run `check` with the new rows (`--inspect`).
 - An issue that stays in `applied` (the pages did not answer, a cache still served the old page, or the owner applied it before a check ran) gets `check` again in each daily watch until it passes. The review runs `check` for each one that the watch did not check that day.
 - For a rule on a host or a proxy, open three pages of the real site and the CMS connection first, before anything else. When one fails, undo the rule at once.
 - The publisher saves the old value before each change, in the fix's folder.

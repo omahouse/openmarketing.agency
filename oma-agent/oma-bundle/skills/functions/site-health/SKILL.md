@@ -73,6 +73,7 @@ found → proposed → applied → live → confirmed
 
 - `proposed` and `applied`: use `mark` with the publication or the owner's answer as the note.
 - `live`: only the script sets it, when a later read no longer shows the issue. Run `check` right after a fix: when the issue is `applied` and the check passes, `check` sets `live` itself. It reads the issue's own pages again, also for issues that a full crawl finds (old versions, theme parts, broken schema, two addresses, pages that compete, broken links: then it reads the pages that link). Only `temporary-redirect` and `templated-set` wait for the next full crawl.
+- `google-other-canonical` and `key-page-not-indexed` are Google's own answer. After the fix, inspect the pages in the issue's `examples` again and run `check SITE.json ISSUES.json <id> --inspect ROWS.json`. Without the new rows, or before Google has read the pages again, the check does not pass.
 - A check fails when most pages did not answer. It then proves nothing: run it again later, and never call the fix live.
 - `confirmed`: use `mark` when Google has read the page again after the fix (`lastCrawlTime`) and its answer agrees (`googleCanonical` is the declared one, or the page is indexed). For a fix that Google does not report, such as a broken link, `live` is the end.
 - `accepted`: the owner wants it this way. Add it to `accepted` in `SITE.json` with the reason. It is not reported again.
