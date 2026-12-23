@@ -13,8 +13,18 @@ The publisher uses the campaign's authorized official connector and the account 
 ## Formats and media
 - Text up to 3,000 characters, 1 to 20 images, one video, or a PDF document that LinkedIn shows as a carousel: one page at a time with a page counter.
 - Comments are at most 1,250 characters.
-- Links work, but posts with an outside link usually reach fewer people; consider the link in the first comment.
+- Links work, but posts with an outside link usually reach fewer people: put the link in the [first comment](#first-comment).
 - Media is a public https link or a published campaign preview file (`preview`). Pictures go to `LINKEDIN_CREATE_LINKED_IN_POST` as `images`, which takes only file references: run `hermes --run-module hermes_cli.oma_campaigns.media upload <id> <revision> --files` and pass each entry's `file` unchanged, in order.
+
+## First comment
+A post can carry one first comment, which OMA adds under it as the same account. Save both as one publication: the post's words, a line containing only `---`, then the comment (at most 1,250 characters). The owner sees and approves both. This is where a link goes, after a few words that say what it opens: "The setup guide: https://…".
+
+The publisher's `claim` returns the comment as `first_comment`, apart from the post's words in `content.text`:
+
+1. Publish the post with `content.text` only, and keep the URN LinkedIn returns (`urn:li:share:…` or `urn:li:ugcPost:…`).
+2. Add the comment with `LINKEDIN_CREATE_COMMENT_ON_POST`: `target_urn` and `object` are that URN, `actor` is the account that posted (`urn:li:person:…` or `urn:li:organization:…`), and `message` is `{"text": first_comment}`, unchanged.
+3. When LinkedIn refuses the comment, wait a minute and try once more: a new post can take a moment to accept comments. When the answer is unclear, such as a timeout, read the post's comments first, so the comment never goes out twice.
+4. Finish with the post's `provider_id` and `url`, plus `first_comment_id` (the ID LinkedIn returned for the comment), or `first_comment_error` (one plain sentence) when LinkedIn refused it twice. OMA then asks the owner to add the comment. The post is live, so never `retry` it or send it again.
 
 ## Document posts (PDF carousels)
 A document post has one media item of `kind: document` (the PDF, with the `title` LinkedIn shows on it) and one picture per page (`kind: image`, `role: page`, in page order). The page pictures are the owner's preview in Approvals; never send them, except in the [fallback](#when-linkedin-refuses-the-document). A document post carries nothing else: no other picture, video or cover. LinkedIn takes a PDF of up to 300 pages and 100 MB; a campaign preview file also holds at most 100 MB.

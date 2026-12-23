@@ -240,3 +240,71 @@ def test_the_publisher_is_told_the_document_route_and_its_fallback():
     guide = (SKILL / "references/social-publishing.md").read_text(encoding="utf-8")
     assert '"role": "page"' in guide and "--files" in guide
     assert "`note`" in publication_tasks._task_body("pub-example", 3)
+
+
+POST = "We cut our build from 9 minutes to 2. The cache was the easy part."
+COMMENT = "The full write-up: https://crumb.example/build?utm_content={publication_id}"
+
+
+def _commented(text: str = f"{POST}\n---\n{COMMENT}", **extra) -> dict:
+    return {**_post(), "content": {"text": text, "media": []}, **extra}
+
+
+def test_a_linkedin_post_and_its_first_comment_are_each_checked_against_their_own_limit():
+    assert platform_rules.check(_commented("p" * 3000 + "\n---\n" + "c" * 1250)) == ([], [])
+    for text, problem in ((f"{'p' * 3001}\n---\n{COMMENT}", "3,001"),
+                          (f"{POST}\n---\n{'c' * 1251}", "comments are at most 1,250 characters; the first comment has 1,251"),
+                          (f"{POST}\n---\nOne\n---\nTwo", "takes one first comment"),
+                          (f"{POST}\n---\n", "first comment after the `---` line is empty")):
+        errors, _ = platform_rules.check(_commented(text))
+        assert any(problem in error for error in errors), (problem, errors)
+    # A reply has no first comment of its own, and neither has a post elsewhere.
+    assert platform_rules.first_comment(_commented(kind="reply")) is None
+    assert platform_rules.first_comment(_commented(platform="facebook")) is None
+
+
+def test_the_publisher_gets_the_first_comment_apart_and_its_receipt_says_what_became_of_it(bundle, clock):
+    home = _campaign(bundle)
+    post = _approved(home, _commented())
+    # The owner approves the post and its comment together.
+    assert post["content"]["text"].startswith(f"{POST}\n---\nThe full write-up:")
+    with connect_closing(board="campaign-demo") as conn:
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
+    claim = publications.claim_publication(home, "demo", PUBLISHER, post["id"], 1)
+    assert claim["content"]["text"] == POST
+    assert claim["first_comment"] == COMMENT.replace("{publication_id}", post["id"])
+
+    def finish(**result):
+        return publications.finish_publication(home, "demo", PUBLISHER, post["id"], 1, claim["claim_token"],
+                                               {"provider_id": "urn:li:share:7002", **result})
+
+    with pytest.raises(publications.PublicationError, match="has an approved first comment"):
+        finish()
+    with pytest.raises(publications.PublicationError, match="has an approved first comment"):
+        finish(first_comment_id="c1", first_comment_error="LinkedIn refused it.")
+    done = finish(first_comment_id="urn:li:comment:(urn:li:share:7002,1)")
+    assert done["status"] == "published" and "note" not in done["result"]
+    assert finish(first_comment_id="urn:li:comment:(urn:li:share:7002,1)")["status"] == "published"
+
+
+def test_a_refused_first_comment_leaves_the_post_published_and_asks_the_owner_to_add_it(bundle, clock):
+    home = _campaign(bundle)
+    post = _approved(home, _commented())
+    token = _running_claim(home, post)
+    done = publications.finish_publication(home, "demo", PUBLISHER, post["id"], 1, token, {
+        "provider_id": "urn:li:share:7002", "first_comment_error": "LinkedIn answered 403 to the comment."})
+    assert done["status"] == "published"
+    assert done["result"]["note"] == ("The post is live, but LinkedIn did not take its first comment. Copy that comment "
+                                      "from here and add it yourself.")
+    assert "first_comment_error" not in done["result"]
+    # The comment stays with the post, so the owner can copy it.
+    assert COMMENT.split("?")[0] in done["content"]["text"]
+
+
+def test_a_post_without_a_first_comment_records_none(bundle, clock):
+    home = _campaign(bundle)
+    post = _approved(home, _post())
+    token = _running_claim(home, post)
+    with pytest.raises(publications.PublicationError, match="has no first comment"):
+        publications.finish_publication(home, "demo", PUBLISHER, post["id"], 1, token,
+                                        {"provider_id": "urn:li:share:7002", "first_comment_id": "c1"})

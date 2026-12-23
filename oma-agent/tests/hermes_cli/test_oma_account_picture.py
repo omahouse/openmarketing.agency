@@ -53,3 +53,12 @@ def test_a_draft_with_its_own_picture_keeps_it(home):
     saved = publications.save_publication(home, "demo", AUTHOR,
                                           post("What we fixed after week one.", {**INES, "avatar_url": newer}))
     assert saved["account"]["avatar_url"] == newer
+
+
+def test_the_writer_is_told_once_when_the_account_has_no_picture(home):
+    bare = publications.save_publication(home, "demo", AUTHOR, post("Week one of the beta.", INES))
+    assert any("save this publication again with its https link" in warning for warning in bare["warnings"])
+    fixed = publications.save_publication(home, "demo", AUTHOR, post("Week one of the beta.", {**INES, "avatar_url": PICTURE}),
+                                          publication_id=bare["id"], revision=1)
+    later = publications.save_publication(home, "demo", AUTHOR, post("What we fixed after week one.", INES))
+    assert "warnings" not in fixed and "warnings" not in later

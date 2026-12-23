@@ -82,3 +82,39 @@ def test_short_lines_and_links_do_not_count_as_repeats():
     fails = _run("Docker works.\n\nTry it.", fn="x-post", link_allowed=True,
                  used_lines=["Try it.", "Docker works.", "https://acme.io/?utm_campaign=x"])
     assert not [f for f in fails if "FAIL fresh" in f]
+
+
+def _post_with_comment(fn, body, comment, link_allowed=True):
+    inp = {"brand": {"name": "Acme"}, "account": {"platform": "x" if fn == "x-post" else "linkedin"},
+           "brief": {"link_allowed": link_allowed, "material_ids": ["m1"], "utm_campaign": "founder-posts"},
+           "material": [{"id": "m1", "kind": "product", "text": "Acme runs in Docker.", "permission": True}], "limits": {}}
+    pages = [{"n": n, "role": "cover" if n == 1 else "point", "headline": "Acme", "body": "It runs in Docker."}
+             for n in range(1, 6)]
+    words = {"caption": body, "pages": pages} if fn == "linkedin-carousel" else {"text": body}
+    draft = {**words, "first_comment": comment, "uses": ["m1"],
+             "claims": [{"n": 1, "text": "Acme runs in Docker", "ids": ["m1"]}]}
+    out = {"function": fn, "status": "ok", "contract": 2, "pick": "A",
+           "drafts": [{**draft, "label": "A"}, {**draft, "label": "B"}]}
+    return [fail for fail in gates.check(inp, out)[0] if "link" in fail or "comment" in fail]
+
+
+GUIDE = "The guide: https://acme.example/docs?utm_campaign=founder-posts"
+
+
+@pytest.mark.parametrize("fn", ["x-post", "linkedin-post", "linkedin-carousel"])
+def test_an_allowed_link_goes_in_the_first_comment(fn):
+    assert _post_with_comment(fn, "Acme runs in Docker.", GUIDE) == []
+    untagged = _post_with_comment(fn, "Acme runs in Docker.", "The guide: https://acme.example/docs")
+    assert any("without utm_campaign" in fail for fail in untagged)
+    assert any("does not allow links" in fail for fail in _post_with_comment(fn, "Acme runs in Docker.", GUIDE, False))
+
+
+@pytest.mark.parametrize("fn", ["x-post", "linkedin-carousel"])
+def test_an_allowed_link_stays_out_of_the_post_itself(fn):
+    fails = _post_with_comment(fn, f"Acme runs in Docker.\n{GUIDE}", "")
+    assert any("it goes in first_comment" in fail for fail in fails)
+
+
+def test_a_linkedin_first_comment_fits_its_limit():
+    fails = _post_with_comment("linkedin-post", "Acme runs in Docker.", "a" * 1251)
+    assert any("a LinkedIn comment has 1,250 at most" in fail for fail in fails)

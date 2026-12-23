@@ -1,6 +1,6 @@
 ---
 name: linkedin-carousel
-version: 3
+version: 4
 contract: 2
 description: >-
   Makes one LinkedIn document post (a "carousel") for a software company or its founder: the
@@ -10,11 +10,12 @@ description: >-
 humanize: false
 ---
 
-# LinkedIn carousel (v3)
+# LinkedIn carousel (v4)
 
 Read `references/contract-2.md` first. It defines the input, the output, the Truth rule, the jobs, the angles and the gates.
 This function returns one draft. Its fields: `caption` (the post text) and `pages`, a list of
-`{"n": 1, "role": "cover" | "context" | "point" | "action", "headline": "…", "body": "…"}`.
+`{"n": 1, "role": "cover" | "context" | "point" | "action", "headline": "…", "body": "…"}`, and `first_comment` (optional):
+the link when `brief.link_allowed` is true, after one short line that says what the reader finds there.
 
 ## When a carousel is right
 
@@ -71,7 +72,7 @@ Why it is good: the cover promises a result and the effort, with the median name
 
 ```json
 {
-  "function": "linkedin-carousel", "version": 3, "contract": 2, "status": "ok", "needs": [],
+  "function": "linkedin-carousel", "version": 4, "contract": 2, "status": "ok", "needs": [],
   "drafts": [
     {"label": "A", "caption": "Café owners: your rota can follow your till.\n5 steps, 18 minutes (median), then 4 minutes a week.",
      "pages": [{"n": 1, "role": "cover", "headline": "Build a café rota from your till data", "body": "5 steps. 18 minutes (median), once."}],

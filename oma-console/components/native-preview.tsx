@@ -10,7 +10,7 @@
 import type { ReactNode } from "react";
 
 import { LaunchPreview, ProductHuntTile } from "@/components/launch-preview";
-import { blogs, docsPage, draftShape, newsletters, threadParts } from "@/lib/draft-identity";
+import { blogs, docsPage, draftShape, firstComment, newsletters, threadParts } from "@/lib/draft-identity";
 import { FeedLook } from "./native/feeds";
 import { InstagramLook } from "./native/instagram";
 import { MicroblogLook } from "./native/microblog";
@@ -43,10 +43,20 @@ function counted(platform: string, text: string) {
     : [...text].length;
 }
 
-/** How much of its platform's limit a draft uses. A thread counts post by post, against the limit for one post. */
+/**
+ * How much of its platform's limit a draft uses. A thread counts post by post, against the limit for one post. A post
+ * with a first comment counts by itself, until the comment is over its own limit.
+ */
 export function characterBudget({ platform, kind, content }: Pick<Item, "platform" | "kind" | "content">) {
   const limit = submissions.has(kind) ? undefined : (kind === "reply" ? replyLimits : postLimits)[platform];
   if (!limit) return undefined;
+  const own = firstComment({ platform, kind, content });
+  if (own) {
+    const [post, comment] = [own.post, own.comment].map((part) => counted(platform, part.trim()));
+    const most = replyLimits[platform];
+    return comment > most && post <= limit ? { used: comment, limit: most, over: true, parts: [post, comment] }
+      : { used: post, limit, over: post > limit, parts: [post, comment] };
+  }
   const parts = threadParts(content.text).map((part) => counted(platform, part.trim()));
   const used = Math.max(...parts);
   return { used, limit, over: parts.some((part) => part > limit), parts };
