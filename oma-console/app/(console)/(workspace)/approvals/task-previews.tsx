@@ -1,16 +1,15 @@
 /**
- * The finished work a blocked task hands the reviewer, on its card: a profile kit per platform, each field with a
- * Copy button and each picture with a download, or another preview's pictures and files.
+ * The finished work a blocked task hands the reviewer: on its card, only what there is ("Profile kit · 8 files"); in its
+ * open view, a profile kit per platform, each field with a Copy button, its words as a text file and each picture with a
+ * download, or another preview's pictures and files.
  */
 
 "use client";
 
 import { useState } from "react";
-import { ArrowUpRight, Check, Copy, Download, FileText, Maximize2 } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Download } from "lucide-react";
 
-import { HarborDialog } from "@/components/design-system/dialog";
 import { PlatformMark } from "@/components/native-preview";
-import { MarkdownContent } from "@/components/workspace-document";
 import { platformName } from "@/lib/publication-labels";
 import type { BlockedTask } from "@/lib/server/blocked-tasks";
 import type { KitPlatform, PreviewFile, TaskPreview } from "@/lib/server/task-previews";
@@ -80,73 +79,36 @@ export function kitText(preview: TaskPreview) {
 
 /** A text file per kit a task hands over, so its words download beside its pictures. */
 export function previewTexts(previews: TaskPreview[]): PreviewFile[] {
-  return previews.filter((preview) => preview.kit?.length).map((preview) => ({
-    name: `${preview.name}.txt`,
-    url: `data:text/plain;charset=utf-8,${encodeURIComponent(kitText(preview))}`,
-  }));
+  return previews.filter((preview) => preview.kit?.length).map(textFile);
 }
 
-/** Everything a blocked task asks, whole: its instructions, then the kit to copy and every file it hands over. */
-export function TaskFull({ task }: { task: BlockedTask }) {
-  return <div className="apx-full">
-    <div className="apx-full-ask">
-      <b>{task.stopped ? "WHY IT STOPPED" : "WAITING ON YOU"}</b>
-      <MarkdownContent text={task.summary || task.reason || task.title} />
-      {task.details && <MarkdownContent text={task.details} />}
-    </div>
-    {task.previews?.length ? <TaskPreviews previews={task.previews} /> : null}
-  </div>;
-}
+const textFile = (preview: TaskPreview): PreviewFile => ({
+  name: `${preview.name}.txt`,
+  url: `data:text/plain;charset=utf-8,${encodeURIComponent(kitText(preview))}`,
+});
 
-/** A blocked task in full, in a dialog over the board. */
-function TaskContent({ task, onClose }: { task: BlockedTask; onClose: () => void }) {
-  const texts = previewTexts(task.previews ?? []);
-  // The dialog renders in a portal, but React still bubbles its clicks to the card, which would open the drawer too.
-  return <div onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-    <HarborDialog title={task.title} width="wide" onClose={onClose}>
-      <TaskFull task={task} />
-      <div className="ds-dialog-foot">
-        {texts.map((file) => <a key={file.name} className="ds-cushion apx-full-text" href={file.url} download={file.name}>
-          <Download size={14} aria-hidden="true" />Download {texts.length > 1 ? file.name : "text"}</a>)}
-        <button type="button" className="ds-cushion" onClick={onClose}>Close</button>
-      </div>
-    </HarborDialog>
-  </div>;
-}
-
-/**
- * On a blocked task's card: a button that opens everything it asks in a dialog, its kit's words as a text file, and
- * the files it hands over, each with a download, so the reviewer needn't open the task.
- */
-export function CardDownloads({ task }: { task: BlockedTask }) {
-  const [open, setOpen] = useState(false);
+/** What a task's card leaves for its open view that the card can't hint at itself: "Profile kit", "8 files". */
+export function hiddenParts(task: BlockedTask) {
   const previews = task.previews ?? [];
-  const files = [...previewTexts(previews).map((file) => ({ ...file, picture: false })), ...previewDownloads(previews)];
-  if (!files.length && !task.details) return null;
-  return <>
-    <ul className="apx-files" aria-label="Files to download">
-      <li><button type="button" className="apx-files-open" onClick={() => setOpen(true)}>
-        <Maximize2 size={14} aria-hidden="true" /><span>{previews.some((preview) => preview.kit?.length) ? "View all text" : "View in full"}</span>
-      </button></li>
-      {files.map((file) => <li key={file.url}>
-        <a href={file.url} download={file.name} title={`Download ${file.name}`}>
-          {/* A signed preview file, shown small. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {file.picture ? <img src={file.url} alt="" /> : <FileText size={14} aria-hidden="true" />}
-          <span>{file.name}</span><Download size={13} aria-hidden="true" /></a>
-      </li>)}
-    </ul>
-    {open && <TaskContent task={task} onClose={() => setOpen(false)} />}
-  </>;
+  const kit = previews.find((preview) => preview.kit?.length);
+  const files = previewDownloads(previews).length;
+  return [
+    kit && (kit.kitTitle ?? "Profile kit"),
+    files > 0 && `${files} ${files === 1 ? "file" : "files"}`,
+  ].filter((part): part is string => Boolean(part));
 }
 
 export function TaskPreviews({ previews }: { previews: TaskPreview[] }) {
   return <>{previews.map((preview) => {
     const heading = preview.kit ? preview.kitTitle ?? "Profile kit" : preview.title;
+    const text = preview.kit?.length ? textFile(preview) : null;
     return <div key={`${preview.campaign}/${preview.name}`} className="kit" aria-label={heading}>
       <div className="kit-head">
         <strong>{heading}</strong>
-        <a href={preview.open} target="_blank" rel="noopener noreferrer">Open v{preview.version} <ArrowUpRight size={13} aria-hidden="true" /></a>
+        <span className="kit-acts">
+          {text && <a href={text.url} download={text.name}><Download size={13} aria-hidden="true" />Download text</a>}
+          <a href={preview.open} target="_blank" rel="noopener noreferrer">Open v{preview.version} <ArrowUpRight size={13} aria-hidden="true" /></a>
+        </span>
       </div>
       {preview.kit?.map((item, index) => <KitCard key={`${index}-${item.platform}-${item.account}`} item={item} profile={!preview.kitTitle} />)}
       {preview.pictures.length > 0 && <div className="kit-pics">

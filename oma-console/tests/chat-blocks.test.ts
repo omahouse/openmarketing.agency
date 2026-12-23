@@ -337,7 +337,7 @@ test("a draft whose time passed says so, with Approve and post now, and Pick a n
     clock = null;
   }
   // The draft is the Approvals board's card: its preview sits flush in it.
-  assert.match(card(draft), /<article class="apx-card" data-state="approval"[^>]*>.*<div class="apx-preview"><article class="np np-/);
+  assert.match(card(draft), /<article class="apx-card" data-state="approval"[^>]*>.*<div class="apx-preview"><div class="apx-post"><div><article class="np np-/);
   // Made again after the owner skipped an earlier one: the card says why, in their reasons.
   shows(card({ ...draft, remadeAfter: { why: ["too_salesy"], note: "Feels like an ad." } }),
     '<p class="cb-hint">Remade after your skip: Too salesy</p>');

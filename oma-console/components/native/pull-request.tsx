@@ -6,7 +6,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, FileDiff, GitPullRequest, GitPullRequestDraft, MessageSquare } from "lucide-react";
+import { ChevronDown, FileDiff, FileText, GitPullRequest, GitPullRequestDraft, MessageSquare } from "lucide-react";
 
 import { MarkdownContent } from "@/components/workspace-document";
 import { changedFiles, diffBlocks, splitDescription, type DiffFile } from "@/lib/pull-request";
@@ -69,19 +69,61 @@ export function ChangedFiles({ files }: { files: DiffFile[] }) {
   </div>;
 }
 
-export function PullRequestLook({ item }: { item: Item }) {
-  const [tab, setTab] = useState<"conversation" | "files">("conversation");
+/** What a pull request draft says about itself: whose it is, where it merges, its number once open, and its changes. */
+function pullRequest(item: Item) {
   const repository = item.account?.id || "repository";
   const [owner, name] = repository.includes("/") ? repository.split("/", 2) : ["", repository];
-  const author = item.account?.handle?.replace(/^@/, "") || owner || "you";
-  const base = item.target?.providerId || "main";
   const parts = splitDescription(item.content.text ?? "");
-  const files = changedFiles(parts);
+  return {
+    owner, name, parts, files: changedFiles(parts),
+    author: item.account?.handle?.replace(/^@/, "") || owner || "you",
+    base: item.target?.providerId || "main",
+    // OMA opens it after approval; until then it is a draft with no number.
+    number: item.result?.providerId?.replace(/^#/, ""),
+    opened: Boolean(item.result?.providerId || item.result?.url),
+  };
+}
+
+function State({ opened, size }: { opened: boolean; size: number }) {
+  const Mark = opened ? GitPullRequest : GitPullRequestDraft;
+  return <span className="np-gh-pill" data-state={opened ? "open" : "draft"}><Mark size={size} aria-hidden="true" />{opened ? "Open" : "Draft"}</span>;
+}
+
+/** How many of its files, and lines of each, a pull request's card shows. */
+const tileFiles = 2, tileLines = 10;
+
+/**
+ * A pull request as a card on a board: its title and state, then the first files it changes with their first lines, or
+ * its description when it brings no diff. The Conversation and every file are in its open view.
+ */
+export function PullRequestTile({ item }: { item: Item }) {
+  const { author, base, number, opened, parts, files } = pullRequest(item);
+  const more = files.length - tileFiles;
+  return (
+    <article className="np np-gh np-ght" aria-label="Preview as a GitHub pull request">
+      <header className="np-ght-head">
+        <h3>{item.content.title}{number && <span> #{number}</span>}</h3>
+        <div><State opened={opened} size={12} />
+          <p>{author} wants to merge into <code>{base}</code> from a new branch</p></div>
+      </header>
+      {files.slice(0, tileFiles).map((file, index) => <section key={file.path || index} className="np-ght-file">
+        <header><FileText size={13} strokeWidth={1.7} aria-hidden="true" /><code>{file.path || "The change"}</code>
+          <span data-kind="add">+{file.additions}</span><span data-kind="del">−{file.deletions}</span>
+          <Blocks additions={file.additions} deletions={file.deletions} /></header>
+        <div className="np-ght-lines">{file.lines.filter(({ kind }) => kind !== "hunk" && kind !== "note").slice(0, tileLines).map((line, row) =>
+          <code key={row} data-kind={line.kind}><i aria-hidden="true">{line.kind === "add" ? "+" : line.kind === "del" ? "-" : " "}</i>{line.text}</code>)}</div>
+      </section>)}
+      {more > 0 && <p className="np-ght-more">{more} more {more === 1 ? "file" : "files"}</p>}
+      {!files.length && <div className="np-ght-text">{parts.map((part, index) => <MarkdownContent key={index} plain className="np-gh-md" text={part.text} />)}</div>}
+    </article>
+  );
+}
+
+export function PullRequestLook({ item }: { item: Item }) {
+  const [tab, setTab] = useState<"conversation" | "files">("conversation");
+  const { owner, name, author, base, parts, files, number, opened } = pullRequest(item);
   const additions = files.reduce((sum, file) => sum + file.additions, 0);
   const deletions = files.reduce((sum, file) => sum + file.deletions, 0);
-  // OMA opens it after approval; until then it is a draft with no number.
-  const number = item.result?.providerId?.replace(/^#/, "");
-  const opened = Boolean(item.result?.providerId || item.result?.url);
   const avatar = item.account?.avatar;
   const tabButton = (value: typeof tab, icon: ReactNode, label: string, count?: number) =>
     <button type="button" role="tab" aria-selected={tab === value} className="np-gh-tab" onClick={() => setTab(value)}>
@@ -94,9 +136,7 @@ export function PullRequestLook({ item }: { item: Item }) {
       <header className="np-gh-head">
         <h3 className="np-gh-title">{item.content.title}{number && <span> #{number}</span>}</h3>
         <div className="np-gh-state">
-          <span className="np-gh-pill" data-state={opened ? "open" : "draft"}>
-            {opened ? <GitPullRequest size={16} aria-hidden="true" /> : <GitPullRequestDraft size={16} aria-hidden="true" />}
-            {opened ? "Open" : "Draft"}</span>
+          <State opened={opened} size={16} />
           <span><b>{author}</b> wants to merge into <code className="np-gh-ref">{base}</code> from a new branch</span>
         </div>
       </header>

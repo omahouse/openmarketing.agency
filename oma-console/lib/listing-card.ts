@@ -20,10 +20,12 @@ export type ListingCard = {
   facts: ListingFact[];
   /** Longer fields that are none of the above, as written. */
   more: ListingFact[];
+  /** Every field sent but the name and the site, in the form's own order. */
+  fields: ListingFact[];
 };
 
 const nameLabels = /^(name|product( name)?|title|tool( name)?|app( name)?)$/;
-const siteLabels = /^(website|website url|url|homepage|home page|site|link|website link|product url)$/;
+const siteLabels = /^((tool|product|app|company|startup|your|project) )?(website|website url|url|homepage|home page|site|link|website link)$/;
 const pitchLabels = /^(tagline|short description|one liner|one-liner|pitch|summary|description|long description|about|note|notes|overview|what it does)$/;
 const groupLabels = /^(categories|category|industries|industry|use cases?|tags?|keywords|topics|platforms|features|audiences?|target audience)$/;
 
@@ -37,7 +39,7 @@ const plain = (label: string) => label.toLowerCase().replace(/[_-]+/g, " ").repl
 function labelledLines(text: string): ListingFact[] | null {
   const facts: ListingFact[] = [];
   for (const line of text.split("\n")) {
-    const match = /^\s*([A-Za-z][\w &/()'-]{0,38}?)\s*:\s*(.*)$/.exec(line);
+    const match = /^\s*([A-Za-z][\w &/()'-]{0,38}?\??)\s*:\s*(.*)$/.exec(line);
     if (match && !/^https?$/i.test(match[1])) facts.push({ label: match[1].trim(), value: match[2].trim() });
     else if (facts.length && line.trim()) facts[facts.length - 1].value += (facts[facts.length - 1].value ? " " : "") + line.trim();
     else if (!facts.length && line.trim()) return null;
@@ -63,13 +65,20 @@ function jsonFields(text: string): ListingFact[] | null {
 export function listingCard(text: string): ListingCard | null {
   const fields = jsonFields(text) ?? labelledLines(text);
   if (!fields) return null;
-  const card: ListingCard = { pitch: [], groups: [], facts: [], more: [] };
+  const card: ListingCard = { pitch: [], groups: [], facts: [], more: [], fields: [] };
   for (const { label, value } of fields) {
     if (!value) continue;
     const key = plain(label);
-    if (nameLabels.test(key) && !card.name) card.name = value;
-    else if (siteLabels.test(key) && !card.website && /^https?:\/\/\S+$/.test(value)) card.website = value;
-    else if (pitchLabels.test(key)) card.pitch.push(value);
+    if (nameLabels.test(key) && !card.name) {
+      card.name = value;
+      continue;
+    }
+    if (siteLabels.test(key) && !card.website && /^https?:\/\/\S+$/.test(value)) {
+      card.website = value;
+      continue;
+    }
+    card.fields.push({ label, value });
+    if (pitchLabels.test(key)) card.pitch.push(value);
     else if (groupLabels.test(key)) {
       const values = [...new Set(value.split(/\s*[,;|]\s*/).map((part) => part.trim()).filter(Boolean))];
       if (values.length) card.groups.push({ label, values });

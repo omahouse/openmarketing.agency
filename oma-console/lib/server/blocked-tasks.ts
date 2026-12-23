@@ -97,6 +97,29 @@ export async function readBlockedTask(campaigns: Campaigns, boardKey: string, id
   return board && task ? blockedTask(board, task, owners(boards, campaigns).get(board.slug), read, previews, browser, publication) : null;
 }
 
+/** At most this many of one campaign's tasks are read in full on its Overview; the rest are counted. */
+const shownOnCampaign = 8;
+
+/**
+ * One campaign's blocked tasks, read as Approvals reads them (files, kits, quick replies and all), so its Overview
+ * draws the same cards.
+ */
+export async function readCampaignTasks(campaign: { id: string; name: string; board: string }, load = listWorkspaceTasks,
+  read = readWorkspaceTask, previews = readTaskPreviews, browser = readBrowserStep,
+  publication = readCampaignPublication): Promise<BlockedTasks> {
+  try {
+    const board = campaignBoard(await load(), campaign);
+    if (!board) return { items: [], more: 0 };
+    if (board.unavailable) return { items: [], more: 0, error: "Couldn’t read the campaign’s board, so some tasks that need you may be missing." };
+    const blocked = board.tasks.filter(({ status }) => status === "blocked").sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
+    const items = await Promise.all(blocked.slice(0, shownOnCampaign).map((task) =>
+      blockedTask(board, task, { id: campaign.id, name: campaign.name }, read, previews, browser, publication)));
+    return { items, more: Math.max(0, blocked.length - shownOnCampaign) };
+  } catch {
+    return { items: [], more: 0, error: "Couldn’t load the tasks that need you. Refresh to try again." };
+  }
+}
+
 export async function readBlockedTasks(campaigns: Campaigns, load = listWorkspaceTasks,
   read = readWorkspaceTask, previews = readTaskPreviews, browser = readBrowserStep,
   publication = readCampaignPublication): Promise<BlockedTasks> {

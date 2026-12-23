@@ -1,22 +1,19 @@
 /**
- * A campaign's Overview: what needs the reviewer (tools to connect, then one deck of blocked tasks, held publications,
- * directory-listing details and drafts to approve or reword) above a timeline of the agents' recent work, whose
- * sessions open as a trace. Blocked tasks and stuck publications lead the deck on red tabs. With nothing waiting, it
+ * A campaign's Overview: what waits for the reviewer (tools to connect, then one deck of tasks waiting on them, held
+ * publications, directory-listing details and drafts to approve) above a timeline of the agents' recent work, whose
+ * sessions open as a trace. The deck draws the same cards as the Approvals board, one at a time. With nothing waiting, it
  * shows the first run's steps while the campaign is new, and otherwise what went out today and what comes next.
  */
 
 "use client";
 
-import { Fragment, useActionState, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Send, SkipForward, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Send, TriangleAlert } from "lucide-react";
 
-import type { answerBlockedTask, operateTask } from "@/app/actions/tasks";
 import type { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { AppLoginAlert } from "@/components/app-login";
-import { BlockQuestionsForm } from "@/components/block-questions-form";
-import { ConnectToApprove } from "@/components/connect-to-approve";
 import { CrewAvatar, Cushion, objects, roleLabel, type HarborTone } from "@/components/design-system";
 import { useAskOma } from "@/components/ask-oma";
 import { Glance, Routine, YourAgents } from "@/components/campaign-glance";
@@ -26,42 +23,29 @@ import { PublicationNote } from "@/components/publication-note";
 import { RunView } from "@/components/campaign-run-view";
 import { ToolSyncFailed } from "@/components/campaign-tool-sync";
 import { PlatformMark } from "@/components/native-preview";
-import { PostGlance, PostNote, PostShell, postPreview } from "@/components/post-shell";
-import { publicationWhen } from "@/app/(console)/(workspace)/approvals/queue";
-import { SkipDraft } from "@/components/skip-draft";
-import { remadeLine } from "@/lib/skip-reasons";
+import { PostCard } from "@/app/(console)/(workspace)/approvals/post-card";
+import { entryKey, isSubmission, taskKey, type Row } from "@/app/(console)/(workspace)/approvals/queue";
 import { useCampaignFeed } from "@/components/use-campaign-feed";
 import { useNow } from "@/components/use-now";
-import { TaskThread, threadSize } from "@/components/task-thread";
-import { MarkdownContent } from "@/components/workspace-document";
 import {
-  activityDays, comingUp, dontPublishFields, dontPublishQuestion, draftLabels, justStarted, listingAsk, missedTime,
-  publicationIssues, shortWhen, teamStateParts, waitedFor, waitingForYou, wentOutToday,
-  type ActivityRow, type CampaignBlocker, type ListingAsk, type PublicationIssue, type ScheduledRun,
+  activityDays, comingUp, draftLabels, justStarted, listingAsk,
+  publicationIssues, shortWhen, teamStateParts, waitingForYou, wentOutToday,
+  type ActivityRow, type ListingAsk, type PublicationIssue, type ScheduledRun,
 } from "@/lib/campaign-overview";
-import { approvalPath, approvalsPath, blockedTaskPath, campaignPath, draftEditorPath } from "@/lib/console-links";
+import { approvalPath, approvalsPath, blockedTaskPath, campaignPath } from "@/lib/console-links";
 import { draftAboutPrefix } from "@/lib/draft-chat";
-import { answersSomeone, draftShape, sendVerb } from "@/lib/draft-identity";
+import { answersSomeone, draftShape } from "@/lib/draft-identity";
 import { agentRole } from "@/lib/onboarding-progress";
 import { platformName } from "@/lib/publication-labels";
-import { maxTaskComment } from "@/lib/tasks";
 import { useCampaignToolsContext, type CampaignToolsState } from "@/lib/use-campaign-tools-state";
-import { markdownText } from "@/lib/workspace-document";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
+import type { BlockedTask, BlockedTasks } from "@/lib/server/blocked-tasks";
 import type { CampaignAppLogin, CampaignKanbanStatus, SavedCampaign, TeamStateItem } from "@/lib/server/agent-workspace";
 import type { CampaignActivityIndex } from "@/lib/server/campaign-activity";
 import type { CampaignProgressSnapshot, ModelBudget } from "@/lib/server/campaign-progress";
-import { approveWord, personPosts, youPostConnectHref, youPostWhy } from "@/lib/you-post";
-import { answerFailures } from "@/lib/action-failure";
 import { SectionSkeleton } from "@/components/skeleton-parts";
 
 type UpdatePublication = typeof updateCampaignPublicationAction;
-/** The Tasks page's own actions, passed in so this client component never loads the server modules. */
-export type TaskActions = { answer: typeof answerBlockedTask; operate: typeof operateTask };
-
-/** The person's answer when they try a stopped task again without saying what to change. */
-const retryNote = "Try again from where the last run stopped.";
-
 const noRuns: ScheduledRun[] = [];
 const noJobs: CampaignProgressSnapshot["schedule"]["jobs"] = [];
 type ActivityFeed = ReturnType<typeof useCampaignFeed<CampaignActivityIndex>>;
@@ -72,8 +56,10 @@ export function draftAbout(item: CampaignPublication, key: number): ChatAbout {
   return { key, label: draftLabels(item).title, prefix: draftAboutPrefix(item) };
 }
 
-export function CampaignOverviewPanel({ campaignId, publications, publicationsError, missingTools, connectHref, appLogin, agents, update, blockers, taskCounts, tasks, askDraft, running = false, approves = true, look, team }: {
+export function CampaignOverviewPanel({ campaignId, campaignName = "", publications, publicationsError, missingTools, connectHref, appLogin, agents, update, blockers, taskCounts, askDraft, running = false, approves = true, look, team }: {
   campaignId: string;
+  /** The campaign's name, which its cards show as Approvals does. */
+  campaignName?: string;
   /** The campaign runs now, so a new one shows its first run's steps. */
   running?: boolean;
   /** Drafts wait for the reviewer's approval, rather than going out as the agents write them. */
@@ -88,11 +74,10 @@ export function CampaignOverviewPanel({ campaignId, publications, publicationsEr
   appLogin?: { login: CampaignAppLogin; href: string };
   agents: Record<string, string>;
   update: UpdatePublication;
-  /** The blocked tasks on the campaign's board, and how many more there are than shown. */
-  blockers: { items: CampaignBlocker[]; more: number; error?: string };
+  /** The tasks on the campaign's board that wait on the reviewer, as Approvals reads them, and how many more there are. */
+  blockers: BlockedTasks;
   /** How many tasks the board holds in each status, for the Tasks done count. */
   taskCounts?: CampaignKanbanStatus;
-  tasks: TaskActions;
   /** A draft another page asked about ("Ask for changes" in Approvals): the chat beside the page opens on it. */
   askDraft?: string;
   /** The campaign's word and colour, for its "At a glance" band. */
@@ -101,14 +86,9 @@ export function CampaignOverviewPanel({ campaignId, publications, publicationsEr
   team?: { ids: string[]; lead?: string };
 }) {
   const [trace, setTrace] = useState<ActivityRow>();
-  // What the reviewer's last answer to a blocked task did; it stays after the task leaves the deck.
+  // What the reviewer's last answer or approval did; it stays after the card leaves the deck.
   const [unblocked, setUnblocked] = useState<{ role: string; heading: string; text: string }>();
-  // "Ask for changes" hands the draft to the chat beside the page, named on a chip, with the box ready for words.
   const ask = useAskOma();
-  const askAbout = ask ? (item: CampaignPublication) => {
-    const { label, prefix } = draftAbout(item, 0);
-    ask({ label, prefix });
-  } : undefined;
   // Arriving to ask about a draft opens the chat on it at once.
   const asked = useRef(false);
   useEffect(() => {
@@ -123,7 +103,7 @@ export function CampaignOverviewPanel({ campaignId, publications, publicationsEr
   const missing = tools?.status.data ? tools.missing.map(({ id, name }) => ({ id, name })) : missingTools;
   const listing = listingAsk(publications);
   const issues = publicationIssues(publications);
-  // Blocked tasks and held publications wait on the reviewer like drafts do, so they share one card and count.
+  // Tasks and held publications wait on the reviewer like drafts do, so they share one deck and count.
   const held = blockers.items.length + blockers.more + issues.length;
   const waitingCount = held + waiting.length + (listing ? 1 : 0);
   const nextUp = blockers.items[0]?.title ?? issues[0]?.title ?? (listing ? "Listing details" : waiting[0] && postWords(waiting[0]).heading);
@@ -151,7 +131,7 @@ export function CampaignOverviewPanel({ campaignId, publications, publicationsEr
       <div className="cmp-ovcols">
         <section id="cmp-waiting" className="cmp-card cmp-waiting" aria-labelledby="cmp-waiting-h">
           <div className="cmp-section-head">
-            <h2 id="cmp-waiting-h" className="cmp-h2">Approvals &amp; blockers</h2>
+            <h2 id="cmp-waiting-h" className="cmp-h2">Approvals</h2>
             {waitingCount > 0 && <span className="cmp-count">{waitingCount}</span>}
             <Link className="cmp-see-all" href={approvalsPath(campaignId)}>See all<ChevronRight size={14} strokeWidth={2} aria-hidden="true" /></Link>
           </div>
@@ -166,11 +146,12 @@ export function CampaignOverviewPanel({ campaignId, publications, publicationsEr
           )}
           {blockers.items.length > 0 || issues.length > 0 || waiting.length > 0 || listing
             ? <WaitingDeck key={[...issues.map(({ id }) => id), ...(listing?.listings.map(({ id, revision }) => `${id}:${revision}`) ?? []),
-              ...waiting.map(({ id }) => id)].join()} campaignId={campaignId} blockers={blockers.items} issues={issues} ask={listing}
-              items={waiting} agents={agents} update={update} tasks={tasks} onAsk={askAbout} onUnblocked={setUnblocked} />
+              ...waiting.map(({ id }) => id)].join()} campaignId={campaignId} campaignName={campaignName} blockers={blockers.items} issues={issues}
+              ask={listing} items={waiting} publications={publications} agents={agents} update={update} onUnblocked={setUnblocked} />
             : !publicationsError && !blockers.error && !unblocked && <NothingWaiting campaignId={campaignId} publications={publications} agents={agents}
               activity={activity} progress={progress} running={running} approves={approves} connected={connected} />}
-          {blockers.more > 0 && <p className="cmp-note">{blockers.more} more {blockers.more === 1 ? "task needs" : "tasks need"} your answer on the board.</p>}
+          {blockers.more > 0 && <p className="cmp-note">{blockers.more} more {blockers.more === 1 ? "task needs" : "tasks need"} your answer.{" "}
+            <Link href={approvalsPath(campaignId)}>See them in Approvals</Link></p>}
         </section>
         <div className="cmp-ovside">
           <YourAgents ids={ids} agents={agents} lead={team?.lead} board={progress?.data?.board} jobs={jobs} live={running} />
@@ -320,37 +301,37 @@ function ListingCard({ campaignId, ask, update, pager, onLater }: {
 const directoryStates = { done: "Listed", sent: "In review", you: "Needs you", queued: "Queued", failed: "Failed" } as const;
 
 /**
- * The deck's cards, in the order they hold someone up: blocked tasks and stuck publications first, on red tabs; then
- * the listings' details, since Publisher waits on them; then listings to check and the drafts, oldest first.
+ * The deck's cards, in the order they hold someone up: tasks waiting on the reviewer and stuck publications first;
+ * then the listings' details, since Publisher waits on them; then what the reviewer posts themselves and what waits for
+ * a yes, oldest first. Each is the same card in the same state as on the Approvals board.
  */
-type DeckCard =
-  | { id: string; kind: "task"; blocker: CampaignBlocker }
-  | { id: string; kind: "issue"; issue: PublicationIssue }
-  | { id: string; kind: "listing"; ask: ListingAsk }
-  | { id: string; kind: "draft"; item: CampaignPublication };
+type DeckCard = { id: string; kind: "row"; row: Row } | { id: string; kind: "listing"; ask: ListingAsk };
 const listingCard = "listing-details";
 
-/** Who a blocked task waits with: the agent's name and role, the team lead when it has none. */
-function blockedBy({ assignee }: CampaignBlocker, agents: Record<string, string>) {
-  const role = assignee ? agentRole(assignee) : "Team lead";
-  return { role, who: (assignee && agents[assignee]) || role };
-}
-
-/** What waits for the reviewer as a deck: one tab per card, the chosen one open. */
-function WaitingDeck({ campaignId, blockers, issues, ask, items, agents, update, tasks, onAsk, onUnblocked }: {
-  campaignId: string; blockers: CampaignBlocker[]; issues: PublicationIssue[]; ask?: ListingAsk; items: CampaignPublication[];
-  agents: Record<string, string>; update: UpdatePublication; tasks: TaskActions; onAsk?: (item: CampaignPublication) => void;
-  /** What the owner just settled, an answered task or a skipped draft, shown where the deck was. */
+/** What waits for the reviewer as a deck of Approvals cards, one at a time; a click opens one in full in Approvals. */
+function WaitingDeck({ campaignId, campaignName, blockers, issues, ask, items, publications, agents, update, onUnblocked }: {
+  campaignId: string; campaignName: string; blockers: BlockedTask[]; issues: PublicationIssue[]; ask?: ListingAsk;
+  items: CampaignPublication[]; publications: CampaignPublication[]; agents: Record<string, string>; update: UpdatePublication;
+  /** What the owner just settled, an answered task, an approved or skipped draft, shown where the deck was. */
   onUnblocked: (note: { role: string; heading: string; text: string }) => void;
 }) {
-  // Answered tasks and skipped drafts leave the deck at once; the page's refresh then drops them for good.
+  const router = useRouter();
+  const now = useNow();
+  // Settled cards leave the deck at once; the page's refresh then drops them for good.
   const [answered, setAnswered] = useState<string[]>([]);
+  const entry = (publication: CampaignPublication) => ({ campaignId, campaignName, publication });
+  // Only what stopped is an issue. An approved post the reviewer publishes is still a draft, ready to post, as in Approvals.
+  const issueRows = (stuck: boolean) => issues.filter((issue) => issue.stuck === stuck).flatMap((issue): DeckCard[] => {
+    const publication = publications.find(({ id }) => id === issue.id);
+    return publication ? [{ id: `issue:${issue.id}`, kind: "row",
+      row: { type: stuck ? "issue" : "draft", key: entryKey(campaignId, issue.id), campaignId, entry: entry(publication) } }] : [];
+  });
   const cards: DeckCard[] = [
-    ...blockers.map((blocker): DeckCard => ({ id: `task:${blocker.board}/${blocker.id}`, kind: "task", blocker })),
-    ...issues.filter(({ stuck }) => stuck).map((issue): DeckCard => ({ id: `issue:${issue.id}`, kind: "issue", issue })),
+    ...blockers.map((task): DeckCard => ({ id: taskKey(task), kind: "row", row: { type: "task", key: taskKey(task), campaignId, task } })),
+    ...issueRows(true),
     ...(ask ? [{ id: listingCard, kind: "listing" as const, ask }] : []),
-    ...issues.filter(({ stuck }) => !stuck).map((issue): DeckCard => ({ id: `issue:${issue.id}`, kind: "issue", issue })),
-    ...items.map((item): DeckCard => ({ id: item.id, kind: "draft", item })),
+    ...issueRows(false),
+    ...items.map((item): DeckCard => ({ id: item.id, kind: "row", row: { type: "draft", key: entryKey(campaignId, item.id), campaignId, entry: entry(item) } })),
   ].filter(({ id }) => !answered.includes(id));
   const [selected, setSelected] = useState(cards[0]?.id);
   if (!cards.length) return null;
@@ -361,30 +342,31 @@ function WaitingDeck({ campaignId, blockers, issues, ask, items, agents, update,
   const pager = <DeckPager position={index + 1} total={cards.length} onMove={(step) => setSelected(cards[index + step]?.id ?? current.id)} />;
   return (
     <div className="cmp-deck">
-      {/* The cards still to come lie under this one, the next tilted out from behind it. */}
+      {/* The cards still to come lie flat under this one, their edges showing below it. */}
       {left > 1 && <span aria-hidden="true" className="cmp-dlayer" data-depth="2" />}
       {left > 0 && <span aria-hidden="true" className="cmp-dlayer" data-depth="1" />}
-      {current.kind === "task"
-        ? <BlockerCard key={current.id} blocker={current.blocker} {...blockedBy(current.blocker, agents)} tasks={tasks} update={update} pager={pager}
-          onAnswered={(note) => {
+      {current.kind === "listing"
+        ? <ListingCard key={current.id} campaignId={campaignId} ask={current.ask} update={update} pager={pager}
+          onLater={cards.length > 1 ? next : undefined} />
+        : <PostCard key={current.id} row={current.row} now={now} selected={false} asked={false} pager={pager} inCampaign
+          onOpen={() => router.push(current.row.type === "task" ? blockedTaskPath(current.row.task.board, current.row.task.id)
+            : approvalPath(campaignId, current.row.entry.publication.id))}
+          onDone={(message) => {
+            const { row } = current;
             setSelected(cards[index + 1]?.id ?? cards[0].id);
             setAnswered((done) => [...done, current.id]);
-            onUnblocked(note);
-          }} />
-        : current.kind === "issue"
-          ? <IssueCard key={current.id} campaignId={campaignId} issue={current.issue} pager={pager} />
-          : current.kind === "listing"
-            ? <ListingCard key={current.id} campaignId={campaignId} ask={current.ask} update={update} pager={pager}
-              onLater={cards.length > 1 ? next : undefined} />
-            : <DraftCard key={current.id} campaignId={campaignId} item={current.item} pager={pager}
-              update={update} onAsk={onAsk} onDone={next} onSkipped={(text) => {
-                setSelected(cards[index + 1]?.id ?? cards[0].id);
-                setAnswered((done) => [...done, current.id]);
-                onUnblocked({ role: "Team lead", heading: "Skipped",
-                  text: `${draftLabels(current.item).title}: ${text.replace(/^Skipped\. /, "")}` });
-              }} />}
+            onUnblocked({ role: row.type === "task" && row.task.assignee ? agentRole(row.task.assignee) : "Team lead",
+              heading: row.type === "task" ? "Answered" : "Done", text: `${rowSummary(row, agents)}: ${message}` });
+            router.refresh();
+          }} />}
     </div>
   );
+}
+
+/** What a settled card was, in a few words: the task's title, or the draft's first line. */
+function rowSummary(row: Row, agents: Record<string, string>) {
+  if (row.type === "task") return row.task.title || agents[row.task.assignee] || "The task";
+  return postWords(row.entry.publication).heading;
 }
 
 /** "‹ 2 of 5 ›" in a card's head: which card this is, and a step to the one before or after. */
@@ -400,227 +382,18 @@ function DeckPager({ position, total, onMove }: { position: number; total: numbe
   );
 }
 
-/**
- * A task that stopped until the reviewer answers: the agent's question and why, the answers it offered as cards, and a
- * line for anything else. An answer is recorded and the task continues in one step, so a refused one leaves no stray reply.
- */
-function BlockerCard({ blocker, who, role, tasks, update, pager, onAnswered }: {
-  blocker: CampaignBlocker; who: string; role: string; tasks: TaskActions; update: UpdatePublication; pager: ReactNode;
-  onAnswered: (note: { role: string; heading: string; text: string }) => void;
-}) {
-  const router = useRouter();
-  const prefix = useId();
-  const [busy, setBusy] = useState<string>();
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
-  const { board, id, title, assignee, summary, stopped, reason, block, delivery } = blocker;
-  const options = block?.options ?? [];
-  const questions = stopped ? [] : block?.questions ?? [];
-  const since = block?.at ? waitedFor(block.at) : "";
-  // Folded, a long card previews plain words; opened, or when short, the agent's Markdown shows its links, bold and steps.
-  const long = summary.length > 140;
-  const folded = long && !open;
-
-  async function settle(key: string, send: () => Promise<{ error?: string; message?: string }>, done: string, heading = "Answered") {
-    setBusy(key);
-    setError("");
-    const result = await send().catch(() => ({ error: "Couldn’t reach OMA. Try again.", message: undefined }));
-    setBusy(undefined);
-    if (result.error) return setError(result.error);
-    onAnswered({ role, heading, text: `${title}: ${result.message ?? done}` });
-    router.refresh();
-  }
-  const answer = (key: string, choice: { option: number } | { body: string }) => settle(key, async () => block
-    ? tasks.answer(board, id, block.event, choice) : { error: "Refresh the page, then answer this task." }, "Sent. The task continues.");
-  // A delivery card the publisher blocked to ask the owner: whatever it offers, the owner can choose not to publish it.
-  const dontPublish = () => {
-    if (!delivery || !block || !window.confirm(dontPublishQuestion)) return;
-    const form = new FormData();
-    for (const [key, value] of Object.entries(dontPublishFields(delivery, block.event))) form.set(key, value);
-    void settle("drop", () => update(delivery.campaignId, delivery.id, {}, form), "It won’t go out.", "Not published");
-  };
-
-  const tech = [`Task: ${id}`, `Board: ${board}`, ...(assignee ? [`Agent: ${assignee}`] : []),
-    ...(block?.at ? [`Waiting since: ${new Date(block.at * 1000).toISOString().replace("T", " ").slice(0, 16)} UTC`] : []),
-    ...(reason && reason !== summary ? ["", stopped ? "Last error:" : "Reason:", reason] : [])].join("\n");
-  return (
-    <article className="cmp-dcard" aria-labelledby={`${prefix}-h`}>
-      {/* The design's blocker card: a red status pill, then who asks, and what it waits on in a pink box. */}
-      <div className="cmp-dcard-head" data-blocker="">
-        <em className="cmp-bq-status">{stopped ? "Paused" : "Needs you"}</em>
-        <CrewAvatar role={role} size={22} title={who} />
-        <strong>{who}</strong>
-        {/* A card that asks a person waits for them on purpose: it isn't stuck. */}
-        <span>{stopped ? "paused by OMA" : since ? `asks you · ${since}` : "asks you"}</span>
-        {pager}
-      </div>
-      <div className="cmp-bq">
-        <h3 id={`${prefix}-h`} className="cmp-bq-h">{title}</h3>
-        <div className="cmp-bq-wait">
-          <b>{stopped ? "WHY IT STOPPED" : "WAITING ON YOU"}</b>
-          {folded ? <p className="cmp-bq-p">{markdownText(summary)}</p> : <MarkdownContent className="cmp-bq-md" text={summary} />}
-          {long && <button type="button" className="cmp-bq-more" onClick={() => setOpen(!open)}>
-            {open ? "Show less" : "Show all"}</button>}
-        </div>
-        {stopped && <div className="cmp-dcard-actions">
-          <span className="cmp-dcard-buttons">
-            <Cushion type="button" tone="navy" className="cmp-act" disabled={Boolean(busy)} onClick={() => void answer("retry", { body: retryNote })}>
-              {busy === "retry" ? "Starting…" : "Try again"}</Cushion>
-            <Cushion type="button" tone="white" className="cmp-act" disabled={Boolean(busy)}
-              onClick={() => void settle("close", () => tasks.operate(board, id, "archive"), "Task archived.", "Closed")}>
-              {busy === "close" ? "Closing…" : "Close task"}</Cushion>
-          </span>
-        </div>}
-        {options.length > 0 && <div className="cmp-bq-c" role="group" aria-label="Answers the task offers">
-          {options.map((option, index) => (
-            <button key={option} type="button" className="cmp-bq-o" disabled={Boolean(busy)} onClick={() => void answer(`option-${index}`, { option: index })}>
-              <span className="cmp-bq-i" aria-hidden="true">{String.fromCharCode(65 + index)}</span>
-              <strong>{option}</strong>
-              <em>{busy === `option-${index}` ? "Sending…" : "Choose →"}</em>
-            </button>
-          ))}
-        </div>}
-        {questions.length > 0 && <BlockQuestionsForm questions={questions} busy={Boolean(busy)}
-          onSend={async (body) => { await answer("form", { body }); return true; }} />}
-        {delivery && block && <div className="cmp-dcard-actions">
-          <span className="cmp-dcard-buttons">
-            <Cushion type="button" tone="white" className="cmp-act" disabled={Boolean(busy)} onClick={dontPublish}>
-              <SkipForward size={15} aria-hidden="true" />{busy === "drop" ? "Stopping…" : "Don’t publish it"}</Cushion>
-          </span>
-        </div>}
-        <form className="cmp-bq-ask" onSubmit={(event) => {
-          event.preventDefault();
-          const reply = String(new FormData(event.currentTarget).get("reply") ?? "").trim();
-          if (!reply) return setError("Write a reply first.");
-          void answer("reply", { body: reply });
-        }}>
-          <input name="reply" maxLength={maxTaskComment} disabled={Boolean(busy)} autoComplete="off"
-            aria-label={stopped ? `Or tell ${who} what to change` : options.length ? `Or tell ${who} something else` : `Reply to ${who}`}
-            placeholder={stopped ? `Or tell ${who} what to change, then try again` : options.length || questions.length ? `Or tell ${who} something else`
-              : `Reply to ${who}: answer, or say what to do instead`} />
-          <button type="submit" className="cmp-bq-send" disabled={Boolean(busy)} aria-label={busy === "reply" ? "Sending…" : "Send and continue"}>
-            <Send size={16} strokeWidth={2.4} aria-hidden="true" /></button>
-        </form>
-        {error && <p className="cmp-problem" role="alert">{error}</p>}
-        {/* Compact: the task's thread, its technical details and its page are one row of quiet links. */}
-        <div className="cmp-bq-foot">
-          {/* The task as written and its whole thread, folded: each comment's summary and its full text. */}
-          <details className="cmp-bq-thread">
-            <summary>Task and comments ({threadSize(blocker)})<ChevronDown size={14} strokeWidth={2.6} aria-hidden="true" /></summary>
-            <TaskThread thread={blocker} />
-          </details>
-          <details className="cmp-bq-tech"><summary>Technical details<ChevronDown size={14} strokeWidth={2.6} aria-hidden="true" /></summary><pre>{tech}</pre></details>
-          <Link className="cmp-link cmp-view" href={blockedTaskPath(board, id)}>View in Approvals</Link>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-/** A publication held on the reviewer, done on its own page: a password, a step in the publisher's browser, a failure. */
-function IssueCard({ campaignId, issue, pager }: { campaignId: string; issue: PublicationIssue; pager: ReactNode }) {
-  return (
-    <article className="cmp-dcard">
-      <div className="cmp-dcard-head" data-blocker="">
-        <em className="cmp-bq-status">Blocked</em>
-        <PlatformMark platform={issue.platform} size={18} />
-        <strong>{platformName(issue.platform)}</strong>
-        {issue.stuck && <span>needs you</span>}
-        {pager}
-      </div>
-      <div className="cmp-bq">
-        <h3 className="cmp-bq-h">{issue.title}</h3>
-        {issue.detail && <div className="cmp-bq-wait"><b>WAITING ON YOU</b><p className="cmp-bq-p">{issue.detail}</p></div>}
-        <div className="cmp-dcard-actions">
-          <span className="cmp-dcard-buttons">
-            <Cushion asChild tone="navy" className="cmp-act"><Link href={approvalPath(campaignId, issue.id)}>{issue.action}</Link></Cushion>
-          </span>
-        </div>
-      </div>
-    </article>
-  );
-}
-
 /** A tag in a caption, such as #weddingguest. */
 const hashtag = /(?<![\w#])#[\p{L}\p{N}_]+/gu;
 
 /**
- * A draft's words as its card shows them: a post leads with its caption's first line, as it reads on the platform,
- * and a reply keeps what it answers as its title. The tags come out; they go on their own line.
+ * A draft's words as its card shows them: a post leads with its caption's first line, as it reads on the platform, a
+ * reply keeps what it answers as its title, and a listing, whose text is a form's fields, says where it goes. The tags
+ * come out; they go on their own line.
  */
 export function postWords(item: CampaignPublication) {
   const lines = item.content.text.replace(hashtag, "").split("\n").map((line) => line.trim()).filter(Boolean);
-  const own = !answersSomeone(draftShape(item)) && lines.length > 0;
+  const own = !isSubmission(item) && !answersSomeone(draftShape(item)) && lines.length > 0;
   return { heading: own ? lines[0] : draftLabels(item).title, lines, own };
-}
-
-function DraftCard({ campaignId, item, pager, update, onDone, onAsk, onSkipped }: {
-  campaignId: string; item: CampaignPublication; pager: ReactNode; update: UpdatePublication; onDone: () => void;
-  /** Talk the draft over in the campaign's chat. */
-  onAsk?: (item: CampaignPublication) => void;
-  /** The owner skipped it: the line to show in its place. */
-  onSkipped: (message: string) => void;
-}) {
-  const router = useRouter();
-  const [result, action, pending] = useActionState(answerFailures(update.bind(null, campaignId, item.id)), {});
-  const approved = Boolean(result.message) && !result.error;
-  // Move on once per approval; the refresh it triggers re-renders this card with a new onDone.
-  const handled = useRef(false);
-  useEffect(() => {
-    if (!approved || handled.current) return;
-    handled.current = true;
-    onDone();
-    router.refresh();
-  }, [approved, onDone, router]);
-  const review = approvalPath(campaignId, item.id);
-  // Its time passed while it waited: Approve sends it at once, so the card says so and links to a new time in Approvals.
-  const now = useNow();
-  const missed = now === null ? null : missedTime(item, now);
-  // One the owner posts from their own account has no time OMA sends it at.
-  const person = personPosts(item);
-  const account = item.account.displayName || (item.account.handle && `@${item.account.handle.replace(/^@/, "")}`) || platformName(item.platform);
-  // The same card as on the Approvals board, with this page's actions in its foot.
-  const { shown, note } = postPreview(item);
-  return (
-    <PostShell compact state={item.needsConnection ? "blocked" : "approval"} live label={`${platformName(item.platform)} · ${account}`}
-      mark={<PlatformMark platform={item.platform} size={14} />} name={platformName(item.platform)} where={account}
-      status={item.needsConnection ? "Blocked" : "Needs approval"} pager={pager} onOpen={() => router.push(review)}
-      body={<PostGlance item={shown} context={answersSomeone(draftShape(item)) ? draftLabels(item).title : undefined} />}
-      note={note && <PostNote>{note}</PostNote>}
-      extra={<>
-        {item.remadeAfter && <p className="cmp-note">{remadeLine(item.remadeAfter)}</p>}
-        {person && <p className="cmp-note">{youPostWhy(item)}{youPostConnectHref(item, campaignId)
-          && <> <Link href={youPostConnectHref(item, campaignId)}>Connect {platformName(item.platform)}</Link></>}</p>}
-      </>}
-      when={now === null ? "" : publicationWhen(item, now)} late={missed !== null}
-      error={result.error && !pending ? result.error : undefined}
-      buttons={<>
-        {/* The draft's own editor: its words changed in place, beside a chat with the agent that wrote it. */}
-        <Link className="apx-text cmp-view" href={review}>View in Approvals</Link>
-        {onAsk && <button type="button" className="apx-text" disabled={pending || approved} onClick={() => onAsk(item)}>Ask for changes</button>}
-        {!approved && <SkipDraft draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length,
-          remade: Boolean(item.remadeAfter) }} className="apx-text" send={(form) => update(campaignId, item.id, {}, form)}
-          onDone={(message) => { onSkipped(message); router.refresh(); }} />}
-        <Link className="apx-soft" href={draftEditorPath(campaignId, item.id)}>Edit</Link>
-        {missed !== null && <Link className="apx-soft" href={review}>Pick a new time</Link>}
-        {item.needsConnection
-          ? <ConnectToApprove item={item} campaignId={campaignId} className="apx-ink" />
-          : item.accountChoice === "choose"
-          ? <Link className="apx-ink" href={review}>Choose account</Link>
-          : (
-            <form action={action}>
-              {/* Its time passed: a plain approval would be refused, so the button posts it now, as it says. */}
-              <input type="hidden" name="operation" value={missed !== null ? "post-now" : "approve"} />
-              <input type="hidden" name="revision" value={item.revision} />
-              <input type="hidden" name="schedule_version" value={item.scheduleVersion} />
-              <input type="hidden" name="status" value={item.status} />
-              <button type="submit" className="apx-ink" disabled={pending || approved}>
-                {pending ? "Approving…" : missed !== null ? `Approve and ${sendVerb(draftShape(item))} now` : approveWord(item)}
-              </button>
-            </form>
-          )}
-      </>} />
-  );
 }
 
 /** Nothing waits for the reviewer: a new campaign's first run, step by step, or what went out and what comes next. */

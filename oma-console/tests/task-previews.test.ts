@@ -85,7 +85,8 @@ test("draws a profile kit per platform with each field to copy and the pictures 
       fields: [{ label: "Name", value: "Precertly | Prior auth" }, { label: "Bio", value: "Prior auth for 2-20 provider practices." }],
       avatar: { name: "instagram-avatar.png", url: "/preview-files/t/instagram-avatar.png" } }],
   }] }));
-  assert.match(html, /<strong>Profile kit<\/strong><a href="\/previews\/social\/profile-kit\?version=2"[^>]*>Open v2/);
+  assert.match(html, /<strong>Profile kit<\/strong><span class="kit-acts"><a [^>]*download="[^"]+\.txt">[^]*?Download text<\/a><a href="\/previews\/social\/profile-kit\?version=2"[^>]*>Open v2/,
+    "its words as one text file, and the page it came from");
   assert.match(html, /aria-label="Instagram profile"/);
   assert.match(html, /<span>@precertly2026<\/span>/);
   assert.match(html, /<dt>Bio<button type="button" class="kit-copy" aria-label="Copy Instagram bio">.*<\/dt><dd>Prior auth for 2-20 provider practices\.<\/dd>/);

@@ -352,6 +352,10 @@ const SCRIPT = String.raw`
     ]);
   }
 
+  /** "X post", "GitHub pull request", "G2 listing", "Product Hunt launch". */
+  var KIND_WORDS = { "directory-listing": "listing", "product-launch": "launch" };
+  function draftName(item) { return O.platform(item.platform) + " " + (KIND_WORDS[str(item.kind)] || O.words(item.kind).toLowerCase() || "post"); }
+
   function overview(campaign, data) {
     var id = str(data.id) || str(campaign.id);
     var name = str(data.name) || str(campaign.name) || id;
@@ -371,7 +375,7 @@ const SCRIPT = String.raw`
     var listing = list(publications.listingQuestions).length ? 1 : 0;
     var waitingCount = blocked.length + more + issues + waiting.length + listing;
     var next = blocked[0] ? str(blocked[0].title) : listing ? "Listing details"
-      : waiting[0] ? O.platform(waiting[0].platform) + " " + (str(waiting[0].kind) || "post") : "";
+      : waiting[0] ? draftName(waiting[0]) : "";
     var kanban = O.isObject(data.kanban) ? data.kanban : campaign.kanban;
     var tasks = O.isObject(kanban) && kanban.state === "ready" && O.isObject(kanban.counts) ? taskGroups(kanban.counts) : null;
     var left = tasks ? tasks.running + tasks.todo + tasks.attention : 0;
@@ -415,14 +419,14 @@ const SCRIPT = String.raw`
       h("section", { class: "cmp-atg", "data-tint": tone }, [
         h("div", { class: "cmp-atg-head" }, [h("h2", { text: "At a glance" }), h("span", { class: "cmp-atg-word", "aria-hidden": "true" }, harborWord(word, tone))]),
         h("div", { class: "cmp-atg-tiles" }, [
-          tile("Approvals & blockers", "amber", waitingCount, waitingCount ? next ? "Next: " + next : "Waiting for your answer" : "Nothing waiting on you"),
+          tile("Approvals", "amber", waitingCount, waitingCount ? next ? "Next: " + next : "Waiting for your answer" : "Nothing waiting on you"),
           tile("Tasks done", "slate", tasks ? tasks.done : "–", !tasks ? "The board isn’t available"
             : left ? left + " left for the team" : tasks.all ? "Nothing left to do" : "No tasks yet")
         ])
       ]),
       h("section", { class: "cmp-card cmp-waiting" }, [
         h("div", { class: "cmp-section-head" }, [
-          h("h2", { class: "cmp-h2", text: "Approvals & blockers" }),
+          h("h2", { class: "cmp-h2", text: "Approvals" }),
           waitingCount ? h("span", { class: "cmp-count", text: String(waitingCount) }) : null,
           approvals ? h("button", { type: "button", class: "cmp-see-all", opens: approvals }, ["See all", chevronIcon()]) : null
         ]),
@@ -445,7 +449,7 @@ const SCRIPT = String.raw`
           var path = logoPath(item.platform);
           return h("li", {}, [
             h("span", { class: "cmp-glance-mark", "aria-hidden": "true" }, path && art(path, 14) || O.platform(item.platform).slice(0, 1)),
-            h("span", { class: "cmp-glance-what", text: O.platform(item.platform) + " " + (str(item.kind) || "post") }),
+            h("span", { class: "cmp-glance-what", text: draftName(item) }),
             h("span", { class: "cmp-glance-when", text: "Waiting for approval" })
           ]);
         })) : null,
@@ -849,11 +853,11 @@ const CSS = String.raw`
   color: #6b7680; font-size: 12px; font-weight: 500; text-decoration: none; cursor: pointer;
 }
 .camp-page .cmp-see-all:hover:not(:disabled) { background: none; color: #14232e; }
-.cmp-dcard { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #ece9e4; border-radius: 12px; background: #fff; }
+.cmp-dcard { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1.5px dashed #e1b187; border-radius: 12px; background: #fff; }
 .cmp-dcard-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cmp-dcard-head > strong { min-width: 0; overflow: hidden; color: #14232e; font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-bq-status {
-  display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 8px; background: #fde4e4; color: #c4272d;
+  display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 8px; background: #fdeedd; color: #a8520c;
   font-size: 11px; font-style: normal; font-weight: 600; line-height: normal;
 }
 .cmp-bq-status::before { width: 6px; height: 6px; border-radius: 999px; background: currentColor; content: ""; }
@@ -862,8 +866,8 @@ const CSS = String.raw`
   display: -webkit-box; margin: 0; overflow: hidden; color: #1a1a1a; font-size: 15px; font-weight: 600; letter-spacing: 0; line-height: 1.35;
   overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }
-.cmp-bq-wait { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border: 1px solid #e5484d4d; border-radius: 10px; background: #fdeeee; }
-.cmp-bq-wait > b { color: #c4272d; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; line-height: normal; }
+.cmp-bq-wait { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border: 1px solid #f6d9ce; border-radius: 10px; background: #fff7f4; }
+.cmp-bq-wait > b { color: #9a4a2a; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; line-height: normal; }
 .cmp-bq-p {
   display: -webkit-box; margin: 0; overflow: hidden; color: #3d3d42; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap;
   -webkit-box-orient: vertical; -webkit-line-clamp: 3;

@@ -12,13 +12,14 @@
 import { livePageEdit } from "@/lib/page-edit";
 import Link from "next/link";
 import { useId, useMemo, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
-import { ArrowUpRight, Check, MessageSquare, Pencil, RotateCcw } from "lucide-react";
+import { ArrowUpRight, Check, Pencil, RotateCcw } from "lucide-react";
 
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { NativePreview, characterBudget, editsInPlace, titleBudget } from "@/components/native-preview";
 import { SkipDraft } from "@/components/skip-draft";
 import { remadeLine } from "@/lib/skip-reasons";
 import { canEditCopy } from "@/components/publication-editor";
+import { PostNote } from "@/components/post-shell";
 import { PublicationNote } from "@/components/publication-note";
 import { useNow } from "@/components/use-now";
 import { goesOutAt, missedTime } from "@/lib/campaign-overview";
@@ -28,14 +29,11 @@ import { platformName, sentListing } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 import { youPostConnectHref, youPostWhy, youPosted } from "@/lib/you-post";
 
-import { markAsked } from "./asked";
 import { keylessRoutes } from "./blockers";
 import { canDelete, DeletePublication } from "./delete-publication";
-import { AskBox } from "./detail-parts";
 import { directoryProgress } from "./directory-progress";
 import { ListingSignIn } from "./listing-account";
-import { approveLabel, approvedLine, canUnapprove, entryKey, isSubmission, missedTimeLine, readyToPost, sameTimeAhead, scheduleExpired, type Entry } from "./queue";
-import { sendDraftNote } from "./send-note";
+import { approveLabel, approvedLine, canUnapprove, isSubmission, missedTimeLine, readyToPost, sameTimeAhead, scheduleExpired, type Entry } from "./queue";
 import { UndoApproval } from "./undo-approval";
 import { ConnectToApprove } from "@/components/connect-to-approve";
 import { YouPost } from "./you-post";
@@ -135,12 +133,9 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
   const { id, revision, status, scheduleVersion, content, rationale } = publication;
   // The browser's minute, once the page runs there; times that depend on it wait for it.
   const now = useNow();
-  const [why, setWhy] = useState(false);
-  const [asking, setAsking] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, start] = useTransition();
-  const [sending, setSending] = useState(false);
   const accountField = useId();
   const [account, setAccount] = useState("");
   const pending = status === "pending_approval";
@@ -192,21 +187,6 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
     remade: Boolean(publication.remadeAfter) }}
     send={(form) => updateCampaignPublicationAction(campaignId, id, {}, form)} onDone={onDone} />;
 
-  async function ask(note: string) {
-    setSending(true);
-    setError("");
-    const problem = await sendDraftNote(campaignId, publication, note);
-    setSending(false);
-    if (problem) {
-      setError(problem);
-      return false;
-    }
-    markAsked(entryKey(campaignId, id), revision);
-    setAsking(false);
-    onDone("Sent to the team lead. The new version comes back here when it’s ready.");
-    return true;
-  }
-
   return <>
     {head}
     {linked && <p className="ap-standing" role="status">{now !== null && standing(publication, now)}
@@ -239,12 +219,12 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
     {budget?.over && <p role="status" className="ds-problem">
       {platformName(publication.platform)} allows {numbers.format(budget.limit)} characters and this is {numbers.format(budget.used)}.
       Edit it down before you approve it, or the platform may refuse it.</p>}
+    {/* Why OMA wrote it, in full: the card shows its first sentence under the post, so the open view shows all of it there. */}
+    {rationale && <PostNote>{rationale}</PostNote>}
 
     {isSubmission(publication) && !keylessRoutes.has(publication.platform) && <ListingSignIn key={id} campaignId={campaignId} publicationId={id} />}
 
-    {why && rationale && <p className="why">{rationale}</p>}
     {pending && person && <div className="ap-acts">{skip}</div>}
-    {asking && <AskBox label="What should change?" placeholder="What should change?" busy={sending} onSend={ask} autoFocus />}
     {choosing && <p className="ap-account">
       <label htmlFor={accountField}>Post from</label>
       <select className="ds-input" id={accountField} value={account} required disabled={busy} onChange={(event) => setAccount(event.target.value)}>
@@ -258,6 +238,9 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
     {missed && <p className="ap-note" data-tone="late">{missed}</p>}
     {stale && !missed && <p className="ap-note" data-tone="late">Its release time has passed. Pick a new time, or post it now.</p>}
 
+    {ready && <YouPost item={publication} text={text} busy={busy} dirty={dirty} now={now} run={(fields) => run(fields, () => undefined)} />}
+    {/* What the reviewer does next stays at the bottom of the open view while the post above it scrolls. */}
+    <div className="ap-dock">
     {dirty && <div className="ap-acts">
       <button type="button" className="qb" disabled={busy} onClick={() => { setText(content.text); setTitle(content.title ?? ""); }}>
         <RotateCcw size={14} aria-hidden="true" />Undo changes</button>
@@ -265,13 +248,10 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
         {busy ? "Saving…" : "Save changes"}</button>
     </div>}
     {pending && <div className="ap-acts">
-      {rationale && <button type="button" className="qb" onClick={() => setWhy(!why)} aria-expanded={why}>Why this one?</button>}
       {canDelete(publication) && <DeletePublication verb="Delete" campaignId={campaignId} publication={publication} className="cb wh q-cush ml"
         onDone={onDone} onError={setError} />}
       {canEditCopy(publication) && !dirty && <Link className={"cb wh q-cush" + (canDelete(publication) ? "" : " ml")} href={draftEditorPath(campaignId, id, "approvals")}>
         <Pencil size={15} aria-hidden="true" />Edit</Link>}
-      {content.text && <button type="button" className={"cb wh q-cush" + ((canEditCopy(publication) && !dirty) || canDelete(publication) ? "" : " ml")} onClick={() => setAsking(!asking)}
-        aria-expanded={asking}><MessageSquare size={15} aria-hidden="true" />Ask for changes</button>}
       {publication.needsConnection ? <ConnectToApprove item={publication} campaignId={campaignId} className="cb wh q-cush" />
         // Approving as it is would be refused once its time expired; Post now is the reviewer's explicit choice.
         : stale && !dirty && !choosing ? <button type="button" className="cb pri q-cush" disabled={busy}
@@ -282,7 +262,6 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
         <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? "Approving…" : dirty ? "Save and approve"
           : now === null ? "Approve" : approveLabel(publication, now)}</button>}
     </div>}
-    {ready && <YouPost item={publication} text={text} busy={busy} dirty={dirty} now={now} run={(fields) => run(fields, () => undefined)} />}
     {!pending && !ready && (canDelete(publication) || undoable) && <div className="ap-acts">
       {undoable && <UndoApproval campaignId={campaignId} id={id} revision={publication.revision}
         scheduleVersion={publication.scheduleVersion} onDone={onDone} />}
@@ -293,5 +272,6 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
     </Timing>}
     {error && <p role="alert" className="ds-problem">{error}</p>}
     {notice && <p role="status" className="ap-note">{notice}</p>}
+    </div>
   </>;
 }

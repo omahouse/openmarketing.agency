@@ -18,6 +18,7 @@ const tiles: Record<string, { glyph: ReactNode; tone: string }> = {
   bluesky: { glyph: <span className="np-tile-letter">b</span>, tone: "bluesky" },
   telegram: { glyph: <span className="np-tile-letter">t</span>, tone: "telegram" },
   pinterest: { glyph: <span className="np-tile-letter">P</span>, tone: "pinterest" },
+  "product-hunt": { glyph: <span className="np-tile-letter">P</span>, tone: "product-hunt" },
 };
 
 function logoSrc(platform: string) {

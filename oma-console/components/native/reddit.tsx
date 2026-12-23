@@ -84,9 +84,11 @@ export function RedditLook({ item, edit, full }: { item: Item; edit?: DraftEdit;
     return <article className="np np-rd" aria-label="Preview on Reddit">
       {full && <Bar community={community} />}
       <div className="np-rd-post">
-        <div className="np-rd-meta">
+        <div className="np-rd-meta" data-ours="">
           <span className="np-rd-sub" aria-hidden="true">r/</span>
-          <span><strong>{community || "Your subreddit"}</strong> · now<br /><span className="np-rd-author">{user.slice(2)}</span></span>
+          <span><strong>{community || "Your subreddit"}</strong> · now</span>
+          <MoreHorizontal size={16} aria-hidden="true" className="np-rd-more" />
+          <span className="np-rd-author">{user.slice(2)}</span>
         </div>
         <Words className="np-rd-title" field="title" single value={content.title ?? ""} edit={edit} label="the title"
           show={(title) => title} placeholder="Add a title" />

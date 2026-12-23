@@ -184,25 +184,22 @@ test("the campaign page never says OMA sends it, and counts an approved one as w
 
   const card = render(createElement(CampaignOverviewPanel, {
     campaignId: "demo", publications: [pending], missingTools: [], agents: {}, update: async () => ({}), blockers: { items: [], more: 0 },
-    tasks: { answer: async () => ({}), operate: async () => ({}) }, running: false,
+    running: false,
   }));
-  assert.match(card, /You post this one from your own account once you approve it\. OMA doesn’t post it\./);
-  assert.match(card, /class="apx-ink">Approve<\/button>/);
-  assert.match(card, /<input type="hidden" name="operation" value="approve"\/>/, "its time can't pass, so it is a plain approval");
+  assert.match(card, /class="apx-ink">Approve<\/button>/, "the same card as in Approvals");
   assert.doesNotMatch(card, /goes out|was due|Approve and|Pick a new time/i);
 });
 
-test("on the campaign page, a draft OMA sends whose time passed posts now, as its button says", () => {
+test("on the campaign page, a draft OMA sends whose time passed says so, and Approve opens it to post now", () => {
   const late = answer("pending_approval", { delivery: undefined, scheduledAt: "2035-01-01T08:00:00+00:00" });
   const card = render(createElement(CampaignOverviewPanel, {
     campaignId: "demo", publications: [late], missingTools: [], agents: {}, update: async () => ({}), blockers: { items: [], more: 0 },
-    tasks: { answer: async () => ({}), operate: async () => ({}) }, running: false,
+    running: false,
   }));
   assert.match(card, /Was due/);
-  assert.match(card, /class="apx-ink">Approve and post now<\/button>/);
-  // A plain approval would be refused once the time passed (schedule_expired).
-  assert.match(card, /<input type="hidden" name="operation" value="post-now"\/>/);
-  assert.match(card, />Pick a new time<\/a>/);
+  // A plain approval would be refused once the time passed (schedule_expired): the card opens it, where Post now is.
+  assert.match(card, /<button type="button" class="apx-ink">Approve<\/button>/);
+  assert.doesNotMatch(card, /name="operation" value="approve"/);
 });
 
 test("the chat's Goes out lists leave out what the owner posts", () => {

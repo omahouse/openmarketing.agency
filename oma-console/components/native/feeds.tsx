@@ -138,7 +138,8 @@ export function FeedLook({ item, edit, app }: { item: Item; edit?: DraftEdit; ap
         <header className="np-fd-head">
           <Face item={item} size={app === "linkedin" ? 48 : 40} square={app === "linkedin" && !item.account.avatar} />
           <div><strong>{name}</strong><span>{app === "linkedin" ? "Now" : "Just now"} · <Earth size={12} aria-hidden="true" /></span></div>
-          <MoreHorizontal size={18} aria-hidden="true" className="np-fd-more" />
+          {app === "linkedin" ? <span className="np-fd-follow" aria-hidden="true"><Plus size={15} />Follow</span>
+            : <MoreHorizontal size={18} aria-hidden="true" className="np-fd-more" />}
         </header>
         <Words className="np-fd-text" value={content.text} edit={edit} label="the post"
           show={(text) => <Folded lines={app === "linkedin" ? 3 : 5} label={app === "linkedin" ? "…more" : "See more"}><Rich text={text} /></Folded>} />
