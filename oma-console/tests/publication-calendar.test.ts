@@ -7,7 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { boardStatus } from "../app/(console)/(workspace)/calendar/calendar-board";
-import { calendarGrid, miniMonth, monthParam, shiftMonth, shiftWeek, weekGrid, weekParam } from "../app/(console)/(workspace)/calendar/calendar-range";
+import {
+  miniMonth, modeParam, monthGrid, monthParam, shiftMonth, shiftWeek, weekGrid, weekOfMonth, weekParam,
+} from "../app/(console)/(workspace)/calendar/calendar-range";
 import { changeCampaignPublicationSchedule, loadPublicationCalendar, updatePlannedPost } from "../lib/server/agent-publications";
 
 test("the week view shows seven days from the picked day and reads a day either side", () => {
@@ -34,16 +36,18 @@ test("the mini month runs whole Monday-first weeks from the one holding the 1st"
   assert.ok(weeks.every((week) => week.length === 7));
 });
 
-test("calendar grid covers six weeks of the month plus a day either side", () => {
-  const grid = calendarGrid("2035-01");
-  assert.equal(grid.days.length, 42);
-  assert.equal(grid.days[0], "2034-12-31");
-  assert.ok(grid.days.includes("2035-01-31"));
-  assert.equal(grid.start, "2034-12-30T00:00:00.000Z");
-  assert.equal(grid.end, "2035-02-12T00:00:00.000Z");
+test("the month view shows its whole weeks and reads a day either side", () => {
+  const grid = monthGrid("2035-02");
+  assert.deepEqual([grid.weeks[0][0], grid.weeks.at(-1)?.[6], grid.weeks.length], ["2035-01-29", "2035-03-04", 5]);
+  assert.equal(grid.start, "2035-01-28T00:00:00.000Z");
+  assert.equal(grid.end, "2035-03-06T00:00:00.000Z");
+  assert.deepEqual([modeParam("month"), modeParam("week"), modeParam(undefined), modeParam("year")], ["month", "week", "week", "week"]);
   assert.equal(shiftMonth("2035-01", -1), "2034-12");
   assert.equal(shiftMonth("2035-12", 1), "2036-01");
   assert.equal(monthParam("2035-13", new Date("2035-03-04T00:00:00Z")), "2035-03");
+  // Going from a month to its week: today's own week when the month holds today, else the month's first days.
+  assert.equal(weekOfMonth("2035-03", "2035-03-14"), "2035-03-12");
+  assert.equal(weekOfMonth("2035-04", "2035-03-14"), "2035-04-01");
 });
 
 test("loads calendar publications and reschedules a draft", async (t) => {

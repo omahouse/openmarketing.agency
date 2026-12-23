@@ -196,6 +196,7 @@ const readPublication = defineTool({
   covers: [
     "page:app/(console)/(workspace)/approvals/[campaign]/[publication]/page.tsx",
     "page:app/(console)/(workspace)/campaigns/[id]/drafts/[publication]/page.tsx",
+    "route:app/api/campaigns/[id]/publications/[publicationId]/route.ts#GET",
   ],
   run: async (input) => {
     const [item, { records }] = await Promise.all([

@@ -6,7 +6,10 @@ import { WorkspaceRequestError } from "@/lib/server/agent-workspace";
 
 const headers = { "Cache-Control": "private, no-store" };
 
-/** `start` and `end` are ISO-8601 times with an offset, at most 62 days apart; `campaign` narrows it to one campaign. */
+/**
+ * `start` and `end` are ISO-8601 times with an offset, at most 62 days apart; `campaign` narrows it to one campaign.
+ * `only=published` answers with just the times things went live, for the small calendar's dots.
+ */
 export async function GET(request: Request) {
   const user = await getSessionUser();
   if (!user) return Response.json({ error: "Sign in to view the calendar." }, { status: 401, headers });
@@ -15,6 +18,10 @@ export async function GET(request: Request) {
     const calendar = await loadPublicationCalendar({
       start: params.get("start") ?? "", end: params.get("end") ?? "", campaign: params.get("campaign") ?? undefined,
     });
+    if (params.get("only") === "published") {
+      const published = calendar.publications.flatMap(({ basis, at }) => basis === "published" && at ? [Date.parse(at)] : []);
+      return Response.json({ published }, { headers });
+    }
     return Response.json(calendar, { headers });
   } catch (error) {
     if (!(error instanceof WorkspaceRequestError)) throw error;

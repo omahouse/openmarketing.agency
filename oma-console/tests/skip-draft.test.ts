@@ -402,7 +402,7 @@ test("a draft made again after a skip says so, in the owner's reasons", async (t
   const { CalendarPopover } = require(view) as typeof import("../app/(console)/(workspace)/calendar/calendar-popover");
   const { html, drawn } = watching(() => render(createElement(CalendarPopover, { item: day, zone: "UTC", formats: popoverFormats(),
     anchor: null, onClose() {} })));
-  assert.match(html, /<p>Hi<\/p><\/div><p class="cal-pop-note">Remade after your skip: Too salesy<\/p>/);
+  assert.match(html, /<p>Hi<\/p><div class="cal-peek-foot">[^]*?<\/div><\/div><p class="cal-pop-note">Remade after your skip: Too salesy<\/p>/);
   assert.equal((drawn.find(({ type }) => type === SkipDraft)?.props.draft as { remade?: boolean }).remade, true);
   assert.doesNotMatch(html.replace(/href="[^"]*"/g, ""), /[a-f0-9]{32}/, "no ids on the card");
 });
