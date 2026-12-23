@@ -275,6 +275,45 @@ def test_plan_says_no_go_for_a_recent_launch_without_an_update(tmp_path):
     assert code == 1 and not plan["go"] and "no real update" in plan["blockers"][0]
 
 
+def _planned(engaged=20, today="2027-01-04", **changes):
+    return {"today": today, "account": {"exists": True, "age_days": 900}, "leaderboard": _board("2026-11-09"),
+            "reach": {"channels": [{"name": "x", "median_engagements": engaged}]}, **changes}
+
+
+def test_planning_again_keeps_the_launch_day_and_the_week_plan(tmp_path):
+    _, first = _program(tmp_path, "launch-plan", "plan.py", _planned())
+    chosen = {"launch_day": first["launch_day"], "started": "2027-01-04"}
+    for today in ("2027-01-11", "2027-01-18", first["launch_day"]):
+        code, again = _program(tmp_path, "launch-plan", "plan.py", _planned(today=today, **chosen))
+        assert code == 0 and again["launch_day"] == first["launch_day"]
+        assert (again["weeks"], again["waves"], again["schedule_by"]) == (first["weeks"], first["waves"], first["schedule_by"])
+        assert again["day_changed"] is None and again["earlier_day"] is None
+    # A big launch that turns up on the chosen day is named, and the day people were told stays.
+    _, busy = _program(tmp_path, "launch-plan", "plan.py",
+                       _planned(today="2027-01-11", busy_days=[first["launch_day"]], **chosen))
+    assert busy["launch_day"] == first["launch_day"] and any("the day stays" in note for note in busy["notes"])
+    # More reach than the plan counted on: the day stays, and an earlier one is offered, never taken.
+    _, reach = _program(tmp_path, "launch-plan", "plan.py", _planned(120, "2027-01-05", **chosen))
+    assert reach["launch_day"] == first["launch_day"] and "2027-01-19" <= reach["earlier_day"] < reach["launch_day"]
+
+
+def test_a_launch_day_that_can_no_longer_be_moves_and_says_why(tmp_path):
+    _, first = _program(tmp_path, "launch-plan", "plan.py", _planned())
+    day, chosen = first["launch_day"], {"launch_day": first["launch_day"], "started": "2027-01-04"}
+    others = [name for name in ("Mon", "Tue", "Wed", "Thu", "Fri") if name != first["weekday"]]
+    # Still ahead, but not on the maker's weekdays any more: the next day that works, with week 1 where it was.
+    _, plan = _program(tmp_path, "launch-plan", "plan.py", _planned(today="2027-01-18", maker_days=others, **chosen))
+    assert plan["day_changed"] == {"from": day, "why": f"the maker can't be online on a {first['weekday']}"}
+    assert day < plan["launch_day"]
+    assert date.fromisoformat(plan["launch_day"]) - date.fromisoformat(day) <= timedelta(days=7)
+    assert plan["weekday"] in others and plan["weeks"][0]["from"] == "2027-01-04"
+    assert any(day in note and plan["launch_day"] in note for note in plan["notes"])
+    # Passed: the plan starts over from today.
+    _, plan = _program(tmp_path, "launch-plan", "plan.py", _planned(today="2027-03-01", **chosen))
+    assert plan["day_changed"] == {"from": day, "why": "it has passed"} and plan["weeks"][0]["from"] == "2027-03-01"
+    assert date.fromisoformat(plan["launch_day"]) >= date(2027, 3, 1) + timedelta(weeks=4)
+
+
 def test_ready_refuses_an_incomplete_page_and_a_late_film(tmp_path):
     page = {"name": "Tidewell", "tagline": "Meeting notes that turn decisions into Linear issues", "description": "x",
             "topics": ["Meetings"], "pricing": "free", "thumbnail_url": "https://t.example/t.png",
