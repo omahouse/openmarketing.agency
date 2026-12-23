@@ -28,6 +28,7 @@ from hermes_cli.oma_campaigns.launch_catalog import (
     LAUNCH_KIND, LISTING_KIND, SUBMISSION_KINDS, browser_launch, get_launch,
 )
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _status
+from hermes_cli.oma_campaigns.kickoff import campaign_play
 from hermes_cli.oma_campaigns.publication_tasks import (
     FINAL_STEPS, MAX_DELIVERY_WAITS, MERGED_ON_GITHUB, NEXT_STEPS, NOT_MERGING, _merge_body, _task_body,
 )
@@ -718,7 +719,8 @@ def _page_waits_for(home: Path, campaign_id: str, draft: dict, config: dict) -> 
     """What a Product Hunt launch page still lacks before the owner can review it whole (launch_producthunt). The
     page waits for the film's link when the campaign posts on YouTube itself, has a video maker making the film, or
     has made a launch film, which another campaign (the brand's social team) or the person may post. The page often
-    finishes before the film, so the film's preview existing is not enough to know one is coming."""
+    finishes before the film, so the film's preview existing is not enough to know one is coming. In a campaign of the
+    Product Hunt play it also waits for the launch day its plan chose."""
     if draft.get("kind") != LAUNCH_KIND or draft.get("platform") != "product-hunt":
         return []
     from hermes_cli.oma_workspace.previews import previews_root
@@ -728,7 +730,8 @@ def _page_waits_for(home: Path, campaign_id: str, draft: dict, config: dict) -> 
     film = ((previews_root(home) / campaign_id / "launch-film").is_dir()
             or any(str(agent).endswith("__video-maker") for agent in config.get("agents") or []))
     return page_waits_for((draft.get("content") or {}).get("text", ""),
-                          video=film or "youtube" in (config.get("integrations") or []))
+                          video=film or "youtube" in (config.get("integrations") or []),
+                          planned_day=campaign_play(home, {"id": campaign_id, **config}) == "product-hunt-launch")
 
 
 def _listed(items: list[str]) -> str:
