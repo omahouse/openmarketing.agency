@@ -269,18 +269,12 @@
 .chn-guide-link:hover { text-decoration: underline; }
 .chn-guide { min-width: 0; }
 
-/* The note after a change, at the bottom of the page. */
+/* The notice after a change, at the bottom of the page: the design system's notice, placed here. */
 .chn-toast {
-  position: fixed; z-index: 62; bottom: 28px; left: var(--chn-centre, 50%); box-sizing: border-box; display: flex;
-  align-items: center; gap: 10px; max-width: calc(100% - 32px); padding: 10px 16px 10px 12px; border-radius: 14px;
-  background: #14232e; box-shadow: 0 10px 24px #141a1f33; color: #fff; font-family: var(--font);
-  translate: -50% 0; animation: ds-rise 0.25s ease both;
+  position: fixed; z-index: 62; bottom: 28px; left: var(--chn-centre, 50%); max-width: calc(100% - 32px);
+  font-family: var(--font); translate: -50% 0; animation: ds-rise 0.25s ease both;
 }
-.chn-toast svg { flex: none; }
 .chn-toast div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.chn-toast strong { font-size: 13.5px; font-weight: 600; line-height: 18px; }
-.chn-toast p { margin: 0; color: #c9d1d6; font-size: 12px; line-height: 16px; }
-.chn-toast p strong { color: #c9d1d6; font-size: 12px; line-height: 16px; }
 
 /* The setup guide's panels: two white step cards, with commands and troubleshooting under them. */
 .channel-setup-guide > summary {

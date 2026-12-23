@@ -198,12 +198,9 @@
 .de-dot { flex: none; width: 6px; height: 6px; margin: 0 1px 0 4px; border-radius: 50%; background: var(--harbor-dot, #aea28c); }
 .de-when { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-left: auto; color: #8a9299; font-size: 12px; font-weight: 500; }
 
-/* A note that drops in at the top, as the demo's "Approved" one does. */
-.de-toast { position: fixed; top: 76px; left: 50%; z-index: 30; display: flex; align-items: center; gap: 8px; max-width: min(520px, calc(100vw - 32px)); margin: 0;
-  padding: 10px 16px 10px 14px; border-radius: 12px; background: #14232e; color: #fff; font-size: 13.5px; font-weight: 500; line-height: 18px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); transform: translateX(-50%); animation: de-toast 0.35s cubic-bezier(0.16, 1, 0.3, 1) both,
-    de-toast-out 0.3s ease 3.9s forwards; }
-.de-toast svg { flex: none; color: #7ee0a5; }
+/* A notice that drops in at the top, as the demo's "Approved" one does: the design system's notice, placed here. */
+.de-toast { position: fixed; top: 76px; left: 50%; z-index: 30; max-width: min(520px, calc(100vw - 32px));
+  transform: translateX(-50%); animation: de-toast 0.35s cubic-bezier(0.16, 1, 0.3, 1) both, de-toast-out 0.3s ease 3.9s forwards; }
 
 /* A reply: the post in a warm card, the comment, then the reply's open box. */
 .rc { display: flex; flex-direction: column; gap: 16px; color: #14232e; font-family: var(--ds-sans, Figtree, system-ui, sans-serif); }

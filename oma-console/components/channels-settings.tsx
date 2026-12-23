@@ -443,10 +443,9 @@ function Toast({ toast, centre, onDone }: { toast: ChannelToast; centre?: number
     return () => clearTimeout(timer);
   }, [toast, onDone]);
   return (
-    <div className="chn-toast" role="status" style={centre === undefined ? undefined : { "--chn-centre": `${centre}px` } as CSSProperties}>
-      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-        <circle cx="10" cy="10" r="10" fill="#3F9A5C" />
-        <path d="M6 10.4L8.7 12.8L14 7.4" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    <div className="ds-notice chn-toast" role="status" style={centre === undefined ? undefined : { "--chn-centre": `${centre}px` } as CSSProperties}>
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <path d="M5 10.4L8.4 13.6L15 6.8" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       <div><strong>{toast.title}</strong><p>{toast.detail}</p></div>
     </div>

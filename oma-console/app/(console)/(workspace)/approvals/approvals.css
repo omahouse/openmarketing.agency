@@ -188,10 +188,8 @@
 .pkr-done:hover:not(:disabled) { filter: drop-shadow(0 3px 4px #1f334038) brightness(1.15); }
 .pkr-done:active:not(:disabled) { transform: scale(0.95); transition-duration: 0.08s; }
 .pkr-done:disabled { cursor: progress; opacity: 0.6; }
-.pkr-toast { position: absolute; z-index: 3; top: 68px; left: 50%; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 32px); margin: 0;
-  padding: 10px 16px 10px 14px; border-radius: 12px; background: #14232e; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); color: #fff; font-size: 13.5px; font-weight: 500;
+.pkr-toast { position: absolute; z-index: 3; top: 68px; left: 50%; max-width: calc(100% - 32px);
   white-space: nowrap; transform: translateX(-50%); animation: pkr-toast 0.3s ease-out both, pkr-toast-out 0.3s ease-in 2.3s forwards; }
-.pkr-toast > svg { flex: none; color: #7ee0a5; }
 @keyframes pkr-toast { from { opacity: 0; transform: translate(-50%, -10px); } }
 @keyframes pkr-toast-out { to { opacity: 0; transform: translate(-50%, -6px); } }
 @media (max-width: 640px) {
