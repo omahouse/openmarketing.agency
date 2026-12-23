@@ -7,7 +7,7 @@
 // Caution: real tools in the filled tiles (a `mark`, or a glyph with one colour pair each); 12-20 filled of 50-70 slots.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { at, clamp, ease, mix, rand, settle } from '../../motion';
 import { holdIdle } from '../_shared';
 import { mixColor } from '../../type';

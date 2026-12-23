@@ -10,7 +10,7 @@
 // `radius` must match the card's own corner (share of its height), so the flood covers exactly the card.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { at, ease, mix } from '../../motion';
 import { mixColor } from '../../type';
 import { useUiFrame } from './_shared';

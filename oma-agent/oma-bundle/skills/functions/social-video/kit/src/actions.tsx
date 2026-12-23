@@ -1,7 +1,7 @@
 // What is done to the product in a how-to step: washed, brushed, wiped, dried, kept from the sun, measured, squeezed.
 // `behind` is drawn before the product, `on` inside its box (in its shape), `front` after it.
 import React from 'react';
-import { useCurrentFrame } from 'remotion';
+import { useCurrentFrame } from '#engine';
 import { Pose, Scene, file, inOut, mix, out, see, shade, speck, useShape } from './basics';
 
 type Props = { s: Scene; pose: Pose; h: number; act: number; done: number; layer: 'behind' | 'on' | 'front' };

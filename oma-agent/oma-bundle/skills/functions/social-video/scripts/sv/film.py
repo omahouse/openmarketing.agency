@@ -1,4 +1,4 @@
-"""The film: turn a checked storyboard into a plan (colours, beats, frames), draw it with Remotion, and finish the file."""
+"""The film: turn a checked storyboard into a plan (colours, beats, frames), draw it with HyperFrames, and finish the file."""
 import hashlib
 import json
 import os
@@ -38,13 +38,13 @@ class Stop(Exception):
 
 
 def cinetic():
-    """Cinetic's folder: its kit holds the versions and the sound tools used here."""
+    """Cinetic's folder: its kit holds the engine, the versions and the sound tools used here."""
     here = Path(__file__).resolve()
     for up in here.parents:
         for place in ("cinetic", "video/cinetic", "skills/cinetic", "skills/video/cinetic"):
             if (up / place / "kit" / "scripts" / "sfx.mjs").is_file():
                 return up / place
-    raise Stop("The cinetic skill is not installed beside this one. It holds the music list and the Remotion versions: add it to this agent's skills.")
+    raise Stop("The cinetic skill is not installed beside this one. It holds the music list and the engine that draws the film: add it to this agent's skills.")
 
 
 def cache():
@@ -72,10 +72,17 @@ def run(args, cwd=None, what=""):
 
 def packages():
     kit = json.loads((cinetic() / "kit" / "package.json").read_text(encoding="utf-8"))["dependencies"]
-    remotion = kit["@remotion/cli"]
-    return {"name": "oma-social-video", "private": True, "type": "module", "dependencies": {
-        "@remotion/bundler": remotion, "@remotion/renderer": remotion, "remotion": kit["remotion"], "react": kit["react"], "react-dom": kit["react-dom"],
-        "@fontsource-variable/inter": kit["@fontsource-variable/inter"], "onnxruntime-node": CUT_OUT}}
+    engine = ("hyperframes", "puppeteer-core", "esbuild", "react", "react-dom", "@fontsource-variable/inter")
+    return {"name": "oma-social-video", "private": True, "type": "module", "dependencies": {**{name: kit[name] for name in engine}, "onnxruntime-node": CUT_OUT}}
+
+
+def kit_files():
+    """Where every file of the tool folder comes from: this kit, and cinetic's engine beside it."""
+    theirs = cinetic() / "kit"
+    files = {f.relative_to(KIT): f for f in KIT.rglob("*") if f.is_file()}
+    files[Path("engine.mjs")] = theirs / "scripts" / "engine.mjs"
+    files.update({Path("src", "engine", f.name): f for f in (theirs / "src" / "engine").iterdir() if f.is_file()})
+    return files
 
 
 def tools(say=print):
@@ -96,9 +103,9 @@ def tools(say=print):
         else:
             shutil.rmtree(home, ignore_errors=True)
             fresh.rename(home)
-    for f in KIT.rglob("*"):
-        to = home / f.relative_to(KIT)
-        if f.is_file() and (not to.is_file() or to.read_bytes() != f.read_bytes()):
+    for name, f in kit_files().items():
+        to = home / name
+        if not to.is_file() or to.read_bytes() != f.read_bytes():
             to.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(f, to)
     return home
@@ -266,8 +273,8 @@ def clip_sheet(files, out, job):
 
 
 def stage(home, film, brand, photos, job):
-    """A folder Remotion can serve: the built scenes with this film's font, mark and photos beside them."""
-    code = hashlib.sha256(b"".join(f.read_bytes() for f in sorted((KIT / "src").iterdir()))).hexdigest()[:12]
+    """A folder the film is drawn from: the built scenes with this film's font, mark and photos beside them."""
+    code = hashlib.sha256(b"".join(f.read_bytes() for name, f in sorted(kit_files().items()) if name.parts[0] in {"src", "engine.mjs"})).hexdigest()[:12]
     built = home / f"bundle-{code}"
     if not (built / "index.html").is_file():
         fresh = home / f"bundling-{os.getpid()}"

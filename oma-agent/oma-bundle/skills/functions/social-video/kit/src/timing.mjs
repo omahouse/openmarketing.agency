@@ -1,5 +1,5 @@
 // When things happen inside a scene, in frames from the scene's start. The scenes draw by these numbers and the sound is
-// placed by them, so a landing is heard on the frame it is seen. Plain JavaScript: Remotion and Node both read it.
+// placed by them, so a landing is heard on the frame it is seen. Plain JavaScript: the scenes and Node both read it.
 
 /** How long a new scene takes to cover the last one, and how much of that happens before its beat. */
 export const TURN = 9;

@@ -59,20 +59,25 @@
 //   node scripts/frames.mjs library --strip DiveInto [--out out/library/DiveInto.png]
 //        the piece's frames from its reel as one still (16 frames, 4x4)
 //
-// GL: set CINETIC_GL=swangle to render on the CPU (software GL) when the GPU is unstable; otherwise Remotion's default.
-// Concurrency: CINETIC_CONCURRENCY (default 2; set 1 when the machine offers one thread: "concurrency 2 > 1 core").
-// CINETIC_BROWSER: a Chrome Headless Shell shared by every film project. CINETIC_TIMEOUT: milliseconds a frame may wait
-// for its assets (Remotion's --timeout, default 30000); raise it when footage frames time out under load.
+//   node scripts/frames.mjs studio [--film main]
+//        the film in HyperFrames' player, with its sound, on this machine's own address; it follows every saved change
+//        (the sound is mixed once, at the start). Ctrl+C ends it.
+//
+// The scenes are drawn by scripts/engine.mjs; HyperFrames renders the videos.
+// GL: set CINETIC_GL=swangle to render on the CPU (software GL) when the GPU is unstable; otherwise the GPU when there is one.
+// Concurrency: CINETIC_CONCURRENCY (default 2): how many browsers draw a video at once; set 1 on a small machine.
+// CINETIC_BROWSER: a Chrome Headless Shell to use instead of the one HyperFrames keeps for the whole machine.
+// CINETIC_TIMEOUT: milliseconds a frame may wait for its assets (default 30000); raise it when footage frames time out
+// under load.
 // Nothing here uploads anything.
 import { spawn, spawnSync } from 'node:child_process';
 import { deflateSync } from 'node:zlib';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import { CATEGORIES, loadLibrary } from './library-catalog.mjs';
+import { build, drawVideo, FilmError, mixSound, openFilm, watchFilm } from './engine.mjs';
 import { staleKitWarning } from './kit-version.mjs';
 
-const require = createRequire(path.join(process.cwd(), 'package.json'));
 const args = process.argv.slice(2);
 const cmd = args[0];
 const opt = (name, dflt) => {
@@ -81,32 +86,86 @@ const opt = (name, dflt) => {
 };
 const has = (name) => args.includes(`--${name}`);
 const film = opt('film', 'main');
-const gl = process.env.CINETIC_GL ? [`--gl=${process.env.CINETIC_GL}`] : [];
-const conc = [`--concurrency=${process.env.CINETIC_CONCURRENCY || 2}`];
-// CINETIC_BROWSER: a Chrome Headless Shell to share between film projects (otherwise Remotion downloads ~300 MB into each)
-const browser = process.env.CINETIC_BROWSER ? [`--browser-executable=${process.env.CINETIC_BROWSER}`] : [];
-// CINETIC_TIMEOUT: Remotion's per-frame wait for assets (a footage frame under a loaded CPU), in ms
-const timeout = /^\d+$/.test(process.env.CINETIC_TIMEOUT ?? '') ? [`--timeout=${process.env.CINETIC_TIMEOUT}`] : [];
-
-// resolved on first use: check, strip, join and mux need only ffmpeg, not Remotion
-let cliPath;
-const cli = () => {
-  if (cliPath) return cliPath;
-  try {
-    cliPath = path.join(path.dirname(require.resolve('@remotion/cli/package.json')), 'remotion-cli.js');
-    return cliPath;
-  } catch {
-    console.error('Remotion is not installed here: run npm install in the film project first.');
-    process.exit(1);
-  }
+process.on('uncaughtException', (e) => {
+  console.error(e instanceof FilmError ? e.message : e);
+  process.exit(1);
+});
+const engine = {
+  gl: process.env.CINETIC_GL || undefined,
+  browser: process.env.CINETIC_BROWSER || undefined,
+  timeout: /^\d+$/.test(process.env.CINETIC_TIMEOUT ?? '') ? Number(process.env.CINETIC_TIMEOUT) : undefined,
+  workers: Number(process.env.CINETIC_CONCURRENCY) || 2,
 };
 
 const run = (bin, a) => {
   const r = spawnSync(bin, a, { stdio: 'inherit', shell: false });
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
-const remotion = (a) => run(process.execPath, [cli(), ...a, ...browser, ...timeout]);
 const ensureDir = (p) => fs.mkdirSync(path.dirname(path.resolve(p)), { recursive: true });
+
+/** The project's scenes, built into a folder of this run's own (out/.film-<pid>), which goes when the run ends. */
+async function withFilm(work) {
+  const folder = path.resolve('out', `.film-${process.pid}`);
+  const clear = () => fs.rmSync(folder, { recursive: true, force: true });
+  process.on('exit', clear);
+  for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(130));
+  await build('src/index.ts', folder, 'public');
+  return work(folder);
+}
+
+/** Pictures of a film (or of the Sheet and Joins compositions): one browser for all of them. */
+const pictures = (id, props, scale, work) =>
+  withFilm(async (folder) => {
+    const page = await openFilm(folder, engine);
+    try {
+      return await work(page, await page.open(id, props, scale));
+    } finally {
+      await page.close();
+    }
+  });
+
+async function sizeOf(folder) {
+  const page = await openFilm(folder, engine);
+  try {
+    return await page.open(film);
+  } finally {
+    await page.close();
+  }
+}
+
+/** The sound of the film, or of the frames of `range`, as a WAV file. Resolves to the film's size and how many sounds it has. */
+async function soundOf(folder, out, [from, to] = [0, Infinity]) {
+  const page = await openFilm(folder, engine);
+  try {
+    const config = await page.open(film, {}, 0.1); // nobody looks at these frames: draw them small
+    const heard = await page.sounds(from, Math.min(to, config.durationInFrames - 1));
+    return { config, sounds: mixSound(folder, heard, config.fps, out, from) };
+  } finally {
+    await page.close();
+  }
+}
+
+/**
+ * A video of the film, or of part of it. The sound comes first: that walks through every frame, so a frame that fails is
+ * found before the long part. `done` gets the picture and the sound (null when muted or when nothing is heard).
+ */
+const video = ({ scale, range, muted }, done) =>
+  withFilm(async (folder) => {
+    const wav = path.join(folder, 'sound.wav');
+    const { config, sounds } = muted ? { config: await sizeOf(folder), sounds: 0 } : await soundOf(folder, wav, range);
+    const last = config.durationInFrames - 1;
+    const [from, to] = range ?? [0, last];
+    if (!(from <= to && from <= last)) throw new FilmError(`--range ${from}-${to} is not in the film (frames 0-${last})`);
+    const picture = path.join(folder, 'picture.mp4');
+    let quarter = 0;
+    const told = (share) => {
+      if (Math.floor(share * 4) <= quarter) return;
+      quarter = Math.floor(share * 4);
+      if (quarter < 4) console.log(`  ${quarter * 25} %`);
+    };
+    await drawVideo(folder, { id: film, config, from, count: Math.min(to, last) - from + 1, scale, out: picture, told }, engine);
+    done(picture, sounds ? wav : null);
+  });
 
 /** Start time (s) of the first video stream: an encoder delay or edit list shifts it from 0. */
 const videoStart = (file) => {
@@ -1144,15 +1203,14 @@ const report = (file) => {
 };
 
 /** One still of frozen frames of a film (props: film, cols, frames or from/to), written to `out`. */
-const sheet = (props, out, scale = 1, safe = false) => {
-  ensureDir(out);
-  remotion(['still', 'src/index.ts', 'Sheet', out, `--props=${JSON.stringify(props)}`, '--frame=0', `--scale=${scale}`, ...gl, '--log=error']);
+const sheet = async (props, out, scale = 1, safe = false) => {
+  await pictures('Sheet', props, scale, (page) => page.picture(0, out));
   if (safe) safeMargins(out, props, scale);
   console.log(`sheet: ${out}`);
 };
 
 /** The `library` command: find pieces in the catalogue, show one, or render one's frames from its reel. */
-function library() {
+async function library() {
   const lib = loadLibrary();
   if (!lib) {
     console.error('library: no src/kit/library/catalog/ here (run it in a film project or in the kit)');
@@ -1170,7 +1228,7 @@ function library() {
   const stripCmd = (e) => `node scripts/frames.mjs library --strip ${e.name}`;
   if (opt('strip')) {
     const e = byName(opt('strip'));
-    sheet({ film: e.reel.film, from: e.reel.from, to: e.reel.to, cols: 4 }, opt('out', `out/library/${e.name}.png`));
+    await sheet({ film: e.reel.film, from: e.reel.from, to: e.reel.to, cols: 4 }, opt('out', `out/library/${e.name}.png`));
     return;
   }
   if (opt('show')) {
@@ -1249,37 +1307,46 @@ if (cmd === 'sheet') {
   if (opt('frames')) props.frames = opt('frames').split(',').map(Number);
   if (opt('from')) props.from = Number(opt('from'));
   if (opt('to')) props.to = Number(opt('to'));
-  sheet(props, opt('out', opt('frames') ? `out/${film}-moment.png` : `out/${film}-sheet.png`), has('half') ? 0.5 : 1, has('safe'));
+  await sheet(props, opt('out', opt('frames') ? `out/${film}-moment.png` : `out/${film}-sheet.png`), has('half') ? 0.5 : 1, has('safe'));
 } else if (cmd === 'motion') {
   await motionCommand();
 } else if (cmd === 'library') {
-  library();
+  await library();
 } else if (cmd === 'still') {
   const frame = opt('frame', '0');
   const out = opt('out', `out/${film}-f${frame}.png`);
-  ensureDir(out);
-  remotion(['still', 'src/index.ts', film, out, `--frame=${frame}`, `--scale=${has('full') ? 1 : 0.5}`, ...gl, '--log=error']);
+  await pictures(film, {}, has('full') ? 1 : 0.5, (page, { durationInFrames: n }) => {
+    if (!(Number(frame) >= 0 && Number(frame) < n)) throw new FilmError(`--frame ${frame} is not in the film (frames 0-${n - 1})`);
+    return page.picture(Number(frame), out);
+  });
   console.log(`still: ${out}`);
 } else if (cmd === 'render') {
   const final = has('final');
   const range = opt('range');
   const out = opt('out', `out/${film}${final ? '' : '-preview'}${range ? `-${range}` : ''}.mp4`);
+  if (range && !/^\d+(-\d+)?$/.test(range)) throw new FilmError('--range is two frame numbers, like 0-449');
   ensureDir(out);
-  remotion(['render', 'src/index.ts', film, out, `--scale=${final ? 1 : 0.5}`, ...(range ? [`--frames=${range}`] : []), ...(has('muted') ? ['--muted'] : []), ...gl, ...conc, '--log=error']);
+  await video({ scale: final ? 1 : 0.5, range: range && [range.split('-')[0], range.split('-').pop()].map(Number), muted: has('muted') }, (picture, sound) => {
+    if (sound) run('ffmpeg', ['-v', 'error', '-y', '-i', picture, '-i', sound, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-movflags', '+faststart', out]);
+    else fs.copyFileSync(picture, out);
+  });
   console.log(`video: ${out}`);
 } else if (cmd === 'audio') {
   const out = opt('out', 'out/audio.wav');
   ensureDir(out);
-  remotion(['render', 'src/index.ts', film, out, '--codec=wav', '--scale=0.1', ...gl, ...conc, '--log=error']);
+  await withFilm((folder) => soundOf(folder, out));
   console.log(`audio: ${out}`);
 } else if (cmd === 'final') {
-  const raw = 'out/.final-raw.mp4';
-  ensureDir(raw);
-  remotion(['render', 'src/index.ts', film, raw, '--scale=1', ...gl, ...conc, '--log=error']);
   const out = opt('out', `out/${film}.mp4`);
-  loudMux(raw, raw, out);
-  fs.rmSync(raw);
-  report(out);
+  ensureDir(out);
+  await video({ scale: 1 }, (picture, sound) => {
+    if (sound) {
+      loudMux(picture, sound, out);
+      return report(out);
+    }
+    fs.copyFileSync(picture, out);
+    console.log(`master: ${out}  silent (the film plays no sound)`);
+  });
 } else if (cmd === 'mux') {
   // an mp4 given as the sound source (--audio out/preview.mp4) is not a picture part
   const parts = args.slice(1).filter((a) => a.endsWith('.mp4') && a !== opt('out') && a !== opt('audio'));
@@ -1382,15 +1449,14 @@ if (cmd === 'sheet') {
     if (bare.length) console.log(`  given without a length: ${bare.join(', ')}: only the ${2 * pad + 1} frames round each. Give each move's first frame and length (--at ${bare[0]}+14)`);
     process.exit(0);
   }
-  const seq = path.join(dir, `_frames_${process.pid}`); // no dot: Remotion reads a dot as an extension
-  fs.mkdirSync(seq, { recursive: true });
-  const props = { film, rows, cols, cell };
-  remotion(['render', 'src/index.ts', 'Joins', seq, '--sequence', '--image-format=png', `--frames=0-${rows.length - 1}`, `--props=${JSON.stringify(props)}`, ...gl, ...conc, '--log=error']);
-  const files = fs.readdirSync(seq).filter((f) => /\.png$/i.test(f)).sort((a, b) => Number(a.match(/(\d+)\D*$/)?.[1] ?? 0) - Number(b.match(/(\d+)\D*$/)?.[1] ?? 0)).map((f) => path.join(seq, f));
+  const seq = path.join(dir, `_frames_${process.pid}`);
+  const files = rows.map((_, i) => path.join(seq, `${i}.png`));
+  await pictures('Joins', { film, rows, cols, cell }, 1, async (page) => {
+    for (const [i, file] of files.entries()) await page.picture(i, file);
+  });
   const outs = [];
   for (const { sp, first, n } of plan) {
     const parts = files.slice(first, first + n);
-    if (parts.length < n) continue;
     const to = path.join(dir, `${film}-join-${sp.at}.png`);
     fs.rmSync(to, { force: true });
     if (n === 1) fs.renameSync(parts[0], to);
@@ -1405,6 +1471,12 @@ if (cmd === 'sheet') {
   if (bare.length) console.log(`  given without a length: ${bare.join(', ')}: only the ${2 * pad + 1} frames round each (a fault before or after them is not on the image). Give each move's first frame and length: JOINS = [{ at: ${bare[0]}, len: 14 }, ...] or --at ${bare[0]}+14`);
   if (long.length) console.log(`  sampled, not every frame (longer than ${MAX} f): ${long.join(', ')}; split a long move into parts to see every frame`);
   console.log('  Look at every cell, one by one: anything cut by the frame or its box, overlapping or overprinted text, an empty slab or a plate without its text, a one-frame pop or flip of ground, the old scene left round the new one, a camera snap, misaligned parts, a thing leaving before the cut.');
+} else if (cmd === 'studio') {
+  const folder = path.resolve('out', '.studio');
+  fs.rmSync(folder, { recursive: true, force: true });
+  await build('src/index.ts', folder, 'public');
+  const { config } = await soundOf(folder, path.join(folder, 'sound.wav'));
+  process.exitCode = await watchFilm(folder, 'src/index.ts', { id: film, config, sound: 'sound.wav' });
 } else if (cmd === 'strip') {
   const src = args[1];
   const at = opt('at', '0');

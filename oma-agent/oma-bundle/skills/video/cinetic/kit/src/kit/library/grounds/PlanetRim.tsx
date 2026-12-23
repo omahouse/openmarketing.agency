@@ -6,7 +6,7 @@
 // Caution: the light belongs to the rim (never a glow on its own); one planet a film, under the name or the claim.
 // Catalogue: ../catalog/ground.ts; props and recipe: references/library-grounds.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { at as prog, ease, keys } from '../../motion';
 import { useUid } from '../_shared';
 

@@ -2,7 +2,7 @@
 // catalogue frames, with its name in the corner, over real content (the licensed photographs in public/img, detailed
 // panels). No sound. A new effect: one segment appended to SEGMENTS.
 import React from 'react';
-import { AbsoluteFill, Sequence, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Sequence, useCurrentFrame } from '#engine';
 import { BackdropFocus, BlobKnock, Bloom, ChromaHit, CornerHunt, DotScreen, DriftField, FrostEdge, RingBurst, SliceShift, StepScan, GlowBars, GlyphSheen, GradeResolve, GRADES, LensBulge, LightSweep, MorphBox, PenMarks, ShimmerText, Stepped, TrackOverlay } from '../../kit/library';
 import { Ground, Icon, fonts, softShadow, ease, mix, clamp, useTextLayout } from '../../kit';
 import { Reel, reelDuration, type DemoProps, type Segment } from './reel';

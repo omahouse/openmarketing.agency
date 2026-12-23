@@ -6,7 +6,7 @@
 // Caution: the chip shows what the sentence names (a photo, a product, a face), never a decoration; one chip a line.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { Img, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { Img, staticFile, useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { ease, mix, at as prog } from '../../motion';
 import { useTextLayout } from '../../type';

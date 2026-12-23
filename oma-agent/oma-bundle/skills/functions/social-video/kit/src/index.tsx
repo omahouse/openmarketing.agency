@@ -1,6 +1,6 @@
 // The film: the storyboard's scenes one after another, each arriving over the last one on a beat of the music.
 import React from 'react';
-import { AbsoluteFill, Composition, Sequence, registerRoot, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Composition, Sequence, registerRoot, useCurrentFrame } from '#engine';
 import { Film, FilmContext, Scene, inOut, useBrandFont } from './basics';
 import { SCENES } from './scenes';
 import { TURN } from './timing.mjs';

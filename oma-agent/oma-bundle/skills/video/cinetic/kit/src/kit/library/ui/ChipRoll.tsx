@@ -6,7 +6,7 @@
 // Caution: short names (one word); three or four chips, the last the one the sentence means.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { at, clamp, ease, mix } from '../../motion';
 import { mixColor, useTextWidth } from '../../type';
 import { Glyph, type Look, useUiFrame, withPace } from './_shared';

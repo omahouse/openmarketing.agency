@@ -8,7 +8,7 @@
 // a coloured or light word on a dark ground; on dark ink over a light ground it stays a soft lift (`strength`).
 // Catalogue: ../catalog/fx.ts; props and recipe: references/library-fx.md.
 import React from 'react';
-import { useCurrentFrame } from 'remotion';
+import { useCurrentFrame } from '#engine';
 import { fonts } from '../../fonts';
 import { ease, mix } from '../../motion';
 import { t01 } from '../_shared';

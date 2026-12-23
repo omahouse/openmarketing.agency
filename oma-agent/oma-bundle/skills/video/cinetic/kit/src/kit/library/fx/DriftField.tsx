@@ -7,7 +7,7 @@
 // and never use it as confetti on a hit.
 // Catalogue: ../catalog/fx.ts; props and recipe: references/library-fx.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp, ease, rand } from '../../motion';
 
 /**

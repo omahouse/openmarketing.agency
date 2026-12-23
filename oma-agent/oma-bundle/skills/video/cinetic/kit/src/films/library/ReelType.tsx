@@ -2,7 +2,7 @@
 // catalogue frames, with its name in a small corner label, on flat grounds, silent. A new type piece: its look in
 // SEGS (ground and node) and one segment appended to SEGMENTS.
 import React from 'react';
-import { AbsoluteFill, Img, Sequence, staticFile } from 'remotion';
+import { AbsoluteFill, Img, Sequence, staticFile } from '#engine';
 import { fonts } from '../../kit/fonts';
 import { AppIcon, Icon } from '../../kit/icons';
 import {

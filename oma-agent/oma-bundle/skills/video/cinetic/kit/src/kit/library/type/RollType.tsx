@@ -5,7 +5,7 @@
 // Caution: never blur the digits or hold one half-rolled; a roll of more than 6 steps reads as a slot machine.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { ease, at as prog } from '../../motion';
 import { absCentre, typeTimes } from './_shared';

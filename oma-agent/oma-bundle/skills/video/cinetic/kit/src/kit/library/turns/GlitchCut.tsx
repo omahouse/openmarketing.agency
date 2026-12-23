@@ -5,7 +5,7 @@
 // Caution: once a film at most, on a hit in the music; never as the default cut.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { mix, rand } from '../../motion';
 import { PixelFilter, SmearFilter, SplitFilter, useUid } from '../_shared';
 import type { Scenes } from './_shared';

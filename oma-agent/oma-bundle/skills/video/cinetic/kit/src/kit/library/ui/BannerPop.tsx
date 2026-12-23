@@ -7,7 +7,7 @@
 // Caution: one line of body; for more, open it (RowExpand).
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { accel, approach, at, clamp, ease, mix, settle } from '../../motion';
 import { mixColor } from '../../type';
 import { bez, InkWords, inkWordsEnd, type Look, MarkSlot, type NoticeData, surfaceStyle, useUiFrame, withPace } from './_shared';

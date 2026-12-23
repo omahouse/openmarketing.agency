@@ -6,7 +6,7 @@
 // Caution: what surrounds the button must lie wholly inside the window, or a sliver stays beside it.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, Easing, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Easing, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp, type Ease, mix } from '../../motion';
 import { t01 } from '../_shared';
 import { type Scenes, sp, type TurnBox } from './_shared';

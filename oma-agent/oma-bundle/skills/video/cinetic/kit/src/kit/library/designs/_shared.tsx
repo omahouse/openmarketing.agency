@@ -4,7 +4,7 @@
 // and a mark placeholder over the look's ground, arriving in turn). A preset is a piece: `export const Quiet: Design =
 // { ... }` in designs/Quiet.ts with its catalogue entry; the parts have no catalogue entry.
 import React from 'react';
-import { AbsoluteFill, Img, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Img, staticFile, useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { at as prog, ease, mix } from '../../motion';
 import { luminance, softShadow } from '../../world';

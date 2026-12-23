@@ -9,7 +9,7 @@ For maintainers. The agent only needs `SKILL.md`.
 | `src/scenes.tsx` | The 15 scenes, each for both shapes |
 | `src/actions.tsx` | What is done to the product in a `step` |
 | `src/index.tsx` | The film: scenes in order and how one arrives over the last |
-| `render.mjs` | Builds the scenes once, draws stills and the film |
+| `render.mjs` | Builds the scenes once, draws stills and the film, with Cinetic's engine: `film.py` puts `engine.mjs` and `src/engine` (`#engine`) from Cinetic's kit beside it |
 | `cutout.mjs` | Finds the product in a photo |
 
 A new scene needs a component in `scenes.tsx`, its events in `timing.mjs`, a `Kind` in `scripts/sv/storyboard.py` and a line in
@@ -21,13 +21,13 @@ A new scene needs a component in `scenes.tsx`, its events in `timing.mjs`, a `Ki
 
 | What | Version | Licence |
 |---|---|---|
-| Remotion (`remotion`, `@remotion/renderer`, `@remotion/bundler`) | the one in Cinetic's `kit/package.json` | Remotion licence: free for individuals and companies of up to three people, a company licence above that |
+| HyperFrames, `puppeteer-core`, `esbuild` | the ones in Cinetic's `kit/package.json` | Apache-2.0; Apache-2.0; MIT |
 | React, `@fontsource-variable/inter` | the ones in Cinetic's `kit/package.json` | MIT; SIL OFL 1.1 |
 | `onnxruntime-node` | 1.31.1 | MIT |
 | ISNet general-use model (170 MB, pinned by SHA-256) | rembg release `v0.0.0` | Apache-2.0 ([DIS](https://github.com/xuebinqin/DIS)) |
-| Chrome Headless Shell | the one Remotion pins | BSD-3-Clause |
+| Chrome Headless Shell | the one HyperFrames pins, in its own cache folder | BSD-3-Clause |
 
 A photo is cut out once and kept under its fingerprint. Raise `VERSION` in `scripts/sv/photos.py` when that work changes.
 
-Needs Node 22+, ffmpeg 6+, a Python with numpy and Pillow, and on Linux the browser's system libraries (the command names them when they
+Needs Node 22.19+, ffmpeg 6+, a Python with numpy and Pillow, and on Linux the browser's system libraries (the command names them when they
 are missing). `SOCIAL_VIDEO_WORKERS` sets how many pages draw at once: 2, or 1 when less than 3 GB is free.

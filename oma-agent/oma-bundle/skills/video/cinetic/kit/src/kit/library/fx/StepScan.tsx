@@ -7,7 +7,7 @@
 // Caution: a small, technical loop beside a line that says what is being read; never full screen, never more than one.
 // Catalogue: ../catalog/fx.ts; props and recipe: references/library-fx.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp } from '../../motion';
 
 /**

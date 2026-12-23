@@ -9,7 +9,7 @@
 // spacing never closes up).
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, clamp, mix, keys } from '../../motion';
 import { mixColor, useTextLayout } from '../../type';
 import { fonts } from '../../fonts';

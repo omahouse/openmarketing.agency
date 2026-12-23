@@ -7,7 +7,7 @@
 // part short.
 // Catalogue: ../catalog/camera.ts; props and recipe: references/library-camera.md.
 import React from 'react';
-import { useCurrentFrame } from 'remotion';
+import { useCurrentFrame } from '#engine';
 import { clamp, ease } from '../../motion';
 
 /**

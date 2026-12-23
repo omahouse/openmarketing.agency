@@ -6,7 +6,7 @@
 // give it its solid (`solid`) so it reads as an object, not a cut-out.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, logScale, mix } from '../../motion';
 import { shade } from '../../world';
 import { type Scenes, sp } from './_shared';

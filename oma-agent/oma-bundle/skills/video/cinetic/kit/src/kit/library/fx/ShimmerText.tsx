@@ -5,7 +5,7 @@
 // Caution: one status at a time, small (UI size); swap the words between passes, never mid-pass.
 // Catalogue: ../catalog/fx.ts; props and recipe: references/library-fx.md.
 import React from 'react';
-import { useCurrentFrame } from 'remotion';
+import { useCurrentFrame } from '#engine';
 import { fonts } from '../../fonts';
 import { ease } from '../../motion';
 

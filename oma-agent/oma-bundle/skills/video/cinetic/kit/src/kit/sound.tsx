@@ -2,7 +2,7 @@
 // fades out with the end card. Files live in public/sfx and public/music (fetched by scripts/sfx.mjs: `get` for
 // effects, `shortlist` and `music` for the bed; never committed).
 import React from 'react';
-import { Audio, Sequence, staticFile, useVideoConfig, interpolate } from 'remotion';
+import { Audio, Sequence, staticFile, useVideoConfig, interpolate } from '#engine';
 
 export type Cue = {
   /** Frame the sound's transient should hit (the visual event). */

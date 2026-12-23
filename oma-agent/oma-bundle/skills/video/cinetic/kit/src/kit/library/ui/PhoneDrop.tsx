@@ -5,7 +5,7 @@
 // Caution: the wallpaper is a solid colour or a real picture, never a faint gradient.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { Icon } from '../../icons';
 import { accel, at, ease, logScale, mix } from '../../motion';
 import { mixColor, typingTimes } from '../../type';

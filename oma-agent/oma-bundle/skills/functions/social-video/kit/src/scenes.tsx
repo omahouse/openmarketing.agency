@@ -1,6 +1,6 @@
 // The scenes. Each fills the frame in both shapes, keeps the product large, and is already moving on its first frame.
 import React from 'react';
-import { AbsoluteFill, Img, staticFile, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Img, staticFile, useCurrentFrame } from '#engine';
 import {
   Block, Box, Glint, Light, Near, Photo, Pose, Product, Room, Scene, SetColors, Shadow, Words, aspect, boing, bright, file, fit,
   hopping, inOut, knock, mix, out, see, setLines, shade, speck, useFilm, useShape,

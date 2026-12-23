@@ -5,7 +5,7 @@
 // Caution: 8 items or more, short labels; under 4 f a step the labels stop being readable.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { Icon } from '../../icons';
 import { approach, clamp, mix, springAt, springs } from '../../motion';
 import { mixColor } from '../../type';

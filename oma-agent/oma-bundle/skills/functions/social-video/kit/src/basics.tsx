@@ -1,6 +1,6 @@
 // What every scene is made of: the set (wall, floor, light), the product standing on it, the words, small motion helpers.
 import React from 'react';
-import { AbsoluteFill, Easing, Img, continueRender, delayRender, interpolate, random, staticFile, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Easing, Img, continueRender, delayRender, interpolate, random, staticFile, useCurrentFrame } from '#engine';
 
 export type Part = { file: string; x: number; y: number; w: number; h: number };
 export type Photo = {

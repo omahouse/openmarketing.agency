@@ -7,7 +7,7 @@
 // Caution: one word in a slot (beside a picture, a device, a tile); not for a whole line.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { clamp } from '../../motion';
 import { mixColor, useTextLayout } from '../../type';

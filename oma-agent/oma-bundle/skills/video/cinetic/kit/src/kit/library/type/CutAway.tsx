@@ -6,7 +6,7 @@
 // next phrase on the same spot). The next line cuts on alone after it.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { useTextLayout } from '../../type';
 

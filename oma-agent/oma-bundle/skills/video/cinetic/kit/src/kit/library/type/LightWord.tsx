@@ -5,7 +5,7 @@
 // Caution: it fills the frame and is loud: once a film.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { ease, logScale, at as prog } from '../../motion';
 import { useTextLayout } from '../../type';

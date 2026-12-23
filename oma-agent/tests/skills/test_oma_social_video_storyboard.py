@@ -215,6 +215,38 @@ def test_cuts_sit_on_the_beat_and_the_film_keeps_its_length():
     assert film.on_beats([10, 10, 10.2], 0.7, 30)[1] <= 30 * film.FPS
 
 
+def test_the_tool_folder_gets_cinetics_engine_and_builds_again_when_it_changes(tmp_path, monkeypatch):
+    """The scenes import `#engine` from the folder beside them, and render.mjs its engine.mjs."""
+    pytest.importorskip("numpy")
+    from sv import film
+    kit = tmp_path / "cinetic" / "kit"
+    (kit / "scripts").mkdir(parents=True)
+    (kit / "src" / "engine").mkdir(parents=True)
+    (kit / "scripts" / "engine.mjs").write_text("one")
+    (kit / "src" / "engine" / "index.ts").write_text("two")
+    shutil.copyfile(film.cinetic() / "kit" / "package.json", kit / "package.json")
+    monkeypatch.setattr(film, "cinetic", lambda: tmp_path / "cinetic")
+    monkeypatch.setenv("SOCIAL_VIDEO_CACHE", str(tmp_path / "cache"))
+    installs = []
+
+    def npm(args, cwd=None, what=""):
+        installs.append(args[0])
+        (cwd / "node_modules").mkdir()
+
+    monkeypatch.setattr(film, "run", npm)
+    monkeypatch.setattr(film.shutil, "which", lambda name: name)
+    home = film.tools(lambda _: None)
+    assert (home / "engine.mjs").read_text() == "one"
+    assert (home / "src" / "engine" / "index.ts").read_text() == "two"
+    assert (home / "src" / "scenes.tsx").is_file() and (home / "render.mjs").is_file()
+    (kit / "scripts" / "engine.mjs").write_text("three")
+    assert film.tools(lambda _: None) == home
+    assert (home / "engine.mjs").read_text() == "three"
+    assert installs == ["npm"], "a change of the engine needs no new packages"
+    pins = film.packages()["dependencies"].values()
+    assert all(re.fullmatch(r"\d+\.\d+\.\d+", v) for v in pins)
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 def test_every_scene_with_sound_makes_it_inside_the_scene(tmp_path):
     """The render and the sound read one timing file: what is heard happens while its scene is on screen."""

@@ -6,7 +6,7 @@
 // Caution: words in the next scene arrive after the landing; draw the preview as the plate will show it.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, Easing, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Easing, useCurrentFrame, useVideoConfig } from '#engine';
 import { approach, clamp, type Ease, logScale, mix } from '../../motion';
 import { t01 } from '../_shared';
 import { type Scenes, sp, type TurnBox } from './_shared';

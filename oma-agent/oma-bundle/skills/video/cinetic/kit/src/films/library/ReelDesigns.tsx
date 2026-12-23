@@ -4,7 +4,7 @@
 // and its catalogue entry gives the same frames. Each preset is shown as a designed frame (DesignFrame: a statement,
 // a card, a picture and a mark placeholder in the look) over its own ground piece.
 import React from 'react';
-import { AbsoluteFill } from 'remotion';
+import { AbsoluteFill } from '#engine';
 import { fonts } from '../../kit/fonts';
 import {
   Blockprint, Cobalt, CobaltArcs, Cream, CuttingMat, type Design, DesignFrame, DotLattice, Drafting, Ember, Folio, Frost, Gallery, HairlineGrid, IsoFloor,

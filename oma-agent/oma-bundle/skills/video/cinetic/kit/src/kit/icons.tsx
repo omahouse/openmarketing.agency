@@ -9,7 +9,7 @@
 import React from 'react';
 import * as si from 'simple-icons';
 import * as lucide from 'lucide-react';
-import { Img, staticFile } from 'remotion';
+import { Img, staticFile } from '#engine';
 import { LOGOS, type LogoEntry } from '../logos';
 import { fromLab, mixLab, parseColor, softShadow, toLab } from './world';
 

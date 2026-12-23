@@ -6,7 +6,7 @@
 // Caution: one per film, on a closing line or a title; it needs a calm ground (paper, ink, a quiet photo) to read.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { clamp } from '../../motion';
 import { useTextLayout } from '../../type';

@@ -55,7 +55,7 @@
 // 11 380-420 object       its full stop swells into the mark mid-spin at the end of the line; the words fall away and
 //                         "Brief" wipes out of the mark
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import {
   accel,
   AppIcon,

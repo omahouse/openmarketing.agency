@@ -7,7 +7,7 @@
 // plain shape crossing the line reads as a wipe.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { clamp, ease, settle } from '../../motion';
 import { holdIdle } from '../_shared';

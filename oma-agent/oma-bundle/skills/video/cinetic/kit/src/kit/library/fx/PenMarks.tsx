@@ -6,7 +6,7 @@
 // Caution: annotate one thing at a time and let the type carry the meaning; three or more marks at once is a doodle.
 // Catalogue: ../catalog/fx.ts; props and recipe: references/library-fx.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp, ease, onTwos, rand } from '../../motion';
 
 export type PenMark = {

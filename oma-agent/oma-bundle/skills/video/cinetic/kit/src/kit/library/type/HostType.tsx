@@ -5,7 +5,7 @@
 // Caution: the default hosts are invented; for real products use their real pages and marks, never a look-alike.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { Icon } from '../../icons';
 import { mixColor } from '../../type';

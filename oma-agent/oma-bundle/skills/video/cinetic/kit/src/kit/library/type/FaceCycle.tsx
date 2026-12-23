@@ -7,7 +7,7 @@
 // Caution: a caption device: small to mid sizes (40-120 px) and short lines; the faces change by cut, never blend.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { follow } from '../../motion';
 import { holdIdle } from '../_shared';

@@ -6,7 +6,7 @@
 // Caution: one colour on a light ground; end it on a cut or a type move once the field is fine, never hold the field.
 // Catalogue: ../catalog/camera.ts; props and recipe: references/library-camera.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp, ease, logScale, rand } from '../../motion';
 
 /**
