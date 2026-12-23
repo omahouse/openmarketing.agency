@@ -277,3 +277,29 @@ def test_the_tunnel_request_uses_the_provision_key_and_reads_a_lasting_address_r
     with pytest.raises(ValueError):
         app_installs.bindings.request_tunnel("listmonk")
     assert calls[0] == ("POST", "/apps/listmonk/tunnel", "OMA_APP_MANAGER_PROVISION_KEY_FILE", True, (202, 409), b"{}")
+
+
+def test_an_umami_that_moved_is_connected_again_for_every_campaign_that_uses_it(root, monkeypatch, tmp_path):
+    private = tmp_path / "private"
+    private.mkdir(mode=0o700)
+    monkeypatch.setenv("OMA_CONNECTOR_PRIVATE_DIR", str(private))
+    row = {**RUNNING, "app_id": "umami", "url": "http://umami.localhost"}
+    bound = {"umami": {**BOUND["listmonk"], "app_id": "umami"}}
+    _campaign(root, "blog", tools=("umami",), connections=bound)
+    _campaign(root, "social", tools=("umami",), connections=bound, lifecycle="paused")
+    _campaign(root, "other", tools=("umami",), connections={"umami": {**bound["umami"], "deployment_id": INSTANCE}})
+    current, connected = {"row": row}, []
+    monkeypatch.setattr(app_installs, "_deployment", lambda app_id: ({"app_id": app_id}, current["row"]))
+    monkeypatch.setattr(app_installs, "connect", lambda root, campaign, row, lock: connected.append((campaign, row["url"])))
+    app_installs.moved(root, Lock(), Event())
+    assert connected == [], "an Umami nobody connected yet stays the owner's choice"
+
+    app_installs.bindings.save_credentials(root.parent, row, row["url"], app_installs.bindings.UmamiCredentials("umami_" + "k" * 32))
+    app_installs.moved(root, Lock(), Event())
+    assert connected == [], "the address did not move"
+    current["row"] = {**row, "state": "stopped", "url": "https://stats.example.com"}
+    app_installs.moved(root, Lock(), Event())
+    assert connected == []
+    current["row"] = {**row, "url": "https://stats.example.com"}
+    app_installs.moved(root, Lock(), Event())
+    assert connected == [("blog", "https://stats.example.com"), ("social", "https://stats.example.com")]
