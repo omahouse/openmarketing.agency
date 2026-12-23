@@ -17,13 +17,13 @@ A campaign made from a play uses the roles and video functions its play names. S
 - For ads with people, it takes clips of somebody using the product from the brand record's `videos` folder, and licensed stock clips for life around it.
 - For an app or files use `digital-product-video`, and for work done for people `service-video`. They name the video types, what each needs, and what is never shown; the films are made with Cinetic ([Making the video types](video-types.md)).
 - It works from the product photos in the brand record. Ask the owner for clear photos when there are too few; never make up a product picture.
-- It needs the same prerequisites and Remotion license as Cinetic, below. Use Cinetic for a shot that none of its scenes can show.
+- It needs the same prerequisites as Cinetic, below. Use Cinetic for a shot that none of its scenes can show.
 
 ## Designed Film: Cinetic
 
 - Use a role that doesn't read untrusted content; feed it the saved brand, verified release, and approved copy.
 - Instruct the role to load `cinetic` with `skill_view`, scaffold each film in scratch rather than the skill directory, and depict only shipped features. Hand the rendered MP4 and `CREDITS.md` to the publisher.
-- Cinetic rendering needs Node 22+, ffmpeg 6+, Chromium, and network access for sounds, music, and logos. If those prerequisites or the Remotion license are unavailable, use another authorized renderer or deliver a storyboard or motion brief. Never post a silent or static sequence as a Reel, Short or YouTube video. Name what you delivered and note Remotion's company license requirement for teams above three people before using it.
+- Cinetic rendering needs Node 22.19+, ffmpeg 6+, Chromium, and network access for sounds, music, and logos. If those prerequisites are unavailable, use another authorized renderer or deliver a storyboard or motion brief. Never post a silent or static sequence as a Reel, Short or YouTube video. Name what you delivered.
 
 ## Actual Product Recording: OpenScreen
 

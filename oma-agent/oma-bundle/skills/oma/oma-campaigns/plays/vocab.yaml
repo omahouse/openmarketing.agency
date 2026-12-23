@@ -50,7 +50,7 @@ toolsets:
 
 tools:
   document_render: Render pages to a PDF document, for example the render step of the linkedin-carousel function.
-  video_render: Render videos from templates and assets (for example the Remotion module).
+  video_render: Render videos from templates and assets (for example the cinetic kit).
 
 slot_sources:
   brand: The brand records and research under oma/brand.

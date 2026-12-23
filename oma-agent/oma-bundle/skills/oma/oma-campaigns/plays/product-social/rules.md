@@ -276,7 +276,6 @@ The analyst saves the numbers; the orchestrator reads them with `analytics-read`
 | Instagram or YouTube is not connected | Make and save the posts as usual. They wait for the connection in Approvals. |
 | TikTok is not connected, or its files can't be on the verified domain | Leave TikTok out, as in "TikTok". The other channels keep their week. |
 | A video tool is missing on the machine | Block the video card with the tool's name. Instagram goes on with images and carousels. YouTube waits: it takes only videos. |
-| The company has more than three people and no Remotion licence | All three functions draw with it. Ask the owner on one card; until then, as above. |
 | A photo can't be cut out | Use it in a close view or as a whole photo, and ask for a clean one. |
 | A screen can't be captured | Ask the owner for it once, and take a type made from files meanwhile. |
 | A `2d` or `3d` film does not pass after two rounds | Take a type made from real material for the slot. Note it in the post log. |
@@ -301,4 +300,3 @@ The analyst saves the numbers; the orchestrator reads them with `analytics-read`
 ## Sources to re-check
 - Platform limits: the sources in `channels/instagram.md`, `channels/youtube.md` and `channels/tiktok.md`, every quarter.
 - Music licences: the pages named in each `CREDITS.md`.
-- Remotion licence: https://www.remotion.dev/license
