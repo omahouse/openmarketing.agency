@@ -49,6 +49,12 @@ def person_only(draft: dict) -> bool:
     return bool(rule and step and rule.get("who_posts", {}).get(step) == "person")
 
 
+def owners_choice(draft: dict) -> bool:
+    """Whether who sends this is the owner's to choose, also where the API could send it: an answer in someone else's
+    thread speaks for them among people who don't know the brand, so a "you post" answer there stays with them."""
+    return action(draft) == "reply_elsewhere"
+
+
 def connect_route(platform: str) -> str | None:
     """How a platform gets connected: composio (sign in) or own_app (the brand's developer app first)."""
     rule = rules().get(platform)

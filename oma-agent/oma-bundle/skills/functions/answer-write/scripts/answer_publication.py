@@ -93,6 +93,7 @@ def build(thread, check, decision, answer, now, handle=None, venues=None, follow
         target["text"] = said[:8000]
     if thread.get("created_at") and INSTANT.match(thread["created_at"]):
         target["posted_at"] = thread["created_at"]
+    target["elsewhere"] = True  # someone else's thread: OMA leaves it to the owner when they post it themselves
     mode = decision.get("mode") or ("product" if answer.get("fit") not in (None, "none") else "help")
     checks = ["Passed the answer checks"]
     if mode != "product":
