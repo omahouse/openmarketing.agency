@@ -251,6 +251,24 @@ class TestMessagesEndpointProjection:
         assert "CONTEXT COMPACTION" not in rendered
 
     @pytest.mark.asyncio
+    async def test_a_message_sent_mid_run_reads_back_as_the_users_words(self, adapter, session_db):
+        from agent.prompt_builder import format_steer_marker, steer_user_row
+        sid = seed_session(session_db, "steer-projection", "api_server")
+        seed_messages(session_db, sid, {"role": "user", "content": "make a launch video"},
+                      steer_user_row("youtube is connected"),
+                      # Older stores hold a leftover steer welded to the next prompt, with no display_kind.
+                      {"role": "user", "content": format_steer_marker("use the blue logo").lstrip() + "\n\nnow the images"})
+
+        async with TestClient(TestServer(_messages_app(adapter))) as client:
+            response = await client.get(f"/api/sessions/{sid}/messages?include_compacted=true")
+            assert response.status == 200
+            rows = (await response.json())["data"]
+
+        shown = [row.get("display_content") or row["content"] for row in rows]
+        assert shown == ["make a launch video", "youtube is connected", "use the blue logo\n\nnow the images"]
+        assert rows[1]["content"].startswith("[OUT-OF-BAND USER MESSAGE"), "stored text stays as the model read it"
+
+    @pytest.mark.asyncio
     async def test_messages_endpoint_honours_include_compacted(self, adapter, session_db, tmp_path, monkeypatch):
         monkeypatch.setenv("HERMES_HOME", str(tmp_path))
         sid = seed_session(session_db, "compacted-history", "api_server")
