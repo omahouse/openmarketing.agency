@@ -318,9 +318,10 @@ def test_the_posts_of_one_approval_are_planned_together_with_time_to_read(daily,
         add(daily, post("2035-01-02T11:00:00+05:45"))
     noon, morning, later = add(daily, post("2035-01-02T12:00:00+05:45"), post("2035-01-03T11:00:00+05:45"),
                                post("2035-01-03T12:00:00+05:45"))
-    assert {item["plan_at"] for item in (noon, morning)} == {"2035-01-01T16:00+05:45"}
-    assert later["plan_at"] == "2035-01-02T16:00+05:45"
-    clock.at = datetime(2035, 1, 1, 10, 15, tzinfo=UTC)
+    assert {item["plan_at"] for item in (noon, morning)} == {"2035-01-01T10:00+05:45"}
+    assert later["plan_at"] == "2035-01-02T10:00+05:45"
+    assert tick(daily) is None
+    clock.at = datetime(2035, 1, 1, 4, 15, tzinfo=UTC)  # 10:00: right after the day's approval
     card = tick(daily)
     assert noon["id"] in card.body and morning["id"] in card.body and later["id"] not in card.body
     assert "The owner approves these posts together at 2035-01-02T10:00+05:45" in card.body
@@ -335,5 +336,5 @@ def test_the_window_reaches_the_approval_after_next_when_the_owner_approves_week
 def test_a_new_approval_time_starts_posts_that_were_already_planned_in_time(daily, clock):
     add(daily, post("2035-01-03T12:00:00+05:45"))
     preferences.set_approvals(daily, ["8:00"])
-    clock.at = datetime(2035, 1, 2, 8, 15, tzinfo=UTC)  # 14:00, 18 hours before Wednesday 08:00
+    clock.at = datetime(2035, 1, 2, 2, 15, tzinfo=UTC)  # Tuesday 08:00, a day before the new time
     assert tick(daily)

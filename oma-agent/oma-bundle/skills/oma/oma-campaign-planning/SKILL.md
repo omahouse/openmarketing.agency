@@ -56,15 +56,15 @@ OMA plans around it:
 
 - **One approval covers** the posts that go live from 2 hours after it until 2 hours after the next one. The 2 hours give
   the owner time to read, so OMA refuses a go-live time before `window.from`.
-- **`plan_at` is 18 hours before that approval** (earlier when approvals are days apart), so all its posts come on one
-  card and are made side by side.
+- **`plan_at` is a day before that approval**, right after the one before it (earlier when approvals are days apart). All
+  its posts come on one card and are made side by side, with the whole day for it.
 - **A draft that isn't saved by then waits for the next approval.** When its post would go live before that, OMA moves it
   to the same clock time on the account's next free day.
 
 | With approvals at 10:00, a post on Wednesday at | Is approved | Planning runs |
 | --- | --- | --- |
-| 12:00 or later | Wednesday 10:00 | Tuesday 16:00 |
-| 11:00 | Tuesday 10:00 | Monday 16:00 |
+| 12:00 or later | Wednesday 10:00 | Tuesday 10:00 |
+| 11:00 | Tuesday 10:00 | Monday 10:00 |
 
 When the owner wants each draft as it comes, or the campaign is in Yolo, `plan_at` is 24 hours before `go_live_at`.
 
@@ -102,17 +102,17 @@ and one YouTube video a week, which takes two days to make. Nothing is planned a
 
 ```json
 [{"go_live_at": "2027-01-12T12:30:00+01:00", "platform": "linkedin", "account": {"id": "urn:li:person:8d2"}},
- {"go_live_at": "2027-01-14T17:00:00+01:00", "platform": "youtube", "plan_at": "2027-01-12T16:00:00+01:00"}]
+ {"go_live_at": "2027-01-14T17:00:00+01:00", "platform": "youtube", "plan_at": "2027-01-12T10:00:00+01:00"}]
 ```
 
 | Post | `go_live_at` | Approved | On the card of |
 | --- | --- | --- | --- |
-| LinkedIn | `2027-01-12T12:30:00+01:00` | Tuesday 10:00 | Monday 16:00 |
-| X | `2027-01-12T14:00:00+01:00` | Tuesday 10:00 | Monday 16:00 |
-| X | `2027-01-13T14:00:00+01:00` | Wednesday 10:00 | Tuesday 16:00 |
-| YouTube | `2027-01-14T17:00:00+01:00` | Thursday 10:00 | Tuesday 16:00, given |
-| LinkedIn | `2027-01-14T12:30:00+01:00` | Thursday 10:00 | Wednesday 16:00 |
-| X | `2027-01-14T14:00:00+01:00` | Thursday 10:00 | Wednesday 16:00 |
+| LinkedIn | `2027-01-12T12:30:00+01:00` | Tuesday 10:00 | Monday, at once |
+| X | `2027-01-12T14:00:00+01:00` | Tuesday 10:00 | Monday, at once |
+| X | `2027-01-13T14:00:00+01:00` | Wednesday 10:00 | Tuesday 10:00 |
+| YouTube | `2027-01-14T17:00:00+01:00` | Thursday 10:00 | Tuesday 10:00, given |
+| LinkedIn | `2027-01-14T12:30:00+01:00` | Thursday 10:00 | Wednesday 10:00 |
+| X | `2027-01-14T14:00:00+01:00` | Thursday 10:00 | Wednesday 10:00 |
 
 ### 2. Handle the planning card
 

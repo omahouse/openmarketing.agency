@@ -26,8 +26,9 @@ from utils import atomic_json_write
 
 GAP = timedelta(hours=2)
 WAIT = timedelta(hours=1)
-# How long before its round a post's content is started; longer when one round covers several days.
-PREPARE = timedelta(hours=18)
+# How long before its round a post's content is started: with daily rounds, right after the round before it. Longer when
+# one round covers several days.
+PREPARE = timedelta(days=1)
 _MOST_DAYS_TO_PREPARE = 3
 # A round this close is too late for a post that has no content yet.
 _SHORTEST = timedelta(hours=3)
