@@ -265,7 +265,11 @@ def _task_body(publication_id: str, revision: int, *, directory_listing: bool = 
                 "Record the returned status in this task. OMA follows verification and launch in the background. "
                 "If the command reports a blocker, record it on this task and use the same command after it is resolved.")
     return (f"{intro}Claim the saved revision with `{command} claim {publication_id} {revision}`. "
-            f"{PUBLICATION_DELIVERY_GUIDANCE} Before completing this task, run `{command} finish {publication_id} {revision}`. "
+            f"{PUBLICATION_DELIVERY_GUIDANCE} "
+            "When claim returns a `first_comment`, the approved post has one: publish `content.text` alone, add "
+            "`first_comment` under the live post as the channel's rules say, and give finish its `first_comment_id`, or "
+            "`first_comment_error` when the platform refuses it. "
+            f"Before completing this task, run `{command} finish {publication_id} {revision}`. "
             "Pass JSON on stdin with `claim_token` from claim and `result` containing the verified `provider_id` "
             "and optional `url` (plus `note`, one plain sentence for the owner, only when the channel's rules sent "
             "it in another form than approved, and `account` only when it went out from another account than the saved one), or `error` for a definitive blocker or rejection, with `next_step` "

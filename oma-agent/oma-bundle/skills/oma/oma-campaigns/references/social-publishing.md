@@ -134,9 +134,11 @@ Copy `id`, `url`, the author (`author_name`, `author_handle`), the words (`text`
 
 Give every draft a `rationale`: one or two plain sentences on why it says what it says, such as "Priya asked what other IT teams allow, so this answers with our reason first." List in `checks` up to six short phrases that are true of this draft, such as "Says we make it" or "No link". The reviewer sees both beside the draft. OMA drops `checks` when the reviewer changes the words.
 
-## Threads and first replies
+## Threads, first replies and first comments
 
 A thread on X or Threads, or a post whose link belongs in the first reply, is one publication: put a line containing only `---` between the posts. OMA checks each post against the platform's limit. The publisher posts the first part, then each next part as a reply to the previous one, from the same account, and records the first post's URL. If a later part fails, it records what went out and retries only the rest; it never reposts a part that is live.
+
+On LinkedIn the same line separates a post from its one first comment, where a link goes. The owner sees and approves both, and the publisher adds the comment under the live post ([steps](../channels/linkedin.md#first-comment)). On other platforms the line has no meaning and would go out as text.
 
 ## When the platform says no
 

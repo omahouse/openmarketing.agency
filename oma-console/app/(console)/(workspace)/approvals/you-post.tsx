@@ -10,7 +10,7 @@ import { useId, useState } from "react";
 import { ArrowUpRight, Check, Copy, Download } from "lucide-react";
 
 import { goesOutAt, wasDueAt } from "@/lib/campaign-overview";
-import { draftShape } from "@/lib/draft-identity";
+import { draftShape, firstComment } from "@/lib/draft-identity";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 import { profileChange } from "@/lib/you-post";
@@ -116,22 +116,28 @@ function PostSteps({ item, text, busy, dirty, now, run }: {
   run: (fields: Record<string, string>) => void;
 }) {
   const linkId = useId();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState("");
   const [telling, setTelling] = useState(false);
   const [link, setLink] = useState("");
   const open = where(item);
   const group = item.platform === "facebook" && item.target?.community;
   const late = postByLine(item, now);
+  // The first comment is copied on its own: it goes under the post, not in it.
+  const own = firstComment({ platform: item.platform, kind: item.kind, content: { text } });
 
-  async function copy() {
+  async function copy(words: string) {
     try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2500);
+      await navigator.clipboard.writeText(words);
+      setCopied(words);
+      window.setTimeout(() => setCopied(""), 2500);
     } catch {
-      setCopied(false);
+      setCopied("");
     }
   }
+  const copyButton = (words: string, label: string) => <button type="button" className="cb wh q-cush" onClick={() => copy(words)}
+    disabled={!words.trim()}>
+    {copied && copied === words ? <Check size={15} strokeWidth={2.8} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+    {copied && copied === words ? "Copied" : label}</button>;
 
   return <div className="yp" aria-label="Post it yourself">
     {late && <p className="ap-note" data-tone={late.startsWith("It’s late") ? "late" : undefined}>{late}</p>}
@@ -140,10 +146,10 @@ function PostSteps({ item, text, busy, dirty, now, run }: {
         ? <a className="cb wh q-cush" href={open.url} target="_blank" rel="noreferrer">{open.label}<ArrowUpRight size={15} aria-hidden="true" /></a>
         : <span>Go back to the post you pasted.</span>}
         {group && <span className="yp-tip">Join the group first if you aren’t a member.</span>}</li>
-      <li><button type="button" className="cb wh q-cush" onClick={copy} disabled={!text.trim()}>
-        {copied ? <Check size={15} strokeWidth={2.8} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-        {copied ? "Copied" : "Copy the text"}</button>
+      <li>{copyButton(own ? own.post.trim() : text, "Copy the text")}
         <span className="yp-tip">Paste it as your {draftShape(item) === "post" ? "post" : "reply"} and post it from your account.</span></li>
+      {own && <li>{copyButton(own.comment.trim(), "Copy the first comment")}
+        <span className="yp-tip">Add it as the first comment under your post.</span></li>}
       <li>{telling
         ? <form className="yp-link" onSubmit={(event) => { event.preventDefault(); run({ operation: "posted", ...(link.trim() && { url: link.trim() }) }); }}>
           <label htmlFor={linkId}>Link to your {draftShape(item) === "post" ? "post" : "reply"} (if you have it)</label>

@@ -245,6 +245,8 @@ def _view(row: sqlite3.Row) -> dict:
         # It went out from the campaign's connected account, not the one its writer saved.
         draft = {**draft, "account": result["account"]}
         result = {key: value for key, value in result.items() if key != "account"}
+    if result and "first_comment_error" in result:
+        result = _missing_comment(draft, result)
     waits = _column(row, "delivery_attempts", 0)
     return {
         **draft,
@@ -1532,7 +1534,24 @@ def claim_publication(home: Path, campaign_id: str, agent_id: str, publication_i
         if is_listing or _schedule_version(row):
             _active_publisher_task(home, board, publisher, row)
         token = _claim(conn, row)
-        return {**_with_delivery(config, _view(_row(conn, publication_id))), "claim_token": token}
+        return {**_for_delivery(_with_delivery(config, _view(_row(conn, publication_id)))), "claim_token": token}
+
+
+def _for_delivery(view: dict) -> dict:
+    """What the publisher sends: a post's first comment apart from its text, so the text goes out exactly as given."""
+    parts = platform_rules.first_comment(view)
+    if parts is None:
+        return view
+    return {**view, "content": {**view["content"], "text": parts[0]}, "first_comment": parts[1]}
+
+
+def _missing_comment(draft: dict, result: dict) -> dict:
+    """A live post whose first comment the platform refused, with the note that asks the owner to add it. The Console
+    shows no note that holds a link or an error code, so the note names neither: the draft still shows the comment."""
+    name = platform_rules.rules()[draft["platform"]]["name"]
+    note = f"The post is live, but {name} did not take its first comment. Copy that comment from here and add it yourself."
+    return {**{key: value for key, value in result.items() if key != "first_comment_error"},
+            "note": " ".join(filter(None, (result.get("note"), note)))}
 
 
 def linked_publication_task(directory: Path, task_id: str, *, require_human: bool = False,
@@ -1648,13 +1667,16 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
     # note: one sentence for the owner when it went out in another form than approved, such as a LinkedIn document's
     # pages posted as pictures after LinkedIn refused the PDF.
     # account: the connected account that posted it, when the writer saved another one.
-    if not isinstance(result, dict) or set(result) - ({"account"} if "provider_id" in result else set()) not in (
+    # first_comment_id, or first_comment_error saying why it is missing: what became of the approved first comment.
+    if not isinstance(result, dict) or set(result) - (_WITH_RECEIPT if "provider_id" in result else set()) not in (
             {"provider_id"}, {"provider_id", "url"}, {"provider_id", "note"}, {"provider_id", "url", "note"},
             {"error"}, {"error", "next_step"}, {"error", "next_step", "questions"}, {"error", "dropped"}):
         raise PublicationError(422, "Supply a provider receipt or a definitive error.")
     if any(not isinstance(value, str) or not value.strip() or len(value) > 2048
            for key, value in result.items() if key not in ("questions", "dropped", "account")):
         raise PublicationError(422, "Invalid publication result.")
+    if len(result.get("first_comment_error", "")) > 300:
+        raise PublicationError(422, "Say in at most 300 characters why the first comment did not go out.")
     if "dropped" in result and result["dropped"] is not True:
         raise PublicationError(422, "dropped must be true: the owner chose on this card that it doesn't go out.")
     # The owner's skip on the card is recorded as theirs, as a drop in Approvals is; the flag itself isn't kept.
@@ -1684,6 +1706,7 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
         else:
             if row["status"] != "publishing" or not compare_digest(row["claim_token"] or "", token):
                 raise PublicationError(409, "The publisher does not own this claim.")
+            _check_first_comment(_chosen(row, json.loads(row["draft"])), result)
             if "account" in result:
                 draft = _chosen(row, json.loads(row["draft"]))
                 if draft.get("kind") not in ("post", "reply"):
@@ -1729,6 +1752,20 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
     return _with_block_card(product_analytics.publication_finished(home, view))
 
 
+def _check_first_comment(draft: dict, result: dict) -> None:
+    """A receipt for a post with an approved first comment says what became of it, so its link is never lost unseen."""
+    told = {"first_comment_id", "first_comment_error"} & set(result)
+    if platform_rules.first_comment(draft) is None:
+        if told:
+            raise PublicationError(422, "This publication has no first comment.")
+    elif "provider_id" in result and len(told) != 1:
+        raise PublicationError(422, "This post has an approved first comment. Add it under the live post, then finish with "
+                                    "`first_comment_id`, or with `first_comment_error` (one plain sentence) when the "
+                                    "platform refuses it. Never send the post again.")
+
+
+# What a receipt may add: the account it went out from, and what became of the first comment.
+_WITH_RECEIPT = {"account", "first_comment_id", "first_comment_error"}
 _ACCOUNT_KEYS = ("account", "account_options", "account_choice")
 # What OMA adds to a recorded result: the publish time, and who dropped a blocked delivery.
 _RECORDED = ("published_at", "dropped_by", "dropped_at")

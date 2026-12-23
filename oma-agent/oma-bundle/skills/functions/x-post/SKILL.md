@@ -1,6 +1,6 @@
 ---
 name: x-post
-version: 4
+version: 5
 contract: 2
 description: >-
   Makes one X post for a software company or its founder, from named inputs: brand, account,
@@ -9,9 +9,10 @@ description: >-
 humanize: false
 ---
 
-# X post (v4)
+# X post (v5)
 
 Read `references/contract-2.md` first. It defines the input, the output, the Truth rule, the jobs, the angles and the gates.
+Extra output field: `first_comment` (optional). It holds the link when `brief.link_allowed` is true, and goes out as the first reply to the post.
 
 ## Steps
 
@@ -30,7 +31,7 @@ Read `references/contract-2.md` first. It defines the input, the output, the Tru
 
 | Job | Structure | Typical length | Media |
 |---|---|---|---|
-| `launch` | the name and "live" or "today" → what it is in one sentence (category and user) → 3 to 5 short lines of concrete specs or "no X needed" lines → what is live today and the price → the link if allowed, or "try it" | 160 to 280 | a screen recording or 1 to 3 screenshots: ask for it in `media` |
+| `launch` | the name and "live" or "today" → what it is in one sentence (category and user) → 3 to 5 short lines of concrete specs or "no X needed" lines → what is live today and the price → "try it", or "link in the first reply" when a link is allowed | 160 to 280 | a screen recording or 1 to 3 screenshots: ask for it in `media` |
 | `feature` | "You can now …" or the feature name → the pain that goes away, in one line → where it is and who has access | 80 to 220 | a short clip or a screenshot of the feature |
 | `numbers` | the number and the product name in line 1 → context: time taken, team size, a limit → the cause → one honest line: what is still hard, or what is next | 120 to 260 | a screenshot of the dashboard or the bill, when the material has one |
 | `lesson` | the claim, the mistake or the scene → the receipt from the founder's own work → the turn ("not X, but Y"), only when the item holds it → a last line that a reader can quote, or a question | 80 to 240 | usually none |
@@ -43,7 +44,7 @@ Read `references/contract-2.md` first. It defines the input, the output, the Tru
 - **Truth.** Follow the Truth section of the contract. Every fact and every opinion is held by a named item or by `brand`. No word stronger than the item.
 - **The fact carries the post.** A neat form does not save a general claim. A small account wins with proof from its own work: a price, a count, a date, a screenshot.
 - **Exact numbers.** Write each number as the material writes it. A number you compute goes into `derived` with its source and the sum.
-- **No hashtags. No @mentions** (X limits mentions in posts sent by API). **No link** unless `brief.link_allowed` is true; then the link goes on the last line.
+- **No hashtags. No @mentions** (X limits mentions in posts sent by API). **No link in the post.** When `brief.link_allowed` is true, the link goes in `first_comment`: one short line that says what the reader finds there, then the link ("The setup guide: https://…"). When it is false, there is no link and no `first_comment`.
 - **End when the point is made.** At most one ask: "try it", or a question that the post has partly answered. Never ask for likes, reposts, follows, bookmarks or a comment keyword.
 - **The founder's voice.** Copy the samples: sentence length, capitals, emoji, punctuation. No em dashes unless the samples use them. No words the samples do not use, such as "game-changer", "excited to announce", "unlock", "delve", "level up".
 - **Correct English.** Read each sentence aloud before you keep it: a full sentence, with each product word used as the product uses it ("a generation", never "a generate"). A list joins its last item with one "and": "Firecrawl, TinyFish, Keenable and WebRouter".
@@ -104,7 +105,7 @@ Why it fails: "over 100" and "hours" round the material; "trust" and "save hours
 
 ```json
 {
-  "function": "x-post", "version": 4, "contract": 2, "status": "ok", "needs": [],
+  "function": "x-post", "version": 5, "contract": 2, "status": "ok", "needs": [],
   "drafts": [
     {"label": "A", "text": "112 cafés now build their weekly rota in Rotafox.\n\nMedian time: 4 minutes.\nOn paper it took them 2 hours.\n\nThe till already knows when the rush comes. We just read it.",
      "uses": ["m2", "m5"],

@@ -1,5 +1,5 @@
 /**
- * LinkedIn and Facebook: a feed card for a post; for a comment, the post it answers with the comment under it; for a
+ * LinkedIn and Facebook: a feed card for a post, with the first comment OMA adds under it; for a comment, the post it answers with the comment under it; for a
  * reply, the comment it answers with the reply nested under that.
  */
 
@@ -8,7 +8,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Earth, FileText, Maximize, MessageCircle, MoreHorizontal, Plus, Repeat2, Send, Share2, ThumbsUp } from "lucide-react";
 
-import { communityName, draftShape, personName } from "@/lib/draft-identity";
+import { communityName, draftShape, firstComment, personName, threadBreak, withFirstComment } from "@/lib/draft-identity";
 import { documentPost, pageCount, type DocumentPost } from "@/lib/document-pages";
 import { feedLayout } from "@/lib/picture-frame";
 import { Face, Folded, Icon, Media, OtherFace, Rich, Slides, Visual, Words, count, useAgo, visuals, who, type DraftEdit, type Item, type Target, type TheirPost } from "./parts";
@@ -132,7 +132,16 @@ export function FeedLook({ item, edit, app }: { item: Item; edit?: DraftEdit; ap
   const theirAgo = useAgo(target?.postedAt);
   const community = communityName(item);
   const label = app === "linkedin" ? "LinkedIn" : "Facebook";
+  const ours = (text: string, words: string, change = edit) => <Comment app={app} name={name} when={app === "linkedin" ? "now" : "Just now"} ours
+    face={<Face item={item} size={app === "linkedin" ? 40 : 32} square={app === "linkedin" && !item.account.avatar} />}>
+    <Words className="np-fd-ctext" value={text} edit={change} label={words} />
+  </Comment>;
   if (!target || shape === "post") {
+    const own = firstComment(item);
+    // Each is changed on its own, and a break typed into one never splits it again.
+    const plain = (text: string) => text.replace(threadBreak, "\n");
+    const editPost = own && edit ? { ...edit, setText: (text: string) => edit.setText(withFirstComment(plain(text), own.comment)) } : edit;
+    const editComment = own && edit ? { ...edit, setText: (text: string) => edit.setText(withFirstComment(own.post, plain(text))) } : edit;
     return <article className={"np np-fd np-" + app} aria-label={`Preview on ${label}`}>
       <div className="np-fd-post">
         <header className="np-fd-head">
@@ -141,17 +150,15 @@ export function FeedLook({ item, edit, app }: { item: Item; edit?: DraftEdit; ap
           {app === "linkedin" ? <span className="np-fd-follow" aria-hidden="true"><Plus size={15} />Follow</span>
             : <MoreHorizontal size={18} aria-hidden="true" className="np-fd-more" />}
         </header>
-        <Words className="np-fd-text" value={content.text} edit={edit} label="the post"
+        <Words className="np-fd-text" value={own ? own.post : content.text} edit={editPost} label="the post"
           show={(text) => <Folded lines={app === "linkedin" ? 3 : 5} label={app === "linkedin" ? "…more" : "See more"}><Rich text={text} /></Folded>} />
         <FeedMedia item={item} app={app} />
         <Acts app={app} />
       </div>
+      {own && <div className="np-fd-comments" aria-label="First comment">{ours(own.comment, "the first comment", editComment)}</div>}
     </article>;
   }
-  const ours = <Comment app={app} face={<Face item={item} size={app === "linkedin" ? 40 : 32} square={app === "linkedin" && !item.account.avatar} />}
-    name={name} when={app === "linkedin" ? "now" : "Just now"} ours>
-    <Words className="np-fd-ctext" value={content.text} edit={edit} label={shape === "reply" ? "the reply" : "the comment"} />
-  </Comment>;
+  const answer = ours(content.text, shape === "reply" ? "the reply" : "the comment");
   const post = shape === "reply" ? target.parent : target;
   return <article className={"np np-fd np-" + app} aria-label={`Preview on ${label}`}>
     {post && <Post app={app} post={post} platform={item.platform} community={community} />}
@@ -165,7 +172,7 @@ export function FeedLook({ item, edit, app }: { item: Item; edit?: DraftEdit; ap
           <p className="np-fd-ctext"><Rich text={target.text} /></p>
         </Comment>
         : null}
-      {shape === "reply" ? <div className="np-fd-nested">{ours}</div> : ours}
+      {shape === "reply" ? <div className="np-fd-nested">{answer}</div> : answer}
     </div>
   </article>;
 }
