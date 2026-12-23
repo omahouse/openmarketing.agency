@@ -90,7 +90,7 @@ jobs:
     checks:
       - Publications refused, waiting or failed since the last review, and the next step each needs
       - Posts past their go-live time that still wait for the founder's approval
-      - "When `umami_tracking` is among the tools and the notes have no first day of data yet: the tag steps in references/umami.md"
+      - "When `umami_tracking` is among the tools and the notes have no first day of data or no `signups_since` yet: the open step in references/umami.md"
     max_items: 30
   - id: weekly-review
     owner: orchestrator

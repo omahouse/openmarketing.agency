@@ -98,7 +98,7 @@ jobs:
       - "Buyer threads skipped as too old: when the owner has not chosen about older posts, tell them once (how many, how old) that OMA can answer posts up to 15 days old"
       - Caps used per community and the product share per community, against the profile
       - X reads and paid posts used against the daily caps
-      - "When `umami_tracking` is among the tools and the notes have no first day of data yet: the tag steps in references/umami.md"
+      - "When `umami_tracking` is among the tools and the notes have no first day of data or no `signups_since` yet: the open step in references/umami.md"
     max_items: 30
   - id: recalibrate
     owner: orchestrator

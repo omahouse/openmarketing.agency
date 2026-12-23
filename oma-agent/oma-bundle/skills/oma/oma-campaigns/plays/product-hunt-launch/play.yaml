@@ -99,7 +99,7 @@ jobs:
       - Each running social campaign's open ask (reach, the film's YouTube link, its launch-day posts and times), and the film's link, or without_video, in the page
       - Send the queued asks and shares in the outbox, and read messages for answers and messages to the launch
       - The day before launch, ready.py stage launch
-      - "When `umami_tracking` is among the tools and the notes have no first day of data yet: the tag steps in references/umami.md"
+      - "When `umami_tracking` is among the tools and the notes have no first day of data or no `signups_since` yet: the open step in references/umami.md"
     max_items: 20
   - id: maker-picks
     owner: researcher

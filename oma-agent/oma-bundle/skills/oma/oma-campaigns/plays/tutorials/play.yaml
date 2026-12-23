@@ -83,7 +83,7 @@ jobs:
       - The tutorial job in progress, its card and its age; publications refused, waiting or failed since the last review, and the next step each needs
       - When no job is in progress and fewer than 3 wait for approval, pick the next task from the task list (order in rules.md) and queue it as one card
       - Blocked cards whose blocker its tools can check now, such as a test account that was missing
-      - "When `umami_tracking` is among the tools and the notes have no first day of data yet: the tag steps in references/umami.md"
+      - "When `umami_tracking` is among the tools and the notes have no first day of data or no `signups_since` yet: the open step in references/umami.md"
     max_items: 30
   - id: screen-check
     owner: producer

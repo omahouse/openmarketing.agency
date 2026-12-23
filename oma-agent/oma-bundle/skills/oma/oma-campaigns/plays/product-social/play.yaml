@@ -84,7 +84,7 @@ jobs:
       - Every video card on the board has a finished script card as its parent, and every post card has its media card as its parent
       - Publications refused, waiting or failed since the last review, and posts past their go-live time
       - Product facts that changed in the brand record since the last review (price, stock, online ordering)
-      - "When `umami_tracking` is among the tools and the notes have no first day of data yet: the tag steps in references/umami.md"
+      - "When `umami_tracking` is among the tools and the notes have no first day of data or no `signups_since` yet: the open step in references/umami.md"
     max_items: 30
   - id: comment-check
     owner: writer

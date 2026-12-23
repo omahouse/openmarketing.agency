@@ -81,7 +81,7 @@ jobs:
       - "shortlist.py on today's `directories`, `directory-existing list` and `directory-list` output: queue its picks, redrafts, refill, badge batch and existing-listing review"
       - "Listings shortlist.py calls stuck: read `directory-status` and the directory's page, then unblock or finish the card"
       - "Blocked or held cards whose blocker has cleared (an answer saved in Approvals, a pull request merged, a confirmation mail arrived)"
-      - "When `umami_tracking` is among the tools and the notes have no first day of data yet: the tag steps in references/umami.md"
+      - "When `umami_tracking` is among the tools and the notes have no first day of data or no `signups_since` yet: the open step in references/umami.md"
     max_items: 30
   - id: link-check
     owner: orchestrator

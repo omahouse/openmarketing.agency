@@ -4,17 +4,22 @@ Umami is OMA's own analytics app. It is for a site that has no analytics: when t
 
 ## Put the tag on the site
 
-The orchestrator does this once, in the first campaign review that finds `umami_tracking` among its tools, and saves the result as `umami` in its notes (in the site record, when the play keeps one).
+The orchestrator starts this in the first campaign review that finds `umami_tracking` among its tools, and saves the result as `umami` in its notes (in the site record, when the play keeps one).
 
 1. Call `umami_tracking` with the domain of the site this campaign sends people to. When it gives no tag, note its reason as a gap and call it again only in the weekly review.
-2. Read the live HTML of the home page and of one page this campaign sends people to. When both hold the `website_id`, the tag is there: save today as the first day of data and stop.
+2. Read the live HTML of the home page and of one page this campaign sends people to. When both hold the `website_id`, the tag is there: save today as the first day of data and go to step 6.
 3. The tag is needed once for each site, not once for each campaign. When another campaign in `oma/campaigns/` lists `umami`, look on its board for an open card or pull request that adds the tag. When there is one, add no card: read the two pages again in the next review.
 4. Otherwise queue one card to add it, by the way the site is built:
-   - **A GitHub repository that this campaign can write to:** one `pull-request` publication that puts the tag, unchanged, in the `<head>` that every page shares. When the signup form is in the same repository, the same pull request calls `umami.track('signup')` after a signup succeeds. It changes nothing else, and the owner merges it.
+   - **A GitHub repository that this campaign can write to:** one `pull-request` publication that puts the tag, unchanged, in the `<head>` that every page shares. When the signup form is in the same repository, the same pull request calls `window.umami?.track('signup')` after a signup succeeds. It changes nothing else, and the owner merges it.
    - **Anything else:** one owner step with the tag to copy and where to paste it: just before `</head>` on every page. For OMA's WordPress: Appearance → Editor → Patterns → Footer, add a Custom HTML block at the end, paste the tag, Save.
+     When the site has a signup, the same card ends with an optional step, marked as optional, that counts signups. It offers both ways, and the owner uses the one that fits:
+     - The signup ends on its own page, such as a thank-you page: paste this on that page, after the tag: `<script>addEventListener('load', () => window.umami?.track('signup'))</script>`
+     - The signup stays on the same page: the site's code calls `window.umami?.track('signup')` after the signup succeeds, never on the click.
+     A signup page at another address of the brand, such as `app.rotafox.com`, needs the same tag too. The card is done when the tag is on the site, with or without this step. Never ask for the step again.
 5. After it is live, read the two pages again. Save the first day of data only when both hold the `website_id`.
+6. In each later review, until the notes have `signups_since`: when `/metrics` with `type=event` shows `signup`, save the day of the first one as `signups_since`, and ask the analyst to measure signups if the plan has them under its gaps.
 
-Example (made up): Rotafox has no analytics, and its founder posts link to `rotafox.com`. The review of 4 May finds no tag on the home page or on `/pricing`, and no other campaign is adding one. It queues one owner step with the tag. The founder pastes it on 5 May, both pages hold it, and the notes say `umami: {since: 2026-05-05}`.
+Example (made up): Rotafox has no analytics, and its founder posts link to `rotafox.com`. The review of 4 May finds no tag on the home page or on `/pricing`, and no other campaign is adding one. It queues one owner card: the tag, and the optional step for signups. The founder pastes both on 5 May, both pages hold the tag, and the notes say `umami: {since: 2026-05-05}`. The first signup comes on 7 May, so the notes add `signups_since: 2026-05-07`.
 
 ## Read the numbers
 

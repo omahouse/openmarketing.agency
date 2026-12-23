@@ -79,7 +79,7 @@ jobs:
       - Drafts the owner rejected or skipped since the last review, with their words, saved where the next pick and the next card read them
       - Blocked cards whose blocker its tools can verify now, such as a founder answer that arrived or a page the researcher could not read
       - Messages from the technical campaign, and technical faults the team noticed since the last review, sent to it as one message
-      - "When `umami_tracking` is among the tools and the notes have no first day of data yet: the tag steps in references/umami.md"
+      - "When `umami_tracking` is among the tools and the notes have no first day of data or no `signups_since` yet: the open step in references/umami.md"
     max_items: 30
   - id: item-watch
     owner: researcher
