@@ -3,7 +3,8 @@
 Usage: python3 -I decide.py check.json thread.json venues.json [record.json] --now 2026-12-14T10:00:00Z [--out decision.json]
 
 check.json   the intent-check output (the model's JSON)
-thread.json  {"id", "venue", "community", "created_at", "url", "pasted"} (more fields are ignored)
+thread.json  {"id", "venue", "community", "created_at", "url", "pasted", "replies": [{"author", "text"}]} (more fields are ignored)
+             replies: a community bot (AutoModerator) that asks makers to be open about their product is read here.
              pasted: true = the owner pasted this post in the chat. The seen check, the age limit and the daily caps
              do not apply, and a post that is not a buyer thread gets help mode instead of a skip.
              On Reddit and Facebook the community (subreddit or group) is part of the venue key.
@@ -24,6 +25,7 @@ from datetime import datetime, timedelta, timezone
 PRIORITY_NOW_HOURS = 2
 OWNER_MAX_AGE_DAYS = 15   # the oldest post the owner can ask OMA to answer
 GROUP_VENUES = ('reddit', 'facebook')
+UNREAD = 'this group has no row in venues.json, so nobody read its rules: answer without the product'
 
 
 def ts(s):
@@ -36,14 +38,17 @@ def iso(d):
 
 def venue_key(thread):
     if thread['venue'] in GROUP_VENUES:
-        return thread['venue'] + ':' + (thread.get('community') or '').strip().lower()
+        return thread['venue'] + ':' + (thread.get('community') or '').strip().lower().removeprefix(thread['venue'] + ':')
     return thread['venue']
 
 
 def rule_for(venues, key, venue):
     v = venues['venues']
-    if key in v:
-        return key, v[key]
+    row = key if key in v else next((k for k in v if k.lower() == key.lower()), None)
+    if row:
+        return row, v[row]
+    if key.startswith('facebook:') and key != 'facebook:':   # a group whose rules nobody read counts as banned
+        return 'facebook', dict(v.get('facebook', venues['default']), promotion='banned', unread=UNREAD)
     if venue in v:
         return venue, v[venue]
     return 'default', venues['default']
@@ -53,7 +58,7 @@ DISCLOSE_ASK = re.compile(r"(transparent|disclose|disclosure|affiliat|self[- ]pr
 
 
 # A community's saved rule note that asks makers to say a product is theirs.
-NOTE_DISCLOSE = re.compile(r"(disclos|affiliation|upfront|transparent|your (connection|involvement)|indicate your|say (that )?you (built|made|work))", re.I)
+NOTE_DISCLOSE = re.compile(r"(disclos|affiliation|upfront|transparent|your (connection|involvement)|indicate your|say the tie|say (that )?you (built|made|work))", re.I)
 
 
 def _rule_asks_disclosure(rule):
@@ -163,7 +168,7 @@ def decide(check, thread, venues, record, now):
     if _asks_disclosure(thread):
         return answer('help', 'the community\'s bot asks makers to say the product is theirs: answer without the product')
     if rule['promotion'] == 'banned':
-        return answer('help', 'this community removes answers that name your own product (%s): answer without it' % ', '.join(rule.get('rows', [])))
+        return answer('help', rule.get('unread') or 'this community removes answers that name your own product (%s): answer without it' % ', '.join(rule.get('rows', [])))
     if rule['promotion'] == 'limited' and rule.get('limit'):
         lim = rule['limit']
         since = now - timedelta(days=lim['days'])

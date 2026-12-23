@@ -1,4 +1,5 @@
-"""decide.py turns an intent check into an action; these cover the thread-age limit and the owner's choice on older posts."""
+"""decide.py turns an intent check into an action; these cover the thread-age limit and the owner's choice on older posts,
+and the communities that get help without the product."""
 
 import importlib.util
 import json
@@ -73,3 +74,54 @@ def test_the_owner_limit_has_a_top_and_zero_goes_back_to_the_site_limit():
     hand_edited["listen"]["owner"]["max_age_days"] = 40
     out = decide.decide(BUYER, _thread("2026-12-03T12:00:00Z"), hand_edited, {}, NOW)
     assert out["action"] == "skip" and "limit 360" in out["reason"]
+
+
+SAAS = apply_profile.apply(PROFILES, VENUES, "saas")
+
+
+def _asked_in(venue, community="", **extra):
+    return {"id": "1abc2d", "venue": venue, "community": community, "created_at": "2026-12-19T11:00:00Z",
+            "url": "https://example.com/1abc2d", **extra}
+
+
+def _with_row(key, **row):
+    return {**SAAS, "venues": {**SAAS["venues"], key: {**SAAS["venues"]["facebook"], **row}}}
+
+
+@pytest.mark.parametrize("venue, community", [("stackexchange", ""), ("reddit", "r/sysadmin")])
+@pytest.mark.parametrize("saved_before", [False, True], ids=["new table", "table saved by an older version"])
+def test_a_community_that_wants_the_tie_gets_an_answer_without_the_product(venue, community, saved_before):
+    venues = json.loads(json.dumps(SAAS))
+    if saved_before:
+        venues["venues"][f"{venue}:{community}" if community else venue]["tie"] = "any"
+    out = decide.decide(BUYER, _asked_in(venue, community), venues, {}, NOW)
+    assert (out["action"], out["mode"], out["tie"]) == ("answer", "help", "none")
+    assert "ask makers to say the product is theirs" in out["reason"]
+    venues["listen"]["owner"]["tie"] = "light"  # the owner allows a tie: the product, with the tie at the top
+    allowed = decide.decide(BUYER, _asked_in(venue, community), venues, {}, NOW)
+    assert (allowed["mode"], allowed["tie"]) == ("product", "top")
+
+
+def test_the_scout_saves_the_replies_that_decide_reads():
+    skill = (FUNCTIONS / "intent-check/SKILL.md").read_text(encoding="utf-8")
+    saved = next(line for line in skill.splitlines() if line.startswith("- Save the thread as `THREAD.json`"))
+    assert '"replies"' in saved and "AutoModerator" in saved
+    bot = {"author": "AutoModerator", "text": "If you work on a tool you name here, please be transparent about it."}
+    out = decide.decide(BUYER, _asked_in("reddit", "r/selfhosted", replies=[bot]), SAAS, {}, NOW)
+    assert out["mode"] == "help" and "the community's bot asks" in out["reason"]
+
+
+@pytest.mark.parametrize("community", ["2403721346759140", "facebook:2403721346759140"])
+def test_a_facebook_group_with_no_row_counts_as_banned(community):
+    out = decide.decide(BUYER, _asked_in("facebook", community), SAAS, {}, NOW)
+    assert (out["mode"], out["promotion"], out["venue_key"]) == ("help", "banned", "facebook:2403721346759140")
+    assert "nobody read its rules" in out["reason"]
+
+
+@pytest.mark.parametrize("key, community", [("facebook:2403721346759140", "2403721346759140"),
+                                            ("facebook:BandungMoms", "BandungMoms"), (None, "")],
+                         ids=["group id", "group name", "a post outside any group"])
+def test_a_facebook_group_with_read_rules_keeps_its_own_row(key, community):
+    venues = _with_row(key, promotion="allowed") if key else SAAS
+    out = decide.decide(BUYER, _asked_in("facebook", community), venues, {}, NOW)
+    assert out["mode"] == "product" and out["rule_used"] == (key or "facebook")

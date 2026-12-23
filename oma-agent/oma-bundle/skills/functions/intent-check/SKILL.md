@@ -120,6 +120,6 @@ When in doubt between `buyer_now` and `researching`, take `researching`.
 ## Running in OMA
 
 Paths are relative to this skill's folder. The campaign's files are in `oma/campaigns/<campaign id>/listening/` under the agent home (`$HERMES_HOME`); see the listening-setup skill.
-- Save the thread as `THREAD.json` ({"id", "venue", "community", "created_at", "url", "title", "body", "pasted"}) and your JSON answer as `CHECK.json` in the job's work folder.
+- Save the thread as `THREAD.json` ({"id", "venue", "community", "created_at", "url", "author", "title", "body", "replies", "pasted"}) and your JSON answer as `CHECK.json` in the job's work folder. `replies` holds the replies so far, as in the input, with the `author` of each. Keep AutoModerator's reply: decide.py reads there whether the community asks makers to be open about their product.
 - Then run: `python3 -I scripts/decide.py CHECK.json THREAD.json <listening>/venues.json <listening>/record.json --now <now, UTC> --out DECISION.json`. Its action is final.
 - Add the thread id to `seen` in `record.json`, and one line to `threads.jsonl` with the intent, the action and the reason.
