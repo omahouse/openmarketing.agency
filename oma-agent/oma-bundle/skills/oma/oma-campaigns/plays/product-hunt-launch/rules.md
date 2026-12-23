@@ -135,7 +135,7 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 | Captures | 2,000 px wide or more, the brand's own pages, checked for personal data | `product-capture` |
 | Thumbnail | 240 x 240; an animated GIF works; 3 MB at most | `ph-gallery` |
 | Gallery | 1270 x 760, 4 to 8; slide 1 the product working | `ph-gallery` |
-| Launch film | 1920 x 1080, 40 to 75 seconds (the problem, what it is and for whom, how it works, 4 to 6 features, the offer), H.264, with `CREDITS.md`; on YouTube 12 hours before launch ("The film's YouTube link") | `launch-film` |
+| Launch film | 1920 x 1080, 40 to 75 seconds; its form, idea and look chosen for this product (`direction` in the spec), never a headline-and-card tour; a stranger learns what it is, who it is for, four or more things it does and the offer; H.264, with `CREDITS.md`; on YouTube 12 hours before launch ("The film's YouTube link") | `launch-film` |
 | 9:16 cut | 1080 x 1920, the film's length (75 seconds at most), H.264, with a cover; offered to the social campaigns for their posts | `launch-film` |
 | Site badge and banner | A pull request | writer, shipped by the publisher |
 
@@ -348,6 +348,7 @@ A card that still has to ask puts every question in one card, each with the answ
   hours, featuring, minutes from a comment to its notes.
 - Lagging: signups and visits from Product Hunt (links tagged `ref=producthunt`), Product Hunt reviews, the measured
   share (it sizes the next launch).
+- A site with no analytics can use OMA's own app `umami`. How its tag gets on the site, and how the analyst reads visits and signups by link or referring site: [Counting visits with Umami](../../references/umami.md).
 
 ## If it does not work
 - The reach stays under half the target after two build-up weeks: launch on the plan's day with the lower target

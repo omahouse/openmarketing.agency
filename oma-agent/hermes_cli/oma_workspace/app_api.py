@@ -70,10 +70,13 @@ APPS = {
             "Read this campaign's Umami website analytics. `path` starts with /api/websites. List sites with GET "
             "/api/websites (query `search`). Every report takes `startAt` and `endAt` in milliseconds: "
             "/api/websites/{id}/stats for visits and visitors, /pageviews with `unit` and `timezone` for a series, and "
-            "/metrics with `type` path, entry (landing page), referrer, channel, event, utmSource or utmCampaign. For signups by "
-            "landing page, page through /sessions with `event` set to the signup event's name, then read "
-            "/sessions/{sessionId}/activity and take the oldest row with eventType 1. POST creates goals and funnels. Get the tag "
-            "for a site's pages from umami_tracking. Returns the HTTP status and the response body."
+            "/metrics with `type` path, entry (landing page), referrer, channel, event, utmSource, utmCampaign or utmContent; "
+            "path, referrer and the UTM names also work as filters, but Umami ignores a filter it doesn't know, such as entry "
+            "or channel, and answers for the whole site. /metrics/expanded adds visits to each row. For signups by landing "
+            "page, UTM tag or referrer, page through /sessions with `event` set to the signup event's name, then read "
+            "/sessions/{sessionId}/activity and take the oldest row with eventType 1: a report that filters the event "
+            "itself by UTM tag or referrer answers 0. POST creates goals and funnels. Get the tag for a site's pages from "
+            "umami_tracking. Returns the HTTP status and the response body."
         ),
         "resolve": resolve_umami,
         "prefix": "/api/websites",

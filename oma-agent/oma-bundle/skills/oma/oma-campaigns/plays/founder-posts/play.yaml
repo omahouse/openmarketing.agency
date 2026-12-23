@@ -1,5 +1,5 @@
 id: founder-posts
-version: 29
+version: 30
 name: Founder Posts on LinkedIn and X
 summary: Turn the founder's weekly material (what shipped, a number, a story, an opinion) into posts in the founder's own voice on LinkedIn and X, approved under the campaign's OMA approval mode and published through OMA. Answer the comments in the first hours, bring leads to the founder, and count signups each week.
 ideas: [43, 51, 52]
@@ -24,7 +24,7 @@ requires:
   - {channel: linkedin, mode: read, fallback: research_only, optional: true, note: "Comments and post numbers. When the connected account cannot read them, the paid LinkedIn read API (GetAnyAPI through Composio, Instant: no sign-in) reads the founder's public posts and their comments. Declare `getanyapi` in the campaign's integrations. No page admin access is needed."}
   - {channel: x, mode: write, fallback: assisted, optional: true, note: "The X account connected to the campaign, whatever its handle. The brand connects its own X developer app; posts are paid for each request."}
   - {channel: x, mode: read, fallback: research_only, optional: true}
-  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Sessions and signups by utm_source and utm_content, by day."}
+  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Sessions and signups by utm_source and utm_content, by day. When the brand's site was checked and has no analytics, list OMA's own app `umami` in the integrations, connected or not (references/umami.md)."}
   - {channel: short_links, mode: read, fallback: research_only, optional: true, note: "Optional: only when the owner adds Shlink, which OMA offers on the Setup tab. Leave it out of the integrations until then. Each post's link is then a short one, such as go.brand.com/pricing-x, and its clicks are counted even without web analytics."}
 
 tools: [document_render]
@@ -91,6 +91,7 @@ jobs:
     checks:
       - Publications refused, waiting or failed since the last review, and the next step each needs
       - Posts past their go-live time that still wait for the founder's approval
+      - "When `umami_tracking` is among the tools and the notes have no first day of data or no `signups_since` yet: the open step in references/umami.md"
     max_items: 30
   - id: weekly-review
     owner: orchestrator

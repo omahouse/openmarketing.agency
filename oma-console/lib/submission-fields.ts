@@ -91,17 +91,27 @@ export function submissionFields(title: string | undefined, text: string, board?
   return fields;
 }
 
-/** The draft's JSON with the edited values: a cleared field is left out, a list keeps its non-empty lines. */
-export function submissionText(text: string, fields: EditField[], values: Record<string, string>): string {
+/** The draft's JSON with the edited values: a cleared field is left out, a list keeps its non-empty lines. `typing` keeps
+ * the spaces around a value, for an editor that rebuilds the JSON on every key; `tidySubmission` trims them at save. */
+export function submissionText(text: string, fields: EditField[], values: Record<string, string>, typing = false): string {
   const next: Data = { ...submissionData(text) };
   for (const { key, kind } of fields) {
     if (key === nameKey || !(key in values)) continue;
     const value = values[key];
-    const items = value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+    const items = value.split(/\r?\n/).map((item) => typing ? item : item.trim()).filter((item) => item.trim());
     if (kind === "list" ? !items.length : !value.trim()) delete next[key];
-    else next[key] = kind === "list" ? items : value.trim();
+    else next[key] = kind === "list" ? items : typing ? value : value.trim();
   }
   return JSON.stringify(next);
+}
+
+/** A launch's or listing's JSON with the spaces around its words trimmed, as it is saved; any other copy as it is. */
+export function tidySubmission(text: string) {
+  const data = submissionData(text);
+  if (!data) return text;
+  const tidy = Object.fromEntries(Object.entries(data).map(([key, value]) => [key, typeof value === "string" ? value.trim()
+    : strings(value) ? value.map((item) => item.trim()).filter(Boolean) : value]));
+  return JSON.stringify(tidy);
 }
 
 /** Characters used against a field's limit, and whether the value is outside it. */
@@ -109,4 +119,15 @@ export function fieldCount(field: EditField, value: string) {
   if (!field.limit || field.kind === "list" || field.kind === "choice") return undefined;
   const used = [...value.trim()].length;
   return { used, max: field.limit[1], bad: used > field.limit[1] || (used > 0 && used < field.limit[0]) };
+}
+
+/** Each field's value in the draft as it reads now, for an editor whose fields stay those the draft opened with. */
+export function submissionValues(fields: EditField[], title: string, text: string): Record<string, string> {
+  const data = submissionData(text) ?? {};
+  return Object.fromEntries(fields.map(({ key }) => {
+    if (key === nameKey) return [key, title];
+    const value = data[key];
+    return [key, typeof value === "string" ? value : typeof value === "number" || typeof value === "boolean" ? String(value)
+      : strings(value) ? value.join("\n") : ""];
+  }));
 }

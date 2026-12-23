@@ -154,7 +154,7 @@ export function checklist(state: FirstSessionState): ChecklistItem[] {
   const { campaigns } = state;
   const focus = focusCampaign(campaigns);
   const ready = campaigns.filter(({ state: s }) => s !== "setting-up").length;
-  const setupDone = state.confirmed && campaigns.length > 0 && ready === campaigns.length && !state.setup.running;
+  const setupDone = campaignsSetUp(state);
   const tools = campaigns.flatMap(({ tools }) => tools ?? []);
   const linked = tools.filter(({ connected: on }) => on).length;
   // Done once a campaign has run: connecting is how it gets there, and Start is the last move of this step.
@@ -194,9 +194,14 @@ export function sessionDone(state: FirstSessionState) {
   return state.confirmed && (state.finished || checklist(state).every(({ state: item }) => item === "done"));
 }
 
+/** What says whether every campaign is set up: all that the chat beside every page reads of the session. */
+type SetupState = Pick<FirstSessionState, "confirmed"> & {
+  setup: Pick<FirstSessionState["setup"], "running">; campaigns: Pick<SessionCampaign, "state">[];
+};
+
 /** Every campaign is set up, as the "Campaigns set up" step says: Home's column shows what each campaign is doing. */
-export function campaignsSetUp(state: FirstSessionState) {
-  return checklist(state).some(({ key, state: item }) => key === "setup" && item === "done");
+export function campaignsSetUp({ confirmed, setup, campaigns }: SetupState) {
+  return confirmed && !setup.running && campaigns.length > 0 && campaigns.every(({ state }) => state !== "setting-up");
 }
 
 /** A first-session step that waits for the person, as an empty page names it. */

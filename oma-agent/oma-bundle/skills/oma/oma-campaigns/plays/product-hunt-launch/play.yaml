@@ -1,5 +1,5 @@
 id: product-hunt-launch
-version: 22
+version: 23
 name: Product Hunt Launch
 summary: Launch the product on Product Hunt as a campaign of its own, aimed at being featured. A week plan sized by the maker's account and the brand's measured reach; a complete page, gallery and launch film made from real captures with pinned functions; the maker's first comment drafted for them to edit; a launch email to the brand's opted-in list; a finished reply for every comment and a finished comment for each day's picks, which the maker reads and posts; and a fallback when the launch isn't featured. This campaign has no social tools, so it finds the brand's running social campaigns and asks them, by campaign messages, to post about the launch at its times in their own words and, when one has YouTube connected, to upload the film.
 ideas: [109, 110]
@@ -26,7 +26,7 @@ requires:
   - {channel: product_hunt, mode: read, fallback: research_only, note: "Past launches and leaderboards through the MCP's research tools (get_leaderboard, search_launches, get_product_profile, find_alternatives, get_launch_context); the live launch page, its comments, upvotes, rank and featuring, read logged out with the web tools (web_extract or Firecrawl; the agent browser when those fail, since Product Hunt's Cloudflare check often blocks it)."}
   - {channel: github, mode: write, fallback: none, optional: true, note: "The Product Hunt badge and launch banner on the site, as a pull request saved for approval."}
   - {channel: newsletter, mode: write, fallback: none, optional: true, note: "One launch-day email (and at most one more) to the brand's opted-in list."}
-  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups from Product Hunt (ref=producthunt)."}
+  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups from Product Hunt (ref=producthunt). When the brand's site was checked and has no analytics, list OMA's own app `umami` in the integrations, connected or not (references/umami.md)."}
 
 tools: [video_render, document_render]
 
@@ -58,8 +58,8 @@ roster:
     untrusted_input: false
     skills: [product-capture, ph-gallery, design-and-templates, platform-specs-and-validation]
   - role: video-maker
-    does: Makes the launch film with launch-film (storyboard, then cinetic by the generation rules, the gates and the 9:16 cut) from the designer's captures and clips; the film is never judged or scored in a run. One render at a time; long renders run in the background. Reads only the brand's own site and product.
-    per_run: The 1920 x 1080 film with CREDITS.md and its 9:16 cut as a campaign preview, with the spec, the gates' PASS and the claim check's verdict.
+    does: Directs and makes the launch film with launch-film. The form, the one idea and the look come first, chosen for this product and read from the brand's own pages, so no two brands get the same film; then the storyboard, the build with cinetic from the designer's captures and clips, the gates and the 9:16 cut. The film is never judged or scored in a run. One render at a time; long renders run in the background. Reads only the brand's own site and product.
+    per_run: The 1920 x 1080 film with CREDITS.md and its 9:16 cut as a campaign preview, with the spec, the gates' PASS, the claim check's verdict, and one line on the form and the idea it chose.
     toolsets: [file, terminal, web, vision, skills, memory, kanban]
     untrusted_input: false
     skills: [launch-film, cinetic, cinetic-studio, openscreen-capture]
@@ -78,7 +78,7 @@ deliverables:
   - {id: profile-kit, what: "The maker's Product Hunt profile kit (headline, about, links, their own photo) with the logo, thumbnail and gallery images to download", cadence: once, owner: writer, approval: none}
   - {id: launch-page, what: "The Product Hunt draft from launch-page: name, tagline, description, topics, pricing, offer, the drafted first comment the maker edits, images and film link; in Approvals only once whole", cadence: once, owner: writer, approval: per_item}
   - {id: gallery, what: "Thumbnail 240 x 240 and gallery 1270 x 760 (4 to 8) from ph-gallery", cadence: once, owner: designer, approval: per_item}
-  - {id: launch-film, what: "A 40 to 75 second film that tells the product's whole story, with CREDITS.md and a 9:16 cut, from launch-film; on YouTube 12 hours before launch, uploaded by a running social campaign with YouTube connected, where the owner approves it, or else by the maker from a card", cadence: once, owner: video-maker, approval: per_item}
+  - {id: launch-film, what: "A 40 to 75 second film made for this product alone (its own form, idea and look), from which a stranger learns what it is, who it is for, what it does and what it costs, with CREDITS.md and a 9:16 cut, from launch-film; on YouTube 12 hours before launch, uploaded by a running social campaign with YouTube connected, where the owner approves it, or else by the maker from a card", cadence: once, owner: video-maker, approval: per_item}
   - {id: social-handoff, what: "Asks to the brand's running social campaigns (oma-campaign-comms): their reach and whether they will post (day 2); the film upload and its YouTube link, to one with YouTube connected; once the launch is booked, posts about it at the launch times in their own words, with what each will post, where and when; shares when any of it changes, and the results after launch", cadence: per_event, owner: orchestrator, approval: none}
   - {id: launch-email, what: "One launch-day email to the opted-in list, from launch-email", cadence: once, owner: writer, approval: per_item}
   - {id: site-badge, what: "Product Hunt badge and launch banner on the site, as a pull request", cadence: once, owner: writer, approval: per_item}
@@ -99,6 +99,7 @@ jobs:
       - Each running social campaign's open ask (reach, the film's YouTube link, its launch-day posts and times), and the film's link, or without_video, in the page
       - Send the queued asks and shares in the outbox, and read messages for answers and messages to the launch
       - The day before launch, ready.py stage launch
+      - "When `umami_tracking` is among the tools and the notes have no first day of data or no `signups_since` yet: the open step in references/umami.md"
     max_items: 20
   - id: maker-picks
     owner: researcher

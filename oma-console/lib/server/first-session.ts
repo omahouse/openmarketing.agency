@@ -7,8 +7,8 @@ import { draftLabels, waitingForYou } from "@/lib/campaign-overview";
 import { campaignTone } from "@/lib/campaign-tone";
 import { unconnectedTools } from "@/lib/campaign-tools-view";
 import {
-  focusCampaign, openStep, reachApps, sessionDone, type FirstApproval, type FirstSessionState, type OpenStep, type ReachApp,
-  type SessionCampaign, type ShortPublication,
+  campaignsSetUp, focusCampaign, openStep, reachApps, sessionDone, type FirstApproval, type FirstSessionState, type OpenStep,
+  type ReachApp, type SessionCampaign, type ShortPublication,
 } from "@/lib/first-session";
 import { sentListing } from "@/lib/publication-labels";
 import { listCampaignPublications, loadPublicationCalendar, type CampaignPublication } from "@/lib/server/agent-publications";
@@ -18,6 +18,7 @@ import {
 } from "@/lib/server/agent-workspace";
 import { loadChannelSettings } from "@/lib/server/channels";
 import { readOnboarding } from "@/lib/server/onboarding-progress";
+import { readProjectSetup } from "@/lib/server/project-setup";
 import { readUserMarks, setUserMark } from "@/lib/server/user-marks";
 
 const hour = 3_600_000;
@@ -30,6 +31,8 @@ export const firstSessionOver = (userId: string) => over(readUserMarks(userId));
 /** Facts that don't reverse, kept the first time they're seen: a campaign has run, and the first approval. */
 const startedMark = "started";
 const approvalMark = "first-approval";
+/** Every campaign of the plan was set up, kept the first time the chat sees it. */
+const setUpMark = "campaigns-set-up";
 
 /** Where a campaign stands, as Home and the team lead's chat blocks show it. */
 export function campaignState(campaign: SavedCampaign, settingUp: boolean): SessionCampaign["state"] {
@@ -178,6 +181,25 @@ export function markSessionDone(userId: string, state: FirstSessionState): First
   if (state.finished || !sessionDone(state)) return state;
   setUserMark(userId, sessionMark, "done");
   return { ...state, finished: true };
+}
+
+/**
+ * Whether onboarding is still going, by the rule Home's column shows its progress by: until every campaign is set up,
+ * and never for someone who skipped setup. Its end is kept the first time it's seen, so the chat beside every page asks
+ * oma-agent only until then.
+ */
+export async function onboardingUnderway(userId: string): Promise<boolean> {
+  const marks = readUserMarks(userId);
+  if (over(marks) || marks[setUpMark] || readProjectSetup(userId)?.setup.status === "skipped") return false;
+  const { progress: { phase, campaignIds, launch }, records } = await readOnboarding(userId);
+  const settingUp = phase === "launching";
+  const plan = records.campaigns.filter(({ id }) => !campaignIds.length || campaignIds.includes(id));
+  const setUp = campaignsSetUp({
+    confirmed: settingUp || phase === "saved", setup: { running: settingUp && !launch.problem },
+    campaigns: plan.map((campaign) => ({ state: campaignState(campaign, settingUp) })),
+  });
+  if (setUp) setUserMark(userId, setUpMark);
+  return !setUp;
 }
 
 /**

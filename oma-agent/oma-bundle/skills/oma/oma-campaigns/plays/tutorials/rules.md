@@ -90,6 +90,7 @@ Take the first task that matches, in this order:
 - The weekly review compares each tutorial's first 28 days with the median of the others, by format, length and hook. Verdicts change the plan: more of the formats that hold viewers, fewer of the ones that lose them.
 - Clicks (`link_clicks`, only with Shlink): the review finds each tutorial and channel by the link's ending in the tutorial record and shows the clicks beside the link visits. Many views and few clicks: check the link and the line that leads to it in the description. Clicks and visits are never added together, and clicks change no verdict on a format. When the site has no web analytics, clicks take the place of link visits, and the review calls them clicks.
 - Targets come only after a 4-week baseline. Never invent targets.
+- A site with no analytics can use OMA's own app `umami`. How its tag gets on the site, and how the analyst reads visits and signups by link or referring site: [Counting visits with Umami](../../references/umami.md).
 
 ## Known gaps (until OMA adds them, the play works around them)
 - YouTube publication fields for chapters, the captions file, the thumbnail, privacy and the playlist. Until then the publisher adds them in assisted mode.

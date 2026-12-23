@@ -11,7 +11,7 @@ import { ChevronDown, FileDiff, FileText, GitPullRequest, GitPullRequestDraft, M
 import { MarkdownContent } from "@/components/workspace-document";
 import { changedFiles, diffBlocks, splitDescription, type DiffFile } from "@/lib/pull-request";
 import { PlatformMark } from "./mark";
-import type { Item } from "./parts";
+import { Words, type DraftEdit, type Item } from "./parts";
 
 /** Long content stays short until the person asks for all of it, as GitHub's "Load diff" does. */
 function Fold({ children, label }: { children: ReactNode; label: string }) {
@@ -119,7 +119,7 @@ export function PullRequestTile({ item }: { item: Item }) {
   );
 }
 
-export function PullRequestLook({ item }: { item: Item }) {
+export function PullRequestLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
   const [tab, setTab] = useState<"conversation" | "files">("conversation");
   const { owner, name, author, base, parts, files, number, opened } = pullRequest(item);
   const additions = files.reduce((sum, file) => sum + file.additions, 0);
@@ -128,13 +128,22 @@ export function PullRequestLook({ item }: { item: Item }) {
   const tabButton = (value: typeof tab, icon: ReactNode, label: string, count?: number) =>
     <button type="button" role="tab" aria-selected={tab === value} className="np-gh-tab" onClick={() => setTab(value)}>
       {icon}{label}{count !== undefined && <span className="np-gh-count">{count}</span>}</button>;
+  const description = (text: string) => {
+    const blocks = splitDescription(text);
+    return blocks.length ? blocks.map((part, index) => part.type === "diff" ? <DiffCode key={index} text={part.text} />
+      : <MarkdownContent key={index} plain className="np-gh-md" text={part.text} />)
+      : <p className="np-gh-empty">No description provided.</p>;
+  };
 
   return (
     <article className="np np-gh" aria-label="Preview as a GitHub pull request">
       <div className="np-gh-repo"><PlatformMark platform="github" size={18} />
         <span>{owner && <>{owner} / </>}<b>{name}</b></span></div>
       <header className="np-gh-head">
-        <h3 className="np-gh-title">{item.content.title}{number && <span> #{number}</span>}</h3>
+        <h3 className="np-gh-title">{edit
+          ? <Words className="np-gh-title-words" field="title" single value={item.content.title ?? ""} edit={edit} label="the title"
+            show={(title) => title} placeholder="Add a title" />
+          : item.content.title}{number && <span> #{number}</span>}</h3>
         <div className="np-gh-state">
           <State opened={opened} size={16} />
           <span><b>{author}</b> wants to merge into <code className="np-gh-ref">{base}</code> from a new branch</span>
@@ -146,21 +155,27 @@ export function PullRequestLook({ item }: { item: Item }) {
         {files.length > 0 && <span className="np-gh-stat"><span data-kind="add">+{additions}</span>
           <span data-kind="del">−{deletions}</span><Blocks additions={additions} deletions={deletions} /></span>}
       </div>
-      <Fold key={tab} label={tab === "files" ? "Show the whole change" : "Show the whole description"}>
-        {tab === "files" ? <ChangedFiles files={files} /> : <div className="np-gh-timeline">
-          <span className="np-gh-avatar">{avatar
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={avatar} alt="" /> : <PlatformMark platform="github" size={20} />}</span>
-          <div className="np-gh-comment">
-            <div className="np-gh-comment-head"><b>{author}</b> commented</div>
-            <div className="np-gh-body">
-              {parts.length ? parts.map((part, index) => part.type === "diff" ? <DiffCode key={index} text={part.text} />
-                : <MarkdownContent key={index} plain className="np-gh-md" text={part.text} />)
-                : <p className="np-gh-empty">No description provided.</p>}
-            </div>
-          </div>
-        </div>}
-      </Fold>
+      {/* In the editor the description opens whole, so the words being changed are never folded away. */}
+      {tab === "files" ? <Fold key={tab} label="Show the whole change"><ChangedFiles files={files} /></Fold>
+        : edit ? <Timeline author={author} avatar={avatar}>
+          <Words className="np-gh-body" value={item.content.text} edit={edit} label="the description" show={description} />
+        </Timeline>
+          : <Fold key={tab} label="Show the whole description"><Timeline author={author} avatar={avatar}>
+            <div className="np-gh-body">{parts.length ? description(item.content.text) : <p className="np-gh-empty">No description provided.</p>}</div>
+          </Timeline></Fold>}
     </article>
   );
+}
+
+/** The Conversation: the author's face, then their first comment, the description. */
+function Timeline({ author, avatar, children }: { author: string; avatar?: string; children: ReactNode }) {
+  return <div className="np-gh-timeline">
+    <span className="np-gh-avatar">{avatar
+      // eslint-disable-next-line @next/next/no-img-element
+      ? <img src={avatar} alt="" /> : <PlatformMark platform="github" size={20} />}</span>
+    <div className="np-gh-comment">
+      <div className="np-gh-comment-head"><b>{author}</b> commented</div>
+      {children}
+    </div>
+  </div>;
 }

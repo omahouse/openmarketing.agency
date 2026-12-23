@@ -245,6 +245,7 @@ The analyst saves the numbers; the orchestrator reads them with `analytics-read`
 - Clicks (`link_clicks`, only with Shlink): the review finds each 16:9 video by the ending in the post log and shows its clicks beside its visits; an ending such as `instagram` is that channel's profile link. Clicks and visits are never added together, and clicks change no verdict. When the site has no web analytics, clicks take the place of visits in the business result and in "If it does not work", and the review calls them clicks.
 - Business result, in order: orders from tracked links (only when ordering is open and the store is connected), visits from them, comments that ask about the product.
 - A number the connection does not give is a gap. Say so once. Never estimate it. Targets come after 4 weeks.
+- A site with no analytics can use OMA's own app `umami`. How its tag gets on the site, and how the analyst reads visits and signups by link or referring site: [Counting visits with Umami](../../references/umami.md).
 
 ## If it does not work
 - People leave in the first seconds: open on another action and cut the first line to 3 words.
