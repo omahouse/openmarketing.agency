@@ -62,7 +62,7 @@ Unknown fields fail validation, so typos are caught. `TODO` anywhere in `play.ya
 
 `{id, what, cadence, owner, approval, standing_ok, pace}`
 
-- `cadence`: `N/day`, `N/week`, `N/month`, `N/quarter`, `daily`, `weekly`, `monthly`, `per_event` or `once`. Cadences are drafting defaults, not campaign keys. Replies and answers (to comments, mentions, reviews, community threads or help-channel questions) are always `per_event`: never give them a count or a schedule such as `1/week`, and never cap them. Each one that deserves an answer gets it.
+- `cadence`: `N/day`, `N/week`, `N/month`, `N/quarter`, `daily`, `weekly`, `weekly on monday` (any weekday), `monthly`, `per_event` or `once`. Cadences are drafting defaults, not campaign keys. Replies and answers (to comments, mentions, reviews, community threads or help-channel questions) are always `per_event`: never give them a count or a schedule such as `1/week`, and never cap them. Each one that deserves an answer gets it.
 - `owner`: the role that makes the item. The publisher ships it.
 - `approval`: `none`, `per_item`, or `batch` (a set reviewed together). These are planning labels, not runtime approval settings. Follow the [channel rules](../channels/README.md) for publication handoff.
 - `standing_ok`: legacy planning metadata. It does not grant permission to publish or override OMA's workflow.
@@ -70,9 +70,10 @@ Unknown fields fail validation, so typos are caught. `TODO` anywhere in `play.ya
 
 ## `jobs`
 
-`{id, owner, cadence, checks, max_items, schedule_note}`
+`{id, owner, cadence, hours, checks, max_items, schedule_note}`
 
-- `cadence` as above, `hourly` for lightweight activity checks, or `custom` with a `schedule_note` describing the schedule. Keep broader social performance reviews at weekly cadence.
+- `cadence` as above, `hourly` for lightweight activity checks, or `custom` with a `schedule_note` describing the schedule. Keep broader social performance reviews at weekly cadence. A plain `weekly` job runs on a weekday that `scripts/plays.py jobs` picks; when the rules name the day, write it: `weekly on monday`.
+- `hours` (optional, only with `daily` or `N/day`): `[8, 22]` keeps the job's runs between 08:00 and 22:00, spread evenly over them. Use it for a job that can only work at those hours. The hours are in the schedule's time zone, so draft the job with `--timezone`.
 - The orchestrator's `campaign-review` keeps the board on pace, so `scripts/plays.py jobs` schedules it at least `daily` and reports a raised cadence as `play_cadence`. A faster or `custom` cadence is kept. Set the saved schedule from the plan's pace ([how often the team lead reviews](review-signals.md#how-often-the-team-lead-reviews)): `2n` times a day when the plan ships `n` items a day.
 - `checks` name the activity or data to read. Write them as activity ("new comments and replies on our posts"), never as access checks.
 - `max_items` bounds each run.

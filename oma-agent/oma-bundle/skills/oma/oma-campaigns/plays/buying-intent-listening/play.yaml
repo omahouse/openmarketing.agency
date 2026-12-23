@@ -1,5 +1,5 @@
 id: buying-intent-listening
-version: 14
+version: 15
 name: Buying-Intent Listening
 summary: For any kind of business, find people who ask for a product or service like this one on Hacker News, Reddit, X, Threads, Stack Exchange and public Facebook groups while the thread is young, and write the answer. On Reddit OMA posts it from the connected account as the campaign's approval mode allows; on the other sites the owner posts it from their own account ("you post"). It first researches the communities where this business's buyers ask; the business type's profile and that research set which sites, how often and how many answers, and a recalibration on day 14, then every 30 days, adjusts them. The answer comes first; it names the product in passing only where the community allows it, without saying it is the owner's, and helps without the product where it does not.
 ideas: [2, 99, 16, 44]
@@ -80,8 +80,9 @@ jobs:
   - id: group-listening
     owner: scout
     cadence: 2/day
+    hours: [8, 22]
     checks:
-      - "Inside the posting hours only (apply_profile.py --hours-now): new posts in each chosen Facebook group and page since the last read; with reads_per_day 1 in the profile, the first run of the day only"
+      - "Inside the posting hours only (apply_profile.py --hours-now): new posts in each chosen Facebook group and page since the last read; with reads_per_day 1 in the profile, the first run inside the posting hours only"
       - "The comments under the new posts that show or ask for what this business sells, at most 10 posts a run: each comment that asks where to get it is a thread"
       - "paid posts read today against the paid-read cap"
       - "Groups and pages that can no longer be read"
