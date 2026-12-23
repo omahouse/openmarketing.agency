@@ -45,8 +45,8 @@ refuses what a platform would. Fix the post, don't argue with the check. See
   (`references/social-publishing.md` § Media before words says where to host it).
 - **Threads**: one publication, with a line containing only `---` between posts. The publisher posts
   the opener and replies to each previous post in order.
-- **Link in the first reply or comment**: put the link part after a `---` line too; it goes out as
-  the first reply to the post.
+- **Link in the first reply or comment** (X, Threads and LinkedIn): put the link part after a `---`
+  line too; it goes out as the first reply on X and Threads, and as the first comment on LinkedIn.
 
 ## Step 3 — Choose the go-live time
 

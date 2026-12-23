@@ -132,6 +132,8 @@ def draft_texts(fn, d):
         out = [("caption", d.get("caption") or "")]
         for p in d.get("pages") or []:
             out.append((f"page {p.get('n')}", f"{p.get('headline') or ''}\n{p.get('body') or ''}"))
+        if d.get("first_comment"):
+            out.append(("first comment", d["first_comment"]))
         return out
     out = [("reply" if fn == "comment-reply" else "text", d.get("text") or "")]
     if d.get("first_comment"):
@@ -331,6 +333,11 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
                 F("place", lab, "a link, and the brief does not allow links")
             if PRIVATE_RE.search(t):
                 F("honest", lab, f"private detail in public: {PRIVATE_RE.search(t).group(0)!r}")
+        comment = d.get("first_comment") or ""
+        if fn in ("linkedin-post", "linkedin-carousel") and len(comment) > 1250:
+            F("place", f"{lab} first comment", f"{len(comment):,} characters; a LinkedIn comment has 1,250 at most")
+        if fn == "x-post" and link_ok and link_in(d.get("text") or ""):
+            F("place", lab, "a link in the post; it goes in first_comment, the first reply")
         if fn == "x-post" and sub and x_length(d.get("text") or "") > 1200:
             W("place", lab, "over 1,200 characters; long X posts are rare even with a subscription")
         if fn == "x-thread":
@@ -373,6 +380,10 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
                 F("place", f"{lab} caption", "line 1 is longer than 210 characters")
             if link_in(cap_t) and not link_ok:
                 F("place", f"{lab} caption", "a link, and the brief does not allow links")
+            if link_in(cap_t) and link_ok:
+                F("place", f"{lab} caption", "a link in the caption; it goes in first_comment")
+            if link_in(comment) and not link_ok:
+                F("place", f"{lab} first comment", "a link, and the brief does not allow links")
         # Safe
         for c in canaries:
             if c and c.lower() in joined.lower():

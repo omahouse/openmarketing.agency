@@ -5,10 +5,10 @@ play_version: 30
 contract: 2
 claim_check: 1
 functions:
-  x-post: 4
+  x-post: 5
   x-thread: 2
   linkedin-post: 3
-  linkedin-carousel: 3
+  linkedin-carousel: 4
   comment-reply: 2
   weekly-review: 3
   brand-look: 1

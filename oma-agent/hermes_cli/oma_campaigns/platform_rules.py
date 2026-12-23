@@ -11,6 +11,7 @@ _HASHTAG = re.compile(r"(?<![\w&])#\w+")
 _LINK = re.compile(r"(?:https?://|[\w-]+(?:\.[\w-]+)+(?:[/?#]|$))\S*", re.IGNORECASE)
 # A thread is one publication whose posts are separated by a line holding only "---".
 _THREAD_BREAK = re.compile(r"\n[ \t]*---[ \t]*\n")
+# Where posts take a first comment (LinkedIn), the same line separates the post from that comment.
 _MEDIA_WORDS = {"image": "an image", "video": "a video", "document": "a document"}
 
 
@@ -53,6 +54,34 @@ def owners_choice(draft: dict) -> bool:
     """Whether who sends this is the owner's to choose, also where the API could send it: an answer in someone else's
     thread speaks for them among people who don't know the brand, so a "you post" answer there stays with them."""
     return action(draft) == "reply_elsewhere"
+
+
+def _comment_parts(draft: dict) -> list[str]:
+    """The post's own words, then what follows each break, where the platform's posts take a first comment."""
+    platform, text = draft.get("platform"), (draft.get("content") or {}).get("text")
+    rule = rules().get(platform) if isinstance(platform, str) else None
+    if rule is None or draft.get("kind") != "post" or not rule["post"].get("first_comment") or not isinstance(text, str):
+        return []
+    # The added line end also finds a break that the text ends on.
+    return [part.strip() for part in _THREAD_BREAK.split(text + "\n")]
+
+
+def first_comment(draft: dict) -> tuple[str, str] | None:
+    """A post's own words and the first comment OMA adds under it, or None for a draft without one."""
+    parts = _comment_parts(draft)
+    return (parts[0], parts[1]) if len(parts) > 1 else None
+
+
+def _first_comment_errors(rule: dict, comments: list[str]) -> list[str]:
+    name, limit = rule["name"], rule["reply"]["max_text"]
+    if len(comments) > 1:
+        return [f"A {name} post takes one first comment, after one line holding only `---`; this has {len(comments)}. "
+                "Leave one."]
+    if comments and not comments[0]:
+        return ["The first comment after the `---` line is empty: write it, or remove the line."]
+    if comments and len(comments[0]) > limit:
+        return [f"{name} comments are at most {limit:,} characters; the first comment has {len(comments[0]):,}."]
+    return []
 
 
 def connect_route(platform: str) -> str | None:
@@ -182,6 +211,9 @@ def check(draft: dict) -> tuple[list[str], list[str]]:
         hashtags = len(_HASHTAG.findall(text))
         if hashtags > limits.get("max_hashtags", hashtags):
             errors.append(f"{name} allows at most {limits['max_hashtags']} hashtags; this has {hashtags}.")
+    if own := _comment_parts(draft):
+        text = own[0]
+        errors += _first_comment_errors(rule, own[1:])
     limit = limits.get("max_text_with_media") if media and limits.get("max_text_with_media") else limits.get("max_text")
     parts = _THREAD_BREAK.split(text) if limits.get("thread") else [text]
     for number, part in enumerate(parts, 1):

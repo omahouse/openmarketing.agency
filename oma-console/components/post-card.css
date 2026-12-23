@@ -100,6 +100,17 @@
   .np-fd-title { padding: 0 14px 6px; font-size: 14px; }
   .np-fd-text { padding: 2px 14px 10px; font-size: 13px; line-height: 18px; }
   .np-fd-media { margin: 0; }
+  /* With OMA's first comment under it, the post keeps its Like bar: that is what separates the two on LinkedIn. */
+  .np-fd[data-commented] {
+    .np-fd-acts { display: flex; margin: 0 14px; font-size: 12px; }
+    .np-fd-acts .np-act { padding: 8px 4px; }
+    .np-fd-comments { padding: 6px 14px 12px; }
+    .np-fd-comments .np-face { width: 32px !important; height: 32px !important; font-size: 14px !important; }
+    .np-fd-compose, .np-fd-sort { display: none; }
+    .np-fd-cwho, .np-fd-ctext { font-size: 13px; }
+    .np-fd-ctext { margin-top: 1px; line-height: 18px; }
+    .np-fd-cacts { display: inline-flex; }
+  }
   /* LinkedIn folds a post after three lines, with "…more" at the end of the third. */
   .np-linkedin .np-fold { position: relative; }
   .np-linkedin .np-fold-text:not([data-open]) { display: block; max-height: 54px; -webkit-line-clamp: unset !important; }

@@ -228,6 +228,19 @@ export function draftChannel(item: Pick<Draft, "platform" | "kind">) {
   return item.platform === "twitter" ? "x" : item.platform;
 }
 
+/** Where a post takes a first comment, such as the one that holds its link: the same line separates the two. */
+const commented = new Set(["linkedin"]);
+
+/** A post's own words and the first comment OMA adds under it; null for a draft without one. */
+export function firstComment(item: Pick<Draft, "platform" | "kind"> & { content: { text: string } }) {
+  if (item.kind !== "post" || !commented.has(item.platform)) return null;
+  const at = threadBreak.exec(item.content.text);
+  return at && { post: item.content.text.slice(0, at.index), comment: item.content.text.slice(at.index + at[0].length) };
+}
+
+/** The post and its first comment as one draft again; an emptied comment leaves the post alone. */
+export const withFirstComment = (post: string, comment: string) => comment.trim() ? `${post}\n---\n${comment}` : post;
+
 /** The posts of a thread, or the one post. */
 export function threadParts(text: string) {
   return text.split(threadBreak);

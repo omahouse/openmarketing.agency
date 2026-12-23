@@ -14,7 +14,7 @@ import { BrandMarks } from "@/components/brand-mark";
 import { NativePreview, PlatformMark } from "@/components/native-preview";
 import { OmaIcon } from "@/components/oma-icons";
 import { campaignTone } from "@/lib/campaign-tone";
-import { threadBreak } from "@/lib/draft-identity";
+import { firstComment, threadBreak } from "@/lib/draft-identity";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 
 export type PostCardState = "approval" | "blocked" | "ready" | "linked";
@@ -22,8 +22,9 @@ export type PostCardState = "approval" | "blocked" | "ready" | "linked";
 /** The first sentence of OMA's reason, for the note under the post. */
 const firstSentence = (text: string) => /^.+?[.!?](?=\s|$)/s.exec(text.trim())?.[0] ?? text.trim();
 
-/** What a draft's card shows: a thread's first post only, and the note under it. */
+/** What a draft's card shows: a thread's first post only, or a post with its first comment, and the note under it. */
 export function postPreview(item: CampaignPublication) {
+  if (firstComment(item)) return { shown: item, note: item.rationale ? firstSentence(item.rationale) : "" };
   const parts = item.content.text.split(threadBreak);
   const shown = parts.length > 1 ? { ...item, content: { ...item.content, text: parts[0] } } : item;
   const note = parts.length > 1 ? `Thread of ${parts.length}. Only the first post is shown here.`
