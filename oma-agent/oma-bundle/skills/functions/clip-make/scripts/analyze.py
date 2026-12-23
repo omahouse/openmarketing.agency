@@ -46,7 +46,7 @@ k = W / SW                                         # analysis px -> source px
 LARGE = 0.012 * SW * SH                            # a face this big fills a picture; a smaller one is a face cam
 
 det = cv2.FaceDetectorYN.create(str(MODEL), "", (SW, SH), 0.7, 0.3, 50)
-proc = subprocess.Popen(["ffmpeg", "-v", "error", "-i", a.src, "-vf", f"fps={a.fps},scale={SW}:{SH}",
+proc = subprocess.Popen(["ffmpeg", "-v", "error", "-i", a.src, "-vf", f"fps={a.fps}:round=up,scale={SW}:{SH}",      # round=up: the frame of that second (without it, one from 0.25 s later)
                          "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], stdout=subprocess.PIPE)
 size = SW * SH * 3
 times, found_all, parts = [], [], []

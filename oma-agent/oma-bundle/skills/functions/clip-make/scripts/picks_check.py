@@ -98,6 +98,8 @@ for p in picks:
             lines.append(f"WARN {pid}: show_as {p['show_as']} shows the whole picture small also where a person speaks: leave show_as out")
         shown = 1.0
     if shown < 0.8:                              # a shared screen: something must happen on it, or the speaker must carry the clip
+        if not p.get("show_as") and U.get("camera") is False:      # nobody to show apart from the picture: a film with a narrator, slides
+            p["show_as"] = "center"
         if p.get("show_as") not in LAYOUTS:
             lines.append(f"FAIL {pid}: a shared screen needs show_as: {', '.join(LAYOUTS)} (see Variations)")
         elif p["show_as"] != "center" and U.get("camera") is False:
