@@ -1,6 +1,6 @@
 ---
 name: launch-film
-version: 21
+version: 23
 contract: 7
 description: >-
   Makes a Product Hunt launch film (40 to 75 seconds, 1920 x 1080, with its cover, a 9:16 cut and CREDITS.md) whose form,
@@ -10,7 +10,7 @@ description: >-
 humanize: false
 ---
 
-# Launch film (v21)
+# Launch film (v23)
 
 Read `references/contract-7.md` (the input, the spec, the programs, the gates), then `references/forms.md` (what launch
 films really do, the six forms, and how to choose). Product Hunt plays the film first in the gallery, small and on mute.
@@ -31,6 +31,7 @@ white card, a numbered feature, the next headline, the next card.
 | `beats[].job` | `problem`, `product`, `feature`, `proof`, `offer`, `cta`, in the order the form wants. The first `product` or `feature` beat starts by 6 s; the last beat is a `cta` of 4 s or more |
 | `beats[].carries` | What that object does in the beat, in a few words ("tears off the roll", "lands on the shelf"), on every beat where it is on screen: the first, the last, and two or more between. Three different things or more |
 | `beats[].big` | The one thing that fills the frame in the beat ("the loaf", "the total"); on every beat but the `cta`. A page, a grid or a row of cards in two beats at most, a control or code in three |
+| `beats[].picture` | How the beat fills the frame: `beside`, `around`, `under`, `alone`, `full`, `row`, `wall`, `screen`, `column`, `written` or `scene` (`references/forms.md` § Give every scene its own picture). Five different ones or more; `beside` in a third of the beats at most. Free for `thread`, `flight` and `system` |
 | `beats[].ground` | The beat's ground, one of the look's `grounds`. Beats in a row on one ground run 18 s at most (30 for `flight` and `system`) |
 | `beats[].captures` | Capture ids the beat shows or was rebuilt from; required for `product` and `feature` beats |
 | `beats[].words` | The words on screen, from the named items; read by the claim check. The first come by 3 s; never a list in one line |
@@ -46,10 +47,11 @@ white card, a numbered feature, the next headline, the next card.
 2. **Direct** it. From `references/forms.md`: write one line for each of the two forms that could fit, take the one a
    competitor could not use, find the idea, and fill the look from the brand's own pages. Write `direction` in the spec
    before anything else. If the captures cannot show the product doing its main job, return `needs_input`.
-3. **Storyboard** the beats, 8 to 14 of them, each with its `big`, its `ground`, its `words` and what the film's object does
-   in it (`references/forms.md` § What separates the best from the correct). Load `cinetic-studio` with `skill_view`, then its
-   `references/launch.md` (§ Direct the hardest second: draw the five frames of the film's main change) and
-   `references/effects.md` (rhythm). Read the storyboard once with a rival's name in it; if it still works, go back to step 2.
+3. **Storyboard** the beats, 8 to 14 of them, each with its `big`, its `picture`, its `ground`, its `words` and what the film's
+   object does in it (`references/forms.md` § What separates the best from the correct, § Give every scene its own picture).
+   Load `cinetic-studio` with `skill_view`, then its `references/launch.md` (§ Direct the hardest second: draw the five frames of
+   the film's main change) and `references/effects.md` (rhythm). Read the storyboard once with a rival's name in it; if it still
+   works, go back to step 2.
    Then run the gates on it (`check`, below): only the lines about missing files may remain before you build. A line they send
    back needs a new idea for that beat, not a new word in the spec.
 4. **Build** with `cinetic`: load it with `skill_view` and scaffold a new project (`new-film.mjs`; never reuse an earlier
@@ -60,10 +62,13 @@ white card, a numbered feature, the next headline, the next card.
      through, and the checks.
    - The words are `<Say>` lines: any place, any size, one idea each. Say what it is by 8 seconds (`role="what"`), who it
      is for (`role="who"`) and the offer (`role="offer"`), wherever your form puts them.
-   - One thing, large, doing what its line says: `<Big>` beside a `<Say>` at `half-left` or `half-right`, the `verb` of the line in
-     its `acts` with the same act on the same frame. The set pieces of your form are in `forms.tsx` too: `<Ask>`, `<Flight>`,
-     `<Talk>`, `<Rapid>`, `<Wall>`, `<Sheet>`, `<Lift>`, `<Wires>`. Give a set piece `cut` when the next shot cuts in on its
-     last frame.
+   - One thing, large, doing what its line says: `<Big>`, with the `verb` of the line in its `acts` and the same act on the same
+     frame. Build the beat's `picture` as the table in `references/forms.md` says: the line beside the thing, `around` it, `under`
+     it, `full` across the frame, over a `<Row>`, or on a `column` of colour. The set pieces of your form are in `forms.tsx` too:
+     `<Ask>`, `<Flight>`, `<Talk>`, `<Rapid>`, `<Wall>`, `<Sheet>`, `<Lift>`, `<Wires>`. Give a set piece `cut` when the next shot
+     cuts in on its last frame.
+   - The film's object lands on things, so ask where they stand: `bigBox({ w, h, side })` and `rowBoxes({ n, w, h })` give the
+     places `<Big>` and `<Row>` use. Don't work them out again.
    - Real screens: `<Screen>` when a 2x capture shows the moment, the camera moving between boxes measured on the capture
      (read each edge off a crop; an edge runs between elements); `<Product>` when a component must be rebuilt, at its own
      size, from the capture's layout and real strings.
@@ -81,7 +86,9 @@ white card, a numbered feature, the next headline, the next card.
    - `<Lockup>` ends it, set the way the brand sets its own logo. `<Score>` is last: the music bed (`sfx.mjs shortlist`,
      `music <id> --as bed`, `fit` for `startFrom`), chosen for this brand's mood, and the sounds the blocks placed. Write
      the sound files first: `python3 -I scripts/ui_sounds.py public/sfx`.
-   Load the brand's typeface with `useBrandFont`; put its mark and the captures in `public/`. 30 fps.
+   Load the brand's typeface with `useBrandFont`; put its mark and the captures in `public/`. 30 fps. A site that names only system
+   fonts (`system-ui`, Helvetica, Arial) has no file to load: put its stack in the look as it is, and the kit's nearest typeface
+   stands in. Your own scenes take their family from `useLook()`: a render stops on words set in a font the film has no file of.
    As soon as it compiles, draw one frame: `frames.mjs still --frame 0`. The checks on the whole film (its lines, its gaps, its
    sounds, its end card) run on any single frame, so they cost seconds there and a whole render later. A check that stops the
    render names the frame and the fix: make that fix and render again.
@@ -89,7 +96,8 @@ white card, a numbered feature, the next headline, the next card.
    no two rows of it should look alike. Render a preview (`frames.mjs render`) and measure how it uses its frame:
    `python3 -I scripts/launch_assets.py frame out/main-preview.mp4 --form <form>`. It names the seconds where nothing is large or
    one ground holds too long: rebuild those beats, don't trim them. Then `frames.mjs check`, `motion` and `joins` (cinetic):
-   fix what they measure. A cut on the beat shows up there as a "pop" and a wall as "crowded"; those are fine.
+   fix what they measure. A cut on the beat shows up there as a "pop" and a wall as "crowded"; those are fine, and so are "imports
+   no library piece" and an end card that is "nearly still": these rules ask for both.
    These are measurements, not a score: this function has no judge and no score, and skips cinetic's scoring.
 6. **Render** the master with `frames.mjs final` (picture and sound in one pass, loudness set).
 7. **Finish** in `OUT`:
@@ -113,7 +121,8 @@ every film), these rules win.
   "demo" or empty states; nothing from the roadmap. Rebuild faithfully from a capture; never invent a screen.
 - **Readable small.** Interface text 30 px or more when the shot rests; statements 90 px or more; drawings in heavy lines.
 - **Sharp.** A capture is never shown larger than 1.15 times its pixels, a picture never larger than its file.
-- **Words clear of things.** A line stands on calm ground, never on the product, on another line or on a plate.
+- **Words clear of things.** A line stands on calm ground, never on the product, a drawing, another line or a plate, and nothing
+  passes over it. It ends before the next scene's thing arrives.
 - **Whole, or cut on purpose.** A thing stands whole with air round it, or runs a third of itself off the frame. Cut off by a
   little, it looks like a mistake.
 - **Something changes** at least every 2.5 seconds, and nothing is ever quite still.

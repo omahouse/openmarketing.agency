@@ -28,28 +28,55 @@ remembers a dashboard on a white card. This one choice does more for a film than
 ## What separates the best from the correct
 
 Films were made for one product from the same material, and all passed every check. One is the bar the owner set. The others
-are correct and flat: each falls short in two or more of these four things.
+are correct and flat: each falls short in two or more of these five things.
 
 | | The bar | The others |
 |---|---|---|
 | Size | one thing takes a third of the frame's height or more in half of the film | in a quarter of it |
 | Ground | changes 9 times, never more than 16 s on one | 3 times, 20 s on black |
 | Words | short lines whose verb the picture acts out on the same frame | silence, then what the product has, and how many |
+| Picture | ten different ones; the words stand beside a thing in one scene of three | words beside a thing in nine scenes of ten, only the sides swap |
 | Idea | the object hits each thing, and that is why it moves | the object is there, and nothing happens because of it |
 
-So write four things down for every beat before you build it:
+So write five things down for every beat before you build it:
 
 - **`big`**: the one thing that fills the frame: the loaf, the total, the van. "The page", "a grid" or "three cards" is not a
   thing, and nor is a button, a slider or a line of code: film what it does to the loaf. A wall of everything is worth one
   beat, to say how many.
+- **`picture`**: how it fills the frame (the next section). Five different ones or more.
 - **`ground`**: its colour. A new one every two or three beats, where the story turns.
 - **`words`**, and the **`verb`** in them: what the big thing does in that second, as a person would say it: "Bread should
   *rise*." "*Gone* by Friday." Not what the product has: "Smart scheduling", "Export as PDF or CSV". The word does it with the
-  picture (`<Big>` and `acts`), and the first line comes with the first thing, not after it.
+  picture (`<Big>` and `acts`), and the first line comes with the first thing, not after it. A word that flies off is the last
+  of its line, and goes once it has been read.
 - **`carries`**: what the film's object does there, and to what: "tears off the roll", "slams the oven door".
 
 A fact that is a list ("works with A, B and C") is three quick beats, each with one of them large and doing its job, never a
 row of three small ones, and never one line of words.
+
+## Give every scene its own picture
+
+Words on one half and a thing on the other is the first picture that comes to mind. It is a good one, three or four times in a
+film. A film made of it looks like a template, whatever the things are, and swapping the sides changes nothing. The others are as
+quick to build:
+
+| `picture` | What the viewer sees | Build it with |
+|---|---|---|
+| `beside` | the thing on one half, its line on the other; now and then the thing larger than the frame (`fill={1.1}`) | `<Big side>`, `place: 'half-left'` |
+| `around` | the thing in the middle, its line in two parts on either side of it: "Waves … fill in" | `<Big side="centre">`, `place: 'around'`, `text: 'Waves \| fill in'` |
+| `under` | the thing, and its line centred under it | `<Big box={ABOVE}>`, `place: 'under'` |
+| `alone` | the thing as large as the frame and no words, or several, one after another | `<Big side="centre" fill={1}>`, `<Rapid>` |
+| `full` | the name, a number or two words as wide as the frame, and nothing else | `place: 'full'` |
+| `row` | three to twelve of them on one line, changing one after another | `<Row>`, `place: 'top'` |
+| `wall` | all of them, to say how many | `<Wall>` |
+| `screen` | the product's real screen across the frame, a hand on it | `<Screen>`, `<Product>`, `<Cursor>` |
+| `column` | a column of colour with the line, the product on the rest; the line's last word changes as the product does | a ground with `art: <Rest>`, `place: 'column'`, `how: 'become'` on that word, `<Screen stage={BESIDE_COLUMN}>` |
+| `written` | one thing written while you watch: a command, a question, a message | `how: 'type'`, `<Ask>`, `<Type>` |
+| `scene` | a place or a drawing from the product's world that fills the frame: a bench of receipts, a street, a shelf | `<Part>`, `<Sheet>` |
+
+Pick the picture for what the thing does: something that spreads stands in the middle with its line around it, something that comes
+in numbers is a row, something typed is written. `beside` in a third of the beats at most. `thread`, `flight` and `system` hold one
+picture on purpose and are free of this.
 
 ## Choose the form
 
@@ -80,6 +107,10 @@ One sentence: **the one object that opens the film, changes, and closes it.**
 and the cloth fills, the sentence lands and the issue opens. If you could take it out and every scene would still run, it is
 decoration. A line, a glow, a rhythm or "motion" is not a thing.
 
+**It strikes and is gone.** It touches a thing at its edge for a few frames, on the frame the thing moves, then flies off or
+waits beside it. Left lying on the thing, it looks like a mistake. Draw it solid, in the accent, whatever the logo's file does:
+an outline on an outline is a tangle.
+
 Test it by swapping: put a rival's name on your storyboard. If the film still works, the idea is not found yet. Then name
 what the brand gives you that no one else has (its material, its hour of the day, its sound, its colour, a shape in its
 logo) and build on that.
@@ -92,7 +123,7 @@ Open the brand's own site and design system and fill `Look` from what is there, 
 |---|---|
 | `ground`, and the film's other `grounds` | the site's strongest surfaces: its hero, its dark section, its brand colour, its paper. Three or four across the film. Plain white only when white is the brand |
 | `accent` | the colour of its main button |
-| `font`, `display` | the text family and the heading family (a serif, a mono, a condensed: use it) |
+| `font`, `display` | the text family and the heading family (a serif, a mono, a condensed: use it). A site that names only system fonts has no file to load: give its stack as it is, and the kit's nearest typeface stands in |
 | `weight`, `tracking`, `upper` | how its largest heading is set |
 | `radius`, `depth` | its buttons and cards: square or round, shadow, hairline or flat |
 | `motion` | how it speaks: `calm` (health, writing, finance), `crisp` (developer, pro), `heavy` (infrastructure, security, bold design), `springy` (consumer, food, play) |
@@ -155,6 +186,8 @@ One terminal or one line of code, typed, near the end. Heavy lines (8 px) and la
 - **One loud second.** Somewhere the frame is one colour and three huge words, or one number, or the thing itself.
 - **Hands and weight.** Things are pressed, dropped, torn, stamped, typed. Each has one dry sound; most things have none.
 - **Real entries everywhere:** names, sums, times and places a customer would recognise, never "Item 1".
+- **The product's own artwork.** When it makes or sells drawings (icons, fonts, patterns, templates), every one on screen comes from
+  its own files, moving as it moves there (`<OwnMotion>`). The kit's icons are for things the product doesn't make.
 - **Words are short and spoken.** "And on Friday, it ships." Not "Streamline your workflow".
 - **The library is yours.** cinetic's pieces (type moves, turns, cameras, objects, interface pieces) go inside `<Part>`; take the
   one or two that suit the idea, not one of each.

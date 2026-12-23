@@ -58,6 +58,8 @@ FILM_FORMS = ("work", "turn", "run", "thread", "flight", "system")  # launch-fil
 FRAME_RATE = 4  # pictures a second the two measures below are taken from
 FILM_GROUND_HOLD = {"*": 18, "flight": 30, "system": 30}  # seconds a film may stay on one ground, by form
 FILM_LARGE = {"work": 0.35, "turn": 0.35, "thread": 0.35, "run": 0.3}  # share of the film with one thing a third of the frame high
+# How a beat fills the frame (references/forms.md, Give every scene its own picture).
+PICTURES = ("beside", "around", "under", "alone", "full", "row", "wall", "screen", "column", "written", "scene")
 IN_ROWS = re.compile(r"\b(page|site|website|grid|rows?|cards?|list|panels?|dashboard|interface|ui|wall)\b", re.I)  # many small things
 CONTROLS = re.compile(r"\b(buttons?|sliders?|toggles?|modals?|dialogs?|pop-?ups?|(?<!qr )code|snippets?|fields?|inputs?|tabs?|settings|screens?|"
                       r"screenshots?|toolbars?|sidebars?)\b", re.I)  # what a hand presses or reads, not what the product handles
@@ -520,13 +522,43 @@ def cmd_assemble(spec_path, out):
     print(json.dumps(measure(out)))
 
 
+def edge_grounds(film):
+    """Two raw videos, 8 x 8 px a frame: the colour most of the film's top edge has in each frame, and most of its bottom edge.
+    Kept in the film's own YUV, so the bands made of them meet the picture without a seam."""
+    w, h = 96, 54
+    raw = subprocess.run([ffmpeg(), "-nostdin", "-v", "error", "-i", film, "-vf", f"fps=30,scale={w}:{h}:flags=area,format=yuv444p",
+                          "-f", "rawvideo", "-"], capture_output=True, timeout=600).stdout
+    plane, bands = w * h, ([], [])
+    for i in range(len(raw) // (plane * 3)):
+        y, u, v = (raw[(i * 3 + k) * plane:(i * 3 + k + 1) * plane] for k in range(3))
+        for band, rows in zip(bands, (slice(0, w * 2), slice(plane - w * 2, plane))):
+            px = list(zip(y[rows], u[rows], v[rows]))
+            bins = [(a >> 3, b >> 3, c >> 3) for a, b, c in px]
+            most = max(set(bins), key=bins.count)
+            same = [p for p, b in zip(px, bins) if b == most]
+            band.append(b"".join(bytes([sorted(p[k] for p in same)[len(same) // 2]]) * 64 for k in range(3)))
+    return [b"".join(band) for band in bands]
+
+
 def cmd_vertical(film, out):
+    """The film across the middle of a 9:16 frame, on its own ground: above and below it the colour its edges have, frame by
+    frame. A blurred copy of the film behind itself showed half words, and stretched edges made bars of whatever they cut."""
     w, h = STORY
-    run_ffmpeg(["-i", film, "-filter_complex",
-                f"[0:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},gblur=sigma=30[bg];"
-                f"[0:v]scale={w}:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,fps=30,format=yuv420p[v]",
-                "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-c:a", "aac",
-                "-movflags", "+faststart", out])
+    # the same colour tags on all three: without them ffmpeg converts one to match the other, and the ground shows a seam
+    same = "format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"
+    with tempfile.TemporaryDirectory() as folder:
+        flat = []
+        for name, frames in zip(("top", "low"), edge_grounds(film)):
+            path = os.path.join(folder, name)
+            with open(path, "wb") as f:
+                f.write(frames)
+            flat += ["-f", "rawvideo", "-pix_fmt", "yuv444p", "-s", "8x8", "-r", "30", "-i", path]
+        run_ffmpeg(["-i", film, *flat, "-filter_complex",
+                    f"[1:v]scale={w}:{h // 2}:flags=neighbor,{same}[top];[2:v]scale={w}:{h // 2}:flags=neighbor,{same}[low];"
+                    f"[top][low]vstack[bg];[0:v]fps=30,scale={w}:-2:flags=lanczos,{same}[fg];"
+                    f"[bg][fg]overlay=0:(H-h)/2:shortest=1,{same}[v]",
+                    "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-color_primaries", "bt709",
+                    "-color_trc", "bt709", "-colorspace", "bt709", "-c:a", "aac", "-movflags", "+faststart", out])
     print(json.dumps(measure(out)))
 
 
@@ -867,6 +899,23 @@ def frame_faults(path, form):
     return faults
 
 
+def check_pictures(g, beats):
+    """Words on one half and a thing on the other is the first picture that comes to mind, and swapping the sides keeps it. A
+    film made of it was correct in every beat and looked like a template."""
+    unnamed = [str(b.get("n")) for b in beats if b.get("picture") not in PICTURES]
+    if unnamed:
+        g.F("seen", f"beat{'s' * (len(unnamed) > 1)} {', '.join(unnamed)}", "`picture` says how the beat fills the frame: "
+            f"{', '.join(PICTURES)} (references/forms.md, Give every scene its own picture)")
+        return
+    beside, most = [str(b.get("n")) for b in beats if b["picture"] == "beside"], max(2, math.ceil(len(beats) / 3))
+    if len(beside) > most:
+        g.F("seen", "beats", f"beats {', '.join(beside)} all set the words beside the thing: that is one picture, {most} times at most in "
+                             f"{len(beats)} beats. Give the others a picture in which the thing does more: around, under, alone, row, scene")
+    kinds, least = {b["picture"] for b in beats}, min(5, max(2, len(beats) * 2 // 3))
+    if len(kinds) < least:
+        g.F("seen", "beats", f"{len(kinds)} different picture{'s' * (len(kinds) > 1)} in {len(beats)} beats; {least} or more")
+
+
 def check_board(g, spec):
     """The storyboard settles, beat by beat, the one large thing in the frame and the ground it stands on, before anything is
     built: a film of small things in rows on one dark ground passes every other check and still falls flat."""
@@ -890,6 +939,8 @@ def check_board(g, spec):
             run["told"] = True
             g.F("seen", f"beat {n}", f"{run['seconds']:g} s on one ground since beat {run['from']}; a `{form}` film holds one for {hold} s at "
                                      "most: give one of these beats another of the look's grounds, where the story turns")
+    if form in ("work", "turn", "run"):  # the other forms hold one picture on purpose
+        check_pictures(g, [b for b in spec.get("beats") or [] if b.get("job") != "cta"])
     if len(rows) > 2 and form != "flight":
         g.F("seen", "beats", f"beats {', '.join(map(str, rows))} fill the frame with a page, a grid or rows: two at most. For the others, "
                              "take the one thing out of it that the line is about, and make it large")
@@ -1034,6 +1085,9 @@ def cmd_check(spec_path, outdir, input_path=None, seen_path=None, claims_path=No
     seen = (load(seen_path).get("assets") or []) if seen_path and os.path.exists(seen_path) else []
     shots, manifest = shots_of(spec, base)
     g = Gates()
+    if seen_path and not os.path.exists(seen_path):
+        g.W("place", "--seen", f"no record of earlier assets at {os.path.abspath(seen_path)}, so nothing was compared. Right for the brand's "
+                               "first asset; otherwise correct the path")
     fn = spec.get("function")
     if spec.get("contract") != 7:
         g.F("complete", "spec", "contract must be 7")
