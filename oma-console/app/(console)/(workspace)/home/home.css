@@ -55,9 +55,14 @@ a.hm-camp-row:hover, a.hm-camp-card:hover { background: #fbfaf8; }
 .hm .runtime-chat[data-page] { display: contents; }
 .hm .runtime-chat[data-page] .chat-ask-heading,
 .hm .runtime-chat[data-page] .runtime-conversation-empty { display: none; }
-.hm .runtime-chat[data-page] .runtime-messages { flex: none; gap: 20px; min-height: 0; max-height: none; overflow: visible; padding: 0; border-top: 0; }
+.hm .runtime-chat[data-page] .runtime-messages { flex: 1 0 auto; gap: 20px; min-height: 0; max-height: none; overflow: visible; padding: 0; border-top: 0; }
 /* Nothing said yet: no empty box between the thread and the message box. */
 .hm .runtime-chat[data-page] .runtime-messages:not(:has(> :not(.runtime-conversation-empty))) { display: none; }
+/* The chat's messages take the room left in the column (the thread does, before there are any), so what the agent is
+   doing, errors and the chips stay with the message box at the bottom instead of halfway up. */
+.hm-main:not(:has(.runtime-messages > :not(.runtime-conversation-empty))) > .hm-thread { flex-grow: 1; }
+/* The chips over the box start at the column's edge, like the box. */
+.hm .runtime-chat[data-page] > :is(.chat-scope, .chat-about, .chat-editing-asset, .chat-editing-asset.chat-about.chat-held) { margin-inline: 0; }
 /* A new message scrolls into view above the box, not under it. */
 .hm .runtime-chat[data-page] .runtime-messages > * { scroll-margin-bottom: 200px; }
 /* The team lead's answers read like the messages above them; yours sit on the right, on pale sea-blue. */
