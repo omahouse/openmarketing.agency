@@ -3,7 +3,7 @@
 // Caution: one short message; the product's mark only where VS Code allows one.
 // Catalogue: ../catalog/host.ts; props and recipe: references/library-hosts.md.
 import React from 'react';
-import { useCurrentFrame } from 'remotion';
+import { useCurrentFrame } from '#engine';
 import { Icon } from '../../icons';
 import { at, clamp, ease, mix } from '../../motion';
 import { HOST_FONT, VS_THEMES } from './_shared';

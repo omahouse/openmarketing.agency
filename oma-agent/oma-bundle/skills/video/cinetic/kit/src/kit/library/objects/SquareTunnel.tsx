@@ -8,7 +8,7 @@
 // Caution: it starts from a square that is already on screen (a tile, a cell, a button); never from a full stop.
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, clamp, mix } from '../../motion';
 
 export const SquareTunnel: React.FC<{

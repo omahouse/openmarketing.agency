@@ -5,7 +5,7 @@
 // What makes it this product's film: one broken line of a log, found among thousands, followed to the commit and undone.
 // The clock on screen runs from 14:02 to 14:04; the film is those two minutes.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, useCurrentFrame } from '#engine';
 import { at, clamp, ease, fonts, mix, rand } from '../../kit';
 import { Count, Cursor, Lockup, Look, Say, Score, Stage, useCue, useMove, useSection, W } from './stage';
 import { Flight, Plane } from './forms';

@@ -6,7 +6,7 @@
 // Caution: the discs' colour must be the next scene's dark ground or the old scene's own objects; a new colour reads as a wipe.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, mix } from '../../motion';
 import { t01 } from '../_shared';
 import { type Scenes, sp } from './_shared';

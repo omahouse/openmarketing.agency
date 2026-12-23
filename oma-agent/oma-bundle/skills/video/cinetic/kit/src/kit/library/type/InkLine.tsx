@@ -9,7 +9,7 @@
 // frame (it sizes the whole line once, before the first word).
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { clamp } from '../../motion';
 import { mixColor, useTextLayout, type TextLayout } from '../../type';

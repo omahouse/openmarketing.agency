@@ -1,13 +1,13 @@
 ---
 name: cinetic
-description: Direct, animate, score and review films using the Cinetic Remotion kit. Use for existing Cinetic projects, React or Remotion video requests, and explicit requests for the Cinetic 2 motion library, frames.mjs, its scaffolding tools or any of its examples.
+description: Direct, animate, score and review films using the Cinetic kit (React scenes, rendered with HyperFrames). Use for existing Cinetic projects, requests for a video built in React, and explicit requests for the Cinetic 2 motion library, frames.mjs, its scaffolding tools or any of its examples.
 license: MIT
-compatibility: Node 22+, ffmpeg 6+, Chromium (Remotion downloads its own headless shell). Remotion 4. Works offline after install except for fetching sounds, music and logos.
+compatibility: Node 22.19+, ffmpeg 6+, Chromium (HyperFrames downloads its own headless shell once per machine). Works offline after install except for fetching sounds, music and logos.
 ---
 
 # cinetic
 
-Direct an original product film using the Remotion kit in `kit/`. Use the actual product’s interface and approved assets. At 45 seconds show several connected capabilities and their effects on one project. Make the product recognizable in the first two seconds. Keep a single-feature brief as specific as requested.
+Direct an original product film using the React kit in `kit/`. Use the actual product’s interface and approved assets. At 45 seconds show several connected capabilities and their effects on one project. Make the product recognizable in the first two seconds. Keep a single-feature brief as specific as requested.
 
 For new films these directions take precedence over older examples and style cards. Use sans serif throughout, including UI labels, code and numerals. Prefer the actual product family. Keep marks intact. Use a short centered line of regular or medium copy with breathing room only when useful. No heavy display type, oversized numbers, stacked slogans, long left-edge titles, serifs or script unless explicitly requested. Remove decorative props, repeated type treatments and extruded or mirrored letters. Reserve brief effects for the real content, an action or a transition into its result.
 
@@ -56,7 +56,7 @@ A launch film runs 30-45 s by default and may run 60 s; shorter only when the us
 (teasers, updates, stings: lengths in [formats.md](references/formats.md)). Do the steps in order; do not skip the story or the
 storyboard.
 
-**1. Project.** `node <skill>/kit/scripts/new-film.mjs <folder> --name "<Product>"` creates a Remotion project with the
+**1. Project.** `node <skill>/kit/scripts/new-film.mjs <folder> --name "<Product>"` creates a film project with the
 kit, a blank film in `src/films/main/Film.tsx`, and the scripts. Work inside that folder from then on.
 
 **2. Brief (write `BRIEF.md`, 10 lines).** The product in one sentence; who it is for; the one promise the film makes;
@@ -144,7 +144,8 @@ One render at a time, half-size previews while iterating; on an unstable GPU set
 
 ## The kit at a glance
 
-Import everything from `src/kit` (`import { Words, Camera, ease, at } from '../../kit'`). Full API: [kit.md](references/kit.md).
+Import everything from `src/kit` (`import { Words, Camera, ease, at } from '../../kit'`), and the frame, pictures and time windows
+from `#engine` (`import { AbsoluteFill, Img, Sequence, useCurrentFrame } from '#engine'`). Full API: [kit.md](references/kit.md).
 
 | Need | Use |
 |---|---|
@@ -231,3 +232,10 @@ Each rule's detail and numbers live in the linked section; read it when the rule
   `check` follow it. `fillZoom` and `diveZoom` take the frame size as their last arguments, `toScreen` as `{ frameW, frameH }`.
 - **Critique of an existing video:** `frames.mjs check <video>` for the measures, `frames.mjs strip <video> --at ...` for
   moments, then score with [taste.md](references/taste.md).
+
+## Engine and licences
+
+The kit comes from [Leonxlnx/cinetic](https://github.com/Leonxlnx/cinetic) v2.0.0 (MIT, `LICENSE.txt`). OMA changed its engine:
+the scenes are drawn by the kit's own small runtime (`src/engine`, imported as `#engine`) and the videos are rendered by
+[HyperFrames](https://github.com/heygen-com/hyperframes) (Apache-2.0), with its usage reporting switched off. A film made with an
+older copy of the kit changes only its imports: the build names each one and what to write instead.

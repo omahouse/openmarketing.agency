@@ -2,7 +2,7 @@
 // times, a word rasterised into a grid of cells (dot-matrix, tile and pixel letters) with a seeded hash, and a word
 // drawn in a hard pixel face (PixelText).
 import React from 'react';
-import { continueRender, delayRender } from 'remotion';
+import { continueRender, delayRender } from '#engine';
 import { settle } from '../../motion';
 import type { TextLayout } from '../../type';
 

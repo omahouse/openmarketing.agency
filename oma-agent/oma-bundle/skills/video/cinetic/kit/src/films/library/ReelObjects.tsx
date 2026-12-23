@@ -3,7 +3,7 @@
 // in src/kit/library/catalog/object.ts. A new piece appends one segment here (from = the last segment's from + dur) and
 // its catalogue entry gives the same frames. The marks and names in the demos are invented. No sound.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, useCurrentFrame } from '#engine';
 import { fonts } from '../../kit/fonts';
 import { AppIcon, Icon, softShadow } from '../../kit';
 import { ARCH_SVG, BlobMerge, DotWave, MarkCondense, OrbitRing, SlotSwap, SpiralFan, CardDrift, BlockPrint, CellStack, ConstructType, CubeSplit, CurlRing, DealtStack, DiagonalStream, DotRing, LockupType, MarkDolly, PillBurst, PixelIris, PixelMark, PixelatePortrait, PlateSqueeze, SquareTunnel, TilePop, TumbleLockup, WireTetra } from '../../kit/library';

@@ -3,11 +3,11 @@
 // in src/kit/library/catalog/camera.ts. Empty until the first piece lands (one card says so): a new piece appends one
 // segment here (from = the last segment's from + dur) and its catalogue entry gives the same frames.
 import React from 'react';
-import { AbsoluteFill } from 'remotion';
+import { AbsoluteFill } from '#engine';
 import { fonts } from '../../kit/fonts';
 import { Camera, Icon, ease, softShadow } from '../../kit';
 import { CaretCam, DepthField, ExposureRamp, FloorTilt, FractalPull, PlanetPull, PullReveal, PullTilt, RackFocus, RowTrack, TiltScroll, type DepthItem } from '../../kit/library';
-import { useCurrentFrame } from 'remotion';
+import { useCurrentFrame } from '#engine';
 import { Reel, reelDuration, type DemoProps, type Segment } from './reel';
 import { Avatars, COBALT, IMG, INK, NIGHT, ORANGE, Photo, Pic, SKY, SUN, CORAL } from './scenes';
 

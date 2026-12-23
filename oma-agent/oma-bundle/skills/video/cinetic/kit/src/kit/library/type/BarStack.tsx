@@ -5,7 +5,7 @@
 // Caution: one or two words a line; the bar bleeds off both edges, so nothing else may sit on its row.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { accel, ease, mix, at as prog } from '../../motion';
 import { absCentre } from './_shared';

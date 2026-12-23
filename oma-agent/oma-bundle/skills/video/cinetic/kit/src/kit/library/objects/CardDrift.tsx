@@ -7,7 +7,7 @@
 // Caution: everything in it is content of the film's world (its pictures, its apps); keep the line in the clear centre.
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, clamp, mix, keys } from '../../motion';
 import { rnd } from './_shared';
 

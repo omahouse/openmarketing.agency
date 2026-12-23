@@ -3,7 +3,7 @@
 // pills, key hints, presence dots, an app pane with sidebar and search, the notification card, a caret, typed text in
 // fresh ink (InkTyped, InkWords), a check disc and the measured landing tables. See references/library-ui.md.
 import React from 'react';
-import { Easing, useCurrentFrame } from 'remotion';
+import { Easing, useCurrentFrame } from '#engine';
 import { AppIcon, Icon } from '../../icons';
 import { at, ease, type Ease, mix, springAt, springs } from '../../motion';
 import { mixColor } from '../../type';

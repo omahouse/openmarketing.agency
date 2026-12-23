@@ -4,7 +4,7 @@
 // Caution: the target must move; tracking a still object looks like a template.
 // Catalogue: ../catalog/fx.ts; props and recipe: references/library-fx.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, useCurrentFrame } from '#engine';
 import { fonts } from '../../fonts';
 import { ease } from '../../motion';
 import { t01 } from '../_shared';

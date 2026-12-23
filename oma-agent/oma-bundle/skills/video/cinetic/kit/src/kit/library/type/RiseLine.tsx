@@ -6,7 +6,7 @@
 // Caution: the mask is the line box: keep other things clear of it or they get cut.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { ease, expo, mix, at as prog } from '../../motion';
 import { mixColor, useTextLayout } from '../../type';

@@ -7,7 +7,7 @@
 // solid tiles in the brand colour, at most one icon.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { Img, staticFile, useVideoConfig } from 'remotion';
+import { Img, staticFile, useVideoConfig } from '#engine';
 import { Icon } from '../../icons';
 import { at, ease, mix } from '../../motion';
 import { type Look, useUiFrame, withPace } from './_shared';

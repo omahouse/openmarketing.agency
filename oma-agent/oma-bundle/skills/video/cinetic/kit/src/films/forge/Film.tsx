@@ -30,7 +30,7 @@
 //   (the load, up and back to zero); one spectacle
 // Beats, compositions and seams: BEATS.md in this folder.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, useCurrentFrame } from '#engine';
 import {
   accel,
   At,

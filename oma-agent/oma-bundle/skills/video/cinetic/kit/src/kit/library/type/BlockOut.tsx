@@ -5,7 +5,7 @@
 // Caution: the next shot must start on exactly the cover colour, or the turn reads as a colour jump.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { ease, logScale, mix, at as prog } from '../../motion';
 import { mixColor, useTextLayout } from '../../type';

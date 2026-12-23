@@ -7,7 +7,7 @@
 // Caution: on dark grounds and footage; on paper the streak reads as a smudge.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { useTextLayout } from '../../type';
 import { SmearFilter, useUid } from '../_shared';

@@ -8,7 +8,7 @@
 // Caution: keep the word between the bands short and on a plate of calm; the cards are texture, not things to read.
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp } from '../../motion';
 import { useUid } from '../_shared';
 import { DuotoneFilter, PicTile, cropOf, rnd } from './_shared';

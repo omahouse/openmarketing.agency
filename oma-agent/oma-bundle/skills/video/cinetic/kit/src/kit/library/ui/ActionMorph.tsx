@@ -5,7 +5,7 @@
 // Caution: put it at the foot of a real card and drive it with a Pointer click on at + pressAt.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { at, clamp, ease, mix, springAt, springs } from '../../motion';
 import { mixColor } from '../../type';
 import { bez, type Look, useUiFrame, withPace } from './_shared';

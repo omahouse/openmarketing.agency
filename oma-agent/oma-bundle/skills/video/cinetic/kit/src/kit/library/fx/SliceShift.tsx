@@ -5,7 +5,7 @@
 // Caution: on a photograph or footage with one clear subject; on UI or type it reads as a rendering fault.
 // Catalogue: ../catalog/fx.ts; props and recipe: references/library-fx.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp, ease, rand } from '../../motion';
 
 /**

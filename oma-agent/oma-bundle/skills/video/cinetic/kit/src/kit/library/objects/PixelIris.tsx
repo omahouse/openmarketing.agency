@@ -7,7 +7,7 @@
 // Caution: the pixel tones should be the next scene's own (its ground, its accent, a near black), never new colours.
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, clamp, mix, keys } from '../../motion';
 import { rnd } from './_shared';
 

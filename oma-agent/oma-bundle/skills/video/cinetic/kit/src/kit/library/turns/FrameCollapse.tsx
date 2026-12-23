@@ -5,7 +5,7 @@
 // Caution: the ground must be a colour the film has earned (its brand field), never a new one; keep the line inside.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { mix } from '../../motion';
 import { type Scenes, sp } from './_shared';
 

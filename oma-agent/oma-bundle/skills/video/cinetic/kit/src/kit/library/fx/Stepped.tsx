@@ -7,7 +7,7 @@
 // typing or a counting number.
 // Catalogue: ../catalog/fx.ts; props and recipe: references/library-fx.md.
 import React from 'react';
-import { AbsoluteFill, Freeze, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Freeze, useCurrentFrame } from '#engine';
 import { onTwos, rand } from '../../motion';
 import { Grain } from '../../world';
 

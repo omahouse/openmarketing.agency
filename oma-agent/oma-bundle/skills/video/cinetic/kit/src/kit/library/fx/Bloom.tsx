@@ -4,7 +4,7 @@
 // Caution: dark grounds only; on a light ground it greys the picture.
 // Catalogue: ../catalog/fx.ts; props and recipe: references/library-fx.md.
 import React from 'react';
-import { useCurrentFrame } from 'remotion';
+import { useCurrentFrame } from '#engine';
 import { clamp, ease } from '../../motion';
 
 /**

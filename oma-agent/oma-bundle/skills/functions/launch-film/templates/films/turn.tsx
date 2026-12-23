@@ -5,7 +5,7 @@
 // What makes it this product's film: receipts. They fall on the bench, their own printed lines lift off the paper and
 // become the books, the words of the film are printed like a till prints them, and the end card is the last receipt.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, useCurrentFrame } from '#engine';
 import { at, clamp, ease, fonts, mix } from '../../kit';
 import { Arrive, Box, Count, Cursor, Lockup, Look, Part, Product, Say, Score, Stage, useCue, useMove, useStep, W } from './stage';
 import { Lift, Sheet } from './forms';

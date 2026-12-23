@@ -4,7 +4,7 @@
 // Caution: once per surface; a sweep on everything is wallpaper.
 // Catalogue: ../catalog/fx.ts; props and recipe: references/library-fx.md.
 import React from 'react';
-import { useCurrentFrame } from 'remotion';
+import { useCurrentFrame } from '#engine';
 import { ease, mix } from '../../motion';
 import { t01 } from '../_shared';
 

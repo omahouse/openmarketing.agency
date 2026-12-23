@@ -7,7 +7,7 @@
 // reason on screen (an error, a state).
 // Catalogue: ../catalog/ground.ts; props and recipe: references/library-grounds.md.
 import React from 'react';
-import { AbsoluteFill, Img, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Img, staticFile, useCurrentFrame, useVideoConfig } from '#engine';
 import { at as prog, ease } from '../../motion';
 
 export type PlateShape = { kind: 'rect' | 'circle' | 'pill'; x: number; y: number; w: number; h: number; at: number };

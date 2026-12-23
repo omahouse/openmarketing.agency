@@ -1,20 +1,22 @@
 # Rendering: previews, finals, and keeping the machine alive
 
-Rendering a film is the heaviest thing the skill does: a headless browser draws every frame, then ffmpeg encodes them.
-Treat the user's machine with care.
+Rendering a film is the heaviest thing the skill does: HyperFrames draws every frame in headless browsers, then ffmpeg
+encodes them. Treat the user's machine with care. A video's sound is read and mixed first, in a walk through every
+frame, so a frame that fails is found in seconds; the picture follows.
 
 ## The loop
 
 | Step | Command | Cost |
 |---|---|---|
-| storyboard | `node scripts/frames.mjs sheet` | one still: 36 frozen frames, ~1-2 min with bundling |
+| storyboard | `node scripts/frames.mjs sheet` | one still: 36 frozen frames, a few seconds (GL films longer) |
 | a moment | `node scripts/frames.mjs sheet --frames 200,203,206,...` (up to 36 frames of one turn) | same |
 | one frame, full size | `node scripts/frames.mjs still --frame 240 --full` | seconds |
-| motion preview | `node scripts/frames.mjs render` (half size) | ~0.2-0.4 s per frame on a laptop CPU |
+| motion preview | `node scripts/frames.mjs render` (half size) | ~0.1 s per frame on a laptop CPU, GL films included; less with a GPU |
+| watch and scrub | `node scripts/frames.mjs studio` (HyperFrames' player; follows every saved change) | runs until Ctrl+C |
 | motion check | `node scripts/frames.mjs strip out/main-preview.mp4 --at 7.5 --dur 2` | seconds |
-| every join at real size | `node scripts/frames.mjs joins` (the film's `JOINS`, or `--at 120+14,245+20`; `--full` for 1920 px cells) | one render call: ~1-3 min with bundling for a few joins (every frame of each move) |
+| every join at real size | `node scripts/frames.mjs joins` (the film's `JOINS`, or `--at 120+14,245+20`; `--full` for 1920 px cells) | one browser: a few seconds a join (every frame of each move) |
 | every join, from the final | `node scripts/frames.mjs joins --file out/main.mp4` (same joins, cut from the rendered file: what ships) | ffmpeg only, seconds to a minute |
-| final | `node scripts/frames.mjs final` (picture + sound + loudness in one pass) | ~0.5-2.5 s per frame on software GL (textures, blurs and photos are the slow ones) |
+| final | `node scripts/frames.mjs final` (picture + sound + loudness in one pass) | ~0.1-0.2 s per frame on a laptop CPU, GL films included; ~0.03 s with a GPU |
 
 Read every sheet and strip you make (they are images): that is how you see the film. A sheet of many frames is a
 preview: small cells hide small faults, so a full-size still (`still --frame N --full`) or a join image is the proof of a
@@ -22,8 +24,9 @@ frame. Each cell of a sheet or join image keeps its own SVG ids (gradients, mask
 what a still of that frame draws; if a cell and a still ever differ, the still is right.
 
 A project remembers the kit it was made from (`cinetic-kit.json`, written by `new-film.mjs`). When the skill's kit has
-changed since, `check` prints a WARN line (never a failure): copy the skill's `src/kit`, `src/Sheet.tsx` and `scripts`
-over the project's to take the fixes, or scaffold a new project. Judge motion from strips of a rendered
+changed since, `check` prints a WARN line (never a failure): copy the skill's `src/kit`, `src/engine`,
+`src/Sheet.tsx`, `package.json`, `tsconfig.json` and `scripts` over the project's and run `npm install` to take the fixes, or
+scaffold a new project. A film from before `#engine` also needs its imports renamed: the build names each line. Judge motion from strips of a rendered
 preview, not from single frames.
 - `sheet` renders the whole film as 36 frozen frames in one still; `--safe` outlines the 8 % margin in every cell.
   `--frames` zooms in on one moment (a turn, a morph). The sheet shows composition and rhythm, not small type: for any
@@ -61,13 +64,14 @@ ending is measured from the film's `LOCKUP` or `T.lockup` frame when it has one 
 - **Half size while iterating**, the full-size final once, when the rubric (scored on stills, join images and strips)
   reaches 17.
 - **Unstable GPU** (driver resets, blue screens, a laptop iGPU): render on the CPU with `CINETIC_GL=swangle`. It is slower and
-  safe. If the user tells you their machine has such a rule or a wrapper for heavy jobs, use it for every render.
-- **Concurrency:** `CINETIC_CONCURRENCY` (default 2). Higher is faster and hotter; keep 1-2 on laptops. A render that
-  fails at once with "concurrency 2 > 1 core" runs on a machine (or a wrapper) that offers one thread: set it to 1.
-- **A failed job is retried, not fixed.** A browser start that times out ("Timed out ... connect to the browser") or a
+  safe. Without it the GPU is used when there is one; edges and blurs differ by a hair between the two. If the user tells you their machine has such a rule or a wrapper for heavy jobs, use it for every render.
+- **Concurrency:** `CINETIC_CONCURRENCY` (default 2) is how many browsers draw a video at once. Keep 1-2: on the CPU each one
+  already uses several cores, so more can be slower. Set 1 on a machine with little memory. A second render on the same
+  machine waits for the first.
+- **A failed job is retried, not fixed.** A browser that does not start or a
   footage frame that misses its wait under load is the machine, not the film: run the same job again without changing
   code. When footage frames keep timing out, raise the wait with `CINETIC_TIMEOUT` (milliseconds, default 30000).
-- **Batch frames into one job.** Each job pays the start-up (a bundle and a browser, a minute or more on a shared
+- **Batch frames into one job.** Each job pays the start-up (a bundle and a browser, and its place in a shared
   queue): one `sheet --frames a,b,c,...` (or one `sheet --film library-<category> --frames ...` for library pieces)
   shows many moments for the cost of one, where seven separate `--strip` or `still` jobs cost seven waits.
 - **Long finals** (or a machine that limits how long one job may run): render the picture in silent parts, the sound once,
@@ -78,8 +82,7 @@ ending is measured from the film's `LOCKUP` or `T.lockup` frame when it has one 
   node scripts/frames.mjs audio                                   # out/audio.wav, the whole mix
   node scripts/frames.mjs mux out/part-a.mp4 out/part-b.mp4      # out/main.mp4
   ```
-  `audio` still steps through every frame (about as long as a half-size preview, ~0.3-0.5 s a frame on a CPU): give it
-  its own job. `mux` joins the parts without re-encoding, lays the sound on the picture's own start time (encoders shift the first
+  `audio` steps through every frame without taking pictures, so it is quick; it also stops on a frame that fails. `mux` joins the parts without re-encoding, lays the sound on the picture's own start time (encoders shift the first
   frame by a few ms; joined parts with their own sound drift and click at every seam), and sets the loudness to -16 LUFS
   with true peaks under -1.5 dBTP. It prints the master's loudness. Split on a scene's first frame, and size parts by
   measured speed: time the first part and keep each one under ~70 % of any per-job limit (150-250 frames on a CPU
@@ -88,7 +91,7 @@ safe size.
 
 ## Master settings
 
-`remotion.config.ts`: H.264, CRF 16, yuv420p, BT.709, JPEG frames at quality 92. 1920x1080, 30 fps by default; use 60 fps
+H.264, CRF 16, yuv420p, BT.709 (`drawVideo` in `scripts/engine.mjs`). 1920x1080, 30 fps by default; use 60 fps
 only if the film has fast UI scrolling and the machine can afford twice the frames. For vertical films give the film
 `width: 1080, height: 1920` in `src/films.ts` (and lay the film out for it).
 

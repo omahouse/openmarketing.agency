@@ -5,7 +5,7 @@
 //   inOut  travel: a camera or object going from A to B inside a shot.
 //   in     leave: slow first, ends at full speed. Exits, ideally cut or carried on their last frame.
 // Never linear for anything that moves. Linear is for colour, a clock, a progress bar that is a real rate.
-import { Easing, interpolate, spring, type SpringConfig } from 'remotion';
+import { Easing, interpolate, spring, type SpringConfig } from '#engine';
 
 export type Ease = (t: number) => number;
 
@@ -169,7 +169,7 @@ export const live = (frame: number, o: LiveOptions = {}) => {
   return { x, y, scale, rotate, transform: `translate3d(${x}px, ${y}px, 0) scale(${scale}) rotate(${rotate}deg)` };
 };
 
-/** Springs, by weight. Pass to `springAt` or Remotion's `spring({config})`. */
+/** Springs, by weight. Pass to `springAt` or the engine's `spring({ config })`. */
 export const springs = {
   /** UI: crisp, no visible overshoot. */
   ui: { damping: 26, stiffness: 220, mass: 0.9 } satisfies Partial<SpringConfig>,

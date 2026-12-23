@@ -5,7 +5,7 @@
 // Caution: put the cuts between lines; give ground whenever the next scene is drawn without one.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease } from '../../motion';
 import { SmearFilter, t01, useUid } from '../_shared';
 import { type Scenes, sp } from './_shared';

@@ -7,7 +7,7 @@
 // Caution: give it 5-8 tiles; the implosion should hand over to something that grows out of the centre.
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, clamp, mix } from '../../motion';
 import { useUid } from '../_shared';
 import { DuotoneFilter, PicTile, cropOf } from './_shared';

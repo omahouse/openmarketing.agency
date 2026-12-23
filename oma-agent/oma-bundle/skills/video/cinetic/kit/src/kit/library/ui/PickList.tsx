@@ -5,7 +5,7 @@
 // Caution: 12 rows or more so the travel reads as a search; the query matches the target.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { Icon } from '../../icons';
 import { at, clamp, ease, mix, springAt, springs } from '../../motion';
 import { mixColor, typingTimes } from '../../type';

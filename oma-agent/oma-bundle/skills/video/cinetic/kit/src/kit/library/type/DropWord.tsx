@@ -5,7 +5,7 @@
 // Caution: the characters are the product's (pass your own node); never invent a mascot for a brand that has none.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { accel, clamp, mix } from '../../motion';
 import { useTextLayout } from '../../type';

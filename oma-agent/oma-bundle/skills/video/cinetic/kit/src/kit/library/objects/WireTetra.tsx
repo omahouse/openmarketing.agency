@@ -9,7 +9,7 @@
 // Caution: on a near-black ground only; it is an abstract opener (an idea taking form), one in a film.
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, clamp, mix, logScale } from '../../motion';
 import { useUid } from '../_shared';
 

@@ -1,7 +1,7 @@
 // Shared by the objects: a picture tile that covers its box (a path under public/ or a URL), the two-tone gradient map
 // pictures are born in before they turn true colour, and a seeded random helper.
 import React from 'react';
-import { Img, staticFile } from 'remotion';
+import { Img, staticFile } from '#engine';
 import { parseColor } from '../../world';
 
 /** Deterministic 0..1 for a seed and an index (never Math.random). */

@@ -7,7 +7,7 @@
 // Caution: real pictures of the subject (faces, products, places), four to seven of them; never icons or grey blanks.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { Img, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { Img, staticFile, useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { ease, mix, at as prog } from '../../motion';
 import { useTextLayout } from '../../type';

@@ -9,7 +9,7 @@
 // press (use `pressOf` / the clicks' frames).
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { at, clamp, ease, mix } from '../../motion';
 import { mixColor } from '../../type';
 import { useUid } from '../_shared';

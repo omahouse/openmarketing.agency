@@ -7,7 +7,7 @@
 // floor, depth comes from the faces of what stands on it (a tile's `lift` raises it into a block with darker sides).
 // Catalogue: ../catalog/ground.ts; props and recipe: references/library-grounds.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { at as prog, ease } from '../../motion';
 import { shade } from '../../world';
 

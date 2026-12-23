@@ -5,7 +5,7 @@
 // Caution: hold the first one 30-45 f; keep every item's text real and different.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { at, clamp, ease, mix } from '../../motion';
 import { LAND, type Look, Notice, type NoticeData, RISE, table, useUiFrame, withPace } from './_shared';
 

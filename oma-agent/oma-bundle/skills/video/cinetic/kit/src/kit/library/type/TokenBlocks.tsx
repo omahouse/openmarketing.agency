@@ -5,7 +5,7 @@
 // Caution: code, a query or a structured line; in prose the boxes read as redaction.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { useTextLayout } from '../../type';
 import { hash } from './_shared';

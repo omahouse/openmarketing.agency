@@ -4,7 +4,7 @@
 // Caution: each body line fits the comment's width; the title fits beside the two buttons.
 // Catalogue: ../catalog/host.ts; props and recipe: references/library-hosts.md.
 import React from 'react';
-import { useCurrentFrame } from 'remotion';
+import { useCurrentFrame } from '#engine';
 import { Brand, Icon } from '../../icons';
 import { at, clamp } from '../../motion';
 import { ago, GH, GHAvatar, GHCounter, type GHPerson, HOST_FONT, HOST_MONO } from './_shared';

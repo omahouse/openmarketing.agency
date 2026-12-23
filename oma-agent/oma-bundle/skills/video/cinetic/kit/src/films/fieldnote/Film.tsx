@@ -45,7 +45,7 @@
 //   9  object        LOCKUP (2 s): the paper closes round the picture until it is the wordmark; the letters drain to
 //                    ink, the address rises, the dot of the i turns sea blue on the lift
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, useCurrentFrame } from '#engine';
 import {
   accel,
   at,

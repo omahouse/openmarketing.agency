@@ -3,7 +3,7 @@
 // Caution: one or two hits a film; wrap the object, never the whole frame.
 // Catalogue: ../catalog/fx.ts; props and recipe: references/library-fx.md.
 import React from 'react';
-import { useCurrentFrame } from 'remotion';
+import { useCurrentFrame } from '#engine';
 import { SplitFilter, useUid } from '../_shared';
 
 /**

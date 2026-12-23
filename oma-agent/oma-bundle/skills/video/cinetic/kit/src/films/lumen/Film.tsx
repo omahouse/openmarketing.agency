@@ -45,7 +45,7 @@
 //
 // Music: wheres-hope.mp3 from 7.46 s, its lift on the beam's strike (frame 38).
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, useCurrentFrame } from '#engine';
 import * as THREE from 'three';
 import {
   accel,

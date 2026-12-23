@@ -5,7 +5,7 @@
 // What makes it this product's film: the salon is closed and the phone is not. The ground is the time of day, from 11:42
 // at night to Saturday morning, and the clock in the corner is the only other thing on screen.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, useCurrentFrame } from '#engine';
 import { at, clamp, ease, fonts, mix } from '../../kit';
 import { Lockup, Look, Part, Say, Score, Stage, useCue, useGround, W } from './stage';
 import { Talk } from './forms';

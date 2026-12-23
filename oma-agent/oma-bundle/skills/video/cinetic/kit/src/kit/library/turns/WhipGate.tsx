@@ -5,7 +5,7 @@
 // Caution: both scenes should share a ground tone; the gate does not hide a jump from light to dark.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, Easing, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Easing, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, type Ease, mix } from '../../motion';
 import { SmearFilter, t01, useUid } from '../_shared';
 import { type Scenes, sp } from './_shared';

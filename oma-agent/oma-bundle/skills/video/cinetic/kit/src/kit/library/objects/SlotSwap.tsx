@@ -7,7 +7,7 @@
 // Caution: the pictures are the proof of the line (the work, the products, the people); one word each side.
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { softShadow } from '../../world';
 import { PicTile, cropOf, rnd } from './_shared';

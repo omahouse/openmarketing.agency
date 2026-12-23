@@ -7,7 +7,7 @@
 // thin to survive 10 cells reads as noise on its first frames.
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, Img, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Img, useCurrentFrame, useVideoConfig } from '#engine';
 import { PixelFilter, useUid } from '../_shared';
 import { srcOf } from './_shared';
 

@@ -8,7 +8,7 @@
 // screen holds one thing, still and readable; at most eight backdrops.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { AbsoluteFill, Img, staticFile, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Img, staticFile, useVideoConfig } from '#engine';
 import { rand } from '../../motion';
 import { Phone } from '../../ui';
 import { useUiFrame } from './_shared';

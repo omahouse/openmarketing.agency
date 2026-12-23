@@ -8,7 +8,7 @@
 // Caution: short words on the beat; the flash is a rare accent (two in a line at most).
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { useTextLayout } from '../../type';
 

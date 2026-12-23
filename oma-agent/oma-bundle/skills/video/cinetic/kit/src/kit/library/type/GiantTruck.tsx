@@ -6,7 +6,7 @@
 // Caution: three to six short words; the line is read as it passes, so keep it to one idea and hold on its last word.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { useTextLayout } from '../../type';
 import { useUid } from '../_shared';

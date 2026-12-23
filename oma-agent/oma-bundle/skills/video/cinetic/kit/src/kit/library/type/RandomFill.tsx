@@ -4,7 +4,7 @@
 // Caution: labels and status lines of up to about 30 letters; longer lines read as noise before they read as words.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { useTextLayout } from '../../type';
 import { hash } from './_shared';

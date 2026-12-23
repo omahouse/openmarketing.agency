@@ -5,7 +5,7 @@
 // Caution: an exit at speed belongs where the next shot starts moving too; on a hold it reads as a stumble.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { accel } from '../../motion';
 import { useTextLayout } from '../../type';

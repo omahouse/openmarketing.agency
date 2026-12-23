@@ -1,5 +1,5 @@
 // A hero object built in code with three.js (a ring, a device, a glass solid), drawn by ONE shared WebGL renderer into
-// each view's own 2D canvas. Chrome allows only ~16 WebGL contexts a page: a <ThreeCanvas> per view breaks the 36-frame
+// each view's own 2D canvas. Chrome allows only ~16 WebGL contexts a page: a renderer per view breaks the 36-frame
 // sheet (which mounts the film 36 times). With GLView every view shares one context.
 //
 //   const world = (renderer) => { const scene = ...; const camera = ...; return { scene, camera, ring }; };
@@ -9,7 +9,7 @@
 // Keep `state` a small plain object (it keys the redraw). Light the object with an environment (a studio of emissive
 // strips through PMREMGenerator) and a physical material; flat-lit 3D reads cheaper than good CSS.
 import React, { useLayoutEffect, useRef } from 'react';
-import { AbsoluteFill } from 'remotion';
+import { AbsoluteFill, isDrawn } from '#engine';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -51,6 +51,7 @@ export function GLView<W, S>({
   const ref = useRef<HTMLCanvasElement>(null);
   const key = JSON.stringify(state);
   useLayoutEffect(() => {
+    if (!isDrawn()) return;
     const r = renderer();
     if (!worlds.has(id)) worlds.set(id, build(r));
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
@@ -186,6 +187,47 @@ export const softStudio = (
  * a MeshPhysicalMaterial under softStudio: the rounded edges catch the soft light as a fine bright line.
  */
 export const glRoundedBox = (w: number, h: number, d: number, radius = Math.min(w, h, d) * 0.12, segments = 5) => new RoundedBoxGeometry(w, h, d, segments, radius);
+
+/**
+ * Smooth shading for an extruded shape (a logo, a letter, an icon as a solid): call it on a `THREE.ExtrudeGeometry` before
+ * the geometry is turned or merged. ExtrudeGeometry shades every triangle flat, so its bevels look faceted. Here the front
+ * and back stay exactly flat, the bevels and sides blend, and corners sharper than `crease` (radians) stay sharp.
+ */
+export function smoothExtrude(source: THREE.BufferGeometry, crease = Math.PI / 5) {
+  const g = source.index ? source.toNonIndexed() : source;
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  const n = pos.count, normals = new Float32Array(n * 3), faces: THREE.Vector3[] = [], cap: boolean[] = [];
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox!, near = (max.z - min.z) * 1e-3, unit = Math.max(max.x - min.x, max.y - min.y) * 1e-5;
+  const key = (i: number) => `${Math.round(pos.getX(i) / unit)}|${Math.round(pos.getY(i) / unit)}|${Math.round(pos.getZ(i) / unit)}`;
+  const around = new Map<string, number[]>();
+  for (let f = 0; f < n / 3; f++) {
+    a.fromBufferAttribute(pos, f * 3); b.fromBufferAttribute(pos, f * 3 + 1); c.fromBufferAttribute(pos, f * 3 + 2);
+    const v = b.clone().sub(a).cross(c.clone().sub(a)); // its length weighs the face by area
+    faces.push(v);
+    cap.push(Math.abs(v.z) > 0.9999 * v.length() && v.length() > 0);
+    if (!cap[f]) for (let k = 0; k < 3; k++) { const at = key(f * 3 + k); const l = around.get(at); if (l) l.push(f); else around.set(at, [f]); }
+  }
+  const flat = (v: THREE.Vector3) => { const w = new THREE.Vector3(v.x, v.y, 0); return w.lengthSq() > 0 ? w.normalize() : w; };
+  const limit = Math.cos(crease), sum = new THREE.Vector3();
+  const sides = faces.map(flat), units = faces.map((v) => v.clone().normalize());
+  for (let i = 0; i < n; i++) {
+    const f = Math.floor(i / 3), z = pos.getZ(i);
+    if (cap[f]) sum.set(0, 0, Math.sign(faces[f].z));
+    // the bevel's last ring meets the flat face: same direction, so no line shows there
+    else if (Math.abs(z - max.z) < near || Math.abs(z - min.z) < near) sum.set(0, 0, Math.abs(z - max.z) < near ? 1 : -1);
+    else {
+      sum.set(0, 0, 0);
+      // corners are judged by the outline's direction, so a round bevel blends and a sharp corner stays sharp
+      for (const o of around.get(key(i))!) if (sides[f].dot(sides[o]) >= limit) sum.add(units[o]);
+      sum.normalize();
+    }
+    normals.set([sum.x, sum.y, sum.z], i * 3);
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  return g;
+}
 
 /** A camera on an orbit about (tx, ty, 0): yaw and pitch in degrees, dist in world units. Pure, so the scene's draw and a
  * DOM overlay can pose the same camera for a frame. */
