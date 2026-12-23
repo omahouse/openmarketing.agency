@@ -1,6 +1,6 @@
 ---
 name: launch-film
-version: 21
+version: 22
 contract: 7
 description: >-
   Makes a Product Hunt launch film (40 to 75 seconds, 1920 x 1080, with its cover, a 9:16 cut and CREDITS.md) whose form,
@@ -10,10 +10,11 @@ description: >-
 humanize: false
 ---
 
-# Launch film (v21)
+# Launch film (v22)
 
 Read `references/contract-7.md` (the input, the spec, the programs, the gates), then `references/forms.md` (what launch
-films really do, the six forms, and how to choose). Product Hunt plays the film first in the gallery, small and on mute.
+films really do, the six forms, and how to choose). Product Hunt puts the film first in the gallery, as a small picture that a
+click opens; everywhere else it plays small and on mute.
 
 **No two brands get the same film.** The form comes from what the product does, the look from the brand's own site,
 and one idea, found for this product, holds it together. The film to avoid is the one every tool makes: a headline over a
@@ -131,8 +132,7 @@ Paths are relative to this skill's folder.
   `--claims VERDICT.json`.
 - `cinetic-studio`'s Python tools need NumPy and OpenCV (`opencv-python-headless`); install them in a scratch virtual
   environment if missing, never into the system Python.
-- Hand the film and its 9:16 cut back on the task, with one line on the form and the idea you chose; this function never
-  uploads. A running social campaign with YouTube connected uploads the film at least 12 hours before the launch, or the
-  maker does from a card, and its full watch link goes into the launch draft as `video_url`
-  (`references/product-launches.md` § Product Hunt launch film in `oma-campaigns`).
+- Hand the film back on the task: the preview's name and version, and one line on the form and the idea you chose. This function
+  never uploads. The campaign's writer saves the film's YouTube upload from that preview, the owner approves it, and OMA puts its
+  link into the launch page (`references/product-launches.md` § Product Hunt launch film in `oma-campaigns`).
 - One render at a time: cinetic's rendering guide says why. A long render runs in the background.

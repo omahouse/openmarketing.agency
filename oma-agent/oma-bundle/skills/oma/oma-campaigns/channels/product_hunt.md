@@ -24,7 +24,7 @@ Product Hunt has a campaign of its own; the free launch boards campaign leaves i
 ## Limits
 - At most two launches a day per account, and one launch per product per campaign.
 - Name up to 40 characters, tagline up to 60, description up to 500, one to three topics.
-- Thumbnail 240 × 240 (an animated GIF works), gallery images 1270 × 760, up to 8. The video is a YouTube link, uploaded at least 12 hours before launch so it embeds.
+- Thumbnail 240 × 240 (an animated GIF works), gallery images 1270 × 760, up to 8. The video is a full YouTube link, not private and with embedding on, uploaded at least 12 hours before launch so it plays. It is the gallery's first tile, before every image, and the tile's picture is a copy of the video's YouTube thumbnail that Product Hunt keeps: set that thumbnail on YouTube before Product Hunt gets the link.
 
 ## Reading the launch
 The Product Hunt MCP has no comment tools. Read the live launch page (comments, replies, upvotes, rank) in Camofox, logged out; it is public once live. `get_launch` reads the launch's own state, and `get_leaderboard`, `search_launches`, `get_product_profile` and `find_alternatives` read past launches for research.
@@ -36,4 +36,6 @@ The Product Hunt MCP has no comment tools. Read the live launch page (comments, 
 - How things end up on the homepage: https://help.producthunt.com/en/articles/484923-how-do-things-end-up-on-the-homepage
 - Commenting guidelines: https://help.producthunt.com/en/articles/10030102-product-hunt-commenting-guidelines
 - Coming Soon pages retired: https://www.producthunt.com/p/producthunt/changelog-august-28-no-more-coming-soon-and-a-couple-other-shiny-updates
+- YouTube links in a launch: https://help.producthunt.com/en/articles/11869741-youtube-link-troubleshooting
+- Measured on 51 launch pages, September 2026 (not official): https://moonjar.ai/blog/product-hunt-launch-video
 - Observed featuring numbers (not official): https://trudov.com/p/product-hunt-trends-8x-the-launches and https://www.indiehackers.com/post/what-it-means-not-to-be-featured-on-product-hunt-23ad7dffe3
