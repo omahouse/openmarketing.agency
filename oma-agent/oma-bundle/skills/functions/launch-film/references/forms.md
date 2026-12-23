@@ -10,12 +10,13 @@ storyboard; then read only your form's worked film in `templates/films/`.
 
 - **No two good ones share a format.** Linear flies a camera over dark panels. Cloudflare draws itself in orange
   construction lines. Notion's agents are ink characters on white. A LinkedIn tool opens on a handwritten list that
-  the product crosses out. One studio made five films in code for five products, in five formats.
+  the product crosses out. One maker built six in code for six products, in five different formats.
 - **The common format is the weak one.** "A line of copy, then an interface card, once per feature" is a third of the
   Product Hunt #1s and 2 of the 58 films that spread. It is what a film looks like when nobody chose a form.
 - **Few open on the problem** (7 % of the films that spread). Most open on something happening.
-- Length: 56 s is the middle (30 to 98). They cut 10 times a minute, use 3 or 4 different grounds, and carry 2 to
-  2.5 clear sounds a second over music. Under a fifth of the time is the picture still.
+- **They are quick and never sit still.** The films that spread run 56 seconds in the middle (30 to 98), cut 10 times a
+  minute, use 3 or 4 different grounds, and carry about 2 clear sounds a second over music. The picture is still for
+  under a fifth of the time; in the Product Hunt #1s it is two fifths.
 
 ## Film the thing, not the panel
 
@@ -34,11 +35,11 @@ remembers a dashboard on a white card. This one choice does more for a film than
 | is a place its users live in all day (developer and pro tools, trackers, dense and handsome interfaces) | `flight` | the camera stays inside the interface and flies from detail to detail | `films/flight.tsx` |
 | joins, moves or guards things nobody sees (APIs, infrastructure, integrations, data, security, logistics) | `system` | one drawing that builds, breaks and is mended | `films/system.tsx` |
 
-Two often fit. Write one line for each, then take the one **a competitor could not use**. An ad-research tool could be a
-`run` (type a brand, get a report), like every AI tool; as `work`, the ads themselves cover the frame and one is taken
-apart, and that film is only theirs. Forms mix: a `turn` may end in a `run`, a `work` may hold one `flight`. A founder on
-camera is the most common Product Hunt video of all (a third of the #1s); only the maker can film it, so say so in your
-hand-back when the product's story is the founder's.
+Two often fit. Write one line for each, then take the one **a competitor could not use**. A meal planner could be a `run`
+(ask for a week of dinners, get a plan), like every AI tool; as a `turn`, the notes and clippings on a fridge door become
+the week's shopping, and that film is only theirs. Forms mix: a `turn` may end in a `run`, a `work` may hold one `flight`.
+A founder on camera is as common among the Product Hunt #1s as the tour (a third each); only the maker can film it, so say
+so in your hand-back when the product's story is the founder's.
 
 ## Find the film's idea
 
