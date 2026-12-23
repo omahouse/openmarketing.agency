@@ -229,6 +229,43 @@ def test_a_question_reaches_the_other_team_lead_and_its_reply_comes_back(campaig
     assert listed["messages"][0]["reply"] == "Yes, 9:00 and 16:00."
 
 
+def test_a_team_lead_messages_from_its_card(campaigns, capsys, monkeypatch):
+    """A team lead works only in cards: a card's terminal pins its own board and refuses writes to every other one."""
+    from agent.delegation_context import DELEGATED_CHILD_ENV_MARKER
+    from hermes_cli import kanban_db
+    from hermes_cli.kanban_db_connect import connect_closing
+
+    home, _, main = campaigns
+    boards = {name: str(kanban_db.kanban_db_path(f"campaign-{name}")) for name in ("demo", "other")}
+
+    def in_card_of(name):
+        as_profile(monkeypatch, home, f"{name}__orchestrator")
+        monkeypatch.setenv("HERMES_KANBAN_DB", boards[name])
+        monkeypatch.setenv("HERMES_KANBAN_BOARD", f"campaign-{name}")
+        monkeypatch.setenv(DELEGATED_CHILD_ENV_MARKER, str(home))
+
+    def cards(name):
+        with monkeypatch.context() as owner:
+            for key in ("HERMES_KANBAN_DB", "HERMES_KANBAN_BOARD", DELEGATED_CHILD_ENV_MARKER):
+                owner.delenv(key)
+            return [task.title for task in _cards(name)]
+
+    in_card_of("demo")
+    code, sent = _send(main, capsys, monkeypatch, "message", "other", "--kind", "ask", "--title", "X slots")
+    assert code == 0, sent
+    assert cards("campaign-other") == ["The Demo team lead asks: X slots"] and cards("campaign-demo") == []
+    in_card_of("other")
+    code, waiting = run(main, capsys, "messages", "--open")
+    assert code == 0 and [message["id"] for message in waiting["messages"]] == [sent["message_id"]]
+    code, replied = _send(main, capsys, monkeypatch, "message-reply", sent["message_id"], text="Yes, 9:00.")
+    assert code == 0, replied
+    assert cards("campaign-demo") == ["The Other team lead replied: X slots"]
+
+    # Every other write from the card's terminal stays refused.
+    with connect_closing(board="campaign-other") as conn, pytest.raises(PermissionError):
+        kanban_db.create_task(conn, title="Do my work", assignee="other__orchestrator")
+
+
 def test_the_default_agent_shares_and_reads_replies_without_a_board(campaigns, capsys, monkeypatch):
     _, _, main = campaigns
     code, shared = _send(main, capsys, monkeypatch, "message", "demo", "--kind", "share", "--title", "Launch moved",
