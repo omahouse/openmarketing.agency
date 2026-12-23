@@ -240,8 +240,8 @@ The analyst saves the numbers; the orchestrator reads them with `analytics-read`
 | `pause` | 4 or more, median ratio under 0.5 | No post on it for 2 weeks |
 | `keep` | All others | None |
 
-- Tracked links: `utm_source` (instagram, youtube or tiktok), `utm_medium=organic-social`, `utm_campaign=product-social`, and `utm_content` (`profile`, or the planned post's id in a 16:9 description).
-- Short links (optional, only when your tools include `shlink_api`): the profile links and the link in each 16:9 description are short ones ([short links](../../channels/short_links.md)); a description's `utm_content` is then the link's ending. Without `shlink_api`, use the full tracked links.
+- Tracked links: each link has one name and no other tag: the platform for a profile (`?ref=instagram`), the topic and `yt` for a 16:9 description (`?ref=lime-clog-yt`). The post log keeps the name. How to name a link, and where each analytics tool keeps the name: [links that people see](../../references/tracked-links.md).
+- Short links (optional, only when your tools include `shlink_api`): the profile links and the link in each 16:9 description are short ones ([short links](../../channels/short_links.md)). Without `shlink_api`, use the page's address with `ref`.
 - Clicks (`link_clicks`, only with Shlink): the review finds each 16:9 video by the ending in the post log and shows its clicks beside its visits; an ending such as `instagram` is that channel's profile link. Clicks and visits are never added together, and clicks change no verdict. When the site has no web analytics, clicks take the place of visits in the business result and in "If it does not work", and the review calls them clicks.
 - Business result, in order: orders from tracked links (only when ordering is open and the store is connected), visits from them, comments that ask about the product.
 - A number the connection does not give is a gap. Say so once. Never estimate it. Targets come after 4 weeks.

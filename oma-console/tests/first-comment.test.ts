@@ -60,6 +60,18 @@ test("LinkedIn's Author tag is on the first comment only", () => {
   assert.doesNotMatch(look(draft(own)), />Author</);
 });
 
+test("a long link in a LinkedIn comment is shown in full, as its readers see it", () => {
+  const link = "https://docs.crumb.example/guides/build-in-two-minutes?ref=build-li";
+  assert.ok(look(draft(`${own}\n---\nTwo sites? See ${link}`)).includes(`>${link}</span>`));
+});
+
+test("a LinkedIn comment has its time under the name and icons for its actions, as LinkedIn draws them", () => {
+  const under = look(draft()).split('aria-label="First comment"')[1];
+  assert.match(under, />Author<\/em><\/strong><svg[\s\S]*?<\/span><span class="np-fd-cwhen">now<\/span>/);
+  assert.match(under, /class="np-fd-cacts"[^>]*><svg/);
+  assert.doesNotMatch(under, /Like|Reply/);
+});
+
 test("the card says nothing about a thread for a post with a first comment", () => {
   const { shown, note } = postPreview(draft());
   assert.equal(shown.content.text, `${own}\n---\n${comment}`);

@@ -29,7 +29,7 @@ Composio has no managed sign-in for X, so the brand connects its own app once: a
 
 ## Profile
 - Name, bio, location, website, profile picture and header are set only through X's v1.1 profile endpoints (`account/update_profile`, `account/update_profile_image`, `account/update_profile_banner`), which need OAuth 1.0a user keys. Composio's X toolkit connects with OAuth 2.0 only and has no profile action, so these calls return 403 "You are not permitted to use OAuth2 on this endpoint" and no reconnect changes that (checked 2026-12-09).
-- The website link is at most 100 characters, tracking tags included.
+- The website link is at most 100 characters, its `ref` included.
 - Profile edits are therefore a person step: the exact text per field, the profile picture (400x400) and the header (1500x500).
 
 ## When the platform says no

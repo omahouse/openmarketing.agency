@@ -697,6 +697,17 @@ def test_a_post_carries_its_own_id_in_its_link(bundle, clock):
     assert second["content"]["text"].endswith("utm_content=" + second["id"]) and second["id"] != first["id"]
 
 
+def test_a_writer_hears_that_readers_would_see_the_tracking_tags(bundle, clock):
+    home = _campaign(bundle)
+    def advice(link):
+        saved = publications.save_publication(home, "demo", AUTHOR, {
+            **_post("x", f"Clogs in lime are back.\n---\nSee them: {link}"), "account": {"id": "1"}})
+        return [text for text in saved.get("warnings", []) if "Readers see the tracking tags" in text]
+
+    assert advice("https://clogs.example/lime?utm_source=x&utm_content=9f2c") != []
+    assert advice("https://clogs.example/lime?ref=lime-x") == []
+
+
 def test_every_post_gets_its_own_image_or_video(bundle, clock):
     from hermes_cli.oma_workspace import previews
 

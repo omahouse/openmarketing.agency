@@ -120,11 +120,13 @@ function Comment({ app, face, name, when, children, ours, author }: {
     {face}
     <div className="np-fd-cbody">
       <div className="np-fd-bubble">
-        <span className="np-fd-cwho"><strong>{name}{author && <em className="np-fd-author">Author</em>}</strong>{app === "linkedin" && <span>{when}</span>}</span>
+        <span className="np-fd-cwho"><strong>{name}{author && <em className="np-fd-author">Author</em>}</strong>
+          {app === "linkedin" && <MoreHorizontal size={16} aria-hidden="true" />}</span>
+        {app === "linkedin" && when && <span className="np-fd-cwhen">{when}</span>}
         {children}
       </div>
       <span className="np-fd-cacts" aria-hidden="true">
-        {app === "linkedin" ? <>Like <i>|</i> Reply</> : <>{when && <span>{when}</span>}Like · Reply</>}
+        {app === "linkedin" ? <><ThumbsUp size={16} /><MessageCircle size={16} /></> : <>{when && <span>{when}</span>}Like · Reply</>}
       </span>
     </div>
   </div>;
@@ -141,7 +143,8 @@ export function FeedLook({ item, edit, app }: { item: Item; edit?: DraftEdit; ap
   const smallFace = <Face item={item} size={app === "linkedin" ? 40 : 32} square={square} />;
   const ours = (text: string, words: string, change = edit, author = false) => <Comment app={app} name={name} author={author} ours
     when={app === "linkedin" ? "now" : "Just now"} face={smallFace}>
-    <Words className="np-fd-ctext" value={text} edit={change} label={words} />
+    <Words className="np-fd-ctext" value={text} edit={change} label={words}
+      show={app === "linkedin" ? (value) => <Rich text={value} whole /> : undefined} />
   </Comment>;
   const compose = <>
     <div className="np-fd-compose" aria-hidden="true">{smallFace}
