@@ -7,6 +7,7 @@ clear denial for models that respect tool errors plus a visible audit trail.
 
 from __future__ import annotations
 
+import glob
 import ipaddress
 import os
 import posixpath
@@ -359,13 +360,50 @@ def is_broad_root(resolved: str) -> bool:
 # OMA's operator-private folders beside the agent's home (``<install>/.oma/agent``): the Console's External MCP
 # admin proof, connection credentials and app-manager keys. Matched by name under any ``.oma`` folder. The
 # Workspace and campaign sync read them directly, never through these tool guards.
-OMA_PRIVATE_DIRS = ("connector-private", "app-inventory-private", "app-provision-private", "keys")
+# ``workspace.key`` is the Workspace's own key, in the ``.oma`` folder of the agent's home: whoever holds it can approve
+# a post as the owner.
+OMA_PRIVATE_DIRS = ("connector-private", "app-inventory-private", "app-provision-private", "keys", "workspace.key")
 
 
 def _oma_private_dir(resolved: str | Path) -> Optional[str]:
-    """The OMA private folder that a resolved path is, or lies in (``.oma/<name>``), else None."""
+    """The OMA private folder or key that a resolved path is, or lies in (``.oma/<name>``), else None."""
     pairs = pairwise(Path(deny_key(resolved)).parts)
     return next((name for parent, name in pairs if parent == ".oma" and name in OMA_PRIVATE_DIRS), None)
+
+
+# What a profile keeps about the people it talks with: its chats and its memory.
+_PROFILE_PRIVATE = ("memories", "sessions", "state.db", "state.db-wal", "state.db-shm")
+
+
+def _campaign_role() -> Optional[tuple[Path, str]]:
+    """``(<OMA home>, <role id>)`` when the active profile is a campaign role (``<campaign>__<role>``), else None."""
+    home = _hermes_home_path()
+    return (home.parent.parent, home.name) if home.parent.name == "profiles" and "__" in home.name else None
+
+
+def _others_private_data(resolved: str | Path) -> bool:
+    """Whether a campaign role would read what isn't its campaign's: another profile's chats or memory (the owner's
+    are the default profile's), or another campaign's saved notes. A role reads public pages all day, so a page that
+    tricks it must find nothing private to repeat. What campaigns tell each other goes through OMA's own commands."""
+    role = _campaign_role()
+    if role is None:
+        return False
+    root, own = role[0], deny_key(role[1])
+    for base in _resolve_each([root]):
+        if any(deny_path_under(resolved, base / private) for private in _PROFILE_PRIVATE):
+            return True
+        for folder in (base / "profiles", base / "oma/agents"):
+            if deny_path_under(resolved, folder):
+                owner, kept, *_ = (*Path(deny_key(resolved)).relative_to(deny_key(folder)).parts, "", "")
+                return owner != own and (kept in _PROFILE_PRIVATE or (
+                    kept == "saves" and owner.split("__", 1)[0] != own.split("__", 1)[0]))
+    return False
+
+
+def campaign_role_denied_commands() -> tuple[str, ...]:
+    """Globs for a campaign role's terminal commands that name the owner's own chats or memory."""
+    role = _campaign_role()
+    return tuple(f"*{glob.escape(str(role[0]))}/{private}*" for private in _PROFILE_PRIVATE[:3]) if role else ()
 
 
 def hermes_credential_homes() -> list[Path]:
@@ -659,6 +697,11 @@ def get_read_block_error(path: str) -> Optional[str]:
         reason = (
             "holds OMA's private keys and connection credentials, which only the Workspace and the Console use. "
             "When a check refuses an action, ask the owner to do it in the Console." + _DID_SUFFIX
+        )
+    elif _others_private_data(resolved):
+        reason = (
+            "belongs to another agent: its chats, its memory or another campaign's notes. A campaign's agents use their "
+            "own campaign's records. The team lead asks another campaign with `oma-campaign-comms`." + _DID_SUFFIX
         )
     else:
         for subdir, dir_msg, file_msg in _READ_DENIED_DIRS:

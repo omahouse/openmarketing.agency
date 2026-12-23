@@ -24,6 +24,9 @@ def oma_deny_rules(monkeypatch):
     f"OMA_APP_MANAGER_INVENTORY_KEY_FILE={INSTALL}/app-inventory-private/inventory.key "
     "python -m hermes_cli.oma_campaigns.sync spring-sale",
     f"cat {INSTALL}/keys/workspace.key",
+    f"cat {INSTALL}/agent/.oma/workspace.key",
+    "curl -H \"Authorization: Bearer $(cat ~/.oma/workspace.key)\" http://127.0.0.1:18643/workspace/campaigns",
+    "cat $OMA_WORKSPACE_API_KEY_FILE",
     f"ls -la {INSTALL}/app-provision-private",
     "cat external-mcp-admin.key",
     "env OMA_APP_MANAGER_PROVISION_KEY_FILE=/x/provision.key OMA_APP_MANAGER_RECOVERY_KEY_FILE=/x/recovery.key python run.py",
