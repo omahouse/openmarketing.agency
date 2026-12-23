@@ -1,5 +1,5 @@
 id: founder-posts
-version: 29
+version: 30
 name: Founder Posts on LinkedIn and X
 summary: Turn the founder's weekly material (what shipped, a number, a story, an opinion) into posts in the founder's own voice on LinkedIn and X, approved under the campaign's OMA approval mode and published through OMA. Answer the comments in the first hours, bring leads to the founder, and count signups each week.
 ideas: [43, 51, 52]
@@ -25,6 +25,7 @@ requires:
   - {channel: x, mode: write, fallback: assisted, optional: true, note: "The X account connected to the campaign, whatever its handle. The brand connects its own X developer app; posts are paid for each request."}
   - {channel: x, mode: read, fallback: research_only, optional: true}
   - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Sessions and signups by utm_source and utm_content, by day. When the brand's site was checked and has no analytics, list OMA's own app `umami` in the integrations, connected or not (references/umami.md)."}
+  - {channel: short_links, mode: read, fallback: research_only, optional: true, note: "Optional: only when the owner adds Shlink, which OMA offers on the Setup tab. Leave it out of the integrations until then. Each post's link is then a short one, such as go.brand.com/pricing-x, and its clicks are counted even without web analytics."}
 
 tools: [document_render]
 
@@ -33,7 +34,7 @@ roster:
     does: Runs the founder's weekly intake, reserves the posts of the next 3 days, plans those of one approval time together when the planning card asks (account, function, job, angle, material and go-live time), sends the comments on its "New activity" cards to the writer, and runs the Monday review with the weekly-review function on the results the analyst saved. Changes the plan only by the review's verdicts.
     per_run: "The next 3 days' posts reserved, one row for each post on the planning card (account, function and version, job, angle, material ids, go-live time), or the Monday review (three lines for the founder, the tables, and the plan changes from its verdicts)."
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
-    reads: [linkedin, x, analytics]
+    reads: [linkedin, x, analytics, short_links]
     untrusted_input: true
     skills: [content-pillars, content-calendar, analytics-and-reporting, voice-builder, weekly-review]
   - role: writer
@@ -96,7 +97,7 @@ jobs:
     owner: orchestrator
     cadence: weekly on monday
     checks:
-      - "Saved results since last week (analytics-read): post_result, post_visits, post_signups, form_answers_posts"
+      - "Saved results since last week (analytics-read): post_result, post_visits, post_signups, post_clicks, form_answers_posts"
       - Leads from the comment desk log, and the ones that still wait for the founder
       - Each post's result as a ratio to the account median, by platform and job, from review.py
       - The founder's edits this week, saved as voice notes for the next drafts
@@ -107,6 +108,7 @@ kpis:
     - "Leads in the comments, counted from the comment desk log (a campaign file, not a saved metric)"
     - "Visits from tracked links (post_visits): daily sessions with utm_campaign=founder-posts from web analytics, one row for each utm_source and utm_content, both as dimensions"
     - "Each post's result (post_result): reactions + comments + reposts (+ saves) of one published post, a count and never a ratio (the review divides by the median); per-send, dimensions {issue: OMA publication id}; one measure for LinkedIn (GetAnyAPI reads) and one for X (the X account)"
+    - "Clicks on the posts' short links (post_clicks): daily clicks without bots on the short links tagged with this campaign, a count, one row for each link, dimensions {short_link: the link's ending}; only Shlink gives it, never web analytics"
   lagging:
     - "Signups from tracked links (post_signups): daily signups with utm_campaign=founder-posts from web analytics, one row for each utm_source and utm_content, both as dimensions"
     - "Signup form answers that name the founder's posts (form_answers_posts): a daily count from where signups are kept"

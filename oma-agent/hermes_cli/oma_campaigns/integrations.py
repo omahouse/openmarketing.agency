@@ -84,7 +84,8 @@ def local_apps(record: dict, observed: set[str]) -> list[dict]:
         "umami": (False, "An analytics provider was observed on the brand's site.") if observed & ANALYTICS
         else (True, "No analytics provider was observed on the brand's site.") if _site_checked(record)
         else (False, "The brand's site integrations haven't been checked. Check for analytics before suggesting this."),
-        "shlink": (False, "Add it when the campaign needs to count clicks on links it shares."),
+        "shlink": (False, "Optional. Add it when the user asks for short links or click counts; readers can open its "
+                          "links only once the server has a lasting web address (oma tunnel setup)."),
         "openscreen": (False, "Add it when the campaign makes product demo videos of a software product."),
     }
     catalog = integration_catalog()

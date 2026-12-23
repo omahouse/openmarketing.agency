@@ -97,7 +97,7 @@ Reply with one JSON object and nothing else:
     }
   ],
   "gaps": [
-    {"label": "Deck starts from newsletter clicks", "reason": "No connected tool sees deck starts yet. Connecting Google Analytics would add it."}
+    {"label": "Deck starts from newsletter clicks", "reason": "Needs Google Analytics"}
   ]
 }
 
@@ -111,7 +111,8 @@ Prefer rates and outcomes over raw volume, and per-send or 28-day windows over a
 source, a tool or a number.
 
 The owner reads each gap on the dashboard. Write its reason in plain words for them: what is missing, and what would \
-add it, such as a tool to connect. Name a product the way the owner knows it, such as Google Analytics; never a file \
+add it. When one more tool would add it, the reason is only "Needs" and that tool's name, such as "Needs Google \
+Analytics": OMA then offers the tool to the owner, who may leave it out. Name a product the way the owner knows it, such as Google Analytics; never a file \
 name, a path, a source or tool ID, or code."""
 
 

@@ -12,7 +12,7 @@ This is the short way to give OMA and its apps lasting HTTPS addresses on your o
 2. Run `oma tunnel setup`. It asks for the token (input hidden), lists the domains the token can manage and asks which one to use (or use `--domain example.com`).
 3. It shows the plan and asks before it changes anything:
    - the Console moves to `https://oma.example.com` (or `--console URL`);
-   - each running app gets a name and goes public: Listmonk `news.`, WordPress or Ghost `blog.`, Shlink `links.`, Umami `stats.`, and the app id when that name is taken or the app has none;
+   - each running app gets a name and goes public: Listmonk `news.`, WordPress or Ghost `blog.`, Shlink `go.` (else `to.` or `links.`), Umami `stats.`, and the app id when that name is taken or the app has none;
    - Console sign-up closes (accounts that exist keep signing in);
    - OMA restarts once.
 4. It asks whether OMA may keep the token. If yes, it is saved on the host in `.oma/managed-tunnel-api-token` (owner-only) and **every app installed later is named and published by itself**, from the Console or for a campaign. Delete that file to stop it; then add aliases and run `oma tunnel sync --publish HOST` yourself.
