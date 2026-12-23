@@ -400,11 +400,11 @@ export const refuse: (message: string) => never = (message) => {
 };
 
 // in the film's own px, also when a contact sheet draws the film scaled down
-const boxOf = (el: Element, root: DOMRect) => {
-  const r = el.getBoundingClientRect();
+const inFilm = (r: DOMRect, root: DOMRect) => {
   const k = root.width / W || 1;
   return { l: (r.left - root.left) / k, t: (r.top - root.top) / k, r: (r.right - root.left) / k, b: (r.bottom - root.top) / k };
 };
+const boxOf = (el: Element, root: DOMRect) => inFilm(el.getBoundingClientRect(), root);
 const visible = (el: Element, root: Element) => {
   let o = 1;
   for (let e: Element | null = el; e && e !== root; e = e.parentElement) {
@@ -432,6 +432,29 @@ const isPanel = (e: Element, root: Element, R: DOMRect) => {
   const b = boxOf(e, R);
   return (Math.min(b.r, W) - Math.max(b.l, 0)) * (Math.min(b.b, H) - Math.max(b.t, 0)) < W * H * 0.5;
 };
+/** Where the letters inside an element stand, row by row. Its own box is as wide as the place it was given. */
+const lettersOf = (el: Element, root: Element, R: DOMRect) => {
+  const rows: ReturnType<typeof boxOf>[] = [];
+  const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = texts.nextNode(); n; n = texts.nextNode()) {
+    if (!(n.textContent ?? '').trim() || !n.parentElement || visible(n.parentElement, root) < 0.5) continue;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    rows.push(...Array.from(range.getClientRects()).map((r) => inFilm(r, R)));
+  }
+  return rows;
+};
+/** What a component draws, piece by piece: its pictures and shapes, its panels, its rows of text. Not the empty space between them. */
+const piecesOf = (host: Element, root: Element, R: DOMRect) => [
+  ...lettersOf(host, root, R),
+  ...Array.from(host.querySelectorAll('*'))
+    .filter((e) => {
+      if (!(e instanceof SVGGeometryElement)) return isThing(e, root, R) || isPanel(e, root, R);
+      const st = getComputedStyle(e);
+      return visible(e, root) >= 0.5 && (st.fill !== 'none' || st.stroke !== 'none');
+    })
+    .map((e) => boxOf(e, R)),
+];
 /** The colour a filled box paints behind what stands on it; none for a see-through one, a picture or the film's ground. */
 const paints = (e: Element, root: Element) => {
   if (e === root || !root.contains(e) || e.closest('[data-ground]') || visible(e, root) < 0.5) return '';
@@ -550,7 +573,8 @@ export const Stage: React.FC<{
       // the words as the viewer sees them: inside the frame, clear of each other and of the cards
       const R = el.getBoundingClientRect();
       const words = Array.from(el.querySelectorAll('[data-say]')).filter((x) => visible(x, el) > 0.5);
-      const cards = Array.from(el.querySelectorAll('[data-card]')).filter((x) => visible(x, el) > 0.5);
+      const cards = Array.from(el.querySelectorAll('[data-card]')).filter((x) => visible(x, el) > 0.5).map((x) => boxOf(x, R));
+      const pieces = Array.from(el.querySelectorAll('[data-bare]')).flatMap((x) => piecesOf(x, el, R));
       const label = (x: Element) => `"${(x.getAttribute('data-say') ?? '').slice(0, 40)}"`;
       const boxes = words.map((x) => boxOf(x, R));
       words.forEach((x, i) => {
@@ -568,11 +592,10 @@ export const Stage: React.FC<{
           problems.push(`${Math.round(lost * 100)}% of ${label(x)} stands at frame ${f} on a box of nearly its own colour and can't be read: give the box a place clear of the words, or the words another place (a <Part>'s box only tells the checks where the scene stands: position what is inside yourself)`);
         if (on > CROSSED) problems.push(`${label(x)} and a drawing or a picture lie on each other at frame ${f} (${Math.round(on * 100)}% of the line): words stand on calm ground. End the line before the thing arrives, or give each its own place. When the thing only passes there (a wall still moving), bring the line in once it has settled`);
         if (x.getAttribute('data-over') === '1') return;
-        for (const c of cards) {
-          const o = boxOf(c, R);
-          if (Math.min(b.r, o.r) - Math.max(b.l, o.l) > 10 && Math.min(b.b, o.b) - Math.max(b.t, o.t) > 10)
-            problems.push(`${label(x)} sits on the product at frame ${f}: move the words or the shot's \`stage\` so neither covers the other`);
-        }
+        const meet = (p: typeof b, o: typeof b) => Math.min(p.r, o.r) - Math.max(p.l, o.l) > 10 && Math.min(p.b, o.b) - Math.max(p.t, o.t) > 10;
+        if (cards.some((o) => meet(b, o))) problems.push(`${label(x)} sits on the product at frame ${f}: move the words or the shot's \`stage\` so neither covers the other`);
+        else if (pieces.length && lettersOf(x, el, R).some((p) => pieces.some((o) => meet(p, o))))
+          problems.push(`${label(x)} sits on the product at frame ${f}: a \`bare\` product is not cropped, so what lies outside its focus still shows. Move the words or the shot's \`stage\`, or leave those pieces out while the words stand there`);
       });
       // every word in a typeface the film has the file of
       const faces = new Set<string>();
@@ -1123,8 +1146,9 @@ const checkText = (root: HTMLElement, minText: number, panel: Box | null, surfac
  * layout), and tell the stage the smallest text it holds (`minText`, px). The camera moves between `focus` boxes; at every
  * focus the smallest text is at least 30 px on screen, so a region too big for the stage is cropped around its centre,
  * not shrunk. `stage` sets where on screen it sits (default STAGE, under a line). `enter` is the frame it arrives, `leave`
- * the frame it starts leaving. `bare` draws it straight on the ground with no card (an object, not a panel). `bleed` lets
- * it run off the frame (a tall list rising out of the bottom edge).
+ * the frame it starts leaving. `bare` draws it straight on the ground with no card (an object, not a panel) and crops
+ * nothing: what lies outside the focus stays in view. `bleed` lets it run off the frame (a tall list rising out of the
+ * bottom edge).
  */
 export const Product: React.FC<
   ShotProps & {
@@ -1300,7 +1324,7 @@ export const Product: React.FC<
           {/* the card under the region: its shadow is the product's weight on the ground */}
           <div
             ref={card}
-            data-card=""
+            data-card={bare ? undefined : ''}
             style={{
               position: 'absolute',
               left: L,
@@ -1323,7 +1347,7 @@ export const Product: React.FC<
               color: l.onSurface,
             }}
           >
-            <div ref={body} style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }}>
+            <div ref={body} data-bare={bare ? '' : undefined} style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }}>
               {children}
             </div>
           </div>
