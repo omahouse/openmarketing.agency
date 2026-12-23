@@ -684,6 +684,19 @@ def test_a_mode_that_was_saved_before_its_command_failed_is_never_told_as_refuse
     assert unsure.value.status == 503 and read_mapping(record)["mode"] == update["mode"]
 
 
+def test_a_post_carries_its_own_id_in_its_link(bundle, clock):
+    home = _campaign(bundle, "yolo")
+    text = "We cut the export to one click. https://clogs.example/?utm_content={publication_id}"
+    draft = {**_post("threads", text, media=[IMAGE]), "scheduled_at": "2035-01-01T01:00:00Z"}
+    first = publications.save_publication(home, "demo", AUTHOR, {**draft, "account": ACCOUNTS[0]})
+    # OMA approves this one at once, so the id is right in the very words that go out.
+    assert first["status"] == "approved"
+    assert first["content"]["text"].endswith("utm_content=" + first["id"])
+    # The same post for a second account is still one post, though each link carries its own id.
+    second = publications.save_publication(home, "demo", AUTHOR, {**draft, "account": ACCOUNTS[1]})
+    assert second["content"]["text"].endswith("utm_content=" + second["id"]) and second["id"] != first["id"]
+
+
 def test_every_post_gets_its_own_image_or_video(bundle, clock):
     from hermes_cli.oma_workspace import previews
 
