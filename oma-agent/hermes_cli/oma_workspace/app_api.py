@@ -53,9 +53,10 @@ APPS = {
         "tool": "shlink_api",
         "description": (
             "Call this campaign's Shlink REST API, its own URL shortener. `path` starts with /rest/v3/. Create a "
-            "tracked short link with POST /rest/v3/short-urls and body {\"longUrl\": \"https://...\", \"tags\": [...]}; "
-            "add `customSlug` for a readable code and `title` to label it. The response's `shortUrl` is the link to "
-            "share. Read clicks with GET /rest/v3/short-urls/{shortCode}/visits or /rest/v3/tags/{tag}/visits, list "
+            "tracked short link with POST /rest/v3/short-urls and body {\"longUrl\": \"https://...\", \"customSlug\": "
+            "\"pricing-x\", \"tags\": [...]}: `customSlug` is the readable ending people see, and `title` labels the "
+            "link. The response's `shortUrl` is the link to share. Read clicks with GET "
+            "/rest/v3/short-urls/{shortCode}/visits or /rest/v3/tags/{tag}/visits (query `excludeBots=true`), list "
             "links with GET /rest/v3/short-urls (query `searchTerm`, `tags[]`), and edit with PATCH "
             "/rest/v3/short-urls/{shortCode}. Returns the HTTP status and the response body."
         ),
@@ -180,6 +181,17 @@ def _target(app: str, url: str, path: str, query: dict) -> tuple[str, dict, dict
     return base + path, query, headers
 
 
+def _creates_short_link(app: str, method: str, path: str) -> bool:
+    return app == "shlink" and method == "POST" and path.rstrip("/") == "/rest/v3/short-urls"
+
+
+def _short_links_open(url: str) -> bool:
+    """Whether readers can open a short link on this address, today and later: it is baked into every post, so a
+    local name or a temporary Quick Tunnel never makes one."""
+    host = urlsplit(url).hostname or ""
+    return not (integration_bindings._loopback_host(host) or host.endswith(".trycloudflare.com"))
+
+
 def _upload(home: Path, agent: str, relative: object) -> tuple[bytes, str, str]:
     if (not isinstance(relative, str) or "\x00" in relative or relative.startswith("/")
             or any(part in ("", ".", "..") for part in relative.split("/"))):
@@ -289,6 +301,10 @@ def call(home: Path, app: str, binding: dict, agent: str, name: str, arguments: 
         target = APPS[app]["resolve"](home, binding)
     except (ConnectionError, ValueError):
         return _message(f"The campaign's {app} connection is unavailable. Reconnect it in Campaign → Tools.")
+    if _creates_short_link(app, method, path) and not _short_links_open(target["url"]):
+        return _message("Shlink has no lasting web address yet, so readers could not open its links. Use the full link "
+                        "and go on with the work; don't make a card for this. The owner gives Shlink an address with "
+                        "`oma tunnel setup` on the server, or with a domain in Settings → Apps.")
     request = {}
     if "file" in arguments:
         try:

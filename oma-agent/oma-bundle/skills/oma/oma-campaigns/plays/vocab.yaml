@@ -90,6 +90,10 @@ channels:
     name: Web analytics
     write_policy: api
     note: For example Plausible or GA4.
+  short_links:
+    name: Short links
+    write_policy: api
+    note: OMA's Shlink app, for example go.brand.com/pricing-x. Read means click counts; the role that saves a post makes its link.
   product_analytics:
     name: Product usage data
     write_policy: api

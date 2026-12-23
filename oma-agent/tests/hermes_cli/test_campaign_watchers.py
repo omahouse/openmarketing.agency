@@ -389,11 +389,12 @@ def test_a_tool_people_send_nothing_through_gets_no_watcher_card(home, monkeypat
     assert watchers.carries_no_activity("gemini") and watchers.carries_no_activity("openai")
     assert not any(watchers.carries_no_activity(tool) for tool in ("linkedin", "x", "listmonk", "getanyapi"))
     connected = watchers.connected_tools
-    monkeypatch.setattr(watchers, "connected_tools", lambda config: {**connected(config), "gemini": "g1"})
+    monkeypatch.setattr(watchers, "connected_tools", lambda config: {**connected(config), "gemini": "g1", "shlink": "s1"})
     watchers.queue_setup(home, "news")
-    assert "Set up the activity watcher for gemini" not in {task.title for task, _ in _tasks(home)}
-    [gemini] = [item for item in watchers.watcher_status(home, "news")["watchers"] if item["tool"] == "gemini"]
-    assert gemini["state"] == "skipped"
+    titles = {task.title for task, _ in _tasks(home)}
+    states = {item["tool"]: item["state"] for item in watchers.watcher_status(home, "news")["watchers"]}
+    for tool in ("gemini", "shlink"):
+        assert f"Set up the activity watcher for {tool}" not in titles and states[tool] == "skipped"
 
 
 WALLET = ("Your Composio Instant wallet is empty, so Instant tool calls are paused. Add credits here: "

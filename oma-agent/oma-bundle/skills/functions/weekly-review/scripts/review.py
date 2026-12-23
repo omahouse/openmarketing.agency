@@ -10,9 +10,10 @@ week.json (the orchestrator collects it; see SKILL.md):
   posts[]               every founder-posts publication so far: id, platform, job, angle, published_at, first_line,
                         metrics {reactions, comments, reposts, saves, impressions} or null, metrics_source
   web[]                 tracked visits: utm_source, utm_content (a publication id or "profile"), date, sessions, signups
+  clicks[]              daily clicks on the campaign's short links: date, short_link, post (a publication id or null), count
   self_reported[]       daily counts of signup form answers that name the founder's posts: date, count
   comments[]            the comment desk log: post_id, date, kind, status, flag_founder, replied
-  sources {}            which sources were connected this week: web, self_reported, linkedin_metrics, x_metrics
+  sources {}            which sources were connected this week: web, clicks, self_reported, linkedin_metrics, x_metrics
 """
 import json
 import os
@@ -70,8 +71,11 @@ def main():
         rows = [r for r in web if r.get("utm_content") == content and a <= day(r["date"]) < b]
         return sum(r.get("sessions") or 0 for r in rows), sum(r.get("signups") or 0 for r in rows)
 
+    clicks = w.get("clicks") or []
     comments = w.get("comments") or []
     for p in posts:
+        p["clicks"] = sum(c["count"] for c in clicks if c.get("post") == p["id"]
+                          and p["_day"] <= day(c["date"]) < p["_day"] + timedelta(days=WINDOW_DAYS))
         p["visits"], p["signups"] = tracked(p["id"], p["_day"], p["_day"] + timedelta(days=WINDOW_DAYS))
         p["leads"] = sum(1 for c in comments if c.get("post_id") == p["id"] and c.get("kind") == "lead")
 
@@ -84,6 +88,7 @@ def main():
         return {"posts": len(ps), "linkedin": sum(1 for p in ps if p["platform"] == "linkedin"),
                 "x": sum(1 for p in ps if p["platform"] == "x"),
                 "signups_tracked": sig_posts + sig_profile, "signups_from_posts": sig_posts, "signups_from_profile": sig_profile,
+                "clicks": sum(c["count"] for c in clicks if a <= day(c["date"]) < b),
                 "self_reported": self_rep, "comments": len(cs), "leads": sum(1 for c in cs if c.get("kind") == "lead"),
                 "flagged": sum(1 for c in cs if c.get("flag_founder")),
                 "flagged_open": sum(1 for c in cs if c.get("flag_founder") and not c.get("replied"))}
@@ -137,6 +142,7 @@ def main():
     t, l = this_week, last_week
     line1 = (f"This week: {n_of(t['posts'], 'post')} ({t['linkedin']} LinkedIn, {t['x']} X). "
              + (f"{n_of(t['signups_tracked'], 'signup')} from your links ({l['signups_tracked']} last week). " if sources.get("web") else "Signups from your links: not measured. ")
+             + (f"{n_of(t['clicks'], 'click')} on your links ({l['clicks']} last week). " if sources.get("clicks") and not sources.get("web") else "")
              + (f"{n_of(t['self_reported'], 'new user')} named your posts on the signup form. " if sources.get("self_reported") else "")
              + f"{n_of(t['leads'], 'lead')} in the comments" + (f", {t['flagged_open']} still waiting for you." if t["flagged_open"] else "."))
     best = sorted(week_posts, key=lambda p: (p["signups"], p["leads"], p["ratio"] or 0), reverse=True)
@@ -165,10 +171,12 @@ def main():
               "last_week": last_week, "posts": clean, "groups": table, "gaps": gaps}
     json.dump(review, open(os.path.join(out_dir, "review.json"), "w"), indent=1, ensure_ascii=False, default=str)
     md = [f"# Week of {w['week_start']}", "", *line_list([line1, line2, line3]), "", "## Posts this week", "",
-          "| Post | Platform | Job | Result | Usual | Ratio | Visits | Signups | Leads |", "|---|---|---|---|---|---|---|---|---|"]
+          "| Post | Platform | Job | Result | Usual | Ratio | " + ("Clicks | " if sources.get("clicks") else "") + "Visits | Signups | Leads |",
+          "|---|---|---|---|---|---|---|---|---|" + ("---|" if sources.get("clicks") else "")]
     for p in week_posts:
         md.append(f"| {p.get('first_line', p['id'])[:60]} | {p['platform']} | {p['job']} | {fmt(p['result'])} | "
-                  f"{fmt(p['median_before'])} | {fmt(p['ratio'])} | {p['visits']} | {p['signups']} | {p['leads']} |")
+                  f"{fmt(p['median_before'])} | {fmt(p['ratio'])} | "
+                  + (f"{p['clicks']} | " if sources.get("clicks") else "") + f"{p['visits']} | {p['signups']} | {p['leads']} |")
     md += ["", "## Post groups, last 4 weeks", "", "| Platform | Job | Posts | With numbers | Median ratio | Signups | Leads | Verdict |",
            "|---|---|---|---|---|---|---|---|"]
     for g in table:

@@ -320,6 +320,9 @@ test('the domain comes from --domain or the only zone, and names come from a lis
   expect(await pickAppHost(app('umami'), 'example.test', claimed, isTaken)).toBe('stats.example.test');
   expect(await pickAppHost(app('wordpress'), 'example.test', claimed, isTaken)).toBe('wordpress.example.test');
   expect(claimed.has('stats.example.test')).toBe(true);
+  // Readers see the short-link host in every post, so it is a short word: the next one when the brand uses it already.
+  expect(await pickAppHost(app('shlink'), 'example.test', new Set(), isTaken)).toBe('go.example.test');
+  expect(await pickAppHost(app('shlink'), 'example.test', new Set(['go.example.test']), isTaken)).toBe('to.example.test');
   taken.add('openscreen.example.test');
   expect(await pickAppHost(app('openscreen'), 'example.test', claimed, isTaken)).toBe('openscreen-oma.example.test');
   taken.add('openscreen-oma.example.test');

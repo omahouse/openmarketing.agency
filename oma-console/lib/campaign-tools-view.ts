@@ -224,11 +224,15 @@ export function toolStep(row: ToolIntegration, status: CampaignToolConnections, 
   }
 }
 
+/** Whether people outside the server can open an address, today and later: not a local name or a temporary tunnel. */
+const lastingAddress = ({ protocol, hostname }: URL) => protocol === "https:" && !/(^|\.)(localhost|trycloudflare\.com)$/.test(hostname);
+
 /** How a connected tool is connected, in a few words. */
 export function toolVia(row: ToolIntegration, status: CampaignToolConnections) {
   const binding = row.binding;
   if (binding?.source === "oma-managed") {
     const url = URL.parse(localAppPreview(row).url ?? "");
+    if (row.id === "shlink" && url && !lastingAddress(url)) return "Runs on your server · readers can’t open its links until it has a web address";
     return url ? `Runs on your server · ${url.host}${url.pathname.replace(/\/$/, "")}` : "Runs on your server";
   }
   if (binding?.source === "external-mcp") {

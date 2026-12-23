@@ -107,7 +107,10 @@ def test_connect_refuses_a_key_shlink_rejects_and_an_invalid_one_from_the_host(d
 
 def test_shlink_api_sends_the_key_as_its_header_and_only_reaches_rest_paths(monkeypatch):
     with shlink() as (server, url):
-        monkeypatch.setitem(app_api.APPS["shlink"], "resolve", lambda _home, binding: {"url": url, "api_key": KEY})
+        monkeypatch.setitem(app_api.APPS["shlink"], "resolve",
+                            lambda _home, binding: {"url": "https://go.example.test", "api_key": KEY})
+        reached = app_api._target("shlink", url, "/rest/v3/short-urls", {})
+        monkeypatch.setattr(app_api, "_target", lambda *_: reached)
         created = app_api.call(Path("/unused"), "shlink", BINDING, "demo__publisher", "shlink_api", {
             "method": "POST", "path": "/rest/v3/short-urls", "body": {"longUrl": "https://example.com/launch", "tags": ["launch"]}})
         assert not created.get("isError")
@@ -117,3 +120,19 @@ def test_shlink_api_sends_the_key_as_its_header_and_only_reaches_rest_paths(monk
             assert app_api.call(Path("/unused"), "shlink", BINDING, "demo__publisher", "shlink_api", refused)["isError"]
         assert server.calls == [("POST", "/rest/v3/short-urls", f"go.localhost:{server.server_port}", KEY, None,
                                  {"longUrl": "https://example.com/launch", "tags": ["launch"]})]
+
+
+@pytest.mark.parametrize("address", ["", "https://quick-name.trycloudflare.com"])
+def test_no_short_link_is_made_on_an_address_readers_cannot_open_but_clicks_can_still_be_read(monkeypatch, address):
+    with shlink() as (server, url):
+        reached = app_api._target("shlink", url, "/rest/v3/short-urls", {})
+        monkeypatch.setitem(app_api.APPS["shlink"], "resolve", lambda _home, binding: {"url": address or url, "api_key": KEY})
+        monkeypatch.setattr(app_api, "_target", lambda *_: reached)
+        for path in ("/rest/v3/short-urls", "/rest/v3/short-urls/"):
+            refused = app_api.call(Path("/unused"), "shlink", BINDING, "demo__writer", "shlink_api", {
+                "method": "POST", "path": path, "body": {"longUrl": "https://example.com/launch"}})
+            assert refused["isError"] and "full link" in refused["content"][0]["text"]
+        assert server.calls == [], "Shlink never saw the request"
+        listed = app_api.call(Path("/unused"), "shlink", BINDING, "demo__analyst", "shlink_api",
+                              {"method": "GET", "path": "/rest/v3/short-urls"})
+        assert not listed.get("isError")

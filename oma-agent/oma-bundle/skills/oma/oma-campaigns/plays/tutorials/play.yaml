@@ -1,5 +1,5 @@
 id: tutorials
-version: 4
+version: 5
 name: Product Tutorials
 summary: Find the tasks that users ask how to do, record a narrated tutorial of the real product for each task with the pinned functions, cut it into the shape each channel needs (16:9, 9:16, slides, a written guide), publish under the campaign's OMA approval mode, record it again when the product's screens change, and count watch time, signups and activation from the tutorials.
 ideas: [26, 86, 87, 92]
@@ -29,16 +29,17 @@ requires:
   - {channel: tiktok, mode: write, fallback: assisted, optional: true}
   - {channel: instagram, mode: write, fallback: assisted, optional: true}
   - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups from tutorial links (UTM per video). When the brand's site was checked and has no analytics, list OMA's own app `umami` in the integrations, connected or not (references/umami.md)."}
+  - {channel: short_links, mode: read, fallback: research_only, optional: true, note: "Optional: only when the owner adds Shlink, which OMA offers on the Setup tab. Leave it out of the integrations until then. The link in each video description and post is then a short one, such as go.brand.com/flowchart-yt, with its clicks counted for each video."}
   - {channel: product_analytics, mode: read, fallback: research_only, optional: true, note: "Activation of the task a tutorial teaches, when the brand tracks it."}
 
 tools: [video_render]
 
 roster:
   - role: orchestrator
-    does: Keeps the tutorial record (each live tutorial with its task, plan file, formats, URLs, the product version it shows, and its numbers). In the daily campaign review, picks the next tutorial job from the task list when no job is in progress, using the order in rules.md. Sends each re-record job from the weekly screen check to the producer. Runs the weekly review on the results the analyst saved.
+    does: Keeps the tutorial record (each live tutorial with its task, plan file, formats, URLs, short links, the product version it shows, and its numbers). In the daily campaign review, picks the next tutorial job from the task list when no job is in progress, using the order in rules.md. Sends each re-record job from the weekly screen check to the producer. Runs the weekly review on the results the analyst saved.
     per_run: One tutorial job (task, why now, channels, the host tier yes or no) queued as one card, or the review note with its plan changes.
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
-    reads: [youtube, analytics, product_analytics]
+    reads: [youtube, analytics, product_analytics, short_links]
     untrusted_input: true
     skills: [analytics-and-reporting]
   - role: researcher
@@ -103,13 +104,13 @@ jobs:
     owner: orchestrator
     cadence: weekly
     checks:
-      - "Saved results since last week: views, watch time, average view duration and retention per video; visits and signups from each tutorial link; activation of each tutorial's task where it is tracked"
+      - "Saved results since last week: views, watch time, average view duration and retention per video; visits and signups from each tutorial link; clicks on each short link (link_clicks), when the campaign has Shlink; activation of each tutorial's task where it is tracked"
       - Each tutorial's first 28 days against the median of the others, by format and length
       - Which formats and hooks to use more or less, written as plan changes
     max_items: 40
 
 kpis:
-  leading: ["Live tutorials against the pace", "Average view duration and retention (YouTube)", "Search views of how-to titles"]
+  leading: ["Live tutorials against the pace", "Average view duration and retention (YouTube)", "Search views of how-to titles", "Clicks on the tutorials' short links (link_clicks): daily clicks without bots on the short links tagged with this campaign, a count, one row for each link, dimensions {short_link: the link's ending}; only Shlink gives it, never web analytics"]
   lagging: ["Signups from tutorial links", "Activation of the tasks the tutorials teach", "Support questions about covered tasks (when support is connected)"]
   targets: after_baseline
   baseline_weeks: 4
