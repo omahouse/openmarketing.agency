@@ -25,6 +25,29 @@ Ask what the product handles: patterns, receipts, texts, errors, ads, songs, rou
 big, and let the interface appear only where a hand changes it.** A viewer remembers receipts falling on a bench; nobody
 remembers a dashboard on a white card. This one choice does more for a film than any effect.
 
+## What separates the best from the correct
+
+Two films were made for one product from the same material, and both passed every check. One of them is the bar the owner
+set; the other is correct and flat. Measured, they differ in three things:
+
+| | The bar | The other |
+|---|---|---|
+| Size | one thing takes a third of the frame's height or more in half of the film | in a quarter of it |
+| Ground | changes 11 times, never more than 15 s on one | 3 times, 20 s on black |
+| Words | short lines whose verb the picture acts out on the same frame | what the product has, and how many |
+
+So write three things down for every beat before you build it:
+
+- **`big`**: the one thing that fills the frame: the loaf, the total, the van. "The page", "a grid" or "three cards" is not a
+  thing. A wall of everything is worth one beat, to say how many.
+- **`ground`**: its colour. A new one every two or three beats, where the story turns.
+- **`words`**: what the big thing does in that second, as a person would say it: "Bread should rise." "Gone by Friday." Not
+  what the product has: "Smart scheduling", "Export as PDF or CSV". Where a verb can be seen (rise, land, close, leave), let
+  the word do it with the picture (`<Big>` and `acts`), in three lines or more.
+
+A fact that is a list ("works with A, B and C") is three quick beats, each with one of them large and doing its job, never a
+row of three small ones.
+
 ## Choose the form
 
 | The product… | Form | What carries the film | Example |

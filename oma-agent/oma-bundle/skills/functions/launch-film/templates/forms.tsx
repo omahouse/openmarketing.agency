@@ -2,6 +2,7 @@
 // Copy beside stage.tsx as src/films/main/forms.tsx and use the ones your form needs, with the stage's own blocks and any
 // piece of cinetic's library. Every piece reads the film's `Look`, so the same piece looks different in every brand.
 //
+//   <Big>      one large thing doing what the words beside it say                                   (any form)
 //   <Ask>      the request at full size: typed, sent, then kept small over the work it started      (form: run)
 //   <Flight>   the camera inside the interface: tilted planes of real screens, flown detail to detail (form: flight)
 //   <Talk>     a conversation, in a phone or straight on the ground: typed, sent, answered            (form: thread)
@@ -15,7 +16,7 @@
 import React from 'react';
 import { AbsoluteFill, Img, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { at, clamp, ease, live, logMix, luminance, mix, settle, softShadow } from '../../kit';
-import { Box, cardDepth, H, MIN_TEXT, pushCue, refuse, useDoes, useGround, useLook, useMove, useRegistry, useSection, W } from './stage';
+import { Act, actStyle, Box, cardDepth, CueKind, H, LASTS, MIN_TEXT, pushCue, refuse, useDoes, useGround, useLook, useMove, useRegistry, useSection, W } from './stage';
 
 const FULL: Box = { x: 0, y: 0, w: W, h: H };
 
@@ -54,7 +55,11 @@ const viewAt = (f: number, keys: View[], glide = 1) => {
   const t = Math.max(0, f - keys[i0].at);
   return { ...v, zoom: Math.exp(v.z + glide * Math.min(0.09, t * 0.0007)) };
 };
-const leaving = (f: number, leave: number) => (f >= leave ? at(f, leave, 8, ease.in) : 0);
+/** How far a set piece has gone. It fades over 8 frames from `leave`; with `cut` it is gone on that frame, for a cut to the
+ *  next shot on the beat. */
+const leaving = (f: number, leave: number, cut?: boolean) => (f < leave ? 0 : cut ? 1 : at(f, leave, 8, ease.in));
+/** The frame it is off the screen, for the checks. */
+const offBy = (leave: number, cut?: boolean) => leave + (cut ? 0 : 6);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // run: the request
@@ -70,6 +75,8 @@ export const Ask: React.FC<{
   at: number;
   send: number;
   leave: number;
+  /** Gone on the frame `leave`, for a cut to the next shot; default: it fades over 8 frames. */
+  cut?: boolean;
   kind?: 'field' | 'terminal' | 'line';
   size?: number;
   box?: Box;
@@ -79,7 +86,7 @@ export const Ask: React.FC<{
   prompt?: string;
   mono?: string;
   children?: React.ReactNode;
-}> = ({ text, at: start, send, leave, kind = 'field', size = 76, box = { x: 230, y: 380, w: 1460, h: 320 }, to = { x: 140, y: 56, w: 1640, h: 112 }, cps = 20, hint, prompt = '$', mono = 'Geist Mono Variable, ui-monospace, monospace', children }) => {
+}> = ({ text, at: start, send, leave, cut, kind = 'field', size = 76, box = { x: 230, y: 380, w: 1460, h: 320 }, to = { x: 140, y: 56, w: 1640, h: 112 }, cps = 20, hint, prompt = '$', mono = 'Geist Mono Variable, ui-monospace, monospace', children }) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
   const l = useLook();
@@ -97,7 +104,7 @@ export const Ask: React.FC<{
   if (f < start - 16 || f > leave + 8) return children ? <div style={{ display: 'none' }}>{children}</div> : null;
   const pIn = at(f, start - 16, l.pace.in, l.pace.curve);
   const go = at(f, send + 4, 18, ease.inOut);
-  const q = leaving(f, leave);
+  const q = leaving(f, leave, cut);
   const n = clamp(Math.floor((f - start) / per) + 1, 0, text.length);
   const s1 = clamp((to.h * 0.4) / size, 34 / size, 1);
   const s = mix(go, size, size * s1);
@@ -221,10 +228,12 @@ export const Flight: React.FC<{
   stops: Stop[];
   enter: number;
   leave: number;
+  /** Gone on the frame `leave`, for a cut to the next shot; default: it fades over 8 frames. */
+  cut?: boolean;
   /** How much of the frame stays lit round the stop, 0.4 (a pool of light) to 1.2 (all of it). */
   light?: number;
   perspective?: number;
-}> = ({ planes, stops, enter, leave, light = 0.95, perspective = 2600 }) => {
+}> = ({ planes, stops, enter, leave, cut, light = 0.95, perspective = 2600 }) => {
   const f = useCurrentFrame();
   const l = useLook();
   const g = useGround(enter + 4);
@@ -247,7 +256,7 @@ export const Flight: React.FC<{
   for (const s of stops) useDoes(s.at, s.does);
   useMove(...stops.map((s) => s.at));
   for (const s of stops.slice(1)) pushCue(reg, s.at + (s.cut ? 0 : 5), s.cut ? 'pop' : 'whoosh', s.cut ? 1 : 0.8);
-  useSection('Flight', enter + 1, leave + 6, `the flight entering at frame ${enter}`, FULL);
+  useSection('Flight', enter + 1, offBy(leave, cut), `the flight entering at frame ${enter}`, FULL);
   // off screen: the panels stay mounted (hidden) so the counts, clicks and changes in them stay in the score and the checks
   if (f < enter || f > leave + 8) return <div style={{ display: 'none' }}>{planes.map((p) => <React.Fragment key={p.id}>{p.node}</React.Fragment>)}</div>;
   const v = viewAt(f, keys, 1.3);
@@ -262,7 +271,7 @@ export const Flight: React.FC<{
   }
   const idle = live(f, { fps, drift: l.pace.drift, push: 0, start: enter, roll: 0.35, seed: planes.length });
   const pIn = enter <= 0 ? mix(at(f, enter, 24, ease.soft), 0.7, 1) : at(f, enter, 24, ease.soft);
-  const q = leaving(f, leave);
+  const q = leaving(f, leave, cut);
   const sides = { left: 0, right: 0, top: 0, bottom: 0 };
   keys.forEach((k, i) => {
     const p = i === 0 ? 1 : k.cut ? (f >= k.at ? 1 : 0) : settle(f, k.at, k.hl ?? 9);
@@ -362,6 +371,8 @@ export const Talk: React.FC<{
   messages: Msg[];
   enter: number;
   leave: number;
+  /** Gone on the frame `leave`, for a cut to the next shot; default: it fades over 8 frames. */
+  cut?: boolean;
   title?: string;
   avatar?: React.ReactNode;
   frame?: 'phone' | 'bare';
@@ -371,7 +382,7 @@ export const Talk: React.FC<{
   them?: string;
   screen?: string;
   body?: string;
-}> = ({ messages, enter, leave, title, avatar, frame = 'phone', views, me, them, screen, body = '#101114' }) => {
+}> = ({ messages, enter, leave, cut, title, avatar, frame = 'phone', views, me, them, screen, body = '#101114' }) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
   const l = useLook();
@@ -398,12 +409,12 @@ export const Talk: React.FC<{
   // the thread's box on the frame at its widest, for the overlap check with other shots
   const x0 = Math.min(...vs.map((k) => k.x - (phone ? (PW / 2) * k.zoom : 600)));
   const x1 = Math.max(...vs.map((k) => k.x + (phone ? (PW / 2) * k.zoom : 600)));
-  useSection('Talk', enter + 1, leave + 6, `the thread entering at frame ${enter}`, { x: x0, y: 0, w: x1 - x0, h: H });
+  useSection('Talk', enter + 1, offBy(leave, cut), `the thread entering at frame ${enter}`, { x: x0, y: 0, w: x1 - x0, h: H });
   const small = vs.find((k) => phone && k.zoom * 46 < MIN_TEXT - 1);
   if (small) refuse(`<Talk> view at frame ${small.at}: a zoom of ${small.zoom} shows its messages at ${(small.zoom * 46).toFixed(0)} px; use 0.65 or more`);
   if (f < enter || f > leave + 8) return null;
   const pIn = at(f, enter, l.pace.in + 8, l.pace.curve);
-  const q = leaving(f, leave);
+  const q = leaving(f, leave, cut);
   const mine = me ?? l.accent;
   const theirs = them ?? (phone ? (l.dark ? '#2A2C33' : '#EDEEF1') : l.surface);
   const onMine = luminance(mine) > 0.45 ? '#111318' : '#FFFFFF';
@@ -500,13 +511,78 @@ export const Talk: React.FC<{
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
+// any form: one large thing
+
+/**
+ * One thing, as large as the frame allows, doing what the words beside it say: the loaf rises on the frame "rise" grows, the
+ * parcel lands as "land" does. `children` is the thing the product handles or makes (a loaf, an invoice, a ticket, a parcel, a
+ * chart), drawn in its own px, `w` x `h`; make it a function of its frame when it moves by itself. Give its line `place:
+ * 'half-left'` (or `'half-right'` when the thing stands left) and the same act on the same frame:
+ *
+ *   <Big at={0} until={54} w={320} h={240} act={{ how: 'grow', at: 20 }}><Loaf /></Big>
+ *   <Say lines={[{ at: 2, until: 54, text: 'Bread should rise.', place: 'half-left', acts: { rise: { how: 'grow', at: 20 } } }]} />
+ *
+ * `fill` is the share of the frame's height it takes: 0.8 stands whole, up to 1.15 runs off the edge on purpose. It cuts in and
+ * out, so change the ground on the same frame, and change its side, its size or its arrival from one to the next.
+ */
+export const Big: React.FC<{
+  at: number;
+  until: number;
+  w: number;
+  h: number;
+  side?: 'left' | 'right' | 'centre';
+  fill?: number;
+  act?: { how: Exclude<Act, 'become'>; at: number; cue?: CueKind };
+  arrive?: 'cut' | 'drop' | 'rise' | 'left' | 'right';
+  does?: string;
+  children: React.ReactNode | ((f: number) => React.ReactNode);
+}> = ({ at: start, until, w, h, side = 'right', fill = 0.8, act, arrive = 'cut', does, children }) => {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const l = useLook();
+  const reg = useRegistry();
+  // beside a line it keeps to its own part of the frame: the words' half ends 90 px before the thing begins
+  const room = side === 'centre' ? { x: 60, w: W - 120 } : side === 'right' ? { x: 1040, w: W - 1040 } : { x: 0, w: W - 1040 };
+  const bleeds = fill > 1;
+  const k = Math.min((H * fill) / h, bleeds ? Infinity : (room.w - (side === 'centre' ? 0 : 60)) / w);
+  const shown = { w: w * k, h: h * k };
+  if (Math.max(shown.h / H, shown.w / W) < 0.44) refuse(`<Big> at frame ${start} is ${Math.round(shown.w)} x ${Math.round(shown.h)} px on the frame: too small to carry it. Raise \`fill\`, or give a wide thing \`side="centre"\``);
+  if (fill > 1.15) refuse(`<Big> at frame ${start}: with a fill of ${fill} so much of it is cut off that nobody can tell what it is; use 1.15 or less`);
+  pushCue(reg, start, 'pop', 0.9);
+  if (act) pushCue(reg, act.at, act.cue ?? 'tick', 1.2);
+  useMove(start, ...(act ? [act.at] : []));
+  useDoes(act?.at ?? start, does);
+  useSection('Big', start, until, `the large thing at frame ${start}`, side === 'centre' ? FULL : { x: room.x, y: 0, w: room.w, h: H });
+  if (f < start || f >= until) return null;
+  // a bleeding thing keeps its inner edge clear of the words and runs off the outer one
+  const cx = side === 'centre' ? W / 2 : bleeds ? (side === 'right' ? room.x + shown.w / 2 : room.w - shown.w / 2) : room.x + (side === 'right' ? (room.w - 60) / 2 : (room.w + 60) / 2);
+  const p = at(f, start, arrive === 'cut' ? 8 : l.pace.in + 4, arrive === 'drop' ? ease.in : l.pace.curve);
+  const away = 1 - p;
+  const from = { cut: '', drop: `translateY(${-H * 0.9 * away}px)`, rise: `translateY(${H * 0.5 * away}px)`, left: `translateX(${-W * 0.5 * away}px)`, right: `translateX(${W * 0.5 * away}px)` }[arrive];
+  const idle = live(f, { fps, drift: l.pace.drift * 0.7, push: 0.014, start, roll: l.pace.roll * 0.8, seed: start + 7 });
+  const moving = act ? actStyle(act.how, clamp((f - act.at) / (fps * LASTS[act.how])), f >= act.at, h / 3, '100%') : {};
+  // a thing on the left leaves to the left, away from the words
+  const mirrored = act?.how === 'leave' && side === 'left' ? 'scaleX(-1)' : '';
+  return (
+    <div data-big="" style={{ position: 'absolute', left: cx - w / 2, top: H / 2 - h / 2, width: w, height: h, transform: `${from} translate(${idle.x}px, ${idle.y}px) rotate(${idle.rotate}deg) scale(${k * idle.scale * (arrive === 'cut' ? 1 + 0.05 * away : 1)})` }}>
+      <div style={{ width: w, height: h, transform: mirrored }}>
+        <div style={{ width: w, height: h, ...moving }}>
+          <div style={{ width: w, height: h, transform: mirrored }}>{typeof children === 'function' ? children(f - start) : children}</div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
 // work: what it makes
 
 /**
  * The work, full frame, one after another. `every` is the frames each holds: a number, or a list that speeds up or slows
- * down ([14, 10, 8, 6, 5, 4, 4, 4, 20]). `inset` keeps a margin of the ground round each (px); 0 fills the frame.
+ * down ([14, 10, 8, 6, 5, 4, 4, 4, 20]). `inset` keeps a margin of the ground round each (px); 0 fills the frame. An item
+ * may be a function of its own frame, counted from its cut: `(f) => <Loaf baked={f / 12} />`.
  */
-export const Rapid: React.FC<{ items: React.ReactNode[]; enter: number; every: number | number[]; inset?: number; radius?: number; does?: string }> = ({ items, enter, every, inset = 0, radius, does }) => {
+export const Rapid: React.FC<{ items: (React.ReactNode | ((f: number) => React.ReactNode))[]; enter: number; every: number | number[]; inset?: number; radius?: number; does?: string }> = ({ items, enter, every, inset = 0, radius, does }) => {
   const f = useCurrentFrame();
   const l = useLook();
   const reg = useRegistry();
@@ -522,9 +598,10 @@ export const Rapid: React.FC<{ items: React.ReactNode[]; enter: number; every: n
   let i = 0;
   while (i < items.length - 1 && f >= starts[i + 1]) i++;
   const p = at(f, starts[i], Math.max(6, len(i)), ease.out);
+  const item = items[i];
   return (
     <div style={{ position: 'absolute', inset, overflow: 'hidden', borderRadius: inset ? (radius ?? l.radius) : 0 }}>
-      <div style={{ position: 'absolute', inset: 0, transform: `scale(${mix(p, 1.07, 1)})` }}>{items[i]}</div>
+      <div style={{ position: 'absolute', inset: 0, transform: `scale(${mix(p, 1.07, 1)})` }}>{typeof item === 'function' ? item(f - starts[i]) : item}</div>
     </div>
   );
 };
@@ -546,11 +623,13 @@ export const Wall: React.FC<{
   cam: { at: number; on: number | 'all'; fill?: number; tilt?: number; turn?: number; roll?: number; hl?: number; cut?: boolean; to?: { x: number; y: number }; does?: string }[];
   enter: number;
   leave: number;
+  /** Gone on the frame `leave`, for a cut to the next shot; default: it fades over 8 frames. */
+  cut?: boolean;
   /** Px a second the columns slide, alternating up and down (default 36; 0 holds them). */
   slide?: number;
   radius?: number;
   fade?: boolean;
-}> = ({ items, cols, cell, gap = 36, cam, enter, leave, slide = 36, radius, fade = true }) => {
+}> = ({ items, cols, cell, gap = 36, cam, enter, leave, cut, slide = 36, radius, fade = true }) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
   const l = useLook();
@@ -570,7 +649,7 @@ export const Wall: React.FC<{
   for (const k of cam) useDoes(k.at, k.does);
   useMove(...cam.map((k) => k.at));
   for (const k of cam.slice(1)) pushCue(reg, k.at + 4, 'whoosh', 0.9);
-  useSection('Wall', enter + 1, leave + 6, `the wall entering at frame ${enter}`, FULL);
+  useSection('Wall', enter + 1, offBy(leave, cut), `the wall entering at frame ${enter}`, FULL);
   if (f < enter || f > leave + 8) return null;
   const v = viewAt(f, keys, 1);
   let tx = keys[0].to?.x ?? W / 2;
@@ -580,7 +659,7 @@ export const Wall: React.FC<{
     tx += ((keys[i].to?.x ?? W / 2) - (keys[i - 1].to?.x ?? W / 2)) * p;
     ty += ((keys[i].to?.y ?? H / 2) - (keys[i - 1].to?.y ?? H / 2)) * p;
   }
-  const q = leaving(f, leave);
+  const q = leaving(f, leave, cut);
   const flat = Math.abs(v.tilt) + Math.abs(v.turn) < 0.05;
   return (
     <AbsoluteFill style={{ opacity: 1 - q, overflow: 'hidden' }}>
@@ -746,11 +825,13 @@ export const Wires: React.FC<{
   cam: View[];
   enter: number;
   leave: number;
+  /** Gone on the frame `leave`, for a cut to the next shot; default: it fades over 8 frames. */
+  cut?: boolean;
   colors?: Partial<Record<Tone, string>>;
   mono?: string;
   stroke?: number;
   label?: number;
-}> = ({ nodes, wires, runs = [], cam, enter, leave, colors, mono, stroke = 6, label: LS = 44 }) => {
+}> = ({ nodes, wires, runs = [], cam, enter, leave, cut, colors, mono, stroke = 6, label: LS = 44 }) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
   const l = useLook();
@@ -763,11 +844,11 @@ export const Wires: React.FC<{
   useMove(...nodes.map((n) => n.at), ...wires.map((w) => w.at), ...runs.map((r) => r.at), ...cam.map((k) => k.at));
   const low = cam.find((k) => k.zoom * LS < 28);
   if (low) refuse(`<Wires> camera at frame ${low.at}: a zoom of ${low.zoom} shows its labels at ${(low.zoom * LS).toFixed(0)} px; use ${(28 / LS).toFixed(2)} or more, a larger \`label\`, or draw the boxes closer together`);
-  useSection('Wires', enter + 1, leave + 6, `the drawing entering at frame ${enter}`, FULL);
+  useSection('Wires', enter + 1, offBy(leave, cut), `the drawing entering at frame ${enter}`, FULL);
   if (f < enter || f > leave + 8) return null;
   const v = viewAt(f, cam, 1);
   const idle = live(f, { fps, drift: l.pace.drift, push: 0, start: enter, roll: 0, seed: 11 });
-  const q = leaving(f, leave);
+  const q = leaving(f, leave, cut);
   const at0 = Object.fromEntries(nodes.map((n) => [n.id, n]));
   const toneAt = (base: Tone | undefined, then: { at: number; tone?: Tone }[] | undefined) => {
     let t = base ?? 'plain';

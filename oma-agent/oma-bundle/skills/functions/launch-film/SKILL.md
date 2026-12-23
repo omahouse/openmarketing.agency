@@ -1,6 +1,6 @@
 ---
 name: launch-film
-version: 17
+version: 18
 contract: 7
 description: >-
   Makes a Product Hunt launch film (40 to 75 seconds, 1920 x 1080, with a 9:16 cut and CREDITS.md) whose form,
@@ -10,7 +10,7 @@ description: >-
 humanize: false
 ---
 
-# Launch film (v17)
+# Launch film (v18)
 
 Read `references/contract-7.md` (the input, the spec, the programs, the gates), then `references/forms.md` (what launch
 films really do, the six forms, and how to choose). Product Hunt plays the film first in the gallery, small and on mute.
@@ -30,6 +30,8 @@ white card, a numbered feature, the next headline, the next card.
 | `direction.look` | `{"grounds": [3 or 4 colours], "accent", "font", "display", "radius", "motion", "from": "<the pages it was read from>"}` |
 | `beats[].job` | `problem`, `product`, `feature`, `proof`, `offer`, `cta`, in the order the form wants. The first `product` or `feature` beat starts by 6 s; the last beat is a `cta` of 4 s or more |
 | `beats[].carries` | `true` on every beat where that object is on screen: the first, the last, and two or more between |
+| `beats[].big` | The one thing that fills the frame in the beat ("the loaf", "the total"); on every beat but the `cta`. Never a page, a grid or a row of cards |
+| `beats[].ground` | The beat's ground, one of the look's `grounds`. Beats in a row on one ground run 18 s at most (30 for `flight` and `system`) |
 | `beats[].captures` | Capture ids the beat shows or was rebuilt from; required for `product` and `feature` beats |
 | `beats[].words` | The words on screen, from the named items; read by the claim check |
 | `beats[].seconds` | All beats together: 40 to 75 seconds |
@@ -42,9 +44,11 @@ white card, a numbered feature, the next headline, the next card.
 2. **Direct** it. From `references/forms.md`: write one line for each of the two forms that could fit, take the one a
    competitor could not use, find the idea, and fill the look from the brand's own pages. Write `direction` in the spec
    before anything else. If the captures cannot show the product doing its main job, return `needs_input`.
-3. **Storyboard** the beats, 8 to 14 of them. Load `cinetic-studio` with `skill_view`, then its `references/launch.md`
+3. **Storyboard** the beats, 8 to 14 of them, each with its `big`, its `ground` and its `words` (`references/forms.md` § What
+   separates the best from the correct). Load `cinetic-studio` with `skill_view`, then its `references/launch.md`
    (§ Direct the hardest second: draw the five frames of the film's main change) and `references/effects.md` (rhythm).
-   Read the storyboard once with a rival's name in it; if it still works, go back to step 2.
+   Read the storyboard once with a rival's name in it; if it still works, go back to step 2. Then run the gates on it
+   (`check`, below): only the lines about missing files may remain before you build.
 4. **Build** with `cinetic`: load it with `skill_view` and scaffold a new project (`new-film.mjs`; never reuse an earlier
    film's). Copy `templates/stage.tsx` and `templates/forms.tsx` into `src/films/main/`. Read the head of each file for what
    its blocks do, then your form's worked film in `templates/films/` for how they fit together: take its craft, never its
@@ -53,7 +57,9 @@ white card, a numbered feature, the next headline, the next card.
      through, and the checks.
    - The words are `<Say>` lines: any place, any size, one idea each. Say what it is by 8 seconds (`role="what"`), who it
      is for (`role="who"`) and the offer (`role="offer"`), wherever your form puts them.
-   - The set pieces of your form are in `forms.tsx`: `<Ask>`, `<Flight>`, `<Talk>`, `<Rapid>`, `<Wall>`, `<Sheet>`, `<Lift>`, `<Wires>`.
+   - One thing, large, doing what its line says: `<Big>` beside a `<Say>` at `half-left` or `half-right`, the same act on the
+     same frame. The set pieces of your form are in `forms.tsx` too: `<Ask>`, `<Flight>`, `<Talk>`, `<Rapid>`, `<Wall>`,
+     `<Sheet>`, `<Lift>`, `<Wires>`. Give a set piece `cut` when the next shot cuts in on its last frame.
    - Real screens: `<Screen>` when a 2x capture shows the moment, the camera moving between boxes measured on the capture
      (read each edge off a crop; an edge runs between elements); `<Product>` when a component must be rebuilt, at its own
      size, from the capture's layout and real strings.
@@ -70,7 +76,10 @@ white card, a numbered feature, the next headline, the next card.
    Load the brand's typeface with `useBrandFont`; put its mark and the captures in `public/`. 30 fps.
    A check that stops the render names the frame and the fix: make that fix and render again.
 5. **Look** at it. `frames.mjs sheet` draws 36 frames of the film in one picture. It should not look like any worked film, and
-   no two rows of it should look alike. Then `frames.mjs check`, `motion` and `joins` (cinetic): fix what they measure.
+   no two rows of it should look alike. Render a preview (`frames.mjs render`) and measure how it uses its frame:
+   `python3 -I scripts/launch_assets.py frame out/main-preview.mp4 --form <form>`. It names the seconds where nothing is large or
+   one ground holds too long: rebuild those beats, don't trim them. Then `frames.mjs check`, `motion` and `joins` (cinetic):
+   fix what they measure. A cut on the beat shows up there as a "pop" and a wall as "crowded"; those are fine.
    These are measurements, not a score: this function has no judge and no score, and skips cinetic's scoring.
 6. **Render** the master with `frames.mjs final` (picture and sound in one pass, loudness set) and publish it with its stills
    as the `launch-film` preview.
@@ -80,6 +89,10 @@ white card, a numbered feature, the next headline, the next card.
 
 ## Rules every film keeps, whatever its form
 
+Where cinetic's or cinetic-studio's own advice differs (quiet type, 22 to 32 seconds, a short end card, a library piece in
+every film), these rules win.
+
+- **One large thing.** A third of the frame's height or more, in half the film. Small things in rows read as a list.
 - **Real.** Every screen, name, sum and result is one the product shows or a customer would recognise. No "sample", "mock",
   "demo" or empty states; nothing from the roadmap. Rebuild faithfully from a capture; never invent a screen.
 - **Readable small.** Interface text 30 px or more when the shot rests; statements 90 px or more; drawings in heavy lines.

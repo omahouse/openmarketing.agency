@@ -70,6 +70,7 @@ for every agent command) and `ffmpeg`; never an installed browser.
 | Fits the place | Wrong pixel size, count, duration, codec, frame rate or file size for the place it goes; text that runs out of its box |
 | New | A file whose fingerprint matches an asset the campaign already used (`--seen`), or another file of the same set |
 | Its own | `launch-film` only: no `direction` (form, why, idea, look), a look without the brand's accent, or a film its idea does not run through |
+| Seen | `launch-film` only: a beat without its `big` or its `ground`, one ground held longer than the form allows, or a finished film in which too little is large. `frame FILM.mp4 --form FORM` measures a preview the same way |
 | Honest | Words on screen with a vote ask, a rank promise or "live" before launch; audio without a licence |
 | True | A claim the claim check marks `unsupported` |
 

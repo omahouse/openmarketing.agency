@@ -162,16 +162,26 @@ def test_a_social_card_already_used_by_the_campaign_fails_as_not_new(tmp_path):
     assert "already used in pub-1" in fails
 
 
+def _film(path, *shots):
+    """A 1920 x 1080 film of flat shots: (ground, seconds, width and height of the one black thing on it)."""
+    drawn = [f"color=c={ground}:s=1920x1080:r=30:d={seconds},drawbox=x=700:y=200:w={w}:h={h}:c=black:t=fill[v{i}]"
+             for i, (ground, seconds, w, h) in enumerate(shots)]
+    joined = "".join(f"[v{i}]" for i in range(len(shots))) + f"concat=n={len(shots)}"
+    _ffmpeg("-f", "lavfi", "-i", ";".join([*drawn, joined]), "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(path))
+
+
 @needs_ffmpeg
 def test_film_gates_need_size_length_credits_and_the_vertical_cut(tmp_path):
     _captures(tmp_path)
     out = tmp_path / "out"
     out.mkdir()
-    _ffmpeg("-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=30", "-t", "45", "-c:v", "libx264", "-pix_fmt", "yuv420p",
-            str(out / "film.mp4"))
-    beats = [{"n": 1, "job": "problem", "words": "Decisions get lost", "seconds": 2},
-             {"n": 2, "job": "product", "captures": ["s1", "s2"], "words": "Each decision becomes a Linear issue", "seconds": 39},
-             {"n": 3, "job": "cta", "words": "tidewell.app", "seconds": 4}]
+    _film(out / "film.mp4", ("white", 15, 500, 600), ("0x3B5BDB", 15, 500, 600), ("white", 15, 500, 600))
+    beats = [{"n": 1, "job": "problem", "big": "the lost note", "ground": "#FFFFFF", "words": "Decisions get lost", "seconds": 2},
+             *({"n": n, "job": "product", "captures": ["s1", "s2"], "big": "the Linear issue", "ground": ground, "carries": True,
+                "words": "Each decision becomes a Linear issue", "seconds": 13}
+               for n, ground in ((2, "#3B5BDB"), (3, "#FFFFFF"), (4, "#0B1020"))),
+             {"n": 5, "job": "cta", "ground": "#3B5BDB", "words": "tidewell.app", "seconds": 4, "carries": True}]
+    beats[0]["carries"] = True
     spec = _spec(tmp_path, "f", function="launch-film", beats=beats, direction=DIRECTION)
     fails = "\n".join(_check(spec, out)["fails"])
     assert "CREDITS.md" in fails and "film-9x16.mp4" in fails
@@ -181,6 +191,40 @@ def test_film_gates_need_size_length_credits_and_the_vertical_cut(tmp_path):
     assert verdict["pass"], verdict["fails"]
     no_product = _spec(tmp_path, "f2", function="launch-film", beats=beats[:1])
     assert "never shows the product working" in "\n".join(_check(no_product, out)["fails"])
+
+
+@needs_ffmpeg
+def test_a_film_of_small_things_on_one_ground_goes_back_with_the_seconds(tmp_path):
+    """Two films of one product passed every gate; one is the bar the owner set, the other is flat. The flat one stays 20 s on
+    one ground and shows small things in rows. `frame` says so on a preview, the gate on the finished film."""
+    _film(tmp_path / "weak.mp4", ("0x0B1020", 30, 90, 90), ("white", 12, 500, 600))
+    weak = _run(TOOL, "frame", tmp_path / "weak.mp4", "--form", "work")
+    assert weak.returncode == 1
+    assert "30 s on one ground (#" in weak.stdout and "from 0 s)" in weak.stdout and "Nothing large: 0 to 30 s" in weak.stdout
+    _film(tmp_path / "bar.mp4", ("0x0B1020", 14, 500, 600), ("white", 14, 90, 90), ("0x3B5BDB", 14, 500, 600))
+    bar = _run(TOOL, "frame", tmp_path / "bar.mp4", "--form", "work")
+    assert bar.returncode == 0 and bar.stdout.rstrip().endswith("PASS"), bar.stdout
+    # a flight keeps one world, and shows interface: it may hold its ground longer and needs no large thing
+    assert _run(TOOL, "frame", tmp_path / "weak.mp4", "--form", "flight").returncode == 0
+
+
+def test_a_storyboard_names_one_large_thing_and_a_ground_for_every_beat(tmp_path):
+    _captures(tmp_path)
+    out = tmp_path / "out"
+    out.mkdir()
+    grounds = ("#FFFFFF", "#FFFFFF", "#0B1020", "#3B5BDB", "#FFFFFF")
+    beats = [{"n": n, "job": job, "captures": ["s1"], "words": "Decided", "seconds": 8, "carries": True, "big": "the loaf", "ground": ground}
+             for n, (job, ground) in enumerate(zip(("product", "feature", "feature", "proof", "cta"), grounds), 1)]
+
+    def seen(name, change):
+        spec = _spec(tmp_path, name, function="launch-film", beats=[{**b, **change(b["n"])} for b in beats], direction=DIRECTION)
+        return "\n".join(x for x in _check(spec, out)["fails"] if x.startswith("FAIL seen"))
+
+    assert seen("good", lambda n: {}) == ""
+    assert "`big` names the one thing" in seen("empty", lambda n: {"big": ""} if n == 2 else {})
+    assert "`ground` is this beat's colour" in seen("groundless", lambda n: {"ground": "dark"} if n == 2 else {})
+    assert "24 s on one ground since beat 1" in seen("held", lambda n: {"ground": "#FFFFFF"} if n == 3 else {})
+    assert "beats 1, 2, 3 fill the frame with a page, a grid or rows" in seen("rows", lambda n: {"big": "a grid of cards"} if n < 4 else {})
 
 
 def test_a_film_is_directed_for_its_own_product(tmp_path):

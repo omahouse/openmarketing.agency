@@ -735,10 +735,18 @@ function joinsFromFile(file, rows, plan, cols, cellW, dir, base) {
   const want = [...new Set(rows.flatMap((r) => r.frames.map(clampF)))].sort((a, b) => a - b);
   const pics = new Map();
   const size = cw * ch * 3;
-  // select keeps the named frames in order, scaled to the cell (a long list goes in parts to keep the expression short)
-  for (let i = 0; i < want.length; i += 120) {
-    const part = want.slice(i, i + 120);
-    const r = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', `select='${part.map((f) => `eq(n\\,${f})`).join('+')}',scale=${cw}:${ch}:flags=lanczos`, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 2 ** 31 - 1 });
+  // select keeps the named frames in order, scaled to the cell. Neighbouring frames go in as one range and the list in parts of
+  // 24 ranges: ffmpeg can't parse a sum of a hundred terms ("Cannot allocate memory")
+  const ranges = [];
+  for (const f of want) {
+    const last = ranges[ranges.length - 1];
+    if (last && f === last[1] + 1) last[1] = f;
+    else ranges.push([f, f]);
+  }
+  for (let i = 0; i < ranges.length; i += 24) {
+    const terms = ranges.slice(i, i + 24);
+    const part = want.filter((f) => f >= terms[0][0] && f <= terms[terms.length - 1][1]);
+    const r = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', `select='${terms.map(([a, b]) => `between(n\\,${a}\\,${b})`).join('+')}',scale=${cw}:${ch}:flags=lanczos`, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 2 ** 31 - 1 });
     const got = r.stdout ? Math.floor(r.stdout.length / size) : 0;
     if (r.status !== 0 && !got) { console.error(`joins: ffmpeg could not decode ${file}: ${String(r.stderr || r.error?.message).trim()}`); process.exit(1); }
     for (let k = 0; k < Math.min(got, part.length); k++) pics.set(part[k], r.stdout.subarray(k * size, (k + 1) * size));
