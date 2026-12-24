@@ -169,18 +169,21 @@ def test_child_processes_launch_hermes_chromium_never_the_users_browser(homes, m
 
 
 @pytest.mark.platforms("posix")
-def test_child_browser_refuses_rather_than_falling_back_when_none_is_installed(homes):
+def test_child_browser_refuses_rather_than_falling_back_when_none_is_installed(homes, monkeypatch):
     import subprocess
+    import time
 
+    clock = [1000.0]
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
     env = {"HERMES_HOME": str(homes / "home")}
     browser_runtime.pin_child_browser(env)
     refused = subprocess.run([env["CHROME_PATH"], "about:blank"], capture_output=True, text=True, check=False)
     assert refused.returncode == 1
     assert "hermes pm install chromium" in refused.stderr and "user's own browser is never used" in refused.stderr
 
-    # Installing Hermes's Chromium later rewrites the script once the remembered answer expires.
+    # The agent follows that hint, and its next commands get the Chromium it installed, not the refusal.
     binary, _ = _fake_pm_chromium(homes / "tools")
-    browser_runtime._child_browser_cache.clear()
+    clock[0] += 10
     browser_runtime.pin_child_browser(env)
     assert str(binary) in open(env["CHROME_PATH"], encoding="utf-8").read()
 

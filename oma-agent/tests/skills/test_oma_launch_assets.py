@@ -408,6 +408,20 @@ def test_render_refuses_without_omas_chromium(tmp_path):
     assert run.returncode == 1 and "CHROME_PATH is not set" in run.stderr
 
 
+@pytest.mark.platforms("posix")
+def test_a_machine_without_chromium_is_told_how_to_get_it(tmp_path):
+    stub = tmp_path / "chromium"  # what CHROME_PATH names there: a script that refuses and names the fix
+    stub.write_text("#!/bin/sh\necho 'Chromium is not installed: run `hermes pm install chromium`.' >&2\nexit 1\n", encoding="utf-8")
+    stub.chmod(0o755)
+    env = {**os.environ, "CHROME_PATH": str(stub)}
+    shots = tmp_path / "capture.json"
+    shots.write_text(json.dumps({"site": "https://acme.test", "shots": [{"id": "s1", "url": "https://acme.test/"}]}), encoding="utf-8")
+    cards = _spec(tmp_path, "s", function="social-visual", platform="x", cards=[{"n": 1, "headline": "Hi"}])
+    for command, source in (("capture", shots), ("render", cards)):
+        run = _run(TOOL, command, source, tmp_path / command, env=env)
+        assert run.returncode == 1 and "hermes pm install chromium" in run.stderr, run.stderr
+
+
 def _board(start="2026-10-19", eighth=None):
     eighth = eighth or {0: 190, 1: 200, 2: 210, 3: 180, 4: 150, 5: 80, 6: 90}
     d0 = date.fromisoformat(start)
