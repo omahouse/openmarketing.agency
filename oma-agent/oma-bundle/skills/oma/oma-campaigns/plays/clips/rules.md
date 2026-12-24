@@ -43,6 +43,22 @@ Take the first that matches:
 - A tutorial that its campaign already made as a vertical video is not cut again. Check the shelf first.
 - Stop at 5 clips, or earlier: when the next best moment is not worth retelling to a friend, mark the recording `done` with the reason. One strong clip a week beats five calm ones.
 
+## Which kind of film
+`clip-make` makes five kinds. The team lead names one on the job card, from what the recording is. The owner can ask for a kind in the chat ("make clips about pricing from this webinar"): that wish comes first.
+
+| The recording | Kind on the card |
+|---|---|
+| Any, when nothing below fits | `clips` |
+| A webinar, a talk or an episode that speaks at length about something the brand's buyers ask about | `topic`, with the subject in their words |
+| A new episode or webinar whose full video is live, with two speakers or several strong subjects | `trailer`, and it goes out first |
+| 20 minutes or more, with at least three complete stories or points | `recap`, after its best clips have gone out |
+| One story or lesson of 3 to 10 minutes with real steps | `series` |
+
+- First `clips` for a brand with no results yet. Another kind comes when the recording asks for it, never to have one of each.
+- One trailer and one recap for a recording at most. Each counts as one clip in all limits, and each part of a series too.
+- The producer may answer that a recording does not fit the kind, with the reason. Then the card asks for `clips`.
+- Compare kinds in the weekly review like styles: after 5 films of a kind, against the account's median. For a trailer the number that counts is visits to the full recording.
+
 ## Variations
 A feed shows one clip after the other, so a brand whose clips all look the same is skipped the same way. `clip-make` has four styles, five kinds of openings and, for a shared screen, four layouts.
 - The clips of one recording use at least three styles, and two clips in a row on one account never share a style. Screen clips also change their layout.
@@ -53,7 +69,7 @@ A feed shows one clip after the other, so a brand whose clips all look the same 
 ## Making the clips
 - The pinned `clip-make` function does the work: transcript, units, picks, edge review, render, checks. Use the transcript on the shelf when there is one; save yours there when there is none.
 - A card that needs the files of another card is made with that card as its parent (`parents`), so it starts when they exist: the writer's card waits for the producer's card, never beside it.
-- A job card for `clip-make` says which recording, how many clips, who sees them and what must not happen. It never says how the picture is shown (layouts, beats, styles, scenes): the function decides that from its own instructions, which may be newer than what you remember of it.
+- A job card for `clip-make` says which recording, which kind (and the subject for `topic`), how many clips, who sees them and what must not happen. It never says how the picture is shown (layouts, beats, styles, scenes): the function decides that from its own instructions, which may be newer than what you remember of it.
 - The speaker's meaning stays. A clip never turns a doubt into a claim, a joke into a statement, or a guest into an endorser. When a sentence before or after the clip changes its meaning, widen the clip or drop it.
 - Real pictures first: a known name gets a real picture with a free licence, a press story its real headline, a number or an idea a drawing. A drawing never adds a fact that the speaker did not say.
 - Read the retell sentence of each clip first. "He explains how…" goes back before anyone renders it.
@@ -72,7 +88,8 @@ A feed shows one clip after the other, so a brand whose clips all look the same 
 
 ## Publishing
 - Book the day on the shelf first, then save the same time on the publication. One video a day on an account counts for all campaigns together.
-- Strongest clip first. Keep two or three days between two clips of the same recording, and put clips of other recordings in between.
+- Strongest clip first, and a trailer before all clips of its recording. Keep two or three days between two clips of the same recording, and put clips of other recordings in between.
+- The parts of a series go out one a day, in their order, on the same account, when all of them are approved. The text of each part links to the part before it.
 - OMA takes the same clip on several accounts only as one post with the same words and several destinations. So write one text for Instagram, Facebook and TikTok together. For LinkedIn and X, where the words must differ, use another clip of the recording, or the second edit of the strongest moment.
 - After publishing, record the URL on the publication and on the shelf (`use … --url`).
 
@@ -85,14 +102,14 @@ A feed shows one clip after the other, so a brand whose clips all look the same 
 
 ## Definition of done
 - **Source job:** the recording's shelf id, why this one, what its maker said about it, and the stretches already used.
-- **Clip:** 15 to 60 seconds, 1080×1920, the picture shown in one of the ways of `clip-make`, a retell sentence worth saying, `picks_check.py`, the plan check and `qa_clip.py` PASS, frames looked at, claim check passed, its stretch recorded on the shelf with the publication id.
+- **Clip:** 1080×1920, 15 to 60 seconds (a trailer up to 43, a recap and a part of a series up to 84, with the end card), the picture shown in one of the ways of `clip-make`, a retell sentence worth saying, `picks_check.py` or `film_check.py`, the plan check and `qa_clip.py` PASS, frames looked at, claim check passed, its stretch recorded on the shelf with the publication id.
 - **Publication:** the clip, its words for one channel, the booked time, the link to the full recording.
 - **Handback:** sent within a week after the clips of a recording have 7 days of results, with numbers and viewers' words.
 - **Weekly review:** a verdict for each clip that has 7 days of results, and the plan changes.
 
 ## Non-negotiables
 - Only recordings that the brand owns, with every speaker's yes. A speaker who takes it back: their clips come down the same day, with the owner's approval where OMA asks for it.
-- One stretch for each clip. Its strongest line may open it and a stumble may be left out; no joined moments, no changed words, no generated voice, face or scene of a real person.
+- One stretch for each clip. Its strongest line may open it and a stumble may be left out. Only a trailer and a recap join moments, in whole sentences that each keep their meaning, and they say with labels and an end card where they come from. No changed words, no generated voice, face or scene of a real person.
 - Only pictures that the clip tools saved with their licence, or the brand's own.
 - Publication follows the campaign's OMA approval mode, from the approval card only.
 - Customer data, emails, keys and private screens never appear. When a recording shows them, that stretch is out.
@@ -107,4 +124,5 @@ A feed shows one clip after the other, so a brand whose clips all look the same 
 | The same three topics every week | One recording used too long | Mark it `done`; take an older one of another kind |
 | A team does not answer | Its campaign is paused, or the ask was vague | Go on without it; write the next message with one question |
 | Clips get views and no visits | The clip gives the whole answer, or the link is missing | Pick moments that open a question the full recording answers; check the link |
+| A trailer or a recap gets views and few visits | It gives the answers, or nobody sees whose show it is | End on an open question; check the end card and the link |
 | Nothing to cut for two weeks | No new recordings | Cut the back catalogue; tell the owner in the weekly review which recording would help most, with the question viewers ask |

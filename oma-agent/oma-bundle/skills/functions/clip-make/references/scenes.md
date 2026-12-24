@@ -24,7 +24,7 @@ Take the first line that fits. A real picture wins over a drawing.
 | from this much to that much | `bars` | `from`: `{"value", "label"}`, `to`: `{"value", "label", "on"}`, `unit`, `title` |
 | something that grew or fell, with no numbers said | `trend` | `label`: what it counts ("Users"), `from` and `to`: the ends of the time ("2015", "today"), `shape`: `even` (the default), `down`, or `faster` / `slower` with `said`: the speaker's words for it |
 | a few against many | `versus` | `few` (a number), `fewLabel`, `many` (up to 240), `manyLabel`, `on` |
-| what people wrote or said to each other | `chat` (set `"captions": false` on the beat) | `name`, `sub`, `messages`: `[{"text", "on", "me"}]`, or `{"on", "doc": {"title", "sum", "sign"}}` |
+| what somebody and an AI assistant write to each other (its head is a robot) | `chat` with `"show": "full"` (set `"captions": false` on the beat) | `name`, `sub`, `messages`: `[{"text", "on", "me"}]`, or `{"on", "doc": {"title", "sum", "sign"}}` |
 | a call or a talk with a voice assistant | `call` | `name`, `sub` |
 | two to four things that a person names: steps, reasons, jobs | `list` | `title` (optional), `items`: `[{"text", "on"}]`, 1 to 4 words each |
 | things that an AI or a product collects or remembers (a robot is in the picture) | `collect` | `title`, `items`: `[{"icon": "phone" or "mail" or "linkedin" or "check", "text", "on"}]`, three at most |
