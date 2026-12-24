@@ -154,6 +154,21 @@ def test_uncovered_reports_parseable_module_without_pyc(tmp_path):
     assert [m.name for m in missing] == ["mod.py"]
 
 
+@pytest.mark.platforms("posix")
+def test_uncovered_uses_the_staged_interpreters_cache_tag(tmp_path, monkeypatch):
+    """A release runner builds with another Python than the payload ships, so the pycs'
+    names carry a tag the building Python would never look for."""
+    root = _make_payload(tmp_path)
+    python = _staged_python(root)
+    bake_bytecode(root, python)
+    from scripts.bundles.bytecode import _uncovered
+    monkeypatch.setattr(sys.implementation, "cache_tag", "cpython-000")
+    assert _uncovered(root / "hermes-agent", python) == ([], 0)
+    next((root / "hermes-agent" / "pkg" / "__pycache__").glob("mod*.pyc")).unlink()
+    missing, _ = _uncovered(root / "hermes-agent", python)
+    assert [m.name for m in missing] == ["mod.py"]
+
+
 def test_bake_rejects_missing_import_root(tmp_path):
     (tmp_path / "venv").mkdir()
     with pytest.raises(FileNotFoundError):
@@ -186,7 +201,8 @@ def test_bake_compiles_all_roots_parallel_with_no_write_bytecode_on_posix(tmp_pa
     seen: list[list[str]] = []
 
     def fake_run(cmd, **kwargs):
-        seen.append(list(cmd))
+        if "compileall" in cmd:
+            seen.append(list(cmd))
         return real_run(cmd, **kwargs)
 
     monkeypatch.setattr(subprocess, "run", fake_run)
@@ -220,7 +236,8 @@ def test_bake_compiles_stdlib_single_process_on_windows(tmp_path, monkeypatch):
     seen: list[list[str]] = []
 
     def fake_run(cmd, **kwargs):
-        seen.append(list(cmd))
+        if "compileall" in cmd:
+            seen.append(list(cmd))
         return real_run([sys.executable, *cmd[1:]], **kwargs)
 
     monkeypatch.setattr(subprocess, "run", fake_run)
