@@ -3176,7 +3176,7 @@ def block_task(
     kind: Optional[str] = None, expected_run_id: Optional[int] = None,
     comment_author: Optional[str] = None, user_summary: Optional[str] = None, options: Optional[list[str]] = None,
     questions: Optional[list[dict]] = None, tools: Optional[dict[str, Optional[str]]] = None,
-    run_outcome: str = "blocked",
+    mail: Optional[dict] = None, run_outcome: str = "blocked",
 ) -> bool:
     """``running``/``ready`` -> ``blocked`` (or ``todo`` / ``triage``, see :func:`_route_block`).
     ``kind='dependency'`` with no incomplete parent is re-kinded to ``needs_input`` (sticky) so
@@ -3184,8 +3184,9 @@ def block_task(
     the loop breaker so a forever-flaky task escalates. True on any transition. A comment author + reason
     records the blocker comment in the same transaction; a ``needs_input`` block keeps the caller-validated
     ``options`` (answers a human may pick), ``questions`` and ``tools`` (the campaign tools it waits for, each with its
-    connection then; see ``oma_campaigns.connect_waits``) on its ``blocked`` event. ``run_outcome`` is what the
-    closed run is recorded as.
+    connection then; see ``oma_campaigns.connect_waits``) and ``mail`` (the directory mail it asks the owner about; see
+    ``oma_campaigns.directory_mail_card``) on its ``blocked`` event. ``run_outcome`` is what the closed run is recorded
+    as.
 
     An already-``blocked`` card that the failure breaker parked UNTYPED
     (``block_kind IS NULL``, no live run) -- or one created ``blocked`` -- is classified in place when *kind*
@@ -3251,6 +3252,8 @@ def block_task(
             payload["questions"] = list(questions)
         if tools and kind == "needs_input" and new_status == "blocked":
             payload["tools"] = dict(tools)
+        if mail and kind == "needs_input" and new_status == "blocked":
+            payload["mail"] = dict(mail)
         sql = f"""
                 UPDATE tasks
                    SET status        = '{new_status}',
@@ -3273,8 +3276,9 @@ def block_task(
         _append_event(conn, task_id, event_kind, payload, run_id=run_id)
         if comment_author and reason:
             add_comment(conn, task_id, comment_author, reason, user_summary=user_summary)
-        if new_status == "blocked" and expected_run_id is not None:
-            # Only a worker blocking its own run; a person's block is theirs to lift.
+        if new_status == "blocked" and expected_run_id is not None and not mail:
+            # Only a worker blocking its own run; a person's block is theirs to lift. Whether a mail is real is the
+            # owner's to say, so no teammate looks at that one first.
             from hermes_cli.oma_campaigns.block_triage import queue_block_triage
             queue_block_triage(conn, task_id)
         blocked_task = get_task(conn, task_id)

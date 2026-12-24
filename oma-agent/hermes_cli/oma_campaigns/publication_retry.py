@@ -73,27 +73,20 @@ def _delivery_card(home: Path, campaign_id: str, publication_id: str, revision: 
     return conn, board_conn, row, card if own else None
 
 
-# What the owner's answer about a mail OMA left closed tells the publisher, on its card.
-_MAIL_ANSWERS = {
-    "open": "The owner says the mail from {sender} is real. Run `directory-inbox` again: it returns that mail now. Use its "
-            "link or code, then carry on with the listing.",
-    "confirmed": "The owner confirmed the account themselves. Sign in and carry on with the listing.",
-}
-
-
 def _answer_mail(home: Path, row: sqlite3.Row, answer: object) -> str:
     """Keep the owner's answer about the mail this delivery stopped on, and say what the publisher does next."""
+    from .directory_mail_card import MAIL_ANSWERS
     from .directory_web import answer_mail
 
     result, draft = json.loads(row["result"]), _view(row)
     mail = result.get("mail") or {}
-    if answer not in _MAIL_ANSWERS or result.get("next_step") != "sender_mismatch" or (answer == "open" and not mail):
+    if answer not in MAIL_ANSWERS or result.get("next_step") != "sender_mismatch" or (answer == "open" and not mail):
         raise PublicationError(422, "This delivery is not waiting for an answer about a mail.")
     try:
         answer_mail(home, str(draft["platform"]), publications._listing_mailbox(draft), mail, answer)
     except ValueError as exc:
         raise PublicationError(422, str(exc)) from None
-    return _MAIL_ANSWERS[answer].format(sender=mail.get("from"))
+    return MAIL_ANSWERS[answer].format(sender=mail.get("from"))
 
 
 def retry_blocked_publication(home: Path, campaign_id: str, publication_id: str, revision: int, approver: str,

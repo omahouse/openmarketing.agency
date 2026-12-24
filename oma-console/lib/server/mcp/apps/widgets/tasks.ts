@@ -336,6 +336,7 @@ button { font-family: inherit; }
   }
   function answerIcon(text) {
     if (/sign ?in|log ?in|password|key/i.test(text)) return "keyRound";
+    if (/^I confirmed\\b/i.test(text)) return "check";
     if (/\\bupload|\\bmyself\\b/i.test(text)) return "upload";
     if (/connect|plug|install/i.test(text)) return "plug";
     if (/budget|raise|spend|\\$|€|£|pay/i.test(text)) return "coins";

@@ -193,6 +193,8 @@ _UNNAMED_STAMPS = {"office365.com", "outlook.com"}
 _MISMATCH_LIMIT = 3
 # A directory's own mail may arrive a little after its form was accepted.
 _SIGN_UP_WINDOW = 15 * 60
+# How long a one-time code is worth typing: sites end them after about this long.
+_CODE_LIFE = 15 * 60
 _CONFIRM = re.compile(r"\b(?:verif(?:y|ication)|confirm(?:ation)?|activat(?:e|ion)|validat(?:e|ion))\b", re.IGNORECASE)
 _RESET = re.compile(r"reset|forgot|password|recover", re.IGNORECASE)
 _MAIL = "mail:"
@@ -466,7 +468,8 @@ def read_venue_mail(home: Path, directory_id: str, entry: dict, email: str, sinc
                     resolve=resolve_tracking_link, policy=mail_policy) -> dict:
     """Read the newest trusted email from a venue (``entry`` names it and its website) for its link or code. With
     none, it lists in ``mismatch`` who sent mail that names the venue but isn't trusted, and keeps the newest one so
-    the owner can decide. A mail the owner said is real is read whatever ``since`` is."""
+    the owner can decide. A mail the owner said is real is read whatever ``since`` is, but not for an old code: a site
+    takes a code for minutes only, and the owner may answer hours later."""
     now = time()
     if type(since) is not int or not now - _MAX_LOOKBACK <= since <= now + 60:
         raise ValueError("Pass --since as the Unix time the directory step started, within the last 7 days.")
@@ -492,6 +495,7 @@ def read_venue_mail(home: Path, directory_id: str, entry: dict, email: str, sinc
         query = "{" + " ".join(f"from:{domain}" for domain in senders) + "}"
         messages = gmail.fetch_messages(account_id, email, f'{query} to:"{email}" after:{since}')
         named = None
+    old_code = False
 
     def read(message: dict, *, hosts: set[str] = frozenset(), confirm_only: bool = False) -> dict | None:
         headers, body = _headers(message), _message_body(message)
@@ -527,16 +531,22 @@ def read_venue_mail(home: Path, directory_id: str, entry: dict, email: str, sinc
             passed, sender = _auth_domains(message)
             # The sender's own site counts only when the sender is proven; else only the directory's own site.
             if result := read(message, hosts={_registrable(sender)} if sender in passed else set()):
+                if not result["links"] and result["received_at"] < now - _CODE_LIFE:
+                    old_code = True
+                    continue
                 with _locked_accounts(home) as accounts:
                     if kept := (accounts.get(_MAIL + key) or {}).get("real"):
                         kept.setdefault("used_at", int(time()))
                 return {**result, "owner_approved": True}
-        if approved:
+        if approved and not old_code:
             asked = {"from": real["from"], "received_at": real["received_at"], "why": NO_LINK}
             _keep_question(home, key, asked)
             return {"directory": directory_id, "found": False, "checked": len(messages), "mismatch": [asked],
                     "hint": "The owner says this mail is real, but it has no link OMA may open and no code. Follow the "
-                            "task's rule for a sender mismatch: the owner confirms the account themselves."}
+                            "task's rule for a sender mismatch, or on a card that delivers no listing call "
+                            "`kanban_block` with kind `needs_input` and mail "
+                            f"{json.dumps({'directory_id': directory_id, 'email': email})}: the owner confirms the "
+                            "account themselves."}
     for message in ordered:
         if _expected(message, email, domains, account, since, policy) and (result := read(message, confirm_only=True)):
             return result
@@ -544,11 +554,20 @@ def read_venue_mail(home: Path, directory_id: str, entry: dict, email: str, sinc
         # The sender search above never returns mail from another domain, so look for mail naming the venue.
         names = " ".join(sorted({f'"{entry["name"].replace(chr(34), "")}"'} | domains))
         named = gmail.fetch_messages(account_id, email, f'{{{names}}} to:"{email}" after:{since}', limit=_MISMATCH_LIMIT)
-    if mismatch := _mismatches(named, email, entry, domains, since, policy):
+    mismatch = [mail for mail in _mismatches(named, email, entry, domains, since, policy)
+                if not old_code or (mail["from"], mail["received_at"]) != (real["from"], real["received_at"])]
+    if mismatch:
         _keep_question(home, key, mismatch[0])
         return {"directory": directory_id, "found": False, "checked": len(messages), "mismatch": mismatch,
                 "hint": f"Mail that names {entry['name']} came from a sender OMA can't trust. Don't open it or use "
-                        "its links or code: follow the task's rule for a sender mismatch."}
+                        "its links or code: the owner decides. On a card that delivers this listing or launch, follow "
+                        "its rule for a sender mismatch. On any other card, such as reading a form, call `kanban_block` "
+                        f"with kind `needs_input` and mail {json.dumps({'directory_id': directory_id, 'email': email})}, "
+                        "then end the run: OMA writes the question and its answers."}
+    if old_code:
+        return {"directory": directory_id, "found": False, "checked": len(messages),
+                "hint": f"The owner says the mail from {real['from']} is real, but its code is too old to work. Ask the "
+                        "site for a new code, then run this again with --since that moment."}
     return {"directory": directory_id, "found": False, "checked": len(messages),
             "hint": "Nothing yet. Wait 20–60 seconds and check again, or resend the email from the directory."}
 

@@ -538,6 +538,18 @@ def _block_tools(conn: Any, value: Any, kind: Any) -> dict | None:
     return block_tools(conn, value)
 
 
+def _block_mail(conn: Any, tid: str, value: Any, args: dict) -> dict | None:
+    """The question about a directory's mail a ``needs_input`` block asks the owner, in OMA's own words
+    (``oma_campaigns.directory_mail_card``)."""
+    if value is None:
+        return None
+    _check(args.get("kind") == "needs_input", "mail is only for kind='needs_input'; omit it for other blockers")
+    _check(args.get("options") is None and args.get("questions") is None and args.get("tools") is None,
+           "with mail, OMA writes the question and its answers: leave out options, questions and tools")
+    from hermes_cli.oma_campaigns.directory_mail_card import ask_about_mail
+    return ask_about_mail(conn, tid, value)
+
+
 def _merge_artifacts(metadata: Any, artifacts: list[str]) -> dict:
     """Fold ``artifacts`` into ``metadata["artifacts"]`` (merged with, never overwriting, a
     list the worker passed manually). Artifacts ride inside metadata so the completed-event
@@ -1018,9 +1030,13 @@ def _handle_block(args: dict, **kw) -> str:
                f"finished or cannot proceed for another reason, call kanban_complete instead — "
                f"the completion judge will evaluate it.")
         tools = _block_tools(conn, args.get("tools"), kind)
+        asked = _block_mail(conn, tid, args.get("mail"), args)
+        if asked:
+            reason = user_summary = asked["reason"]
+            options = asked["options"]
         ok = kb.block_task(conn, tid, reason=reason, kind=kind, expected_run_id=_worker_run_id(tid),
                            comment_author=_persisted_identity(), user_summary=user_summary, options=options,
-                           questions=questions, tools=tools)
+                           questions=questions, tools=tools, mail=asked["mail"] if asked else None)
         _check(ok, f"could not block {tid} (unknown id or not in running/ready)")
         landed_kind = kb.get_task(conn, tid).block_kind
         extra: dict = {"block_kind": landed_kind}

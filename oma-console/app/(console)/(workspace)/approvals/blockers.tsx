@@ -60,6 +60,7 @@ const nextSteps: Record<string, string> = {
 function answerIcon(text: string) {
   const size = 22;
   if (/sign ?in|log ?in|password|key/i.test(text)) return <KeyRound size={size} aria-hidden="true" />;
+  if (/^I confirmed\b/i.test(text)) return <Check size={size} aria-hidden="true" />;
   // Doing it yourself comes first: "I'll upload the mu-plugin files myself" is an upload, not a plugin to connect.
   if (/\bupload|\bmyself\b/i.test(text)) return <Upload size={size} aria-hidden="true" />;
   if (/connect|plug|install/i.test(text)) return <Plug size={size} aria-hidden="true" />;
