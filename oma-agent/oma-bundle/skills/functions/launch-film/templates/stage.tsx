@@ -50,6 +50,7 @@ const drawnIn = (stack: string) => (OWN_FACES.has(firstFace(stack)) ? stack : (S
 export const useBrandFont = (family: string, file: string, weight?: string) => {
   OWN_FACES.add(family.toLowerCase());
   const [handle] = React.useState(() => delayRender(`font ${family}`));
+  const [, arrived] = React.useState(false);
   React.useEffect(() => {
     fetch(staticFile(file))
       .then((r) => r.arrayBuffer())
@@ -66,6 +67,7 @@ export const useBrandFont = (family: string, file: string, weight?: string) => {
       })
       .then((loaded) => {
         (document.fonts as unknown as { add: (f: FontFace) => void }).add(loaded);
+        arrived(true); // the film draws once more, and <Stage> measures its words in the brand's own lettering
         continueRender(handle);
       })
       .catch(() =>
@@ -567,7 +569,10 @@ export const Stage: React.FC<{
         }
     }
     if (!reg.scored) problems.push('the film has no <Score>: put <Score music={{ src: \'music/bed.mp3\', startFrom }} /> last inside <Stage>');
-    const el = root.current;
+    const faces = new Set<string>();
+    (document.fonts as unknown as { forEach: (fn: (x: FontFace) => void) => void }).forEach((x) => faces.add(firstFace(x.family)));
+    // a typeface useBrandFont is still fetching: the words are measured when it is here, and the film draws again then
+    const el = Array.from(OWN_FACES).every((face) => faces.has(face)) ? root.current : null;
     if (el) {
       const bad = (el.innerText ?? '').match(PLACEHOLDER);
       if (bad) problems.push(`"${bad[0]}" is on screen at frame ${f}: real products never say it; write what the product really shows`);
@@ -599,8 +604,6 @@ export const Stage: React.FC<{
           problems.push(`${label(x)} sits on the product at frame ${f}: a \`bare\` product is not cropped, so what lies outside its focus still shows. Move the words or the shot's \`stage\`, or leave those pieces out while the words stand there`);
       });
       // every word in a typeface the film has the file of
-      const faces = new Set<string>();
-      (document.fonts as unknown as { forEach: (fn: (x: FontFace) => void) => void }).forEach((x) => faces.add(firstFace(x.family)));
       const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       for (let n = texts.nextNode(); n; n = texts.nextNode()) {
         const text = (n.textContent ?? '').trim();
@@ -633,7 +636,8 @@ export const Stage: React.FC<{
 // The words
 
 /** Where words sit. `top`: over a shot on STAGE. `centre`: alone. `left`, `right`: a column beside a shot. `corner`: low and
- *  left, over a wide shot. `bottom`: under a shot on STAGE_HIGH. Or a box of your own. */
+ *  left, over a wide shot. `bottom`: under a shot on STAGE_HIGH. Or a box of your own: its words stand at its left and top unless
+ *  `align` and `valign` say otherwise. */
 export type Place = 'top' | 'centre' | 'left' | 'right' | 'corner' | 'bottom' | (Box & { align?: 'left' | 'center' | 'right'; valign?: 'top' | 'middle' | 'bottom' });
 const PLACES: Record<Exclude<Place, object>, Box & { align: 'left' | 'center' | 'right'; valign: 'top' | 'middle' | 'bottom' }> = {
   top: { x: 160, y: 56, w: W - 320, h: 170, align: 'center', valign: 'middle' },
