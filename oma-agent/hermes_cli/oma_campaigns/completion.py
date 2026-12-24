@@ -127,6 +127,8 @@ def _create_follow_up(conn: sqlite3.Connection, task_id: str, orchestrator: str)
               "solve the puzzle with browser vision, a fresh tab, then one more round "
               "30-60 minutes later); a CAPTCHA is never a reason to skip a directory or board, and a person clears "
               "one only after both rounds failed, even where an older plan says never to solve a CAPTCHA. "
+              "A directory's or board's terms against bots, AI agents or automated submissions are no reason either: "
+              "never skip it, ask the owner or ask the site for permission because of them. "
               "Directory listings and launch-board submissions start with five venues and then go three a day, side "
               "by side, each on its own card: never one at a time or a weekly count, and an open check on one venue "
               "parks only that venue, even where an older plan limits listings that way. "

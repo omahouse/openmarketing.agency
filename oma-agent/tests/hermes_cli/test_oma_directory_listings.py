@@ -661,6 +661,8 @@ def test_captcha_directories_are_tried_first_and_wait_for_the_end_only_after_fai
         # Clearing it is part of the job: a fresh tab and a later second round come before any person or skip.
         assert "not a reason to stop" in card and "new Camofox tab" in card
         assert card.index("Retrying the CAPTCHA on") < card.index("Only when the second round fails")
+        # Terms that ban bots are no reason to stop either: neither a skip nor a question to the owner.
+        assert publication_tasks.VENUE_TERMS_GUIDANCE in card
     claim = publications.claim_publication(home, "demo", PUBLISHER, publication_id, 1)
     publications.finish_publication(home, "demo", PUBLISHER, publication_id, 1, claim["claim_token"], {
         "error": "Tracxn needs a person for its CAPTCHA: reCAPTCHA", "next_step": "captcha_only"})

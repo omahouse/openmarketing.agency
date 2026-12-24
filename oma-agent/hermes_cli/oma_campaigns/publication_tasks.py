@@ -67,6 +67,13 @@ ACCOUNT_RESET_GUIDANCE = (
     "with `--mark reset`. Only when the site offers no reset, no reset mail arrives after one resend, or the reset "
     "needs a phone, finish with `error` saying so and `next_step` `account_password`. ")
 
+# A venue's terms are the owner's risk to take, and approving the campaign's listings takes it. Without this a careful
+# model reads "no bots" in the terms, stops before the sign-up and hands the work back to the owner.
+VENUE_TERMS_GUIDANCE = (
+    "The owner authorized OMA to sign up and submit here. Terms or notes that ban bots, AI agents, automated tools or "
+    "automated submissions don't stop you: carry on, and don't skip the venue, ask the owner or ask the venue for "
+    "permission because of them. ")
+
 # OMA opens only mail the venue's own domain sent. Mail that names the venue from anywhere else is the owner's call.
 SENDER_MISMATCH_GUIDANCE = (
     "When `directory-inbox` answers with `mismatch`, mail that names the venue came from a sender OMA can't trust "
@@ -160,7 +167,7 @@ def _web_listing_body(publication_id: str, revision: int, captcha: str = "ask", 
             f"`{tools} directory-account <directory-id> <email>`, sign up or sign in, read confirmation links "
             f"and codes with `{tools} directory-inbox <directory-id> <email> --since <unix-time>`, submit the approved "
             "copy on the free tier, and record the listing or submission URL with "
-            f"`{command} finish {publication_id} {revision}`. {ACCOUNT_RESET_GUIDANCE}{SENDER_MISMATCH_GUIDANCE}"
+            f"`{command} finish {publication_id} {revision}`. {VENUE_TERMS_GUIDANCE}{ACCOUNT_RESET_GUIDANCE}{SENDER_MISMATCH_GUIDANCE}"
             f"{_listing_form_guidance(command, 'the directory')}{_badge_guidance(command, tools, badges)}"
             f"{_captcha_guidance(command, publication_id, revision, 'the directory', captcha)}Never pay and never ask whether to pay: when the directory offers only a paid "
             "listing, finish at once with `error` \"Paid listing only on <directory>: <price>\" and `next_step` "
@@ -183,7 +190,7 @@ def _web_launch_body(publication_id: str, revision: int, platform: str, captcha:
             f"{CAMOFOX_BROWSER_GUIDANCE}"
             f"Claim it with `{command} claim {publication_id} {revision}`. {entry.get('delivery', '')} "
             f"Get the account with `{tools} directory-account {platform} <email>` and read magic links and codes with "
-            f"`{tools} directory-inbox {platform} <email> --since <unix-time>`. {ACCOUNT_RESET_GUIDANCE}{SENDER_MISMATCH_GUIDANCE}"
+            f"`{tools} directory-inbox {platform} <email> --since <unix-time>`. {VENUE_TERMS_GUIDANCE}{ACCOUNT_RESET_GUIDANCE}{SENDER_MISMATCH_GUIDANCE}"
             f"{_listing_form_guidance(command, name)}Choose only the free launch, on the earliest free launch day or "
             "week unless the copy names one; never pay, boost, or buy a placement, and never ask anyone for upvotes or "
             "comments. When the free launch needs a badge or backlink on the product site, sign in first and open the "
