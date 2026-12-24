@@ -5,7 +5,7 @@
 // Caution: once a film, on a hit in the music; the alt frame must be the old scene's own material, never a flash.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { PixelFilter, useUid } from '../_shared';
 import { type Scenes, sp } from './_shared';
 

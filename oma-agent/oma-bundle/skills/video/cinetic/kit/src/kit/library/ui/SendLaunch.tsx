@@ -9,7 +9,7 @@
 // Caution: the window is the product's answer to the prompt: real content, the same product chrome as the composer.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { AbsoluteFill, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useVideoConfig } from '#engine';
 import { Icon } from '../../icons';
 import { at, clamp, ease, mix } from '../../motion';
 import { mixColor } from '../../type';

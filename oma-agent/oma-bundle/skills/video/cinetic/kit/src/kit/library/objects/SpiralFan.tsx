@@ -8,7 +8,7 @@
 // Caution: give it 24-40 cards of one family (tiles, covers, icons); the centre stays empty for one short line.
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, clamp, mix } from '../../motion';
 import { rnd } from './_shared';
 

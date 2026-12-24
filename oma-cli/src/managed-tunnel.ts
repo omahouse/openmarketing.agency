@@ -34,7 +34,7 @@ const statePath = (oma: string) => join(oma, 'managed-tunnel.json');
 /** The Cloudflare management token the owner chose to keep, so OMA publishes apps installed later by itself. */
 export const apiTokenPath = (oma: string) => join(oma, 'managed-tunnel-api-token');
 /** Names readers recognise; an app without one, or whose names are taken, uses its id. */
-const friendlyNames: Record<string, string[]> = { listmonk: ['news'], wordpress: ['blog'], ghost: ['blog'], shlink: ['links'], umami: ['stats'] };
+const friendlyNames: Record<string, string[]> = { listmonk: ['news'], wordpress: ['blog'], ghost: ['blog'], shlink: ['go', 'to', 'links'], umami: ['stats'] };
 const consoleHost = (url: string) => new URL(url).hostname;
 const selectedHosts = (state: State) => [consoleHost(state.consoleUrl), ...Object.keys(state.apps)];
 

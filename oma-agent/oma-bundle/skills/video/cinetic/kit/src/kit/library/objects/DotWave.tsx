@@ -8,7 +8,7 @@
 // Caution: it is a voice or a signal; let it sit under or beside one line, never with a second moving thing.
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, clamp, mix } from '../../motion';
 import { useUid } from '../_shared';
 import { rnd } from './_shared';

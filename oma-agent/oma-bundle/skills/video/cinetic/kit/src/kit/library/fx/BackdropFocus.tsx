@@ -7,7 +7,7 @@
 // context of the message).
 // Catalogue: ../catalog/fx.ts; props and recipe: references/library-fx.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp, ease, mix, settle } from '../../motion';
 
 /**

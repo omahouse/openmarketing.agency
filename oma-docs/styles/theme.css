@@ -1,0 +1,212 @@
+/*
+ * OMA's look, taken from the Console: oma-console/public/oma-brand.css (brand colors) and
+ * oma-console/components/design-system/tokens.css (warm neutrals, harbor tints, display face).
+ * Light is warm paper with harbor blue; dark is a near-black with a faint warm cast and a lighter harbor blue.
+ * Everything else reads the --oma-* tokens below, and Starlight's --sl-* tokens are mapped onto them.
+ */
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('/fonts/figtree-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Figtree';
+  font-style: italic;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('/fonts/figtree-latin-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/fonts/bricolage-grotesque-latin.woff2') format('woff2');
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --oma-bg: #fbfaf8;
+  --oma-surface: #ffffff;
+  --oma-raised: #f4f2ee;
+  --oma-hover: #f1eee8;
+  --oma-border: #e8e4dd;
+  --oma-border-strong: #d5cfc4;
+  --oma-ink: #0a2530;
+  --oma-body: #34454c;
+  --oma-muted: #56656b;
+  --oma-faint: #6f7c81;
+  --oma-accent: #276392;
+  --oma-accent-hover: #1d4d73;
+  --oma-accent-wash: #e6f0f6;
+  --oma-accent-line: #b9d3e3;
+  --oma-accent-ink: #ffffff;
+  --oma-ring: #2f86ad;
+  --oma-code: #ffffff;
+  --oma-code-bar: #f7f5f1;
+  --oma-chip: #f0ede7;
+  --oma-shadow: 0 1px 2px rgba(27, 27, 34, 0.04), 0 12px 28px -16px rgba(31, 77, 115, 0.22);
+  --oma-shadow-lift: 0 2px 4px rgba(27, 27, 34, 0.05), 0 24px 44px -20px rgba(31, 77, 115, 0.34);
+
+  --oma-info: #2c5fb8;
+  --oma-info-wash: #eef4fd;
+  --oma-info-line: #cbdcf5;
+  --oma-warn: #8a5a00;
+  --oma-warn-wash: #fdf6e1;
+  --oma-warn-line: #f0dca4;
+  --oma-error: #b23c29;
+  --oma-error-wash: #fdf0ed;
+  --oma-error-line: #f3cfc7;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --oma-bg: #0b0b0a;
+  --oma-surface: #131312;
+  --oma-raised: #191918;
+  --oma-hover: #1b1b19;
+  --oma-border: #262624;
+  --oma-border-strong: #3a3936;
+  --oma-ink: #f3f2ef;
+  --oma-body: #c9c7c2;
+  --oma-muted: #a09e99;
+  --oma-faint: #8b8984;
+  --oma-accent: #6cc3da;
+  --oma-accent-hover: #a7e4ee;
+  --oma-accent-wash: #11242a;
+  --oma-accent-line: #234651;
+  --oma-accent-ink: #0b0b0a;
+  --oma-ring: #59b7d0;
+  --oma-code: #111110;
+  --oma-code-bar: #171716;
+  --oma-chip: #20201e;
+  --oma-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --oma-shadow-lift: 0 24px 44px -20px rgba(0, 0, 0, 0.8);
+
+  --oma-info: #8db4f5;
+  --oma-info-wash: #111a29;
+  --oma-info-line: #24385a;
+  --oma-warn: #f0c768;
+  --oma-warn-wash: #1e1910;
+  --oma-warn-line: #453719;
+  --oma-error: #f2958a;
+  --oma-error-wash: #221412;
+  --oma-error-line: #512a24;
+}
+
+:root,
+:root[data-theme='light'],
+:root[data-theme='dark'] {
+  --oma-display: 'Bricolage Grotesque', 'Figtree', system-ui, sans-serif;
+  --oma-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --oma-spring: cubic-bezier(0.3, 1.6, 0.5, 1);
+
+  --sl-font: 'Figtree';
+  --sl-font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --sl-color-white: var(--oma-ink);
+  --sl-color-gray-1: var(--oma-ink);
+  --sl-color-gray-2: var(--oma-body);
+  --sl-color-gray-3: var(--oma-muted);
+  --sl-color-gray-4: var(--oma-faint);
+  --sl-color-gray-5: var(--oma-border);
+  --sl-color-gray-6: var(--oma-raised);
+  --sl-color-gray-7: var(--oma-raised);
+  --sl-color-black: var(--oma-bg);
+  --sl-color-text: var(--oma-body);
+  --sl-color-text-accent: var(--oma-accent);
+  --sl-color-text-invert: var(--oma-accent-ink);
+  --sl-color-accent: var(--oma-accent);
+  --sl-color-accent-low: var(--oma-accent-wash);
+  --sl-color-accent-high: var(--oma-accent-hover);
+  --sl-color-bg: var(--oma-bg);
+  --sl-color-bg-nav: var(--oma-bg);
+  --sl-color-bg-sidebar: var(--oma-bg);
+  --sl-color-bg-inline-code: var(--oma-chip);
+  --sl-color-hairline: var(--oma-border);
+  --sl-color-hairline-light: var(--oma-border);
+  --sl-color-hairline-shade: var(--oma-border);
+  --sl-shadow-sm: none;
+  --sl-shadow-md: var(--oma-shadow);
+  --sl-shadow-lg: var(--oma-shadow-lift);
+
+  --sl-nav-height: 6.25rem;
+  --sl-sidebar-width: 17.5rem;
+  --sl-content-width: 46rem;
+  --sl-mobile-toc-height: 2.75rem;
+  --sl-text-body: 1.0313rem;
+  --sl-line-height: 1.72;
+  --sl-text-code: 0.875rem;
+  --sl-text-code-sm: 0.875em;
+  --sl-text-h1: clamp(2rem, 1.6rem + 1.6vw, 2.625rem);
+  --sl-text-h2: 1.625rem;
+  --sl-text-h3: 1.25rem;
+  --sl-text-h4: 1.0625rem;
+
+  /* The page is at most this wide, centered on very wide screens. */
+  --oma-shell: 94rem;
+  --oma-gutter: 1.25rem;
+}
+
+@media (min-width: 50em) {
+  :root,
+  :root[data-theme='light'],
+  :root[data-theme='dark'] {
+    --sl-nav-height: 7rem;
+    --oma-gutter: 2.5rem;
+  }
+}
+
+@media (min-width: 72rem) {
+  :root,
+  :root[data-theme='light'],
+  :root[data-theme='dark'] {
+    --sl-mobile-toc-height: 0rem;
+  }
+}
+
+/* Harbor tints (tokens.css), for cards and trail stops. */
+[data-tint='sky'] { --tint: #a7e4ee; --tint-top: #dff6f9; --tint-deep: #59b7d0; --tint-night: #12303a; }
+[data-tint='peach'] { --tint: #ffb59a; --tint-top: #ffe6dc; --tint-deep: #f39a78; --tint-night: #3a2119; }
+[data-tint='lemon'] { --tint: #ffe18e; --tint-top: #fff6d8; --tint-deep: #f4cc5e; --tint-night: #352b12; }
+[data-tint='mint'] { --tint: #aee6c4; --tint-top: #e2f7ea; --tint-deep: #8dd5aa; --tint-night: #15301f; }
+[data-tint='lilac'] { --tint: #d2c6ff; --tint-top: #efeaff; --tint-deep: #bbaaf6; --tint-night: #252038; }
+[data-tint='coral'] { --tint: #f7c2b6; --tint-top: #fdebe6; --tint-deep: #e69182; --tint-night: #381f1b; }
+
+html {
+  scrollbar-gutter: stable;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--oma-ring) 32%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--oma-ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* A theme change opens as a circle from the switch (components/ThemeSwitch.astro) instead of the default cross-fade. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation: none !important;
+  }
+}

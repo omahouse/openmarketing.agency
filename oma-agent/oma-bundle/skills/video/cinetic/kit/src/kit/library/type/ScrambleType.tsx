@@ -7,7 +7,7 @@
 // Caution: short words and labels (up to about 12 letters); a long line of noise reads as a fault.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { clamp, ease, mix, at as prog } from '../../motion';
 import { useTextLayout } from '../../type';

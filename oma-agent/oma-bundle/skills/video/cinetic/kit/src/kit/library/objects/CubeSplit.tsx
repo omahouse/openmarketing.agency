@@ -8,7 +8,7 @@
 // Caution: the mark is drawn in square cells (`cells`, on a grid); a mark that is not made of cells needs another piece.
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, clamp, mix } from '../../motion';
 import { shade } from '../../world';
 

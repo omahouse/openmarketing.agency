@@ -9,7 +9,7 @@
 // step), not a rainbow.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { Icon } from '../../icons';
 import { at, clamp, ease, mix, settle } from '../../motion';
 import { mixColor } from '../../type';

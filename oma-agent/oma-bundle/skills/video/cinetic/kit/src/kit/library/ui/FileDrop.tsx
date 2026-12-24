@@ -7,7 +7,7 @@
 // Caution: the file is what the prompt will be about (a brief, a contract): give it a real name; one file.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { Icon } from '../../icons';
 import { at, ease, mix } from '../../motion';
 import { mixColor } from '../../type';

@@ -5,7 +5,7 @@
 // Caution: the structure must stay quiet (about 10 % contrast); one accent, used as a mark, never as decoration.
 // Catalogue: ../catalog/ground.ts; props and recipe: references/library-grounds.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { rand } from '../../motion';
 import { gridLines, hair, HairlineSvg, lineReveal, unit } from './_shared';
 

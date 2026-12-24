@@ -4,7 +4,7 @@
 // Caution: a glitch frame is a seasoning: two in a shot at most.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { absCentre, FrameCanvas, hash, typeTimes, useRaster } from './_shared';
 

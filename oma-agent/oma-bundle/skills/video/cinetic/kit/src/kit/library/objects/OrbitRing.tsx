@@ -7,7 +7,7 @@
 // Caution: 5-9 tiles; the centre object carries the scene (a product, a figure, a phone), the tiles are its world.
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, clamp, mix } from '../../motion';
 
 export const OrbitRing: React.FC<{

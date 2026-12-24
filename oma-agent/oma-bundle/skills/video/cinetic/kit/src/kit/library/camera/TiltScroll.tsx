@@ -6,7 +6,7 @@
 // filler. Cut on the rush's fastest frame, never let it stop.
 // Catalogue: ../catalog/camera.ts; props and recipe: references/library-camera.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { useUid } from '../_shared';
 
 /** How far the page has scrolled at frame `f` (px): eased in over `ramp`, steady at `speed`, then a doubling rush. */

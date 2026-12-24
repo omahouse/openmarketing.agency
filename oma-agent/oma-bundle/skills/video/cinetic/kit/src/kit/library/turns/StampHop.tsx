@@ -5,7 +5,7 @@
 // Caution: a rhythm move: put the hops on the music's sixteenths; keep it to lines of two to five words.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { useTextLayout } from '../../type';
 import { type Scenes, sp } from './_shared';
 

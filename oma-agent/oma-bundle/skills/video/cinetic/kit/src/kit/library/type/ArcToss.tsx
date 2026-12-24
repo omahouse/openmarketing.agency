@@ -4,7 +4,7 @@
 // Caution: one word; on a long line the wave takes too long to read.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { accel, clamp, ease, mix, at as prog } from '../../motion';
 import { useTextLayout } from '../../type';

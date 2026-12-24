@@ -65,7 +65,7 @@ per step), so the gap is waiting. Holding the last word back ~14 f is the punch.
 Variant **drawer append**: never re-centre; the left edge eases left as the line grows (the line slides open like a drawer).
 
 ```tsx
-// widths from @remotion/layout-utils measureText; starts = frames each word appears
+// widths from the kit's useTextWidth; starts = frames each word appears
 const shown = starts.filter((s) => frame >= s).length;
 const lead = (k: number) => [0, 0.12, 0.35, 0.55, 0.71, 0.82, 0.9, 0.95, 0.98, 1][Math.min(9, Math.max(0, k))];
 let x = -widthOf(1) / 2;

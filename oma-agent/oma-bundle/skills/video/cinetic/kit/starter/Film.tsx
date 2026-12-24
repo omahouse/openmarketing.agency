@@ -5,7 +5,7 @@
 // The ground is flat by default: a flat clean colour or a bold designed scene; a picture only when the user gave it or
 // it is the product's content. Frame 0 is never empty and already moving: the first words start before frame 0.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, useCurrentFrame } from '#engine';
 import { creep, fonts, Ground, Words } from '../../kit';
 
 const T = {

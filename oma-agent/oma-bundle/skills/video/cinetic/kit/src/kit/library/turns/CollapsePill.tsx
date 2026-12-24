@@ -6,7 +6,7 @@
 // Caution: the pill must be what the row became (its job running, its result); its colour one the film already uses.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, mix } from '../../motion';
 import { mixLab } from '../../world';
 import { t01 } from '../_shared';

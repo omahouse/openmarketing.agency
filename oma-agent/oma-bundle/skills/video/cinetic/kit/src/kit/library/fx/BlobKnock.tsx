@@ -10,7 +10,7 @@
 // not a second hue.
 // Catalogue: ../catalog/fx.ts; props and recipe: references/library-fx.md.
 import React from 'react';
-import { AbsoluteFill, interpolateColors, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, interpolateColors, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp, ease, mix } from '../../motion';
 import { fonts } from '../../fonts';
 

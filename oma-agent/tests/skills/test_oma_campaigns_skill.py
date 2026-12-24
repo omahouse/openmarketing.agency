@@ -4,6 +4,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -1764,6 +1765,7 @@ def test_social_play_drafts_its_jobs_without_installing(bundle, run_campaign_scr
     ("founder-posts", "daily", None),        # already daily: kept
     ("buying-intent-listening", "daily", None),
     ("tutorials", "daily", None),
+    ("clips", "daily", None),
     ("directory-listings", "2/day", None),  # listings keep their pace by program; two reviews a day, not 2n
     ("product-social", "2/day", None),      # about one post a day: two reviews
 ])
@@ -2012,7 +2014,7 @@ def test_product_social_videos_come_from_a_role_that_can_make_them_and_reads_no_
     play = yaml.safe_load((folder / "play.yaml").read_text(encoding="utf-8"))
     roles = {role["role"]: role for role in play["roster"]}
     maker, writer = roles["video-maker"], roles["writer"]
-    assert maker["skills"][0] == "social-video" and {"cinetic", "cinetic-studio"} <= set(maker["skills"])
+    assert maker["skills"][0] == "physical-product-video" and {"cinetic", "cinetic-studio"} <= set(maker["skills"])
     assert {"terminal", "vision"} <= set(maker["toolsets"]) and maker["untrusted_input"] is False
     assert not maker.get("reads") and not {"web", "browser", "integrations"} & set(maker["toolsets"])
     readers = [role for role in roles.values() if role.get("reads")]
@@ -2028,11 +2030,56 @@ def test_product_social_videos_come_from_a_role_that_can_make_them_and_reads_no_
         frontmatter = (bundle_skills / "functions" / name / "SKILL.md").read_text(encoding="utf-8").split("---\n")[1]
         assert yaml.safe_load(frontmatter)["version"] == version, name
         assert any(name in role.get("skills", []) for role in roles.values()), name
-    formats = runpy.run_path(str(bundle_skills / "functions/social-video/scripts/sv/storyboard.py"))["FORMATS"]
+    formats = runpy.run_path(str(bundle_skills / "functions/physical-product-video/scripts/sv/storyboard.py"))["FORMATS"]
     limits = play["limits"]
     short = (limits["min_short_video_seconds"], limits["max_short_video_seconds"])
     assert formats["reel"].seconds == formats["short"].seconds == short
     assert formats["youtube"].seconds == (limits["min_youtube_video_seconds"], limits["max_youtube_video_seconds"])
+
+
+def _markdown_anchors(text):
+    return {re.sub(r"[^\w\- ]", "", line.lstrip("# ").lower()).replace(" ", "-")
+            for line in text.splitlines() if line.startswith("#")}
+
+
+@pytest.mark.parametrize("function", ["physical-product-video", "digital-product-video", "service-video"])
+def test_every_product_social_video_type_can_be_made_by_the_roles_that_plan_write_and_make_it(function):
+    """The three roles that need the table of types all load the function. Every type names a source that the shared
+    guide explains, and a type made with a skill names one the maker has. A play that draws or models has a limit for it."""
+    import hermes_yaml as yaml
+
+    skills = Path(__file__).resolve().parents[2] / "oma-bundle/skills"
+    campaigns = skills / "oma/oma-campaigns"
+    play = yaml.safe_load((campaigns / "plays/product-social/play.yaml").read_text(encoding="utf-8"))
+    roles = {role["role"]: set(role.get("skills", [])) for role in play["roster"]}
+    assert all(function in roles[role] for role in ("orchestrator", "writer", "video-maker"))
+
+    text = (skills / "functions" / function / "SKILL.md").read_text(encoding="utf-8")
+    guide = (campaigns / "references/video-types.md").read_text(encoding="utf-8")
+    section = text.split("## Video types\n")[1].split("\n## ")[0]
+    types = re.findall(r"(?m)^\| `([\w-]+)` \| ([^|]+) \|", section)
+    assert len(types) >= 5 and len({name for name, _ in types}) == len(types)
+    used = set()
+    for name, how in types:
+        sources = set(re.findall(r"\b(assets|clips|2d|3d|any)\b", how))
+        assert sources and set(re.findall(r"`([\w-]+)`", how)) <= roles["video-maker"], name
+        used |= sources
+    assert {"assets", "clips", "2d", "3d"} <= used
+    assert all(f"| `{source}` |" in guide for source in used - {"any"})
+    assert {"max_2d_videos_per_month", "max_3d_videos_per_month", "max_cinetic_videos_per_month"} <= set(play["limits"])
+
+
+def test_product_social_links_lead_to_files_and_sections_that_exist():
+    skills = Path(__file__).resolve().parents[2] / "oma-bundle/skills"
+    play = skills / "oma/oma-campaigns/plays/product-social"
+    functions = [skills / "functions" / name for name in ("physical-product-video", "digital-product-video", "service-video")]
+    sources = [play / "rules.md", play / "example.md", skills / "oma/oma-campaigns/references/video-types.md",
+               *(folder / "SKILL.md" for folder in functions)]
+    for source in sources:
+        for target, anchor in re.findall(r"\]\((?!https?:)([^)#]*)(?:#([^)]+))?\)", source.read_text(encoding="utf-8")):
+            linked = (source.parent / target).resolve() if target else source
+            assert linked.is_file(), f"{source}: {target}"
+            assert not anchor or anchor in _markdown_anchors(linked.read_text(encoding="utf-8")), f"{source}: {target}#{anchor}"
 
 
 def test_product_social_runs_without_tiktok_and_its_tiktok_posts_are_ones_oma_saves():

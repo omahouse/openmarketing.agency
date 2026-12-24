@@ -7,7 +7,7 @@
 // Caution: the light is in the dots, never a haze over them; keep the pools slow and the type off the brightest pool.
 // Catalogue: ../catalog/ground.ts; props and recipe: references/library-grounds.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { at as prog, clamp, ease, rand } from '../../motion';
 import { parseColor } from '../../world';
 import { FrameCanvas, unit } from './_shared';

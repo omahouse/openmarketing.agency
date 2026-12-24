@@ -1,5 +1,5 @@
 import React from 'react';
-import { Composition } from 'remotion';
+import { Composition } from '#engine';
 import { FILMS } from './films';
 import { Joins, joinsMetadata, Sheet } from './Sheet';
 

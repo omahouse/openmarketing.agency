@@ -5,7 +5,7 @@
 // Caution: the card must be big (most of the width) and the next ground a colour the film uses; a small card reads as a pop.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, mix } from '../../motion';
 import { SmearFilter, t01, useUid } from '../_shared';
 import { type Scenes, sp } from './_shared';

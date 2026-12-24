@@ -6,7 +6,7 @@
 // Caution: the line must read on both grounds (it changes ink once, on the last step); three or four short words.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { rand } from '../../motion';
 import { useTextLayout } from '../../type';
 import { type Scenes, sp } from './_shared';

@@ -9,7 +9,7 @@
 // behind it, shown as the field leaves.
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { chain, ease, mix } from '../../motion';
 
 // progress of the width and the height toward the plate: the measured keys, joined into one gesture (`chain`: no

@@ -5,7 +5,7 @@
 // Caution: small text in the next scene is unreadable until the resolve ends; hold the scene after it.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, mix, rand } from '../../motion';
 import { luminance } from '../../world';
 import { PixelFilter, t01, useUid } from '../_shared';

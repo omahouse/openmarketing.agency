@@ -20,7 +20,7 @@
 //
 // Times are frames at the film's fps. Sizes are px on a 1920 x 1080 frame.
 import React from 'react';
-import { AbsoluteFill, Audio, cancelRender, continueRender, delayRender, Img, interpolate, Sequence, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Audio, cancelRender, continueRender, delayRender, Img, interpolate, Sequence, staticFile, useCurrentFrame, useVideoConfig } from '#engine';
 import { at, clamp, ease, fonts, live, logMix, luminance as lumOf, mix, parseColor, settle, softShadow } from '../../kit';
 import type { Ease } from '../../kit';
 

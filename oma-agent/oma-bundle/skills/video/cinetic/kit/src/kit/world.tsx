@@ -1,7 +1,6 @@
 // Grounds, worlds and finish. A film lives in ONE world (see references/worlds.md); these are its pieces.
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
-import { noise2D } from '@remotion/noise';
+import { AbsoluteFill, noise2D, useCurrentFrame, useVideoConfig } from '#engine';
 import { at, ease, mix, rand } from './motion';
 
 // ---- colour, in OKLab (perceptual: blends and lifts keep their hue instead of greying) ----

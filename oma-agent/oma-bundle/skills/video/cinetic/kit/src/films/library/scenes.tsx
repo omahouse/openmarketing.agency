@@ -2,7 +2,7 @@
 // detailed panels (a notice, a prompt, avatars, a day planner, a photo board), so a piece is judged the way it would be
 // used. Shared by ReelTurns and ReelFx; a new reel segment takes them from here.
 import React from 'react';
-import { AbsoluteFill, Img, staticFile, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Img, staticFile, useCurrentFrame } from '#engine';
 import { Ground, fonts, softShadow, ease, mix, clamp, Icon } from '../../kit';
 
 // palette: paper, ink, cobalt, sky, orange, coral, sun, navy

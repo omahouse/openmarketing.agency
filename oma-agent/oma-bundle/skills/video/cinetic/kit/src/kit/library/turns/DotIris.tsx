@@ -5,7 +5,7 @@
 // Caution: give it a real point (the gap, the button's centre); the first three frames read as a dot, not a turn.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { logScale, mix } from '../../motion';
 import { type Scenes, sp } from './_shared';
 

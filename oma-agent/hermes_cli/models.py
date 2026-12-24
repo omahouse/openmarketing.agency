@@ -619,7 +619,7 @@ _nous_caps_vision_refreshed = False
 
 
 from agent.reasoning_effort import CODEX_ASTRA_EFFORTS, clamp_effort as _clamp_effort, is_astra_model
-from hermes_cli.chat_catalog import new_openai_chat_models
+from hermes_cli.chat_catalog import new_openai_chat_models, new_openrouter_models
 
 
 def clamp_reasoning_effort_to_supported(
@@ -648,7 +648,7 @@ def _fetch_live_catalog_index(url: str, timeout: float, opener) -> Optional[tupl
 
 def fetch_openrouter_models(
     timeout: float = 8.0, *, force_refresh: bool = False, cache_only: bool = False) -> list[tuple[str, str]]:
-    """Return the curated OpenRouter picker list, refreshed from the live catalog when possible.
+    """Return the OpenRouter picker list: the curated models the live catalog still serves, then the new ones.
 
     A list from the current manifest refreshes in the background on expiry. ``cache_only``
     also avoids waiting when the manifest changed or the list is missing."""
@@ -663,7 +663,7 @@ def fetch_openrouter_models(
 
     # Remote catalog manifest first, in-repo snapshot when unreachable; the live /v1/models filter
     # (tool support, free pricing) is applied on top either way.
-    from hermes_cli.model_catalog import get_curated_openrouter_models, manifest_written_at
+    from hermes_cli.model_catalog import get_curated_openrouter_models, manifest_written_at, override_url
     try:
         remote = get_curated_openrouter_models()
     except Exception:
@@ -685,16 +685,16 @@ def fetch_openrouter_models(
 
     curated: list[tuple[str, str]] = []
     silent_default = get_preferred_silent_default_model("openrouter")
-    for preferred_id, _ in fallback:
-        live_item = live_by_id.get(preferred_id)
+    listed = [model_id for model_id, _ in fallback]
+    # An operator's own list is the whole list; the shared one is followed by OpenRouter's new models.
+    new = [] if override_url("openrouter") else new_openrouter_models(live_by_id, listed)
+    for model_id in [*listed, *new]:
+        live_item = live_by_id.get(model_id)
         # Models without tool support fail on the first tool call (Kilo-Org/kilocode#9068).
         if live_item is None or not _openrouter_model_supports_tools(live_item):
             continue
-        if preferred_id == silent_default:
-            desc = "default"  # keep the silent-default badge through the live refresh
-        else:
-            desc = "free" if _openrouter_model_is_free(live_item.get("pricing")) else ""
-        curated.append((preferred_id, desc))
+        free = "free" if _openrouter_model_is_free(live_item.get("pricing")) else ""
+        curated.append((model_id, "default" if model_id == silent_default else free))
 
     if not curated:
         return previous or fallback

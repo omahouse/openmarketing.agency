@@ -19,7 +19,7 @@ The Agent runs natively on the host, not in Docker. The `oma` supervisor starts 
 
 Each service requires a token. OMA creates these credentials and gives the Console read-only copies. The default ports are set in `oma-cli/src/native-compose.ts`. Change them with `ports.gateway`, `ports.dashboard` and `ports.workspace` in `.oma/config.yaml` ([Config reference](/docs/user/config-reference)).
 
-In a checkout, the runtime lives in `.oma/agent-runtime/releases/<version>/oma-agent/` and the Agent's mutable state (its Hermes home, profiles, campaigns) lives under `.oma/agent/`.
+In a checkout, the runtime lives in `.oma/agent-runtime/releases/dev-<id>/oma-agent/`; `.oma/checkout-runtime.json` names the current build. The Agent's mutable state (its Hermes home, profiles, campaigns) lives under `.oma/agent/`.
 
 ## Where OMA's code lives
 
@@ -30,7 +30,7 @@ Most of `oma-agent/` is upstream Hermes. OMA's own work is concentrated in a few
 | `hermes_cli/oma_workspace/` | The private Workspace API the Console calls (`server.py`), plus brands, channels, apps, external MCP servers, previews, schedules and other workspace records. |
 | `hermes_cli/oma_campaigns/` | Campaigns: install and sync, lifecycle, admission, publications, analytics, directory listings, launches, blockers and the CAPTCHA bridge (`captcha.py`). |
 | `hermes_cli/oma_maintenance.py`, `hermes_cli/oma_maintenance_slot.py`, `hermes_cli/data/profiles/maintenance/` | The Maintenance agent and its starter profile. |
-| `gateway/oma_*.py` | OMA alerts and actions in chat channels (`oma_notifications.py`, `oma_alert_actions.py`, `oma_chat_delivery.py`, `oma_chat_notes.py`). |
+| `gateway/oma_*.py` | OMA alerts and actions in chat channels (`oma_notifications.py`, `oma_alert_actions.py`), and the Console chat's delivery, notes and desk (`oma_chat_*.py`). |
 | `oma-bundle/skills/` | The skills OMA ships. `skills/oma/` holds the default agent's `oma-*` skills; other folders hold analytics, SEO, marketing, social media, writing, video and UI skills. See `oma-bundle/README.md` for sources and licenses. |
 | `oma-bundle/skills/oma/oma-campaigns/plays/` | The reference plays. See [Writing plays](/docs/developer/writing-plays). |
 | `OMA_FORK_CHANGES.md` | How the fork's profiles, toolsets, skills, approvals and campaigns differ from upstream. |
@@ -53,6 +53,7 @@ The upstream core is in `run_agent.py`, `agent/`, `tools/`, `gateway/`, `plugins
 | `skills/`, `optional-skills/` | `skills/AGENTS.md` |
 | `cron/`, Kanban | `cron/AGENTS.md` |
 | `tests/` | `tests/AGENTS.md` |
+| `persistence/`, `state.db` | `persistence/AGENTS.md` |
 | `pm/`, `pyproject.toml` | `pm/AGENTS.md` |
 | `hermes_platform/` | `hermes_platform/AGENTS.md` |
 
@@ -62,23 +63,33 @@ The dev stack runs the Agent from a prepared runtime, not from your source tree.
 
 <Steps>
 <Step>
-Stop the dev stack (Ctrl+C in `make dev`, or `./oma-cli/dist/oma stop`).
+
+### Stop the dev stack
+
+Press Ctrl+C in `make dev`, or run `./oma-cli/dist/oma stop`. The build refuses to replace a runtime that is in use.
+
 </Step>
 <Step>
-Rebuild the runtime from your checkout:
+
+### Rebuild the runtime
 
 ```sh
 make dev-install
 ```
 
 This builds a fresh runtime with uv and Python 3.14, using the locked `oma/` tooling project. It keeps your dev workspace, Console data, settings and credentials. If the build fails, the previous runtime stays in place.
+
 </Step>
 <Step>
-Start the stack again with `make dev`, then check `./oma-cli/dist/oma logs workspace` (or `gateway`, `kanban`, `agent`).
+
+### Start and check
+
+Start the stack again with `make dev`, then read `./oma-cli/dist/oma logs workspace` (or `gateway`, `kanban`, `agent`).
+
 </Step>
 </Steps>
 
-[Dev environment](/docs/developer/dev-environment) covers the full setup.
+[Dev environment](/docs/developer/dev-environment) covers the full setup. If your edit does not show up, see [Debugging](/docs/developer/debugging#check-that-the-agent-runs-your-code).
 
 To re-sync one installed campaign with a specific Hermes launcher, use the `just` recipe from `oma-agent/`. The launcher path must be absolute:
 
@@ -88,37 +99,45 @@ just sync-campaign <campaign-id> /absolute/path/to/hermes
 
 ## Work on the Agent on its own
 
-For changes you can test without the full stack, use the Hermes developer environment in `oma-agent/`. Pick a separate `HERMES_HOME` and `HERMES_RUNTIME_DIR` first, so you don't touch real data. Then:
+For changes you can test without the full stack, use the Hermes developer environment in `oma-agent/`. To choose where its data goes, set `HERMES_HOME` and `HERMES_RUNTIME_DIR` first. If you don't, or if they point at your own `~/.hermes`, activation uses `~/.oma-agent-dev`, so it never touches a Hermes you use yourself. Then:
 
 ```sh
 cd oma-agent
 source ./activate
-hermes --version
+python hermes --version
 ```
 
-`./activate` provisions and activates the environment. Inside it, `hermes` runs this checkout. `deactivate` restores your shell. `CONTRIBUTING.md` and `apps/docs/content/en/reference/package-management.md` describe the environment in detail.
+`./activate` provisions and activates the environment. `deactivate` restores your shell.
 
-Tests need their own interpreter:
+<Callout type="warn">
+
+In this repository, type `python hermes` from `oma-agent/`, not `hermes`. The short `hermes` command that `./activate` defines expects `oma-agent/` to be the root of its own Git repository, so here it stops with `hermes: … is outside …; refusing`.
+
+</Callout>
+
+`CONTRIBUTING.md` and `apps/docs/content/en/reference/package-management.md` describe the environment in detail.
+
+The test runner prepares its own environment the first time you run it. Build a separate interpreter only if you want one for your editor or a debugger. From the activated shell:
 
 ```sh
 python -m pm.build_env --source . --out .venv --group dev --group test
 ```
 
-The output directory must not exist yet. The test runner finds `.venv` on its own; for an environment elsewhere, set `HERMES_PYTHON` to its interpreter.
+The output directory must not exist yet. To run the tests with this interpreter, open a shell that is not activated and set `HERMES_PYTHON=.venv/bin/python`, as CI does.
 
 ## Check your changes
 
 From `oma-agent/`:
 
 ```sh
-python scripts/check                         # every blocking lint check CI runs (or: just check)
+python scripts/check                         # Hermes's lint checks; needs Python 3.11+ (or: just check)
 scripts/run_tests.sh tests/hermes_cli/       # tests for one area (or: just test <paths>)
 scripts/run_tests.sh                         # the full suite (or: just test-all)
 ```
 
 - Always use `scripts/run_tests.sh`, never bare `pytest`. It clears credentials, points `HERMES_HOME` at a temporary directory and runs each test file in its own process.
 - Tests for OMA's code are mostly in `tests/hermes_cli/test_oma_*.py`, plus `tests/gateway/test_oma_notifications.py` and `tests/plugins/platforms/`.
-- `python scripts/check --install-hook pre-push` runs the checks on every push.
+- Run `scripts/check` yourself before you push: OMA's CI does not run it. Its `--install-hook` option has no effect here, because the hook looks for `scripts/check` at the root of the Git repository and skips the check when it is not there.
 - For JavaScript workspaces, use `just check-js` and `just test-js`.
 
 CI runs the OMA alert and channel tests on every pull request. See [Testing](/docs/developer/testing).

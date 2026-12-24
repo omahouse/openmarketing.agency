@@ -8,7 +8,7 @@
 // shape (`arms`, closed outlines in a 2 x 2 box) and colours.
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import * as THREE from 'three';
 import { ease, clamp, mix, logScale } from '../../motion';
 import { GLView, softStudio, orbitCamera } from '../../gl';

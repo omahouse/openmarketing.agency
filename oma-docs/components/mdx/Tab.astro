@@ -1,0 +1,8 @@
+---
+/** One panel of `Tabs`. `value` is one of its `items`. */
+interface Props {
+  value: string;
+}
+---
+
+<div role="tabpanel" data-value={Astro.props.value}><slot /></div>

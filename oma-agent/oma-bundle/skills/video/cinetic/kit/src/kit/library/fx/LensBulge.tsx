@@ -10,7 +10,7 @@
 // on and off between shots; keep type away from the outer fifth where it bends.
 // Catalogue: ../catalog/fx.ts; props and recipe: references/library-fx.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp, ease, mix } from '../../motion';
 import { useUid } from '../_shared';
 

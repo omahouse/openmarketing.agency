@@ -2,7 +2,7 @@
 // hold the main thread long enough that the kit's default 28 s timeout fires before the fonts promise resolves.
 // (Kit wish: let useTextWidth take a timeout, or default it higher.)
 import React from 'react';
-import { continueRender, delayRender } from 'remotion';
+import { continueRender, delayRender } from '#engine';
 
 export const useTextWidthSlow = (text: string, style: React.CSSProperties, timeout = 240000) => {
   const [w, setW] = React.useState(0);

@@ -1,0 +1,84 @@
+---
+/** The groups and pages of the current tab. On a phone, where this is the menu, the other tabs follow. */
+import { locate } from '../../navigation.mjs';
+import Icon from '../Icon.astro';
+
+const { entry, sidebar } = Astro.locals.starlightRoute;
+const label = locate(entry.id)?.tab.label;
+const current = sidebar.find((tab) => tab.type === 'group' && tab.label === label) ?? sidebar[0];
+const groups = current?.type === 'group' ? current.entries.filter((group) => group.type === 'group') : [];
+---
+
+{
+  groups.map((group) => (
+    <section>
+      <h2>{group.label}</h2>
+      <ul>
+        {group.entries.map(
+          (page) =>
+            page.type === 'link' && (
+              <li>
+                <a href={page.href} aria-current={page.isCurrent ? 'page' : undefined}>
+                  <Icon name={String(page.attrs['data-icon'])} />
+                  <span>{page.label}</span>
+                </a>
+              </li>
+            ),
+        )}
+      </ul>
+    </section>
+  ))
+}
+
+<style>
+  section + section {
+    margin-top: 1.75rem;
+  }
+
+  h2 {
+    padding-inline: 0.75rem;
+    color: var(--oma-ink);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+
+  ul {
+    margin-top: 0.4rem;
+    padding: 0;
+    list-style: none;
+  }
+  li + li {
+    margin-top: 1px;
+  }
+
+  a {
+    display: flex;
+    gap: 0.7rem;
+    border-radius: 0.7rem;
+    padding: 0.42rem 0.75rem;
+    color: var(--oma-muted);
+    font-size: 0.9063rem;
+    line-height: 1.45;
+    text-decoration: none;
+    outline-offset: -2px;
+    transition: background 0.15s, color 0.15s;
+  }
+  a :global(svg) {
+    flex: none;
+    margin-top: 0.17rem;
+    opacity: 0.8;
+  }
+  a:hover {
+    background: var(--oma-hover);
+    color: var(--oma-ink);
+  }
+  a[aria-current] {
+    background: var(--oma-accent-wash);
+    color: var(--oma-accent);
+    font-weight: 600;
+  }
+  a[aria-current] :global(svg) {
+    opacity: 1;
+  }
+</style>

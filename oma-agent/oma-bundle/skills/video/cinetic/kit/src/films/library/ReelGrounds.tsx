@@ -3,7 +3,7 @@
 // in src/kit/library/catalog/ground.ts. A new piece appends one segment here (from = the last segment's from + dur)
 // and its catalogue entry gives the same frames. Each demo shows the ground moving with a little real content on it.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, useCurrentFrame } from '#engine';
 import { fonts } from '../../kit/fonts';
 import { CobaltArcs, CuttingMat, DotLattice, FourUp, GhostWord, HairlineGrid, HalftoneField, IsoFloor, OrbitLines, PhotoPlate, PlanetRim, TechGrid } from '../../kit/library';
 import { softShadow } from '../../kit';

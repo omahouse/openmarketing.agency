@@ -1,0 +1,84 @@
+---
+/** Starts analytics (lib/analytics.ts) and tells the reader once, at the bottom of the page. */
+---
+
+<oma-analytics-notice hidden>
+  <aside aria-label="Privacy choices">
+    <p>
+      We count and record visits to these docs anonymously, never what you type, to see which pages help. No ads, no
+      tracking across other sites. <a href="/docs/user/privacy">How it works</a>
+    </p>
+    <div>
+      <button type="button" data-choice="off">Turn off</button>
+      <button type="button" data-choice="on">Okay</button>
+    </div>
+  </aside>
+</oma-analytics-notice>
+
+<script>
+  import { analytics, choose, noticeSeen } from '../lib/analytics';
+
+  class AnalyticsNotice extends HTMLElement {
+    connectedCallback() {
+      void analytics()?.then((posthog) => {
+        if (!localStorage.getItem(noticeSeen) && !posthog.has_opted_out_capturing()) this.hidden = false;
+      });
+      this.addEventListener('click', (event) => {
+        const choice = (event.target as HTMLElement).dataset.choice;
+        if (!choice) return;
+        choose(choice === 'on');
+        this.hidden = true;
+      });
+    }
+  }
+  customElements.define('oma-analytics-notice', AnalyticsNotice);
+</script>
+
+<style>
+  aside {
+    position: fixed;
+    bottom: 1rem;
+    right: 1rem;
+    z-index: 6;
+    width: min(24rem, calc(100% - 2rem));
+    border: 1px solid var(--oma-border);
+    border-radius: 1rem;
+    background: var(--oma-surface);
+    box-shadow: var(--oma-shadow-lift);
+    padding: 1rem 1.1rem;
+    color: var(--oma-muted);
+    font-size: 0.875rem;
+    line-height: 1.55;
+  }
+  a {
+    color: var(--oma-ink);
+    text-underline-offset: 3px;
+  }
+  div {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    margin-top: 0.75rem;
+  }
+  button {
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    padding: 0.35rem 0.9rem;
+    color: var(--oma-muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover {
+    color: var(--oma-ink);
+  }
+  [data-choice='on'] {
+    background: var(--oma-accent);
+    color: var(--oma-accent-ink);
+  }
+  [data-choice='on']:hover {
+    background: var(--oma-accent-hover);
+    color: var(--oma-accent-ink);
+  }
+</style>

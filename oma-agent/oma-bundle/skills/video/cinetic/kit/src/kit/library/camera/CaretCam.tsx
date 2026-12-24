@@ -6,7 +6,7 @@
 // Caution: one prompt a film; the macro needs a short prompt of plain words (25-60 characters), never a whole paragraph.
 // Catalogue: ../catalog/camera.ts; props and recipe: references/library-camera.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { follow, rand } from '../../motion';
 import { useTextLayout } from '../../type';

@@ -77,7 +77,7 @@ If the named items cannot carry the job, return `needs_input`. In `needs`, say w
 - `uses` lists every material id in `claims`, and no other id.
 - `derived` (optional) lists each number the writer computed from material, for example `{"value": "30x", "from": "m2", "how": "2 hours ÷ 4 minutes"}`. Any other number must be in the input as written. A rounded number is a new number.
 - `media.kind`: `none`, `image`, `screenshot`, `video`, `document`. `from` is a material id, or `founder` when the founder must supply it.
-- Each function adds its own fields (`posts` for a thread, `first_comment` for LinkedIn, `caption` and `pages` for a carousel).
+- Each function adds its own fields (`posts` for a thread, `first_comment` for the words that go out under a post, such as its link, `caption` and `pages` for a carousel).
 
 ## The five gates
 

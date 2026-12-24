@@ -12,6 +12,7 @@ import os
 from typing import Any, Iterable, Optional
 
 from agent.delegation_context import owned_kanban_task
+from agent.tool_guardrails import classify_tool_failure
 
 
 # Every tool that ends this worker's responsibility for the card, not just the two that
@@ -48,17 +49,34 @@ def _tool_call_name(tc: Any) -> str:
     return str((getattr(fn, "name", "") if fn is not None else getattr(tc, "name", "")) or "")
 
 
+def _tool_call_id(tc: Any) -> str:
+    return str((tc.get("id") if isinstance(tc, dict) else getattr(tc, "id", "")) or "")
+
+
 def session_called_kanban_terminal(messages: Iterable[dict] | None) -> bool:
-    """True if this conversation already invoked a terminal kanban tool."""
+    """True if this conversation already handed the card off with a terminal kanban tool.
+
+    A call the board refused (a missing summary, an artifact it couldn't keep) left the card
+    ``running``, so it doesn't count: that worker still needs the reminder. A call with no
+    result yet, or one whose result can't be read, counts as made.
+    """
+    unanswered: set[str] = set()
     for msg in filter(lambda m: isinstance(m, dict), messages or ()):
         role = msg.get("role")
-        if role == "assistant" and any(
-            _tool_call_name(tc) in _TERMINAL_KANBAN_TOOLS for tc in msg.get("tool_calls") or []
-        ):
-            return True
-        if role == "tool" and str(msg.get("name") or "") in _TERMINAL_KANBAN_TOOLS:
-            return True
-    return False
+        if role == "assistant":
+            unanswered.update(
+                _tool_call_id(tc) for tc in msg.get("tool_calls") or []
+                if _tool_call_name(tc) in _TERMINAL_KANBAN_TOOLS
+            )
+        elif role == "tool":
+            name, call_id = str(msg.get("name") or ""), str(msg.get("tool_call_id") or "")
+            if name not in _TERMINAL_KANBAN_TOOLS and call_id not in unanswered:
+                continue
+            content = msg.get("content")
+            if not (isinstance(content, str) and classify_tool_failure(name, content)[0]):
+                return True
+            unanswered.discard(call_id)
+    return bool(unanswered)
 
 
 def build_kanban_stop_nudge(
@@ -84,7 +102,8 @@ def build_kanban_stop_nudge(
         "[System: You are a Hermes kanban worker. A plain-text reply is NOT a "
         "terminal state for the board.\n\n"
         f"Task `{tid}` has not been handed off: this session made no terminal board "
-        "call (`kanban_complete` / `kanban_request_review` / `kanban_block`). Ending now "
+        "call (`kanban_complete` / `kanban_request_review` / `kanban_block`) that went through; if one "
+        "returned an error, fix what it names and call it again. Ending now "
         "causes a protocol violation (clean exit with the card still `running`).\n\n"
         "Do this immediately in your next response — do not narrate intent:\n"
         "1. Finish any remaining deliverable (write the required file(s) now).\n"

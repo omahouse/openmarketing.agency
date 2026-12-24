@@ -6,7 +6,7 @@
 // Caution: the chip must show the next scene's own picture from the start; a chip that changes picture is a cut.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { chain, clamp, logScale, mix } from '../../motion';
 import { useTextLayout } from '../../type';
 import { type Scenes, sp } from './_shared';

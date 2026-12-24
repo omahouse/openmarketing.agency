@@ -1,5 +1,7 @@
-/** Relays model-provider catalog reads and device sign-in for the installation owner; credentials stay on the agent. */
+/** Relays model-provider catalog reads, device sign-in and Claude sign-in for the installation owner; credentials stay on the agent. */
 
+import type { z } from "zod";
+import { claudeSignIn, claudeSignInRequest } from "@/lib/claude-sign-in";
 import { providerAuthRequest, providerAuthStarted, providerAuthStatus } from "@/lib/provider-auth";
 import type { ModelCatalog } from "../model-catalog";
 import { loadModelCatalog, workspaceRequest, WorkspaceRequestError } from "./agent-workspace";
@@ -8,20 +10,30 @@ import { json, readJson, sameOriginPost } from "./http";
 
 type Owner = () => Promise<{ id: string } | null>;
 
-const relay = (body: object) => workspaceRequest("/workspace/agents/provider-auth", body, "POST");
+type Send = (body: object) => Promise<unknown>;
 
-export async function providerAuthResponse(request: Request, getOwner: Owner,
-                                           send: (body: object) => Promise<unknown> = relay) {
+const relayTo = (path: string): Send => (body) => workspaceRequest(path, body, "POST");
+
+export function providerAuthResponse(request: Request, getOwner: Owner, send = relayTo("/workspace/agents/provider-auth")) {
+  return signInResponse(request, getOwner, send, providerAuthRequest,
+    ({ action }) => action === "start" ? providerAuthStarted : providerAuthStatus);
+}
+
+export function claudeSignInResponse(request: Request, getOwner: Owner, send = relayTo("/workspace/agents/claude-sign-in")) {
+  return signInResponse(request, getOwner, send, claudeSignInRequest, () => claudeSignIn);
+}
+
+async function signInResponse<Body extends object>(request: Request, getOwner: Owner, send: Send,
+  accepts: z.ZodType<Body>, returns: (body: Body) => z.ZodType) {
   if (!await getOwner()) return json({ error: "Sign in to connect a model provider." }, 401);
   if (!sameOriginPost(request)) return json({ error: "Connect model providers from the Console." }, 403);
   if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type") ?? "")) {
     return json({ error: "Expected a JSON request." }, 415);
   }
   try {
-    const parsed = providerAuthRequest.safeParse(await readJson(request, 1024));
+    const parsed = accepts.safeParse(await readJson(request, 1024));
     if (!parsed.success) return json({ error: "Invalid sign-in request." }, 422);
-    const schema = parsed.data.action === "start" ? providerAuthStarted : providerAuthStatus;
-    const result = schema.safeParse(await send(parsed.data));
+    const result = returns(parsed.data).safeParse(await send(parsed.data));
     if (!result.success) return json({ error: "The agent returned an invalid sign-in response." }, 502);
     return json(result.data);
   } catch (error) {

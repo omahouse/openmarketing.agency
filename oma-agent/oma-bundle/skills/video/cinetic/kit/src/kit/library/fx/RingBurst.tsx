@@ -7,7 +7,7 @@
 // Caution: once, on the press that matters; the button itself answers too (it dips), the ring only spreads it.
 // Catalogue: ../catalog/fx.ts; props and recipe: references/library-fx.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp, ease } from '../../motion';
 
 /**

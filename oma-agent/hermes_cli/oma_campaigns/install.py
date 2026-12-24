@@ -712,9 +712,11 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         "section hidden in the code, a feature turned off, a note such as \"intentionally hidden\". When a fix needs "
         "that, ask the owner first with a question card. When they said yes, start the change's title with that "
         "choice (\"Shows the hidden Starter plan again: ...\"), so the approval names what it decides.\n\n"
-        "If your tools include `oma-shlink`, replace each link to the brand's own pages in the content with a short "
-        f"link from `shlink_api`, tagged `{campaign_id}`, so the campaign can count its clicks. Reuse the link you "
-        "made for the same URL rather than creating another, and leave links to other sites as they are.\n\n"
+        "If your tools include `oma-shlink`, a post, a video description and a profile link carry a short link to the "
+        f"brand's own site, tagged `{campaign_id}`, so the campaign can count its clicks. Read "
+        "`channels/short_links.md` in `oma-campaigns` before you make one: it says which content keeps the full link "
+        "(articles, pages, listings, launch pages, replies) and how the link's ending is written. No short link ever "
+        "holds up a post.\n\n"
         if agent_id not in (analyst_id, publisher_id) else ""
     )
     return (

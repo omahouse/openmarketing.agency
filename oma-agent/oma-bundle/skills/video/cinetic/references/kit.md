@@ -298,6 +298,8 @@ own subject (the card that becomes the next screen, the phone the camera dives i
 - **`<Photo src w h grade={{ dark, light, look }} develop zoom panX panY start dur radius position>`**: a picture that covers its
   box, graded into the film's one look (`look` is a CSS filter for every picture); `develop` (0..1) cross-fades it from the
   grade's duotone to true colour, the way a found or generated picture arrives; it drifts slowly (`zoom`, `panX/Y`).
+- **`<Footage dir frames start style>`**: a clip as one picture a film frame, from `public/<dir>/0000.jpg` on; it holds its last
+  picture. How to cut a clip into pictures: [imagery.md](motion/imagery.md#82-footage-acted-on).
 - **`<TextWindow text src reveal zoom position panX panY style>`**: letters as windows onto a picture (heavy faces, big sizes).
 - **`<Compare before after split w h line handle labels dividerLabel dividerLabelY dividerLabelStyle>`**: a before/after with a
   divider at `split` (0..1); `dividerLabel` rides the divider (one node on the line, or `['1998', '2024']` either side of
@@ -311,7 +313,7 @@ own subject (the card that becomes the next screen, the phone the camera dives i
 
 **`<GLView id build draw state width height ss>`** draws a three.js world (a ring, a device, a glass solid) with ONE
 shared WebGL renderer into each view's own canvas, so the 36-frame sheet never runs out of WebGL contexts (a
-`<ThreeCanvas>` per view does). `build(renderer)` makes the scene once; `draw(world, state, renderer)` poses it for a
+renderer per view does). `build(renderer)` makes the scene once; `draw(world, state, renderer)` poses it for a
 frame; keep `state` a small plain object.
 **`softStudio(renderer, scene, { intensity, exposure, floorY, shadowSize, shadowOpacity, tint, background, toneMapping })`** the default
 light for new 3D: a large soft room (RoomEnvironment through PMREM), ACES tone mapping (`toneMapping: 'aces'`, the
@@ -321,6 +323,10 @@ accent's hue and strength; `'none'` is linear; the renderer is shared, so two wo
 a floor plane at `floorY` (returns `{ env, plane, shadow(x, z, size, opacity) }`: move it under the object, fade it as
 the object lifts). Matte, clay and satin read best (`MeshPhysicalMaterial` roughness 0.35-0.7, a little clearcoat).
 **`glRoundedBox(w, h, d, radius, segments)`** a rounded box geometry: the real bevelled solid CSS `Box` only suggests.
+**`smoothExtrude(geometry, crease)`** for a logo, a letter or an icon as a solid: `THREE.ExtrudeGeometry` shades every triangle
+flat, so its bevels look faceted; call this right after it and the bevels and sides turn smooth while the faces stay flat and
+sharp corners stay sharp. Use 12 `curveSegments` (16 for one shape that fills the frame; each step costs a few
+percent of render time) and 6 to 8 `bevelSegments`. For the brand's true colours set `toneMapping` to `'none'` or `'neutral'`.
 **`studioEnvironment(renderer, accent)`** the older dark studio of hard strip lights, kept for existing films: it gives
 hard stripes on black chrome, the look of cheap 3D; do not start new films from it.
 For glass use `transmission` on a `MeshPhysicalMaterial`; anything meant to show inside the glass (a beam, a glow sprite) needs
@@ -379,8 +385,9 @@ sizes, weights and tracking: [type.md](type.md). To add a face,
 ```
 src/films/main/Film.tsx   the film (timeline T + sections)      src/films.ts    registers films (id, component, duration, fps, size)
 src/kit/                  the kit                                src/Sheet.tsx   the 36-frame storyboard composition
+src/engine/               what `#engine` gives a scene           scripts/engine.mjs   build, stills, sound and video (frames.mjs uses it)
 src/sfx.ts                fetched sounds (generated)             public/         sfx/, music/, logos/, images (never commit audio)
-scripts/frames.mjs        sheet | still | render | final | audio | mux | strip | joins | check | motion | library   (mux without audio
+scripts/frames.mjs        sheet | still | render | final | audio | mux | strip | joins | check | motion | library | studio   (mux without audio
                           joins muted parts silent; joins: every join at real size, 2 frames before its move to 4 after; check --format launch |
                           loop | sting, --silent; motion <file.mp4> [--range a-b] [--cuts f,..] [--json]: every frame's change as a
                           chart with pops, dead stops, hard starts, stepping, still stretches and tails)
@@ -398,6 +405,13 @@ scripts/library-props.mjs --props <Name>: a piece's props from its types (frames
 scripts/sfx.mjs           roles | list | get | pick | shortlist | music | analyze | fit | credits   (music/analyze/fit decode audio: light, seconds)
 scripts/logos.mjs         search | get | list | check | verify   scripts/new-film.mjs  start a project
 ```
+
+**What a scene takes from `#engine`** (a name that only this project knows, not a package):
+`useCurrentFrame()`, `useVideoConfig()` (`width`, `height`, `fps`, `durationInFrames`; inside a `Sequence` its own length);
+`AbsoluteFill`; `Sequence` (`from`, `durationInFrames`, `layout="none"`), `Loop`, `Freeze`; `Img`, `staticFile('img/x.jpg')`;
+`Audio` (use the kit's `<Music>` and `<Cues>`); `interpolate`, `interpolateColors`, `Easing`, `spring`; `random(seed)`,
+`noise2D(seed, x, y)`; `delayRender()` / `continueRender(handle)` around anything a frame must wait for, `cancelRender(error)` to
+stop the render. A frame is a function of its number: no clock, no `Math.random()`, no CSS animation or transition.
 
 **What the film exports for the scripts** (beside `T`, in `src/films/main/Film.tsx`):
 - `export const JOINS = [{ at: T.turn, len: 14 }, { at: T.dive, len: 20 }];` every join as its move's first frame and

@@ -6,7 +6,7 @@
 // pictures or UI, or the frame reads as noise.
 // Catalogue: ../catalog/ground.ts; props and recipe: references/library-grounds.md.
 import React from 'react';
-import { AbsoluteFill, Loop, Sequence, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Loop, Sequence, useVideoConfig } from '#engine';
 
 /**
  * FourUp: `panels` are four full-frame scenes (laid out for the whole frame, shown at half size); `loops[i]` frames

@@ -10,7 +10,7 @@
 // Caution: the letters keep the name's final spacing from their first frame (never wide letters that close up).
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, clamp } from '../../motion';
 
 // the mark is on screen, so it leaves from rest (no jerk) and lands on an exponential tail: critically damped, scaled to

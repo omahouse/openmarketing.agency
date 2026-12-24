@@ -5,7 +5,7 @@
 // Caution: give it the whole frame and a dark ground.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { clamp, ease, mix, at as prog } from '../../motion';
 import { absCentre, hash, useRaster } from './_shared';

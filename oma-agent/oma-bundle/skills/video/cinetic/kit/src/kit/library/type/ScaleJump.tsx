@@ -6,7 +6,7 @@
 // Caution: the giant word must be short (up to about 9 letters) or it reads as noise.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { mix } from '../../motion';
 import { holdIdle } from '../_shared';

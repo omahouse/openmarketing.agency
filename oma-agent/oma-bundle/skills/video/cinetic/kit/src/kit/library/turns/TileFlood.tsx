@@ -6,7 +6,7 @@
 // Caution: keep the subject on `front` (the tiles flood the world behind it); a flood with nothing carried reads as a wipe.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { mix, rand } from '../../motion';
 import { type Scenes, sp } from './_shared';
 

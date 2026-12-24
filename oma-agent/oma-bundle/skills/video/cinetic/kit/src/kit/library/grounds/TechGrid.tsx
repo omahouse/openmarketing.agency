@@ -5,7 +5,7 @@
 // Caution: one signal colour on under 3 % of the frame; labels at the grid's corners stay tiny and in sentence case.
 // Catalogue: ../catalog/ground.ts; props and recipe: references/library-grounds.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { at as prog, ease, rand } from '../../motion';
 import { gridLines, hair, HairlineSvg, lineReveal, unit } from './_shared';
 

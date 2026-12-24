@@ -5,7 +5,7 @@
 // Caution: short words (up to about 10 letters) where the change of word is the point; not for a whole sentence.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { clamp } from '../../motion';
 import { useTextLayout } from '../../type';

@@ -160,7 +160,7 @@ with no surface under it.
 - **Blur pulses**: a Gaussian blur on the stage group only (never the background) that peaks at velocity peaks (2 -> 26 px) and
   is zero on holds.
 - **Landing blur**: 3-6 px clearing in 3-4 f after a carried cut (`landBlur`).
-- Remotion's motion-blur components exist but are expensive; budget render time and reserve them for a few shots.
+- Drawn copies cost render time (each one is the whole layer again); reserve them for a few shots.
 
 ```tsx
 const pos = (f: number) => 960 - 420 * accel(f, 50, 8, 1.5);

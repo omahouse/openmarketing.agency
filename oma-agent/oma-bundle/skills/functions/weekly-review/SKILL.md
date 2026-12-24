@@ -1,6 +1,6 @@
 ---
 name: weekly-review
-version: 2
+version: 3
 description: >-
   Once a week, the team lead turns the campaign's saved results into the founder's three-line message and the
   tables. Reads only what the analyst's collectors saved, the plan rows and the comment desk log; calls no provider.
@@ -8,7 +8,7 @@ description: >-
 humanize: false
 ---
 
-# Weekly review (v2)
+# Weekly review (v3)
 
 The orchestrator (team lead) runs this every Monday morning, for the week that ended on Sunday.
 
@@ -22,6 +22,7 @@ the team lead only reads them. This review never reads LinkedIn, X or analytics 
 | `post_result` | the connected LinkedIn or X account | per-send, `{"issue": "<publication id>"}` | reactions + comments + reposts + saves of one post, at 24 hours and at 7 days |
 | `post_visits` | web analytics | daily, `{"utm_source", "utm_content"}` | sessions with `utm_campaign=founder-posts` |
 | `post_signups` | web analytics | daily, `{"utm_source", "utm_content"}` | signups with `utm_campaign=founder-posts` |
+| `post_clicks` | Shlink, only when the campaign has it | daily, `{"short_link": "<the link's ending>"}` | clicks without bots on each of the campaign's short links |
 | `form_answers_posts` | where signups are kept | daily, `{}` | signup form answers to "How did you hear about us?" that name the founder, the product's posts, LinkedIn or X |
 
 The comment desk log (a campaign file) gives the leads. The plan rows give each post's job.
@@ -29,7 +30,7 @@ The comment desk log (a campaign file) gives the leads. The plan rows give each 
 ## Run
 
 1. Read the saved results: `hermes --run-module hermes_cli.oma_campaigns analytics-read <campaign_id> --start <28 days before week_start>`. Follow `next_cursor` with `--before` until it is null, and join the `observations` lists into one file.
-2. Write `posts.json`: the plan rows of the founder-posts publications so far (id, platform, job, angle, published_at, first_line).
+2. Write `posts.json`: the plan rows of the founder-posts publications so far (id, platform, job, angle, published_at, first_line). When a post or its first comment has a short link, add `short_link`: that link or its ending, such as `pricing-x`. The program matches the link's clicks, visits and signups to the post by it.
 3. Build and run:
 
 ```
@@ -48,6 +49,7 @@ python3 -I review.py week.json out/
   - `keep` and `too early`: no change.
 - The founder can overrule any change with one word in reply.
 - Write each `more` or `pause` verdict in `learnings.md` as a finding, with its numbers and period (learn-and-adapt step 2).
+- Clicks are for information: they show in the tables, and in the first line only when signups are not measured. They change no verdict, and a campaign without short links has no gap for them.
 - When `gaps` is not empty, take the first gap only, once a week: ask the founder (the form question, the LinkedIn export), or tell the analyst which measure has no rows.
 
 ## Running in OMA

@@ -150,7 +150,13 @@ Connect Umami to a campaign in **Setup → Connections**. OMA makes a limited ke
 </Accordion>
 <Accordion title="Shlink">
 
-Short links and the API share one host, so pick a short public domain before you share links. Links made earlier keep working, but they still show the old domain. Shlink has no dashboard of its own; you can use the hosted Shlink web client with the server URL and the API key from `oma apps credentials shlink`.
+Shlink is optional. Add it when you want short links on your own domain and click counts for each post, even without web analytics. OMA offers it under **Suggested for this campaign** on the campaign's Setup tab in Founder Posts, Product Social and Product Tutorials. Without it, those campaigns use full links with tracking tags.
+
+- **Give it a lasting address first.** `oma tunnel setup` names it `go.yourdomain.com`, or add a domain yourself. While Shlink is on a local or temporary address, agents keep the full link, because readers could not open a short one.
+- **What agents shorten:** the link in a post, a video description or a profile, with a readable ending such as `go.yourdomain.com/pricing-x`. Articles, directory listings, launch pages and replies to people keep the full link.
+- **What you see:** clicks for each link, with bots left out, in the campaign's Results.
+
+Short links and the API share one host. When you change the domain, connected campaigns follow it by themselves within a minute or two. Links made earlier still show the old domain, so keep that domain pointed at Shlink. Shlink has no dashboard of its own; you can use the hosted Shlink web client with the server URL and the API key from `oma apps credentials shlink`.
 
 </Accordion>
 <Accordion title="OpenScreen">

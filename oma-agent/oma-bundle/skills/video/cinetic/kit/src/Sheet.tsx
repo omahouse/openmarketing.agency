@@ -1,7 +1,7 @@
 // A contact sheet in ONE still render: the film frozen at 36 frames in a 6x6 grid (cols: 4 gives 16 bigger cells).
 // The fastest way to see a whole film: `node scripts/frames.mjs sheet [--film main] [--grid 6]`.
 import React from 'react';
-import { AbsoluteFill, continueRender, delayRender, Freeze, Sequence, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, continueRender, delayRender, Freeze, Sequence, useCurrentFrame } from '#engine';
 import { FILMS } from './films';
 
 /**

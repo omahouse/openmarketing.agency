@@ -6,7 +6,7 @@
 // Caution: short titles on the cards behind; their bodies stay hidden.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { accel, approach, at, clamp, ease, mix } from '../../motion';
 import { LAND, table, useUiFrame, withPace } from './_shared';
 

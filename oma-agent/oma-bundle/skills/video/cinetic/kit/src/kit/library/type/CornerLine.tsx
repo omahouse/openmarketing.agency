@@ -6,7 +6,7 @@
 // Caution: structure for one framed line at a time; never frame every line of a film.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { useTextLayout } from '../../type';
 import { InkLine, inkLineLayout } from './InkLine';

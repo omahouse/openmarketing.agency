@@ -5,7 +5,7 @@
 // Caution: keep the stages in one surface colour; lay each stage's content out at that stage's size.
 // Catalogue: ../catalog/fx.ts; props and recipe: references/library-fx.md.
 import React from 'react';
-import { useCurrentFrame } from 'remotion';
+import { useCurrentFrame } from '#engine';
 import { clamp, ease, type Ease, mix } from '../../motion';
 import { mixLab } from '../../world';
 import { t01 } from '../_shared';

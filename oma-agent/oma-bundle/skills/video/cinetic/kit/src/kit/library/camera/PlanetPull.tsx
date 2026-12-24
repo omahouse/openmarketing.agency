@@ -7,7 +7,7 @@
 // Caution: the sky must be a strong, saturated colour (it is the reveal); the grid stays faint on the planet's dark body.
 // Catalogue: ../catalog/camera.ts; props and recipe: references/library-camera.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp, logScale, mix } from '../../motion';
 
 /**

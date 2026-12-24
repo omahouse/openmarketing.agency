@@ -7,7 +7,7 @@
 // after the tilt, not during it.
 // Catalogue: ../catalog/camera.ts; props and recipe: references/library-camera.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp, ease, logScale, mix, type Ease } from '../../motion';
 
 type Pose = { tilt?: number; turn?: number; zoom?: number; y?: number };

@@ -31,6 +31,35 @@ plays:
     human_posted: []
     api_posts_only: []
     path: plays/buying-intent-listening/play.yaml
+  - id: clips
+    version: 1
+    name: Clips
+    summary: Take the long recordings that the brand's other campaigns and the owner make (podcasts, interviews, talks, webinars, tutorials, demos), cut the few moments worth retelling or worth seeing, post them as vertical clips that lead back to the full recording, and tell the team that made the recording what viewers watched and asked.
+    product_types:
+      - saas
+      - devtool
+      - b2b
+      - consumer_app
+      - creator
+      - ecommerce
+      - local
+    stages:
+      - launch
+      - early
+      - growth
+    horizon: ongoing
+    core_channels:
+      - youtube
+    optional_channels:
+      - instagram
+      - linkedin
+      - facebook
+      - tiktok
+      - x
+      - analytics
+    human_posted: []
+    api_posts_only: []
+    path: plays/clips/play.yaml
   - id: directory-listings
     version: 4
     name: Public Directory Listings
@@ -56,7 +85,7 @@ plays:
     api_posts_only: []
     path: plays/directory-listings/play.yaml
   - id: founder-posts
-    version: 29
+    version: 31
     name: Founder Posts on LinkedIn and X
     summary: Turn the founder's weekly material (what shipped, a number, a story, an opinion) into posts in the founder's own voice on LinkedIn and X, approved under the campaign's OMA approval mode and published through OMA. Answer the comments in the first hours, bring leads to the founder, and count signups each week.
     product_types:
@@ -73,6 +102,7 @@ plays:
     optional_channels:
       - x
       - analytics
+      - short_links
     human_posted: []
     api_posts_only: []
     path: plays/founder-posts/play.yaml
@@ -102,12 +132,18 @@ plays:
     api_posts_only: []
     path: plays/product-hunt-launch/play.yaml
   - id: product-social
-    version: 5
-    name: Product Social on Instagram, TikTok and YouTube
-    summary: For a brand that sells a physical product, make Reels, Shorts, TikToks, 16:9 YouTube videos, carousels and single images from the brand's own product photos. Every video starts from a finished script, moves, has licensed music and passes a check before it is saved for approval. Answer the comments, send orders, sizing and refunds to private support, and change the mix by what people watch and save.
+    version: 7
+    name: Product and Service Social
+    summary: Show what a brand sells (a physical product, an app or files, or work done for people) in Reels, Shorts, TikToks, 16:9 YouTube videos, carousels and single images. One function for each kind makes the videos in changing types, from the brand's own photos, clips, files and screens, and now and then as drawn or 3D films. Every video starts from a finished script, moves, has licensed music and is compared with the real pictures before it is saved for approval. Answer the comments, send orders, bookings and refunds to private support, and change the mix by what people watch and save.
     product_types:
       - ecommerce
       - local
+      - saas
+      - devtool
+      - oss
+      - consumer_app
+      - creator
+      - b2b
     stages:
       - pre_launch
       - launch
@@ -121,6 +157,7 @@ plays:
       - tiktok
       - github
       - analytics
+      - short_links
       - storefront
     human_posted: []
     api_posts_only: []
@@ -171,7 +208,7 @@ plays:
     api_posts_only: []
     path: plays/technical-seo-sweep/play.yaml
   - id: tutorials
-    version: 4
+    version: 5
     name: Product Tutorials
     summary: Find the tasks that users ask how to do, record a narrated tutorial of the real product for each task with the pinned functions, cut it into the shape each channel needs (16:9, 9:16, slides, a written guide), publish under the campaign's OMA approval mode, record it again when the product's screens change, and count watch time, signups and activation from the tutorials.
     product_types:
@@ -194,6 +231,7 @@ plays:
       - tiktok
       - instagram
       - analytics
+      - short_links
       - product_analytics
     human_posted: []
     api_posts_only: []

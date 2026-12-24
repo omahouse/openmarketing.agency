@@ -4,7 +4,7 @@ version: 29
 contract: 7
 description: >-
   Makes a Product Hunt launch film (40 to 75 seconds, 1920 x 1080, with its cover, a 9:16 cut and CREDITS.md) whose form,
-  look and idea come from this product and this brand: chosen by references/forms.md, built with cinetic's Remotion
+  look and idea come from this product and this brand: chosen by references/forms.md, built with cinetic's React
   kit on this function's stage, and checked by programs for the files, the facts and the credits. Returns the spec
   and the files, or missing inputs. It does not upload or show the roadmap as shipped.
 humanize: false

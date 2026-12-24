@@ -1,0 +1,275 @@
+---
+title: Core concepts
+description: The words you will meet in OMA's code, in the order the product uses them, and where each one lives.
+---
+
+Every codebase has its own vocabulary. This page gives you OMA's, so that a name like `founder-posts__publisher` or `pending_approval` tells you something the first time you see it.
+
+It follows the product from start to finish. You give OMA a link. It writes down what it learned, proposes campaigns, and puts a team to work on them. The team's drafts wait for you, go out, and get measured.
+
+You don't need to remember all of it. Read it once, then come back when you meet a word you don't know. [How OMA works inside](/docs/developer/how-it-works) follows the same story through the actual functions.
+
+Paths that start with `.oma/` are data on disk. In a checkout, `.oma/` is at the repository root. All other paths are source code.
+
+## The short version
+
+```text
+ your link
+    │  research
+    ▼
+ brand + playbook ──► campaigns, each following a play
+                         │
+                         ▼
+                      roles work on tasks on a Kanban board
+                         │
+                         ▼
+                      publications wait for approval
+                         │
+                         ▼
+                      the publisher sends them, the analyst measures them
+                         │
+                         └──► the team lead learns and adjusts the plan
+```
+
+## The ground it runs on
+
+These are the running parts. [Architecture](/docs/developer/architecture) has the full map with ports and data.
+
+### Installation
+
+An installation is one directory with a private `.oma/` folder inside it. The folder holds the settings, keys, logs and data of one OMA stack. Two directories are two separate installations, each with its own Docker Compose project.
+
+- **Code:** [`stack.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/stack.ts) finds the installation for a command. [`native-stack.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/native-stack.ts) does the work.
+- **Data:** `.oma/config.yaml` for your settings and `.oma/native-install.json` for the applied ones. An installed release also has `.oma/oma-native-stack.json`.
+
+### Console
+
+The Console is the web app you see in the browser. It is a Next.js app in Docker. Its server code calls the Agent, so the browser never does. It keeps accounts, sessions and your onboarding answers, but no brand, campaign or draft.
+
+- **Code:** [`app`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/app) for pages and server actions, [`server`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/lib/server) for calls to the Agent.
+- **Data:** `.oma/console/`.
+
+### Agent
+
+The Agent is a fork of [Hermes Agent](https://github.com/NousResearch/hermes-agent), and it does the marketing work. "The Agent" is really three processes that the `oma` CLI keeps running: `gateway`, `kanban` and `workspace`.
+
+- **Code:** [`oma-agent`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent). The list of processes is `nativeAgentServices` in [`native-agent.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/native-agent.ts). What the fork changed is in [`OMA_FORK_CHANGES.md`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/OMA_FORK_CHANGES.md).
+- **Data:** `.oma/agent/`. The code calls this folder the Hermes home, or `HERMES_HOME`.
+
+### Workspace API
+
+The Workspace API is how the Console reads and changes OMA's records: the brand, campaigns, drafts and settings. If a Console page shows a campaign, the data came through here.
+
+- **Code:** [`oma_workspace/server.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_workspace/server.py) on the Agent side, `workspaceRequest` in [`agent-workspace.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/lib/server/agent-workspace.ts) on the Console side.
+
+### Gateway and run
+
+The Gateway is the Agent process that runs model turns. A run is one turn that was started through its API: a message goes in, the Agent works and uses tools, and an answer comes out. Each run has an ID that starts with `run_`.
+
+The Gateway also hosts the dispatcher, the loop that starts Kanban tasks. So when the Gateway is down, both chat and campaign work stop.
+
+- **Code:** [`api_server_runs.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/gateway/platforms/api_server_runs.py) for runs, [`kanban_watchers.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/gateway/kanban_watchers.py) for the dispatcher.
+
+<Callout type="info">
+A useful rule of thumb: the Console uses the **Workspace API** to look something up or change a record, and the **Gateway** to ask the Agent to think.
+</Callout>
+
+## You give OMA a link
+
+### Onboarding
+
+Onboarding turns your link, description or files into a plan. It isn't a special engine. It is a set of ordinary tasks on a Kanban board called `oma-onboarding`, where each task waits for the ones it depends on.
+
+- **Code:** [`oma-onboarding/scripts/board.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/oma-bundle/skills/oma/oma-onboarding/scripts/board.py) builds the board. The instructions for each task are Markdown files in [`references/cards`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/oma-bundle/skills/oma/oma-onboarding/references/cards).
+- **Data:** `.oma/agent/oma/brand/.onboarding.yaml` remembers how far it got.
+
+### Brand
+
+The brand is what OMA knows about your business: its name, website, colors, channels, logos and research. There is one brand per installation.
+
+- **Code:** [`brand.schema.json`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/schemas/brand.schema.json) lists every field.
+- **Data:** `.oma/agent/oma/brand/config.yaml`, with the knowledge base, research and design files beside it.
+
+### Playbook
+
+The playbook is the marketing strategy that OMA wrote from the brand research. Campaigns are planned from it. There is one per installation, and it is short: an ID, a name, a description and the strategy text.
+
+- **Code:** [`playbook.schema.json`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/schemas/playbook.schema.json).
+- **Data:** `.oma/agent/oma/playbook/config.yaml`.
+
+<Callout type="warn">
+A **playbook** and a **play** are different things. The playbook is your strategy, written for your business. A play is a reusable recipe for one kind of campaign, and it ships with OMA.
+</Callout>
+
+## Campaigns come from plays
+
+### Play
+
+A play is a worked recipe for one marketing job, such as writing a blog or launching on Product Hunt. It names the team, what each role delivers, how often, and the rules of the craft. It is made of text files, so you can improve one without touching Python.
+
+- **Code:** [`oma-campaigns/plays`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/oma-bundle/skills/oma/oma-campaigns/plays), one folder per play. `play_dir` in [`kickoff.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/kickoff.py) finds a play by its ID.
+- **Data:** a play made for one business goes in `.oma/agent/oma/plays/<play-id>/`. OMA looks there first.
+
+### Function and pins
+
+A function is a skill that makes one kind of thing well, such as an article, a LinkedIn post or a directory listing. Plays call functions. Here the word doesn't mean a Python function.
+
+Each function has a version. A play pins the versions it calls in `functions.lock.yaml`, so a play moves to a new version only when someone changes the pin on purpose.
+
+- **Code:** [`skills/functions`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/oma-bundle/skills/functions), and for example the pins of [`seo-blog-engine`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/oma-bundle/skills/oma/oma-campaigns/plays/seo-blog-engine/functions.lock.yaml).
+- **More:** [Writing plays](/docs/developer/writing-plays) covers both in detail.
+
+### Campaign
+
+A campaign is a play put to work for your brand. It has goals, a plan, a team, tools, a Kanban board and an approval mode. A new campaign is installed paused, and does nothing until you start it.
+
+Two fields say where it stands. `installation_state` tells you if its team and board exist. `lifecycle_state` tells you if it may work: `paused`, `pausing` or `resumed`.
+
+- **Code:** [`install.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/install.py) creates the team and board, [`lifecycle.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/lifecycle.py) starts and pauses it, [`campaign.schema.json`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/schemas/campaign.schema.json) lists the fields.
+- **Data:** `.oma/agent/oma/campaigns/<id>/config.yaml`.
+
+## Roles do the tasks
+
+### Role and Hermes profile
+
+A role is a member of a campaign's team, such as a writer or a designer. In the code each role is a Hermes profile: a separate agent with its own instructions, tools, memory and credentials. The profile's name joins the campaign and the role with two underscores, as in `founder-posts__publisher`.
+
+You will meet these three in every installed campaign:
+
+| Role | What it does |
+| --- | --- |
+| `orchestrator` | The team lead. It plans and hands out the work. |
+| `publisher` | The one role that sends approved work out. |
+| `analyst` | Collects the results. OMA adds it by itself. |
+
+There is also a `default` profile, which answers you in chat and does the onboarding research, and a `maintenance` profile, described [below](#when-something-breaks).
+
+- **Code:** `campaign_role_id` in [`source.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/source.py) builds the name. `campaign_soul` in [`install.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/install.py) writes the instructions.
+- **Data:** each role has two folders. `.oma/agent/oma/agents/<profile>/` holds what OMA wrote about the role: `config.yaml` and `SOUL.md`. `.oma/agent/profiles/<profile>/` is the live Hermes profile made from it.
+
+### Kanban board, task and card
+
+Each campaign has a board named `campaign-<id>`. A task on it is one bounded piece of work with one role assigned to it. The code and the prompts also call a task a card. They are the same thing.
+
+A task moves through `todo`, `ready`, `running` and `done`. It can also be in `triage`, `scheduled`, `blocked` or `review`. On a campaign board, each role runs one task at a time, so that two runs of the same role don't do the same work twice.
+
+- **Code:** [`kanban_db.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/kanban_db.py) stores tasks, [`kanban_db_dispatch.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/kanban_db_dispatch.py) starts them, and [`kanban_workflow.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/kanban_workflow.py) defines the columns.
+- **Data:** `.oma/agent/kanban/boards/campaign-<id>/kanban.db`, with one log per task in `logs/` beside it.
+
+### Blocked task
+
+A task is blocked when it can't go on by itself. Often the role needs something from a person: an answer, a login, a decision. The block has a kind, and most kinds wait for a person. The exception is `dependency`, which sends the task back to `todo` until the tasks it waits for are done.
+
+When a teammate blocks its own task, OMA gives the team lead one task to look at the problem. The team lead either clears it or says what a person must do. Blocked tasks also show up in Approvals, where you can answer them.
+
+- **Code:** `block_task` in [`kanban_db.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/kanban_db.py), [`block_triage.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/block_triage.py) for the team lead's look, and [`blocked_tasks.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_workspace/blocked_tasks.py) for your answer.
+
+## Drafts wait for approval
+
+### Publication and draft
+
+A publication is one thing that goes out to the world: a post, a reply, a directory listing, a product launch, a pull request or a profile update. While it waits for you, everyone calls it a draft.
+
+Each time an agent saves a change, the revision number goes up. An approval is for one exact revision, so nobody can change the words after you said yes.
+
+| Status | Meaning |
+| --- | --- |
+| `draft` | Saved, but something is still missing, so it isn't in Approvals yet. |
+| `pending_approval` | Waiting for you. |
+| `approved` | You, or the campaign's mode, said yes. |
+| `publishing` | The publisher has claimed it and is sending it. |
+| `published` | It is live, and the receipt is saved. |
+| `failed` | It didn't go out, and the error is final. |
+
+<Callout type="info">
+In the code, `draft` is a narrow status. The drafts you see in Approvals are `pending_approval`.
+</Callout>
+
+- **Code:** [`publications.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/publications.py) has the rules, [`storage.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/storage.py) has the tables, [`publication.schema.json`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/schemas/publication.schema.json) has the fields.
+- **Data:** `.oma/agent/oma/campaigns/<id>/data.sqlite3`.
+
+### Approval mode
+
+The mode says how much a campaign may do without asking you. It is the `mode` field of the campaign.
+
+| Mode | In the code | What it means |
+| --- | --- | --- |
+| **Approve** | `approve` | The team works, and drafts wait for you. This is the default. Replies can be set to go out by themselves. |
+| **Control** | `control` | Regular work stops. Only publications that a person approved still go out. The analyst keeps collecting results. |
+| **Yolo** | `yolo` | OMA approves new drafts by itself. |
+
+Some things need a person in every mode, such as a product launch or a directory's terms.
+
+- **Code:** `automatic_approval` in [`publications.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/publications.py) decides if a draft needs you. `set_mode` in [`lifecycle.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/lifecycle.py) changes the mode. `_blocked` in [`admission.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/admission.py) stops work that the mode doesn't allow.
+
+### Connection and tool
+
+A tool is something a campaign can use, such as GitHub, Search Console or WordPress. A connection says where that tool comes from. There are three sources:
+
+| Source | What it is |
+| --- | --- |
+| `oma-managed` | An app that OMA runs for you, such as WordPress. |
+| `composio` | An account you connected through Composio. |
+| `external-mcp` | An MCP server that you point OMA at. |
+
+A tool can be in the plan before it is connected. The campaign's `integrations` field lists the tools it wants, and `integration_connections` holds the choices you made.
+
+- **Code:** [`connection_state.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/connection_state.py) for the sources, [`integrations.json`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/schemas/integrations.json) for the known tools.
+- **Data:** both fields are in the campaign's `config.yaml`.
+
+### Catalog app
+
+A catalog app is a self-hosted app that OMA can install in Docker next to itself: WordPress, Ghost, Listmonk, Umami, Shlink or OpenScreen. Installing one doesn't connect it to a campaign. That is a separate step, and it creates an `oma-managed` connection.
+
+- **Code:** [`apps`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/catalog/apps) for the app definitions, [`app-manager`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/app-manager/) for the installer.
+- **Data:** `.oma/catalog-apps/`.
+
+## Results come back
+
+### Results and learning
+
+The analyst collects numbers every six hours: visits, clicks, views, whatever the campaign's goals need. Once a day, the team lead looks at what happened. If it learned something, it writes it down and may change the plan. Each change to the plan is saved with its reason.
+
+- **Code:** [`analytics_cron.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/analytics_cron.py) for the schedule, [`analytics.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/analytics.py) for the numbers, [`learning.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/learning.py) for the daily look.
+- **Data:** the numbers are in the campaign's `data.sqlite3`. The lessons are in `learnings.md` and the plan changes in `plan_changes.json`, in the same folder.
+
+## When something breaks
+
+### Incident and Maintenance
+
+An incident is a record that a part of OMA itself failed, such as a process that stopped or an app that is unhealthy. It is about the software, not about marketing.
+
+Maintenance is an agent profile with its own board that can look into incidents. It is off until you turn it on. Incidents are recorded either way.
+
+- **Code:** [`incident-monitor.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/incident-monitor.ts) watches, [`incidents.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/incidents.ts) stores, [`oma_maintenance.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_maintenance.py) hands incidents to the Maintenance board.
+- **Data:** `.oma/incidents.sqlite`, and `.oma/maintenance.json` for the switch.
+
+<Callout type="info">
+A blocked task means that the marketing work needs something. An incident means that OMA's own machinery does.
+</Callout>
+
+## Names that are easy to mix up
+
+| These two | The difference |
+| --- | --- |
+| Playbook and play | Your strategy, and a recipe that ships with OMA. |
+| Function and Python function | A skill that makes one kind of content, and code. |
+| Task and card | No difference. |
+| Role and profile | The job in the team, and the Hermes agent that does it. |
+| Publication and draft | The whole thing, and the same thing while it waits. |
+| Paused and Control | A paused campaign does nothing. A campaign in Control still sends what a person approved. |
+| Approval and tool approval | A yes to a publication, and a yes to one command in a chat run. They are separate systems. |
+
+## Where to go next
+
+<Cards>
+  <Card title="How OMA works inside" href="/docs/developer/how-it-works">
+    Follow a chat message, a plan and a post through the code.
+  </Card>
+  <Card title="Architecture" href="/docs/developer/architecture">
+    The parts, their ports, and where data lives.
+  </Card>
+  <Card title="Writing plays" href="/docs/developer/writing-plays">
+    A good first change that needs no Python.
+  </Card>
+</Cards>

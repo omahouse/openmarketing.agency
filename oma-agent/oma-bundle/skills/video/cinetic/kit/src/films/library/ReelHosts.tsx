@@ -3,7 +3,7 @@
 // frames, with its name in a small corner label. The product in every scene is invented demo content. A new host
 // screen: one segment appended to SEGMENTS.
 import React from 'react';
-import { AbsoluteFill, Sequence, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Sequence, useCurrentFrame } from '#engine';
 import { at, ease, mix } from '../../kit/motion';
 import { fonts } from '../../kit/fonts';
 import { Brand, Icon } from '../../kit/icons';

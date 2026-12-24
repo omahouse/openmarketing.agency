@@ -7,7 +7,7 @@
 // Caution: the cards are pictures, not text; keep the words beside the stack short (one word each side).
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp, mix } from '../../motion';
 import { fonts } from '../../fonts';
 import { softShadow } from '../../world';

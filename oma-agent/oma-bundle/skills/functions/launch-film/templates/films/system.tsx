@@ -5,7 +5,7 @@
 // What makes it this product's film: one line between two boxes. It carries light, it snaps, the events pile up, and
 // the product is the box that catches them. Everything after is the same line, drawn on. No screen until the terminal.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, useCurrentFrame } from '#engine';
 import { at, clamp, ease, fonts, mix, rand } from '../../kit';
 import { Lockup, Look, Part, Say, Score, Stage, useCue, useDoes, useMove, useSection, W } from './stage';
 import { Ask, Wire, WireNode, Wires } from './forms';

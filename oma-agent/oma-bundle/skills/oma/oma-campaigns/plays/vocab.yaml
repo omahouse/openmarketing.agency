@@ -50,7 +50,7 @@ toolsets:
 
 tools:
   document_render: Render pages to a PDF document, for example the render step of the linkedin-carousel function.
-  video_render: Render videos from templates and assets (for example the Remotion module).
+  video_render: Render videos from templates and assets (for example the cinetic kit).
 
 slot_sources:
   brand: The brand records and research under oma/brand.
@@ -90,6 +90,10 @@ channels:
     name: Web analytics
     write_policy: api
     note: For example Plausible or GA4.
+  short_links:
+    name: Short links
+    write_policy: api
+    note: OMA's Shlink app, for example go.brand.com/pricing-x. Read means click counts; the role that saves a post makes its link.
   product_analytics:
     name: Product usage data
     write_policy: api
