@@ -18,7 +18,7 @@ import sqlite3
 from agent.runtime_scope import bind_profile_scope
 from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing
-from hermes_cli.oma_campaigns.plan_hold import open_review
+from hermes_cli.oma_campaigns.plan_hold import open_instructions, open_review
 from hermes_cli.oma_campaigns.source import kickoff_owner
 
 AUTHOR = "oma-kickoff"
@@ -50,12 +50,14 @@ def _parents(item: dict, number: int, created: list[str]) -> tuple[str, ...]:
 
 
 def queue_kickoff(home: Path, campaign: dict, board: str) -> dict:
-    """Queue the kickoff tasks and return the campaign record with the marker the caller saves."""
+    """Queue the kickoff tasks and return the campaign record with the marker the caller saves. The caller queues the
+    owner's instructions first, since the tasks wait only for a card that is already on the board."""
     if not pending(campaign):
         return campaign
     campaign_id = campaign["id"]
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
-        _create(conn, campaign, board, key=f"{AUTHOR}:{campaign_id}")
+        instructions = open_instructions(conn, campaign["orchestrator"])
+        _create(conn, campaign, board, key=f"{AUTHOR}:{campaign_id}", first=(instructions,) if instructions else ())
     return {**campaign, "kickoff_queued_at": datetime.now(UTC).isoformat()}
 
 
@@ -102,7 +104,9 @@ def replace_waiting(home: Path, campaign: dict) -> None:
             kanban_db.link_tasks(conn, review, task_id, inherit_notifications=False)
         for task_id in old:
             kanban_db.archive_task(conn, task_id)
-        _create(conn, campaign, board, key=f"{AUTHOR}:{campaign['id']}:{edition}", first=(review,))
+        instructions = open_instructions(conn, campaign["orchestrator"])
+        _create(conn, campaign, board, key=f"{AUTHOR}:{campaign['id']}:{edition}",
+                first=(review, instructions) if instructions else (review,))
 
 
 def play_dir(home: Path, play_id: str) -> Path | None:

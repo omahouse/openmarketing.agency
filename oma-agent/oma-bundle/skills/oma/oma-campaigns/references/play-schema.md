@@ -87,7 +87,9 @@ Unknown fields fail validation, so typos are caught. `TODO` anywhere in `play.ya
 - `slots`: `{id, required, source, ask}`. `source` says where to look first (`brand`, `playbook`, `research`, `user`, `integration`); `ask` says in plain words what the value is. When it can't be found, the campaign records it as missing (a need, or a first step in `plans`); campaigns are created without asking the user.
 - `kickoff`: `{owner, task}`, at least 2. Each task waits for the one before it; add `after` (the numbers of the
   earlier tasks it needs, counting from 1, or `[]` to start at once) when it needs fewer, so independent work runs
-  side by side on day one. The campaign keeps each task's `after`.
+  side by side on day one. The campaign keeps each task's `after`. When the tools changed or the owner wrote
+  instructions before the first start, the tasks that would start at once wait until the team lead has updated the
+  plan and the team.
 
 ## `results`
 

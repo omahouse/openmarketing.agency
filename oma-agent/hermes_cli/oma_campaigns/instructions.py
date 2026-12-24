@@ -20,6 +20,7 @@ from agent.runtime_scope import bind_profile_scope
 from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _install_lock, _status
+from hermes_cli.oma_campaigns.plan_hold import INSTRUCTIONS_AUTHOR as AUTHOR
 from hermes_cli.oma_campaigns.schema import validate_record
 from hermes_cli.oma_campaigns.source import _member, read_mapping
 from utils import atomic_write_text
@@ -30,7 +31,6 @@ OWNER_SECTION = "## Owner's instructions"
 TAG = "UserInstructions"
 MAX_CHARS = 4000
 MAX_VERSIONS = 50
-AUTHOR = "oma-instructions"
 CARD_TITLE = "Apply the owner's new instructions"
 CARD_BODY = ("The owner changed this campaign's instructions. Load `oma-campaign-instructions` with `skill_view` "
              "and apply them to the team.")
