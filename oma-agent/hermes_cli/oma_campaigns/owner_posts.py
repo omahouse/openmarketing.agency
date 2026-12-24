@@ -69,6 +69,21 @@ def _brief(home: Path, campaign_id: str, item: dict) -> dict:
             "link": link(approval_path(campaign_id, item["id"]), home)}
 
 
+def _named(home: Path, campaign_id: str, wanted: str) -> str:
+    """The id of a post: *wanted* itself, or the one open post that says it."""
+    if pub._ID.fullmatch(wanted):
+        return wanted
+    words = " ".join(wanted.split()).casefold()
+    found = [item["id"] for item in pub.list_publications(home, campaign_id, limit=50)["publications"]
+             if words and item["status"] in _OPEN and words in " ".join(
+                 f"{(item.get('content') or {}).get('title') or ''} {(item.get('content') or {}).get('text') or ''}"
+                 .split()).casefold()]
+    if len(found) != 1:
+        raise ValueError(f"{len(found)} open posts in {campaign_id} say {wanted[:120]!r}. `posts {campaign_id}` lists "
+                         "them; one that was cancelled can be put back with `restore`.")
+    return found[0]
+
+
 def _post(home: Path, campaign_id: str, publication_id: str) -> dict:
     found = pub.list_publications(home, campaign_id, id=publication_id)["publications"]
     if not found:
@@ -157,9 +172,40 @@ def restore(home: Path, campaign_id: str, publication_id: str, actor: str) -> di
     return _changed(home, campaign_id, publication_id, "put back")
 
 
-def edit(home: Path, campaign_id: str, publication_id: str, actor: str, text: str, title: str | None) -> dict:
+def show(home: Path, campaign_id: str, publication_id: str) -> dict:
+    """The whole post as its writer saved it, to answer about it or to change its words."""
     item = _post(home, campaign_id, publication_id)
+    content = item.get("content") or {}
+    return {**_brief(home, campaign_id, item), "title": content.get("title"), "text": content.get("text", "")}
+
+
+def _reworded(text: str, source: str) -> str:
+    """*text* with the ``{"<exact old text>": "<new text>"}`` of *source*, so a small change needs no whole new text."""
+    try:
+        swaps = json.loads(source)
+    except (ValueError, RecursionError):
+        swaps = None
+    if not isinstance(swaps, dict) or not swaps or not all(old and isinstance(new, str) for old, new in swaps.items()):
+        raise ValueError('Supply {"<exact old text>": "<new text>"} as JSON after --replace or on stdin.')
+    for old, new in swaps.items():
+        if old not in text:
+            raise ValueError(f"The post doesn't say {old[:120]!r}. It says: {text[:4000]}")
+        text = text.replace(old, new)
+    return text
+
+
+def edit(home: Path, campaign_id: str, publication_id: str, actor: str, text: str, title: str | None,
+         replace: bool = False, to: str | None = None) -> dict:
+    """New words for a draft, and with *to* a new release time in the same call."""
+    item = _post(home, campaign_id, publication_id)
+    at = _release_time(home, to) if to else None  # Refused before the words are saved.
+    if replace:
+        text = _reworded((item.get("content") or {}).get("text", ""), text)
     saved = pub.edit_publication(home, campaign_id, publication_id, item["revision"], actor, text, title)
+    if at:
+        item = _post(home, campaign_id, publication_id)
+        pub.change_publication_schedule(home, campaign_id, publication_id, item["revision"], item["schedule_version"],
+                                        item["status"], at)
     return {**_changed(home, campaign_id, publication_id, "edited"),
             **({"warnings": saved["warnings"]} if saved.get("warnings") else {})}
 
@@ -261,13 +307,13 @@ def add_command(commands: argparse._SubParsersAction) -> None:
     listing.add_argument("id", nargs="?")
     post = commands.add_parser("post", help="Default agent: do what the owner asks in this chat with one written post")
     actions = post.add_subparsers(dest="action", required=True)
-    for name, text in (("move", "Give it another release time"), ("cancel", "Stop it before it goes out"),
+    for name, text in (("show", "Read the whole post"), ("move", "Give it another release time"), ("cancel", "Stop it before it goes out"),
                        ("restore", "Put back one that was cancelled"), ("undo-approval", "Take the owner's OK back"),
                        ("edit", "Replace a draft's text, from stdin; it waits for approval again"),
                        ("ask", "Show the owner the post with a button: approve it, post it now, or try it again")):
         action = actions.add_parser(name, help=text)
-        action.add_argument("id", metavar="campaign")
-        action.add_argument("publication_id")
+        action.add_argument("id", metavar="campaign", help="Its id or its name")
+        action.add_argument("publication_id", metavar="post", help="Its id, or words that only this open post has")
         if name == "move":
             action.add_argument("--to", required=True, help="Such as 2035-01-31T09:00, on the owner's clock")
         elif name == "cancel":
@@ -275,21 +321,31 @@ def add_command(commands: argparse._SubParsersAction) -> None:
             action.add_argument("--remake", action="store_true", help="The owner wants a better one instead")
         elif name == "edit":
             action.add_argument("--title")
+            action.add_argument("--replace", nargs="?", const="", metavar="JSON",
+                                help='Change only these words: {"<exact old text>": "<new text>"}, here or on stdin')
+            action.add_argument("--to", help="Also give it another release time")
         elif name == "ask":
             action.add_argument("what", choices=ASKS)
 
 
 def run_command(home: Path, args: argparse.Namespace) -> dict:
     actor = owner_chat_actor()
+    from .owner_edits import named_campaign
+
+    if args.id:
+        args.id = named_campaign(home, args.id)
     if args.command == "posts":
         return posts(home, args.id)
-    where = (home, args.id, args.publication_id)
+    where = (home, args.id,
+             args.publication_id if args.action == "restore" else _named(home, args.id, args.publication_id))
+    if args.action == "show":
+        return show(*where)
     if args.action == "move":
         return move(*where, args.to)
     if args.action == "cancel":
         return cancel(*where, actor, args.reason, args.remake)
     if args.action == "edit":
-        return edit(*where, actor, sys.stdin.read(256 * 1024), args.title)
+        return edit(*where, actor, args.replace or sys.stdin.read(256 * 1024), args.title, args.replace is not None, args.to)
     if args.action == "ask":
         return ask(*where, args.what)
     return {"restore": restore, "undo-approval": undo_approval}[args.action](*where, actor)

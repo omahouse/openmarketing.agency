@@ -32,7 +32,7 @@ from hermes_cli.oma_campaigns.source import read_mapping
 AUTHOR = "oma-plan-tools"
 CLI = "hermes --run-module hermes_cli.oma_campaigns"
 _CLOSED = {"done", "archived"}
-_MAX_ITEMS, _MAX_ITEM = 32, 2000
+MAX_ITEMS, MAX_ITEM = 32, 2000
 _MAX_REASON = 1000
 _SHOWN_CHANGES = 5
 
@@ -150,10 +150,10 @@ def plan_tools(home: Path, campaign_id: str) -> dict:
 def _items(payload: dict, key: str) -> list[str] | None:
     items = payload.get(key)
     if items is not None and not (
-        isinstance(items, list) and len(items) <= _MAX_ITEMS
-        and all(isinstance(item, str) and item.strip() and len(item) <= _MAX_ITEM for item in items)
+        isinstance(items, list) and len(items) <= MAX_ITEMS
+        and all(isinstance(item, str) and item.strip() and len(item) <= MAX_ITEM for item in items)
     ):
-        raise ValueError(f"{key} must be a list of at most {_MAX_ITEMS} non-empty items of up to {_MAX_ITEM} characters.")
+        raise ValueError(f"{key} must be a list of at most {MAX_ITEMS} non-empty items of up to {MAX_ITEM} characters.")
     return items
 
 
