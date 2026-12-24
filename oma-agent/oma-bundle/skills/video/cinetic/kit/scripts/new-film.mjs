@@ -3,7 +3,7 @@
 //
 //   node <skill>/kit/scripts/new-film.mjs <folder> [--name "Product"] [--no-install]
 //
-// Copies the kit (src/kit, scripts, configs), a blank film (src/films/main) and the motion library's reels
+// Copies the kit (src/kit, src/engine, scripts, configs), a blank film (src/films/main) and the motion library's reels
 // (src/films/library: --film library-type, library-turns, library-fx, library-camera, library-ui, library-hosts,
 // library-objects, library-grounds, library-designs) into <folder>, then installs the packages (skip with --no-install, e.g. when a node_modules folder
 // sits in a parent folder already).
@@ -31,10 +31,12 @@ const copy = (rel, filter = () => true) => {
   fs.cpSync(from, path.join(out, rel), { recursive: true, filter: (p) => !/node_modules|[\\/]out[\\/]?|[\\/]public[\\/](sfx|music)/.test(p.slice(kit.length)) && filter(p) });
 };
 fs.mkdirSync(out, { recursive: true });
-for (const f of ['package.json', 'tsconfig.json', 'remotion.config.ts', '.gitignore']) copy(f);
+for (const f of ['package.json', 'tsconfig.json', '.gitignore']) copy(f);
 // library-docs.mjs writes the skill's own reference docs: a kit tool, not a film project's
 copy('scripts', (p) => !p.endsWith('new-film.mjs') && !p.endsWith('library-docs.mjs'));
 copy('src/kit');
+// what the scenes are written with and the page they are drawn on ('#engine')
+copy('src/engine');
 // the real marks the kit ships (public/logos, its record and CREDITS.md) and their index, which <Brand> reads
 copy('public/logos');
 for (const f of ['index.ts', 'Root.tsx', 'Sheet.tsx', 'logos.ts']) copy(`src/${f}`);

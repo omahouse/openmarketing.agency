@@ -185,3 +185,42 @@ def test_nudge_still_fires_for_non_terminal_kanban_tool(clear_kanban_env):
     # The nudge offers every worker exit, not just close-out; a card that must go
     # through review must never be steered to ``kanban_complete`` alone.
     assert "kanban_request_review" in nudge and "kanban_block" in nudge
+
+
+def _handoff(call_id, content, tool_name="kanban_complete"):
+    return [
+        {"role": "assistant", "content": "", "tool_calls": [
+            {"id": call_id, "type": "function", "function": {"name": tool_name, "arguments": "{}"}}]},
+        {"role": "tool", "name": tool_name, "tool_call_id": call_id, "content": content},
+    ]
+
+
+@pytest.mark.parametrize("tool_name", ["kanban_complete", "kanban_block", "kanban_request_review"])
+def test_nudge_when_the_board_refused_the_handoff(clear_kanban_env, tool_name):
+    """A refused call leaves the card running, so the worker still has to close it."""
+    from tools.registry import tool_error
+
+    clear_kanban_env.setenv("HERMES_KANBAN_TASK", "t_refused")
+    messages = _handoff("1", tool_error(f"{tool_name}: could not preserve the declared artifacts"), tool_name)
+    assert session_called_kanban_terminal(messages) is False
+    assert "returned an error" in build_kanban_stop_nudge(messages=messages)
+
+
+def test_a_handoff_that_went_through_counts_whatever_was_refused_around_it():
+    from tools.registry import tool_error, tool_result
+
+    refused, landed = tool_error("provide at least one of: summary, result"), tool_result(ok=True, task_id="t_abc")
+    assert session_called_kanban_terminal(_handoff("1", refused) + _handoff("2", landed)) is True
+    assert session_called_kanban_terminal(_handoff("1", landed) + _handoff("2", refused)) is True
+    # Not answered yet: the call may still land, so nothing is reminded.
+    assert session_called_kanban_terminal(_handoff("1", refused) + _handoff("2", landed)[:1]) is True
+
+
+def test_closing_nudge_also_covers_a_refused_handoff(clear_kanban_env):
+    from agent.kanban_turn_recovery import should_nudge_unclosed_card
+    from tools.registry import tool_error, tool_result
+
+    clear_kanban_env.setenv("HERMES_KANBAN_TASK", "t_refused")
+    turn = {"completed": True, "final_response": "Done."}
+    assert should_nudge_unclosed_card({**turn, "messages": _handoff("1", tool_error("refused"))}) is True
+    assert should_nudge_unclosed_card({**turn, "messages": _handoff("1", tool_result(ok=True))}) is False

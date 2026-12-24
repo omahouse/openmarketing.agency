@@ -188,6 +188,11 @@ function Thinking({ progress, steps, ready, offline, now, site }: {
   );
 }
 
+/** The way to a stopped step's "Try again", inside a `leaveSetup` form: until the plan is confirmed, a link to Approvals is sent back here. */
+function OpenApprovals() {
+  return <><input type="hidden" name="to" value="approvals" /><button type="submit" className="flow-link-button">Open Approvals</button></>;
+}
+
 /** Everything that needs the user: a lost connection, a question before the research starts, or a stuck step. */
 function Alerts({ progress, offline, site }: { progress?: OnboardingProgress; offline: boolean; site: string }) {
   const [retry, retryAction, retrying] = useActionState(retryProjectSetup, {});
@@ -207,7 +212,7 @@ function Alerts({ progress, offline, site }: { progress?: OnboardingProgress; of
   }
   for (const step of progress?.steps ?? []) {
     if (step.state === "blocked") {
-      lines.push(<p key={step.id}><strong>{step.label}</strong> needs attention: {step.problem} <Link href="/approvals">Open Approvals</Link></p>);
+      lines.push(<form key={step.id} action={leaveSetup}><strong>{step.label}</strong> needs attention: {step.problem} <OpenApprovals /></form>);
     }
   }
   if (!lines.length) return null;
@@ -235,7 +240,7 @@ function StepCard({ step, finding, onReport }: { step: ResearchStep; finding?: F
         <img className={filled ? "flow-card-art ds-pop" : "flow-card-art"} src={art ?? undefined} alt="" aria-hidden="true" />
         <h2 id={`flow-card-${step.id}`}>{look.title}</h2>
         {filled ? <div className="flow-card-body ds-reveal"><Findings id={step.id} finding={finding} onReport={onReport} /></div>
-          : step.state === "blocked" ? <p className="flow-card-problem">{step.problem} <Link href="/approvals">Open Approvals</Link></p>
+          : step.state === "blocked" ? <form action={leaveSetup} className="flow-card-problem">{step.problem} <OpenApprovals /></form>
             : <Skeleton />}
         {step.state === "running" && <span className="flow-card-shimmer" aria-hidden="true" />}
         {step.state === "running" && step.now && <span className="sr-only" role="status">{step.now}</span>}

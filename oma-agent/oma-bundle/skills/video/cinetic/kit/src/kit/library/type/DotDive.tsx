@@ -4,7 +4,7 @@
 // Caution: the next shot must start on its last frame; held longer it is an empty starfield.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { clamp, logScale, mix } from '../../motion';
 import { absCentre, FrameCanvas, hash, useRaster } from './_shared';

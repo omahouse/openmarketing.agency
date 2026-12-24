@@ -3,29 +3,26 @@ title: Docs site
 description: How this documentation site is built, how to add a page, and the rules every page follows.
 ---
 
-These docs live in [`oma-docs/`](https://github.com/useoma/openmarketing.agency/tree/main/oma-docs). The site is built with [Fumadocs](https://fumadocs.dev) on Next.js and exported as static files, so it needs no server.
+These docs live in [`oma-docs/`](https://github.com/useoma/openmarketing.agency/tree/main/oma-docs). The site is built with [Astro](https://astro.build) and its docs theme, [Starlight](https://starlight.astro.build), and written out as static files, so it needs no server.
 
 ## Run and build
 
-From the repository root:
+You need [Bun](https://bun.sh) and Node.js 22.23.4 or later. From the repository root:
 
 ```sh
 make docs-dev     # live reload on http://localhost:3100
 make docs-build   # static site in oma-docs/out
 ```
 
-Both targets run `bun install --frozen-lockfile` first. `make docs-dev` then runs `bun run dev --port 3100`; `make docs-build` runs `bun run build`.
-
-From `oma-docs/`, the package scripts are:
+Both targets run `bun install --frozen-lockfile` first. From `oma-docs/`, the package scripts are:
 
 | Script | Runs | Use |
 | --- | --- | --- |
-| `bun run dev` | `next dev` | Live preview while you write. |
-| `bun run build` | `next build` | Writes the static site to `out/`. |
-| `bun run start` | `serve out` | Serves the built `out/` folder. |
-| `bun run types:check` | `next typegen && tsc --noEmit` | Type-checks the app code. |
-
-`next.config.mjs` sets `output: 'export'`, which is what makes the build static.
+| `bun run dev` | `astro dev` | Live preview while you write. Search does not work here, because the build writes its index. |
+| `bun run build` | `astro build`, then `scripts/check-links.mjs` | Writes the site to `out/`, and fails on a broken page, link or anchor. |
+| `bun run start` | `serve out` | Serves the built `out/` folder, with search. |
+| `bun run check:links` | `scripts/check-links.mjs` | Checks the links of the last build again. |
+| `bun run types:check` | `astro check` | Type-checks the components and routes. |
 
 ## Deploy
 
@@ -52,23 +49,27 @@ If the Pages project does not exist, the first deploy creates it, with `main` as
 
 | Path | What it is |
 | --- | --- |
-| `content/docs/index.mdx` | The `/docs` landing page. |
-| `content/docs/user/` | The user guide. |
-| `content/docs/developer/` | The developer guide. |
-| `content/docs/*/meta.json` | Sidebar title, order and separators for each folder. |
-| `lib/source.ts` | Loads `content/docs` with `fumadocs-mdx` and renders the LLM text files. |
-| `lib/shared.ts` | Site name, the `/docs` route, and the GitHub repository used for "view on GitHub" links. |
-| `components/mdx.tsx` | The MDX components every page can use. |
-| `app/api/search/route.ts` | Builds the static search index (Orama). |
-| `app/llms.txt`, `app/llms-full.txt`, `app/llms.mdx` | Plain-text copies of the docs for LLMs. |
+| `content/docs/user/` | The user guide, with self-hosting and reference. |
+| `content/docs/developer/` | The contributor guide. |
+| `navigation.mjs` | The tabs in the header, and the groups, order and icons of every sidebar. |
+| `components/mdx/` | The components every page can use. |
+| `components/home/` | The home page. |
+| `components/overrides/` | Our versions of Starlight's header, sidebar, page title and footer. |
+| `styles/theme.css` | The colors of both themes, fonts and sizes. |
+| `styles/content.css`, `styles/layout.css` | The look of text, tables and code, and the page around them. |
+| `pages/` | Routes that are not docs pages: home, 404, share images and the files for AI tools. |
+| `lib/` | Helpers for those routes, the analytics and the MDX plugins. |
+| `astro.config.mjs` | Starlight's options, URLs and code block style. |
 
-The user and developer folders have `"root": true` in their `meta.json`, so each shows as its own tab with its own sidebar.
+### Search and files for AI tools
 
-### Search and LLM files
+Search runs in the browser from an index that [Pagefind](https://pagefind.app) writes during the build. There is no search server.
 
-Search runs in the browser from a static index that the build writes. There is no search server.
+The build also writes `/llms.txt` (an index of pages), `/llms-full.txt` (every page in one file), and a Markdown copy of each page under `/llms.mdx/docs/<path>.md`. The **Copy page** button uses that copy. New pages appear in all of them by themselves.
 
-The build also writes `/llms.txt` (an index of pages), `/llms-full.txt` (every page as text), and a Markdown copy of each page under `/llms.mdx/docs/<path>.md`. You do not need to do anything for a new page to appear in them.
+### Light and dark
+
+The site follows the reader's system until they use the switch in the header. The colors are variables in `styles/theme.css`, with one value for each theme. When you style something, use those variables instead of a fixed color, and look at the result in both themes.
 
 ## Add a page
 
@@ -82,32 +83,28 @@ Add an `.mdx` file in `content/docs/user/` or `content/docs/developer/`. The fil
 </Step>
 <Step>
 
-### Add it to the sidebar
+### Add it to the navigation
 
-Add the file name, without `.mdx`, to `pages` in the folder's `meta.json`, where it should appear:
+Add the page to a group in `navigation.mjs`, where it should appear. `page` is its path under `content/docs/`, without `.mdx`:
 
-```json
+```js
 {
-  "title": "Developer guide",
-  "root": true,
-  "pages": [
-    "index",
-    "---Ship---",
-    "releases",
-    "packages",
-    "docs-site"
-  ]
-}
+  label: 'Ship',
+  pages: [
+    { page: 'developer/releases', icon: 'tag' },
+    { page: 'developer/packages', icon: 'package' },
+  ],
+},
 ```
 
-An entry like `"---Ship---"` is a separator with a label. Fumadocs' rules for `meta.json` are in [Page conventions](https://fumadocs.dev/docs/next/page-conventions.md).
+`icon` is a name from `components/Icon.astro`. The sidebar shows the page's title; add `label` if that is too long. The build stops if a page is missing here.
 
 </Step>
 <Step>
 
 ### Check it
 
-Run `make docs-dev` and open the page. Before you open a pull request, run `make docs-build`: it fails on MDX syntax errors. Run `bun run types:check` in `oma-docs/` if you changed code in `app/`, `lib/` or `components/`.
+Run `make docs-dev` and open the page. Before you open a pull request, run `make docs-build`. If you changed a component or a route, also run `bun run types:check` in `oma-docs/`.
 
 </Step>
 </Steps>
@@ -130,7 +127,7 @@ The site shows the title and description at the top of the page. Do not repeat t
 ### Style
 
 - Write plainly, like the root [README](https://github.com/useoma/openmarketing.agency/blob/main/README.md): short sentences, common words, no marketing language.
-- Write for the reader of that guide. The user guide is for a person who self-hosts and uses OMA and may not be a developer. The developer guide is for someone who changes this repository.
+- Write for the reader of that guide. The user guide is for a person who self-hosts and uses OMA and may not be a developer. The contributor guide is for someone who changes this repository.
 - Use sentence case for headings. Address the reader as "you" and use imperatives for steps.
 - Give each page one job. When another page owns a fact, link to it instead of copying it.
 
@@ -156,16 +153,19 @@ These work in any page without an import. Use them sparingly; plain Markdown is 
 | Component | Use |
 | --- | --- |
 | `Callout` | A note that must stand out. `type` is `info`, `warn` or `error`. |
-| `Cards`, `Card` | Links to other pages, with `title` and `href`. |
+| `Cards`, `Card` | Links to other pages, with `title` and `href`. The icon is the page's own; set `icon` to use another. |
 | `Steps`, `Step` | A numbered procedure. |
 | `Tabs`, `Tab` | The same task on different systems, for example `items={['Linux', 'macOS']}` and a `Tab` with each `value`. |
 | `Accordions`, `Accordion` | Optional detail, with a `title`. |
+| `Screenshot` | A picture from `public/`, with `src`, `alt`, `width` and `height`. |
 
-`Callout`, `Cards` and `Card` come from the Fumadocs defaults. `Steps`, `Tabs` and `Accordions` are added in `components/mdx.tsx`. To add another component, register it there.
+Leave a blank line between a component's tags and the Markdown inside it. To add a component, put it in `components/mdx/` and add its name to `lib/remark-docs-components.mjs`.
 
-```mdx
+```jsx
 <Callout type="warn">
+
 Stop OMA before you run this.
+
 </Callout>
 ```
 
@@ -173,8 +173,8 @@ Stop OMA before you run this.
 
 - Link to other docs pages with absolute paths: `/docs/user/install`, or `/docs/user/install#use-a-dedicated-account` for a heading. A heading's anchor is its text in lowercase, with spaces turned into hyphens.
 - Link to files in the repository with full GitHub URLs: `https://github.com/useoma/openmarketing.agency/blob/main/<path>`.
-- Check that the heading you link to exists. Headings change when pages are edited.
+- `make docs-build` checks every page and heading you link to on this site. It does not check links to other sites.
 
-## Fumadocs reference
+## Astro and Starlight reference
 
-Fumadocs changes between versions. `oma-docs/AGENTS.md` lists the Fumadocs pages to read before you change the site itself: [writing pages](https://fumadocs.dev/docs/next/markdown.md), [page conventions](https://fumadocs.dev/docs/next/page-conventions.md), [customizing the UI](https://fumadocs.dev/docs/next/guides/customize-ui.md), [theme](https://fumadocs.dev/docs/ui/theme.md) and [upgrading](https://fumadocs.dev/docs/next/upgrade.md). The full list is at [fumadocs.dev/llms.txt](https://fumadocs.dev/llms.txt).
+Before you change the site itself, read the guide for the part you touch: [Starlight's options](https://starlight.astro.build/reference/configuration/), [overriding its components](https://starlight.astro.build/reference/overrides/) and [Astro's docs](https://docs.astro.build).

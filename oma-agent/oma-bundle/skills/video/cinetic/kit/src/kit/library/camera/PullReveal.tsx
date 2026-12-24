@@ -6,7 +6,7 @@
 // back to an empty frame shows nothing new.
 // Catalogue: ../catalog/camera.ts; props and recipe: references/library-camera.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp, ease, logScale, mix } from '../../motion';
 
 /** The measured progress of the pull, frame by frame (4 f at speed 1). */

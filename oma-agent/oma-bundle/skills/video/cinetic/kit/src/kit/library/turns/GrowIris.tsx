@@ -5,7 +5,7 @@
 // Caution: start it where the object really is; content far from the opening point leaves an almost empty plate.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, mix } from '../../motion';
 import { t01 } from '../_shared';
 import { type Scenes, sp } from './_shared';

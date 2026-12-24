@@ -7,7 +7,7 @@
 // Caution: one per film: a prompt or a question that is the film's subject; keep it under about 40 characters.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { follow as chase } from '../../motion';
 import { typingTimes, useTextLayout } from '../../type';

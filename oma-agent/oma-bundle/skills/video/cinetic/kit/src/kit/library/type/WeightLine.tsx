@@ -6,7 +6,7 @@
 // Caution: two words per beat at most; a block on more than one word per film stops meaning anything.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { clamp, ease, mix, at as prog } from '../../motion';
 import { mixColor, useTextLayout } from '../../type';

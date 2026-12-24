@@ -5,7 +5,7 @@
 // Caution: on a dark, flat ground with one line each; never let the old line rise or drift as it dims.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, mix } from '../../motion';
 import { t01 } from '../_shared';
 import { type Scenes, sp } from './_shared';

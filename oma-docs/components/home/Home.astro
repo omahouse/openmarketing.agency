@@ -1,0 +1,462 @@
+---
+/** The home page: one command to start, the places readers go most, and an invitation to contribute. */
+import Icon from '../Icon.astro';
+import HarborSea from './HarborSea.astro';
+
+const command = 'npm install -g openmarketing.agency';
+
+const cards = [
+  { title: 'Understand OMA', text: 'What OMA is, how it works, who it is for, and what runs where.', href: '/docs/user', art: 'island', tint: 'sky' },
+  { title: 'Install and start', text: 'From a fresh server to a running Console and your first plan.', href: '/docs/user/quickstart', art: 'campaigns', tint: 'peach' },
+  { title: 'Run campaigns', text: 'Pick plays, confirm the plan, and choose what waits for your approval.', href: '/docs/user/campaigns', art: 'playbook', tint: 'lemon' },
+  { title: 'Put it on your domain', text: 'Keep the Console private, open it on a public address, or use a tunnel.', href: '/docs/user/hosting-modes', art: 'lighthouse', tint: 'mint' },
+  { title: 'Connect your tools', text: 'Models, apps, chat channels, and AI clients such as Claude and ChatGPT.', href: '/docs/user/models-and-tools', art: 'connect', tint: 'lilac' },
+  { title: 'Fix a problem', text: 'Check health, read logs and fix common failures.', href: '/docs/user/troubleshooting', art: 'lifebuoy', tint: 'coral' },
+];
+
+const reference = [
+  { title: 'CLI reference', text: 'Every oma command and flag', href: '/docs/user/cli-reference', icon: 'square-terminal' },
+  { title: 'Config reference', text: 'Every setting in config.yaml', href: '/docs/user/config-reference', icon: 'sliders-horizontal' },
+  { title: 'Environment variables', text: 'What each one changes', href: '/docs/user/environment-variables', icon: 'variable' },
+  { title: 'MCP tools', text: 'What an AI client can call', href: '/docs/developer/mcp/tools', icon: 'plug' },
+];
+
+const crew = ['blob', 'clover', 'cloud', 'flower', 'puff', 'stone'];
+---
+
+<div class="home bare not-content">
+  <section class="hero">
+    <div class="copy">
+      <h1 id="_top">Run your marketing with <em>OMA</em></h1>
+      <p>Open Marketing Agency is an open-source marketing agency that runs on your own server, with your own model key.</p>
+      <div class="actions">
+        <a class="primary" href="/docs/user/quickstart">Start the quickstart <Icon name="arrow-right" size={17} /></a>
+        <oma-copy class="command">
+          <code>{command}</code>
+          <button type="button" aria-label="Copy the install command" data-copy={command}>
+            <Icon name="copy" size={15} class="idle" /><Icon name="check" size={15} class="done" />
+          </button>
+        </oma-copy>
+      </div>
+    </div>
+    <HarborSea />
+  </section>
+
+  <section class="wrap cards" aria-label="Where to start">
+    {
+      cards.map((card) => (
+        <a class="card" href={card.href} data-tint={card.tint}>
+          <span class="art">
+            <img src={`/images/${card.art}.webp`} alt="" />
+            <svg viewBox="0 0 360 40" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 22 Q22 8 45 22 T90 22 T135 22 T180 22 T225 22 T270 22 T315 22 T360 22 V40 H0 Z" />
+            </svg>
+          </span>
+          <span class="body">
+            <strong>{card.title}</strong>
+            <span>{card.text}</span>
+          </span>
+        </a>
+      ))
+    }
+  </section>
+
+  <section class="wrap reference" aria-labelledby="look-up">
+    <h2 id="look-up">Look something up</h2>
+    <ul>
+      {
+        reference.map((page) => (
+          <li>
+            <a href={page.href}>
+              <Icon name={page.icon} size={18} />
+              <span>
+                <strong>{page.title}</strong>
+                <span>{page.text}</span>
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="wrap" aria-labelledby="contribute">
+    <div class="contribute">
+      <div>
+        <h2 id="contribute">Help build OMA</h2>
+        <p>
+          Fix a typo, add a play, or change how the agents work. The contributor guide takes you from a fresh clone to a
+          merged pull request, one step at a time.
+        </p>
+        <div class="actions">
+          <a class="primary" href="/docs/developer/first-contribution">Make your first contribution</a>
+          <a class="quiet" href="/docs/developer">Contributor guide <Icon name="arrow-right" size={16} /></a>
+        </div>
+      </div>
+      <div class="crew" aria-hidden="true">
+        {crew.map((name) => <img src={`/images/agents/${name}.webp`} alt="" width="96" height="96" loading="lazy" />)}
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  class Copy extends HTMLElement {
+    connectedCallback() {
+      const button = this.querySelector('button')!;
+      button.addEventListener('click', async () => {
+        await navigator.clipboard.writeText(button.dataset.copy!);
+        this.dataset.copied = '';
+        setTimeout(() => delete this.dataset.copied, 1800);
+      });
+    }
+  }
+  customElements.define('oma-copy', Copy);
+</script>
+
+<style>
+  .wrap {
+    width: 100%;
+    max-width: var(--oma-shell);
+    margin-inline: auto;
+    padding-inline: var(--oma-gutter);
+  }
+
+  /* Title */
+  .copy {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: clamp(2.75rem, 6vw, 5rem) var(--oma-gutter) 0;
+    text-align: center;
+  }
+  h1 {
+    color: var(--oma-ink);
+    font-family: var(--oma-display);
+    font-size: clamp(2.5rem, 1.5rem + 4vw, 4.25rem);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1;
+    text-wrap: balance;
+  }
+  em {
+    color: var(--oma-accent);
+    font-style: normal;
+  }
+  .copy p {
+    max-width: 36rem;
+    margin-top: 1.15rem;
+    color: var(--oma-muted);
+    font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem);
+    line-height: 1.55;
+    text-wrap: balance;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 1.75rem;
+  }
+
+  .primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    height: 3rem;
+    border-radius: 0.9rem;
+    background: linear-gradient(180deg, #45423f 0%, #262422 55%, #151413 100%);
+    box-shadow:
+      inset 0 2px 3px rgba(255, 255, 255, 0.28),
+      inset 0 -3px 5px rgba(0, 0, 0, 0.45),
+      0 10px 18px -10px rgba(21, 20, 19, 0.55);
+    padding-inline: 1.3rem;
+    color: #fff7ed;
+    font-weight: 600;
+    text-decoration: none;
+    transition: translate 0.15s, filter 0.15s;
+  }
+  .primary:hover {
+    translate: 0 -1px;
+    filter: brightness(1.12);
+  }
+  :global([data-theme='dark']) .primary {
+    background: linear-gradient(180deg, #fff 0%, #fff7ed 55%, #ded7c9 100%);
+    box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.08);
+    color: #0a2530;
+  }
+  :global([data-theme='dark']) .primary:hover {
+    filter: brightness(0.95);
+  }
+
+  .command {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    max-width: 100%;
+    height: 3rem;
+    border: 1px solid var(--oma-border-strong);
+    border-radius: 0.9rem;
+    background: var(--oma-surface);
+    padding-inline: 1.05rem 0.4rem;
+    color: var(--oma-ink);
+  }
+  .command code {
+    overflow-x: auto;
+    font-size: 0.875rem;
+    white-space: nowrap;
+    scrollbar-width: none;
+  }
+  .command button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    border: 0;
+    border-radius: 0.6rem;
+    background: none;
+    color: var(--oma-muted);
+    cursor: pointer;
+  }
+  .command button:hover {
+    background: var(--oma-hover);
+    color: var(--oma-ink);
+  }
+  .command :global(.done),
+  .command[data-copied] :global(.idle) {
+    display: none;
+  }
+  .command[data-copied] :global(.done) {
+    display: block;
+    color: #3f9a5c;
+  }
+
+  .hero :global(.harbor) {
+    margin-top: calc(-90 * max(0.76px, 100vw / 1440));
+  }
+
+  /* The cards ride on the water. */
+  .cards {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+    gap: 1.1rem;
+    margin-top: calc(-120 * max(0.76px, 100vw / 1440));
+  }
+  @media (min-width: 64em) {
+    .cards {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+  .card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--oma-border);
+    border-radius: 1.4rem;
+    background: var(--oma-surface);
+    box-shadow: var(--oma-shadow);
+    text-decoration: none;
+    transition: translate 0.3s var(--oma-out), box-shadow 0.3s, border-color 0.3s;
+  }
+  .card:hover {
+    border-color: var(--oma-border-strong);
+    box-shadow: var(--oma-shadow-lift);
+    translate: 0 -4px;
+  }
+
+  .art {
+    position: relative;
+    display: grid;
+    place-items: end center;
+    height: 10.5rem;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 90% 20%, rgba(255, 255, 255, 0.9) 0 0.85rem, transparent 0.92rem),
+      linear-gradient(180deg, var(--tint-top), var(--tint));
+  }
+  .art img {
+    position: relative;
+    z-index: 1;
+    width: auto;
+    max-width: 62%;
+    height: 7.6rem;
+    margin-bottom: 0.85rem;
+    object-fit: contain;
+    object-position: bottom;
+    filter: drop-shadow(0 10px 8px rgba(10, 37, 48, 0.2));
+    transform-origin: 50% 90%;
+    transition: rotate 0.6s var(--oma-spring), translate 0.6s var(--oma-spring);
+  }
+  .card:hover .art img {
+    rotate: -3deg;
+    translate: 0 -5px;
+  }
+  .art svg {
+    position: absolute;
+    inset: auto -8% 0;
+    width: 116%;
+    height: 2.1rem;
+    fill: rgba(255, 255, 255, 0.62);
+    transition: translate 0.9s var(--oma-out);
+  }
+  .card:hover .art svg {
+    translate: 4% 0;
+  }
+  :global([data-theme='dark']) .art {
+    background:
+      radial-gradient(circle at 90% 20%, #fff7ed 0 0.75rem, transparent 0.82rem),
+      radial-gradient(circle at 90% 20%, color-mix(in srgb, var(--tint) 26%, transparent), transparent 9rem),
+      linear-gradient(180deg, #121211, var(--tint-night));
+  }
+  :global([data-theme='dark']) .art img {
+    filter: drop-shadow(0 10px 10px rgba(0, 0, 0, 0.5)) brightness(0.92);
+  }
+  :global([data-theme='dark']) .art svg {
+    fill: color-mix(in srgb, var(--tint-deep) 24%, transparent);
+  }
+
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 1.1rem 1.3rem 1.35rem;
+    color: var(--oma-muted);
+    font-size: 0.9688rem;
+    line-height: 1.5;
+  }
+  .body strong {
+    color: var(--oma-ink);
+    font-family: var(--oma-display);
+    font-size: 1.1875rem;
+    font-weight: 750;
+    letter-spacing: -0.015em;
+  }
+
+  h2 {
+    color: var(--oma-ink);
+    font-family: var(--oma-display);
+    font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+  }
+
+  /* Reference */
+  .reference {
+    margin-top: 5rem;
+  }
+  .reference ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+    gap: 0 2rem;
+    margin-top: 1.25rem;
+    padding: 0;
+    list-style: none;
+  }
+  .reference a {
+    display: flex;
+    gap: 0.8rem;
+    border-top: 1px solid var(--oma-border);
+    padding-block: 1.05rem;
+    color: var(--oma-muted);
+    font-size: 0.9063rem;
+    line-height: 1.5;
+    text-decoration: none;
+    transition: border-color 0.2s;
+  }
+  .reference a:hover {
+    border-color: var(--oma-accent);
+  }
+  .reference a > :global(svg) {
+    flex: none;
+    margin-top: 0.15rem;
+    color: var(--oma-accent);
+  }
+  .reference a > span {
+    display: flex;
+    flex-direction: column;
+  }
+  .reference strong {
+    color: var(--oma-ink);
+    font-size: 1rem;
+    font-weight: 650;
+  }
+
+  /* Contribute */
+  .contribute {
+    display: grid;
+    align-items: end;
+    gap: 2rem;
+    margin-top: 4.5rem;
+    overflow: hidden;
+    border: 1px solid var(--oma-border);
+    border-radius: 1.75rem;
+    background:
+      radial-gradient(90% 120% at 85% 120%, #a7e4ee 0, transparent 62%),
+      linear-gradient(180deg, #fff9e8, #eef8f9);
+    padding: clamp(1.75rem, 4vw, 3rem) clamp(1.4rem, 4vw, 3rem) 0;
+  }
+  :global([data-theme='dark']) .contribute {
+    background:
+      radial-gradient(90% 120% at 85% 120%, #1c4350 0, transparent 62%),
+      linear-gradient(180deg, #151412, #0f1618);
+  }
+  .contribute p {
+    max-width: 34rem;
+    margin-top: 0.75rem;
+    color: var(--oma-body);
+    font-size: 1.0313rem;
+    line-height: 1.6;
+  }
+  .contribute .actions {
+    justify-content: flex-start;
+  }
+  .quiet {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.6rem 0.75rem;
+    color: var(--oma-ink);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .quiet:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .crew {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 0.5rem;
+  }
+  .crew img {
+    width: 100%;
+    height: auto;
+    translate: 0 8%;
+    filter: drop-shadow(0 8px 8px rgba(10, 37, 48, 0.18));
+    transition: translate 0.45s var(--oma-spring);
+  }
+  .crew img:nth-child(even) {
+    translate: 0 20%;
+  }
+  .contribute:hover .crew img {
+    translate: 0 8%;
+  }
+  .contribute:hover .crew img:nth-child(even) {
+    translate: 0 16%;
+  }
+  @media (min-width: 60em) {
+    .contribute {
+      grid-template-columns: 1.15fr 1fr;
+    }
+    .contribute > :first-child {
+      padding-bottom: 3rem;
+    }
+  }
+</style>

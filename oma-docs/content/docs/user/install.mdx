@@ -67,25 +67,45 @@ Use any one of these. They all install the same `oma` binary.
 
 **From npm.** The `oma` command these install is a small Node.js launcher, so you need Node.js 18 or later on `PATH`, even with Bun:
 
-```sh title="npm"
+<Tabs items={['npm', 'pnpm', 'Yarn 1', 'Bun', 'Deno']}>
+<Tab value="npm">
+
+```sh
 npm install -g openmarketing.agency
 ```
 
-```sh title="pnpm"
+</Tab>
+<Tab value="pnpm">
+
+```sh
 pnpm add -g openmarketing.agency
 ```
 
-```sh title="Yarn 1 (classic)"
+</Tab>
+<Tab value="Yarn 1">
+
+```sh
 yarn global add openmarketing.agency
 ```
 
-```sh title="Bun"
+</Tab>
+<Tab value="Bun">
+
+```sh
 bun add -g openmarketing.agency
 ```
 
-```sh title="Deno (no Node.js needed)"
+</Tab>
+<Tab value="Deno">
+
+Deno doesn't need Node.js:
+
+```sh
 deno install -g -A -n oma npm:openmarketing.agency
 ```
+
+</Tab>
+</Tabs>
 
 Yarn 2 and later have no global installs; use one of the others. pnpm needs its global bin folder on `PATH` first: run `pnpm setup` once if `pnpm add -g` says it is not.
 
@@ -99,17 +119,31 @@ If the install fails or `oma` is not found:
 
 **From PyPI.** These install the binary directly, with no Python wrapper:
 
-```sh title="pipx"
+<Tabs items={['pipx', 'uv', 'pip']}>
+<Tab value="pipx">
+
+```sh
 pipx install openmarketing.agency
 ```
 
-```sh title="uv"
+</Tab>
+<Tab value="uv">
+
+```sh
 uv tool install openmarketing.agency
 ```
 
-```sh title="pip (inside a virtual environment)"
+</Tab>
+<Tab value="pip">
+
+Inside a virtual environment:
+
+```sh
 pip install openmarketing.agency
 ```
+
+</Tab>
+</Tabs>
 
 Prefer pipx or uv: they keep `oma` in its own environment and put it on your `PATH`. After `pipx ensurepath`, open a new login shell. Many systems refuse a plain `pip install` into the system Python; with pip, use a virtual environment. Then `oma` is on `PATH` only while that environment is active, so add its `bin` folder to `PATH`. On Debian and Ubuntu, `python3 -m venv` needs the `python3-venv` package.
 

@@ -36,7 +36,7 @@
 //  6 155-225 giant-type       spectacle: drafts struck and rewritten in place, one at a time        (push: a new sheet)
 //  7 225-271 statement        "Write anywhere."; its full stop becomes the drop on the wordmark's i
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { at, Brand, clamp, creep, Cues, ease, fonts, Ground, Icon, logScale, mix, mixColor, Music, softShadow, Spinner, springAt, springs, useTextWidth } from '../../kit';
 import { sfx } from '../../sfx';
 

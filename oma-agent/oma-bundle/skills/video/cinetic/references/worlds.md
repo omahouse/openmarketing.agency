@@ -260,7 +260,7 @@ headline; carried word; staged push wipe from footage to product; light flood cu
 that develop; selection by growth; white fly-through panel; manifesto line built word by word; wordmark slam and swell.
 **Effects:** backdrop blur scaled to slab size, lit rims, text glow on hero words, sheens on the beat, motion blur on fast
 frames. No flash, no vignette; grain only on the footage.
-**Kit:** `OffthreadVideo`, `Photo`, `Card glass`, `InputBar`, `Cursor` (on a phone, `Pointer touch`), `Words`, `Swap`, `Iris`, `Push`, `Sheen`.
+**Kit:** `Footage`, `Photo`, `Card glass`, `InputBar`, `Cursor` (on a phone, `Pointer touch`), `Words`, `Swap`, `Iris`, `Push`, `Sheen`.
 **Avoid:** footage as wallpaper; glass over flat colour; a flat screenshot sliding in; gradient fields as grounds.
 
 ---

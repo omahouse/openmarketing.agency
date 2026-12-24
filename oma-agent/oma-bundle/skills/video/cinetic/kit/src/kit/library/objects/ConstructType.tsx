@@ -8,7 +8,7 @@
 // design, building, developer brands.
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp, keys } from '../../motion';
 import { mixColor, useTextLayout } from '../../type';
 import { fonts } from '../../fonts';

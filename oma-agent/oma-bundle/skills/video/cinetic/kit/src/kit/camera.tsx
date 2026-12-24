@@ -1,7 +1,7 @@
 // The camera. A shot is a 3D stage (CSS perspective) the camera moves through, so even a flat layout gets depth,
 // parallax and a reason to move. Keyframe it; never leave it dead still for more than ~1 s (use `drift`).
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, logScale, mix, type Ease } from './motion';
 
 export type Cam = {

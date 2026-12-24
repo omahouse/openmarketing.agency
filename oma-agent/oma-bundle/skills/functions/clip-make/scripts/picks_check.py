@@ -80,6 +80,12 @@ for p in picks:
         lines.append(f"FAIL {pid}: about {dur - shorter:.0f} s on the phone ({dur:.1f} s in the recording) is under {a.min:.0f} s once the long pauses are cut")
     if a.min <= dur <= a.max and not best[0] <= dur - shorter <= best[1]:
         lines.append(f"WARN {pid}: about {dur - shorter:.0f} s on the phone ({dur:.1f} s in the recording) is outside the best band {best[0]:.0f}-{best[1]:.0f} s")
+    gone = [(a_, b_) for a_, b_ in U.get("lost") or [] if a_ >= s - 0.05 and b_ <= e + 0.05]; gone_s = sum(b_ - a_ for a_, b_ in gone)
+    if len(gone) > 2 or gone_s > 0.15 * dur:
+        lines.append(f"FAIL {pid}: {gone_s:.0f} s of voice have no words in the transcript ({len(gone)} places, the first at {gone[0][0]:.1f}): another language, "
+                     "or people who speak at once. Take another stretch")
+    else:
+        lines += [f"WARN {pid}: a voice or laughter without words, {b_ - a_:.1f} s at {a_}: move an edge, or leave it out in step 8 with \"skip\": [{{\"at\": {a_}}}]" for a_, b_ in gone]
     if units[j]["q"]:
         lines.append(f"FAIL {pid}: ends on a question ({t}: {units[j]['text'][-60:]!r})")
     if not END.search(units[j]["text"].strip()):

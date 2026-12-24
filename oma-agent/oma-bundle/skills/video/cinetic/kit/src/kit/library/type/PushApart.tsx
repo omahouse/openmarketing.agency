@@ -5,7 +5,7 @@
 // Caution: the object must be worth the frame; a generic shape wastes the move.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { accel, clamp, logScale } from '../../motion';
 import { useTextLayout } from '../../type';

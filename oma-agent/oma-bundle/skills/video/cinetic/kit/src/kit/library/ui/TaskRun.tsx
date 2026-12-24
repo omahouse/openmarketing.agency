@@ -6,7 +6,7 @@
 // Caution: leave 10 f after doneAt before cutting.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { at, clamp, ease, mix, settle, springAt, springs } from '../../motion';
 import { mixColor } from '../../type';
 import { CheckDisc, type Look, MarkSlot, surfaceStyle, useUiFrame, withPace } from './_shared';

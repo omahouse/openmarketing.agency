@@ -5,7 +5,7 @@
 // Caution: pass both scenes without their ground and give `ground`: the move shifts the content, not the world.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { SmearFilter, useUid } from '../_shared';
 import { type Scenes, sp } from './_shared';
 

@@ -7,7 +7,7 @@
 // Caution: the dot should arrive from what came before (a full stop, a cursor, a ball); one query, short.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { Icon } from '../../icons';
 import { at, clamp, ease, mix } from '../../motion';
 import { typingTimes, useTextWidth } from '../../type';

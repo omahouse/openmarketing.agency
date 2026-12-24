@@ -6,7 +6,7 @@
 // Caution: keep the blue flat (no lighter centre, no glow); glass cards on it need a 1 px white rim at 25 %.
 // Catalogue: ../catalog/ground.ts; props and recipe: references/library-grounds.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp, ease } from '../../motion';
 
 /** CobaltArcs: concentric arcs about (x, y) (shares of the frame; y > 1 sits under the foot). */

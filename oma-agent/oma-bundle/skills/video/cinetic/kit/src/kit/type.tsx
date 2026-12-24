@@ -7,7 +7,7 @@
 //   <Odometer>  a number whose digits roll like a counter
 //   <Marker>    a highlight that sweeps behind a word
 import React from 'react';
-import { continueRender, delayRender, useCurrentFrame, useVideoConfig } from 'remotion';
+import { continueRender, delayRender, useCurrentFrame, useVideoConfig } from '#engine';
 import { at, clamp, ease, mix, rand, springAt, springs, stagger, type Ease } from './motion';
 
 export type Arrive =

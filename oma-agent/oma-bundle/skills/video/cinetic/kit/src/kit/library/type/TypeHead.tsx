@@ -6,7 +6,7 @@
 // Caution: never a burst: the cadence runs to the end (show a prefix already typed when time is short).
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { clamp } from '../../motion';
 import { mixColor, typingTimes, useTextLayout } from '../../type';

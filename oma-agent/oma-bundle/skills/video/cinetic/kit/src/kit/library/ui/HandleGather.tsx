@@ -6,7 +6,7 @@
 // Caution: one short word or name (it must fit one line); the squares are the handles, so keep exactly four.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { at, clamp, ease, mix, rand } from '../../motion';
 import { mixColor, useTextWidth } from '../../type';
 import { type Look, useUiFrame, withPace } from './_shared';

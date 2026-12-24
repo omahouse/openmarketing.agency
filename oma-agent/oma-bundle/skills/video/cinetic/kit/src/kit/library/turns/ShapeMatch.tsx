@@ -5,7 +5,7 @@
 // Caution: draw the shape in both scenes at exactly a and b; let the next scene's other parts arrive after the cut.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp, ease, mix } from '../../motion';
 import { mixLab } from '../../world';
 import { SmearFilter, t01, useUid } from '../_shared';

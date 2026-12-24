@@ -1,10 +1,15 @@
 # Function versions this play calls. A pin moves only after the new version passes its own check on a Reel, a Short
-# and a 16:9 video made from two brands' photos, one of them with fewer than five clean photos.
+# and a 16:9 video made for two brands, one of them with little material (fewer than five clean photos, public pages
+# only, or fewer than five clips).
 #
-# Not used, on purpose: social-caption, social-visual and short-video are written for launch moments and app captures;
-# comment-reply answers in a founder's voice and gives prices in public; weekly-review reads founder-posts metrics;
-# brand-look serves the tutorial kit (social-video reads the brand record itself).
+# Not used, on purpose: social-caption, social-visual and short-video are written for launch moments;
+# screen-tutorial teaches whole tasks with a voice (the tutorials play); comment-reply answers in a founder's voice and
+# gives prices in public; weekly-review reads founder-posts metrics; brand-look serves the tutorial kit
+# (physical-product-video reads the brand record itself).
 play: product-social
-play_version: 6
+play_version: 7
 functions:
-  social-video: 2
+  physical-product-video: 3   # also has the check, the licensed music and the pictures of all photos and clips for the other two
+  digital-product-video: 1
+  service-video: 1
+  product-capture: 1          # real screens for digital-product-video

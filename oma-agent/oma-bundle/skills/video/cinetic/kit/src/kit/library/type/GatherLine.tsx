@@ -7,7 +7,7 @@
 // Caution: the scattered pieces must already be the line's size and face, or the snap reads as a jump in size.
 // Catalogue: ../catalog/type.ts; props and recipe: references/library-type.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { fonts } from '../../fonts';
 import { clamp } from '../../motion';
 import { useTextLayout } from '../../type';

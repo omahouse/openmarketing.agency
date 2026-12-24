@@ -8,7 +8,7 @@
 // keep words off the shadow bands.
 // Catalogue: ../catalog/ground.ts; props and recipe: references/library-grounds.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { useUid } from '../_shared';
 
 /** CuttingMat: `mat` and `desk` colours, the blind shadows' angle and strength, the track as [x, y] shares a second. */

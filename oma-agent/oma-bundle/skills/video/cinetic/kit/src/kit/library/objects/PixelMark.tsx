@@ -7,7 +7,7 @@
 // Caution: one flat ground and one cell colour; it is a mark made of cells, not a word (DotWord spells words).
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { rnd } from './_shared';
 
 /** The default mark: an arrow of cells rising to the right on a 5 x 5 grid. */

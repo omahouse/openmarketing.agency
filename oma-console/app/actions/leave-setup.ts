@@ -10,10 +10,12 @@ import { setupLaterCookie } from "@/lib/setup-later";
 
 /**
  * Lets the console open for the rest of the browser session (an onboarding screen opened again ends it), then goes to
- * Campaigns, or with `to=chat` to Campaigns with the setup chat open to answer oma-agent's question.
+ * Campaigns, or with `to=chat` to Campaigns with the setup chat open to answer oma-agent's question, or with
+ * `to=approvals` to Approvals, where a step that stopped is tried again. A plain link there would come straight back.
  */
 export async function leaveSetup(form: FormData) {
   await requireUser();
   (await cookies()).set(setupLaterCookie, "1", { path: "/", httpOnly: true, sameSite: "lax" });
-  redirect(form.get("to") === "chat" ? "/campaigns?setup=1" : "/campaigns");
+  const to = form.get("to");
+  redirect(to === "chat" ? "/campaigns?setup=1" : to === "approvals" ? "/approvals" : "/campaigns");
 }

@@ -7,7 +7,7 @@
 // Caution: it says working, collecting, indexing; let it loop under a line, never as the line's only content.
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, clamp, mix } from '../../motion';
 import { softShadow } from '../../world';
 

@@ -1,7 +1,7 @@
 // Pictures with intent: one grade for every image in the film, a develop from duotone to true colour, letters that are
 // windows onto a picture, and a before/after wipe. Files live in public/ (the user's, or licensed and credited).
 import React from 'react';
-import { AbsoluteFill, Img, staticFile, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Img, staticFile, useCurrentFrame } from '#engine';
 import { at, clamp, ease, mix } from './motion';
 
 export type Grade = {
@@ -77,6 +77,15 @@ export const Photo: React.FC<{
       {img(grade?.look, develop)}
     </div>
   );
+};
+
+/**
+ * A clip, one picture a film frame, so every render shows the same frame of it: `frames` pictures in public/<dir>, named
+ * 0000.jpg, 0001.jpg ... (references/motion/imagery.md has the ffmpeg line). It starts on frame `start` and holds its last one.
+ */
+export const Footage: React.FC<{ dir: string; frames: number; start?: number; style?: React.CSSProperties }> = ({ dir, frames, start = 0, style }) => {
+  const n = clamp(Math.floor(useCurrentFrame()) - start, 0, frames - 1);
+  return <Img src={staticFile(`${dir}/${String(n).padStart(4, '0')}.jpg`)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', ...style }} />;
 };
 
 /**

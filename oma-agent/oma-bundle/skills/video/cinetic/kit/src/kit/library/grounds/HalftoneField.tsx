@@ -8,7 +8,7 @@
 // the dots.
 // Catalogue: ../catalog/ground.ts; props and recipe: references/library-grounds.md.
 import React from 'react';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig } from '#engine';
 import { rand } from '../../motion';
 import { mixLab } from '../../world';
 import { FrameCanvas } from './_shared';

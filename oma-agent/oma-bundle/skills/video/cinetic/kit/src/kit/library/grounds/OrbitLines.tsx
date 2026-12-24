@@ -7,7 +7,7 @@
 // is the subject.
 // Catalogue: ../catalog/ground.ts; props and recipe: references/library-grounds.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { at as prog, ease } from '../../motion';
 import { hair, unit } from './_shared';
 

@@ -5,7 +5,7 @@
 // What makes it this product's film: one sentence. It is said out loud, and every later shot is that same sentence, in a
 // new place: the decision, the issue, the message, the shipped button. The voice line under it is the only ornament.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, useCurrentFrame } from '#engine';
 import { at, clamp, ease, fonts, mix, rand } from '../../kit';
 import { Arrive, Cursor, Lockup, Look, Part, Product, Say, Score, Stage, STAGE_RIGHT, Type, useCue, useGround, useMove, useStep, W } from './stage';
 

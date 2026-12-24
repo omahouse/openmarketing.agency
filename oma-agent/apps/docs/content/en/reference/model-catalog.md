@@ -69,6 +69,12 @@ Field notes:
 
 Hermes saves the list in `~/.hermes/cache/model_catalog.json`. The adjacent `model_catalog.confirmed.json` records the source URL, ETag, confirmation time and a hash of the list. Hermes only uses that record if the hash matches the saved list.
 
+### New OpenRouter models
+
+The manifest's OpenRouter models come first. Below them, newest first, the picker adds models that OpenRouter added in the last 90 days, support tools and output only text. `~vendor/…-latest` aliases are left out, and so are `:batch` and `:free` variants of a model that has a regular entry. After 90 days, a model stays only if the manifest lists it. You can still use any other model by its ID.
+
+If you set your own list with a [per-provider override URL](#per-provider-override-urls), nothing is added to it.
+
 ### Per-provider model lists in the GUI picker
 
 The Desktop, TUI and dashboard pickers (`model.options`) build each provider's row from the disk-cached live catalog (`~/.hermes/provider_models_cache.json`) or, when nothing is cached yet, the curated list. Opening the picker never waits on a provider's `/v1/models` probe or on an auth probe: stale or missing catalogs are refreshed in a background thread and land on the next open, so one slow, rate-limited or unreachable provider cannot hold the whole picker on its loading state. **Refresh models** (or `/model --refresh`) is the explicit action that expires the cache and probes every provider live.

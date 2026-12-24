@@ -2,7 +2,7 @@
 // frames, with its name in the corner. Every scene carries real content (the licensed photographs in public/img, detailed
 // panels), so a turn is judged the way it would be used. No sound. A new turn: one segment appended to SEGMENTS.
 import React from 'react';
-import { AbsoluteFill, Sequence, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Sequence, useCurrentFrame } from '#engine';
 import { BlockBurst, ChipBloom, CollapsePill, CrossFall, DiveInto, DotIris, DotReveal, FaceDive, FrameCollapse, GlitchCut, GrowIris, Interleave, LensIris, PixelFilter, PixelStair, ShapeMatch, Shove, StampHop, StepTear, TileFlood, TiltLift, VelocityCut, WhipGate, WindowOpen, dotRevealEnd } from '../../kit/library';
 import { Ground, Phone, fonts, softShadow, ease, mix, clamp, Icon, useTextLayout, shade } from '../../kit';
 import { Reel, reelDuration, type DemoProps, type Segment } from './reel';

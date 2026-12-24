@@ -13,7 +13,7 @@
 //
 // Each takes `does` where the product does something for the viewer; a film shows four or more.
 import React from 'react';
-import { AbsoluteFill, Img, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Img, staticFile, useCurrentFrame, useVideoConfig } from '#engine';
 import { at, clamp, ease, live, logMix, luminance, mix, settle, softShadow } from '../../kit';
 import { Box, cardDepth, H, MIN_TEXT, pushCue, refuse, useDoes, useGround, useLook, useMove, useRegistry, useSection, W } from './stage';
 

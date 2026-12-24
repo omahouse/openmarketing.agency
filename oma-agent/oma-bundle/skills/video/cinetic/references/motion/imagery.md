@@ -14,7 +14,7 @@ rich. A photograph appears only when:
 and it passes the bar in house rule 9. Never a stock photograph as wallpaper, never a picture because "a film needs
 visuals", never a picture as a breather or a metaphor. If no picture passes the bar, the film has none.
 
-Kit: Remotion's `Img`, `OffthreadVideo`, `staticFile`; `Camera`, `At` (camera); `Card`, `Box`, `Grain` (on photographs only), `Defocus`
+Kit: `Img`, `staticFile` (from `#engine`); `Photo`, `Footage` (imagery); `Camera`, `At` (camera); `Card`, `Box`, `Grain` (on photographs only), `Defocus`
 (world); motion helpers. Most image treatments here are SVG filters or CSS layers; the reusable ones are listed as kit gaps.
 
 ## House rules
@@ -252,7 +252,14 @@ it, which is why it reads. Enter it pre-punched (1.406 -> 1.0 over 15 f) with a 
 
 ```tsx
 const s = mix(at(frame, 0, 15, ease.out), 1.406, 1);
-<AbsoluteFill style={{ transform: `scale(${s})` }}><OffthreadVideo src={staticFile('footage/desk.mp4')} muted /></AbsoluteFill>
+<AbsoluteFill style={{ transform: `scale(${s})` }}><Footage dir="footage/desk" frames={150} /></AbsoluteFill>
+```
+
+A clip is shown one picture a film frame, so every render shows the same frame of it. Cut it into pictures first (30 a second,
+the film's size; `-ss` and `-t` choose the part):
+
+```
+mkdir -p public/footage/desk && ffmpeg -ss 2 -t 5 -i desk.mp4 -an -vf "fps=30,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080" -q:v 2 -start_number 0 public/footage/desk/%04d.jpg
 ```
 
 ### 8.3 In the world (mock-up run)

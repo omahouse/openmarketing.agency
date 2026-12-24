@@ -3,7 +3,7 @@
 // catalogue entry gives the same frames (`reel: { from, to: from + dur - 1 }`); scripts/library-docs.mjs --check
 // verifies both. A new piece appends one segment to its category's reel.
 import React from 'react';
-import { AbsoluteFill, Sequence } from 'remotion';
+import { AbsoluteFill, Sequence } from '#engine';
 import { fonts } from '../../kit/fonts';
 
 /** What a reel passes each segment: its place in the reel (from 1) and the piece's name. */

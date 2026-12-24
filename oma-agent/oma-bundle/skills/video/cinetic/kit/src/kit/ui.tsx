@@ -1,7 +1,7 @@
 // Product UI, built in code at film size. Real strings, real icons, generous padding, one radius family.
 // Each piece arrives on its own (springs and expo-out), and a real arrow pointer drives it.
 import React from 'react';
-import { AbsoluteFill, continueRender, delayRender, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, continueRender, delayRender, useCurrentFrame, useVideoConfig } from '#engine';
 import { at, clamp, ease, mix, springAt, springs, type Ease } from './motion';
 import { useTyped } from './type';
 import { Brand } from './icons';

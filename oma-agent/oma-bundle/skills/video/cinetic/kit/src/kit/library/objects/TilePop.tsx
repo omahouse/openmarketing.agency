@@ -7,7 +7,7 @@
 // Caution: it needs many pictures to read as many; with few photographs give each tile its own crop (`cropOf`).
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, clamp, mix, keys } from '../../motion';
 import { useUid } from '../_shared';
 import { DuotoneFilter, PicTile, cropOf, rnd } from './_shared';

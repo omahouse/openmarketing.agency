@@ -10,7 +10,7 @@ project. Every event and property is in [Everything OMA sends to PostHog](./post
 | Surface (`oma_surface`) | Code | Sends | Person (`distinct_id`) |
 | --- | --- | --- | --- |
 | `landing` | `oma-landing` repo: `src/components/Analytics.tsx`, Worker `/ingest` proxy in `src/worker.js` | page views, clicks, `install_command_copied` | anonymous visitor (cookie shared on `.openmarketing.agency`) |
-| `docs` | `oma-docs/components/analytics.tsx` | page views, clicks | same visitor as `landing` |
+| `docs` | `oma-docs/lib/analytics.ts` | page views, clicks | same visitor as `landing` |
 | `console` | browser: `oma-console/components/product-analytics.tsx`; server: `oma-console/lib/server/product-analytics.ts` | route-shaped page views, masked clicks, server events | installation ID |
 | `cli` | `oma-cli/src/product-analytics.ts` (supervisor and `oma` commands) | starts, commands, app operations and incidents | installation ID |
 | `agent` | `oma-agent/hermes_cli/oma_campaigns/product_analytics.py`, `oma_workspace/owner_events.py` and `oma_workspace/usage_worker.py` beside it | campaigns and publications; every change the owner makes; finished tasks, AI usage and a daily sign of life | installation ID |
@@ -34,7 +34,7 @@ in clicks. No heatmaps, feature flags or external scripts are loaded on any surf
 **Ad blockers.** The Console's browser events go to its own `/ingest/e/` route (`oma-console/app/ingest/e/route.ts`), and
 its server hands on only the event body: never the sign-in cookie, the Console's address or any other browser header. The
 landing page sends through the Worker's `/ingest`, which drops cookies; the docs through
-`https://openmarketing.agency/ingest` (override with `NEXT_PUBLIC_POSTHOG_HOST`).
+`https://openmarketing.agency/ingest` (override with `PUBLIC_POSTHOG_HOST`).
 
 ## Which PostHog products OMA uses
 
@@ -154,6 +154,6 @@ Running it:
 ## Forks
 
 A fork can send to its own project: `OMA_POSTHOG_KEY` and `OMA_POSTHOG_HOST` for the CLI (and the Agent and Console
-when set in their environments); `NEXT_PUBLIC_POSTHOG_KEY` (and `NEXT_PUBLIC_POSTHOG_HOST` for the docs) at build time
-for the websites. The Console's browser events always carry the key in `oma-console/lib/product-analytics.ts`, so change
+when set in their environments); `PUBLIC_POSTHOG_KEY` and `PUBLIC_POSTHOG_HOST` for the docs, and `NEXT_PUBLIC_POSTHOG_KEY`
+for the landing page, at build time. The Console's browser events always carry the key in `oma-console/lib/product-analytics.ts`, so change
 `POSTHOG_PROJECT_KEY` there as well.

@@ -5,7 +5,7 @@
 // Caution: the outline colour should be one the film already uses, never a new one.
 // Catalogue: ../catalog/turn.ts; props and recipe: references/library-turns.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { rand } from '../../motion';
 import { across, frontDist, type Origin, type Scenes, sp } from './_shared';
 

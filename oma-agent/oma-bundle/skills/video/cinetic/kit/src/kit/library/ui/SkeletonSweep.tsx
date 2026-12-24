@@ -10,7 +10,7 @@
 // on a plate reads as an empty slab; set a claim with a type piece.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { at, clamp, ease, mix } from '../../motion';
 import { mixColor, useTextWidth } from '../../type';
 import { type Look, surfaceStyle, useUiFrame, withPace } from './_shared';

@@ -5,7 +5,7 @@
 // Caution: give the message real content; keep previews short enough for one line.
 // Catalogue: ../catalog/ui.ts; props and recipe: references/library-ui.md.
 import React from 'react';
-import { useVideoConfig } from 'remotion';
+import { useVideoConfig } from '#engine';
 import { Icon } from '../../icons';
 import { at, clamp, ease, mix, springAt, springs } from '../../motion';
 import { mixColor } from '../../type';

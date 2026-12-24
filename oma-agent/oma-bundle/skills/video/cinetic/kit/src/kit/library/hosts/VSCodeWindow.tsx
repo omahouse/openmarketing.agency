@@ -4,7 +4,7 @@
 // Caution: write the code the product would write, 15-25 lines; keep the lines that are read short.
 // Catalogue: ../catalog/host.ts; props and recipe: references/library-hosts.md.
 import React from 'react';
-import { useCurrentFrame } from 'remotion';
+import { useCurrentFrame } from '#engine';
 import { Brand, Icon } from '../../icons';
 import { at, ease } from '../../motion';
 import { HOST_FONT, HOST_MONO, VS_THEMES, VSFileIcon, type VSTheme } from './_shared';

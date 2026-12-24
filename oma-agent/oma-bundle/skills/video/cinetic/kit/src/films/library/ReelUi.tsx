@@ -1,7 +1,7 @@
 // The reel of the motion library's product UI pieces: each piece in catalogue order (src/kit/library/catalog/), at its
 // catalogue frames, with its name in the corner. A new UI piece: one segment appended to SEGMENTS.
 import React from 'react';
-import { AbsoluteFill, staticFile } from 'remotion';
+import { AbsoluteFill, staticFile } from '#engine';
 import { Brand, Ground, fonts } from '../../kit';
 import { Icon } from '../../kit/icons';
 import { mixColor } from '../../kit/type';

@@ -6,7 +6,7 @@
 // Caution: the row must be long and each item worth a look; never let it stop dead (end on a slow crawl) and never reverse.
 // Catalogue: ../catalog/camera.ts; props and recipe: references/library-camera.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { clamp } from '../../motion';
 import { useUid } from '../_shared';
 

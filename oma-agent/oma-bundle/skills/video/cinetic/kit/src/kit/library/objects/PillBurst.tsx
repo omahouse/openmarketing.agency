@@ -8,7 +8,7 @@
 // real marks; the line itself is the film's (draw it above the pills).
 // Catalogue: ../catalog/object.ts; props and recipe: references/library-objects.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { ease, clamp, mix } from '../../motion';
 import { fonts } from '../../fonts';
 import { softShadow } from '../../world';

@@ -5,7 +5,7 @@
 // Caution: faint is the point: if it can be read before the line in front, it is too strong; never a second ghost.
 // Catalogue: ../catalog/ground.ts; props and recipe: references/library-grounds.md.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { at as prog, ease } from '../../motion';
 import { fonts } from '../../fonts';
 

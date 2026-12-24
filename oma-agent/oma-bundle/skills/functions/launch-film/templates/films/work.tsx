@@ -5,7 +5,7 @@
 // What makes it this product's film and no other's: one drawn petal opens the story, becomes the pattern, the colours, the
 // goods, and closes it as the mark. The interface shows only where a hand changes the pattern.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, useCurrentFrame } from '#engine';
 import { at, clamp, ease, fonts, mix, settle } from '../../kit';
 import { Box, Cursor, H, Lockup, Look, Part, Say, Score, Stage, useCue, useDoes, useMove, useSection, W } from './stage';
 import { Rapid, Wall } from './forms';

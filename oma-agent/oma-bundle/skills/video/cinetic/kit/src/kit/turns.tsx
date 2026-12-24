@@ -12,7 +12,7 @@
 // Each takes the outgoing shot as `from`, the incoming as `to`, a start frame and a duration. Put them in a
 // Sequence that spans both shots, or render `from`/`to` yourself and use the progress helpers.
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from '#engine';
 import { at, clamp, ease, logScale, mix, rand, type Ease } from './motion';
 
 type TurnProps = { from: React.ReactNode; to: React.ReactNode; start: number; dur?: number; curve?: Ease };

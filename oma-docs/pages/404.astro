@@ -1,0 +1,49 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+---
+
+<StarlightPage frontmatter={{ title: 'Page not found', template: 'splash', editUrl: false, pagefind: false }}>
+  <div class="lost bare not-content">
+    <img src="/images/bottle.webp" alt="" width="82" height="200" />
+    <h1 id="_top">This page drifted off</h1>
+    <p>The address may be old or mistyped. Search the docs from the bar above, or start again from the home page.</p>
+    <a href="/">Go to the home page</a>
+  </div>
+</StarlightPage>
+
+<style>
+  .lost {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 5rem var(--oma-gutter) 2rem;
+    text-align: center;
+  }
+  img {
+    width: 4.5rem;
+    height: auto;
+    rotate: 14deg;
+    filter: drop-shadow(0 12px 10px rgba(10, 37, 48, 0.2));
+  }
+  h1 {
+    margin-top: 2rem;
+    color: var(--oma-ink);
+    font-family: var(--oma-display);
+    font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+  }
+  p {
+    max-width: 30rem;
+    margin-top: 0.9rem;
+    color: var(--oma-muted);
+    font-size: 1.0625rem;
+  }
+  a {
+    margin-top: 1.5rem;
+    color: var(--oma-accent);
+    font-weight: 600;
+    text-underline-offset: 4px;
+  }
+</style>

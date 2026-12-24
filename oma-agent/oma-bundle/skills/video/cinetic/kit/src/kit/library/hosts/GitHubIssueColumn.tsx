@@ -4,7 +4,7 @@
 // Caution: titles fit one line at the card's width.
 // Catalogue: ../catalog/host.ts; props and recipe: references/library-hosts.md.
 import React from 'react';
-import { useCurrentFrame } from 'remotion';
+import { useCurrentFrame } from '#engine';
 import { Icon } from '../../icons';
 import { at, clamp, ease, mix } from '../../motion';
 import { ago, GH, GHCounter, type GHIssue, HOST_FONT } from './_shared';
