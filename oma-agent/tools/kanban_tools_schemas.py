@@ -292,6 +292,12 @@ KANBAN_BLOCK_SCHEMA = _schema(
                 "writes the question and its answers, so leave out options."
             ),
         },
+        "app_login": _prop("boolean", (
+            "true with a needs_input blocker when this campaign's own product needs a sign-in and no test account for it "
+            "is saved, or the saved one failed. OMA writes the question and shows the form for the account on the card, "
+            "so give no steps and no link to another page. OMA resumes the card by itself once an account is saved. "
+            "Leave out options, questions and tools; put what you found so far in a comment."
+        )),
     },
     ["reason", "user_summary"],
 )

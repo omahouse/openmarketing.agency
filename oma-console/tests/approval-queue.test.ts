@@ -818,6 +818,26 @@ test("a failed sign-in check waits in Blockers with the form that saves another 
   assert.doesNotMatch(task, /app-login-fix/);
 });
 
+test("a task that waits for a test account has the form on its card and in its open view", () => {
+  const waits: BlockedTask = { ...blockedTask("t7", "2035-01-01T06:00:00+00:00", []), title: "Save a test account",
+    summary: "OMA needs a test account for app.tallyloop.example.\n\nUse one with sample data, not your own.",
+    block: { event: 7, options: [], appLogin: true },
+    appLogin: { url: "https://app.tallyloop.example", why: "", noSignIn: false, saved: null } };
+  const queue = { groups: [], blocked: { items: [waits, blockedTask("t8", "2035-01-01T06:00:00+00:00", [])], more: 0 } };
+  const forms = (html: string) => html.split('class="app-login-form"').length - 1;
+  const card = render(createElement(ApprovalQueue, queue));
+  assert.equal(forms(card), 1, "only the card that waits for it");
+  assert.match(card, /<p class="apx-need-tag"><i aria-hidden="true"><\/i>OMA needs you<\/p><h3>Save a test account<\/h3>/);
+  assert.match(card, /name="url" value="https:\/\/app\.tallyloop\.example"/);
+  assert.match(card, />Save account<.*>It opens without a sign-in</);
+
+  const open = render(createElement(ApprovalQueue, { ...queue, focusTask: "campaign-launch/t7" }));
+  assert.equal(forms(open), 2);
+  const view = open.slice(open.indexOf('<h2 class="q-h">'));
+  assert.match(view, /class="app-login-form".*>It opens without a sign-in<.*>Skip it</);
+  assert.doesNotMatch(view, />Done</, "saving the account is the done");
+});
+
 test("a publisher's delivery card that asks the owner can always be stopped, whatever answers it offers", () => {
   const asking = { ...blockedTask("t5", "2035-01-01T06:00:00+00:00", ["Done — published the rewrite on the live post"]),
     title: "Canva Alternative: 7 Tools Compared", assignee: "launch__publisher",

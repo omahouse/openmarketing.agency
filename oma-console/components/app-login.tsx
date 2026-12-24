@@ -6,30 +6,28 @@
 
 "use client";
 
-import { useActionState, useEffect, useId, useState } from "react";
+import { useActionState, useEffect, useEffectEvent, useId, useState } from "react";
 import Link from "next/link";
 import { Check, KeyRound } from "lucide-react";
 
 import { updateAppLoginAction, type AppLoginResult } from "@/app/actions/workspace";
 import { Cushion, objects } from "@/components/design-system";
-import { appLoginProblem } from "@/lib/campaign-tools-view";
+import { appHost, appLoginProblem } from "@/lib/campaign-tools-view";
 import type { CampaignAppLogin } from "@/lib/server/agent-workspace";
 
 export type UpdateAppLogin = typeof updateAppLoginAction;
-
-export function appHost(url: string) {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
 
 /** What to say about a saved account, in a few words. */
 export function appLoginState({ state, note }: NonNullable<CampaignAppLogin["saved"]>) {
   return state === "works" ? "OMA signed in with it"
     : state === "failed" ? `OMA couldn’t sign in${note ? `: ${note}` : ""}`
       : "OMA tries it once when the campaign runs";
+}
+
+/** Says once that a save went through, however often the page draws the form again before it goes. */
+function useSaved(result: AppLoginResult, onSaved?: () => void) {
+  const saved = useEffectEvent(() => onSaved?.());
+  useEffect(() => { if (result.done) saved(); }, [result]);
 }
 
 export function AppLoginForm({ campaignId, login, update, submit, onSaved }: {
@@ -41,7 +39,7 @@ export function AppLoginForm({ campaignId, login, update, submit, onSaved }: {
   const [url, setUrl] = useState(login.saved?.origin ?? login.url);
   const [identifier, setIdentifier] = useState(login.saved?.identifier ?? "");
   const [result, action, pending] = useActionState<AppLoginResult, FormData>(update.bind(null, campaignId), {});
-  useEffect(() => { if (result.done) onSaved?.(); }, [result, onSaved]);
+  useSaved(result, onSaved);
   return (
     <form action={action} className="app-login-form">
       <label htmlFor={`${id}-url`}>Sign-in page
@@ -60,10 +58,12 @@ export function AppLoginForm({ campaignId, login, update, submit, onSaved }: {
 }
 
 /** One button that removes the account, or says the product needs none. */
-function AppLoginChoice({ campaignId, update, operation, login, label, className }: {
+function AppLoginChoice({ campaignId, update, operation, login, label, className, onSaved }: {
   campaignId: string; update: UpdateAppLogin; operation: "remove" | "open"; login?: string; label: string; className: string;
+  onSaved?: () => void;
 }) {
   const [result, action, pending] = useActionState<AppLoginResult, FormData>(update.bind(null, campaignId), {});
+  useSaved(result, onSaved);
   return (
     <form action={action}>
       <input type="hidden" name="operation" value={operation} />
@@ -130,6 +130,20 @@ export function AppLoginFix({ campaignId, login, update, onSaved }: {
     <div className="app-login-fix">
       <p className="set-fine">Save another test account for {appHost(login.url)}. OMA closes this question and tries the new one.</p>
       <AppLoginForm campaignId={campaignId} login={login} update={update} submit="Save and try again" onSaved={onSaved} />
+    </div>
+  );
+}
+
+/** On a task that waits for the product's test account: the form that saves it. The save resumes the task. */
+export function AppLoginAsk({ campaignId, login, update, onDone }: {
+  campaignId: string; login: CampaignAppLogin; update: UpdateAppLogin; onDone: (message: string) => void;
+}) {
+  return (
+    <div className="app-login-fix">
+      <AppLoginForm campaignId={campaignId} login={login} update={update} submit="Save account"
+        onSaved={() => onDone("Saved. OMA signs in with it and carries on.")} />
+      {!login.saved && <AppLoginChoice campaignId={campaignId} update={update} operation="open" label="It opens without a sign-in"
+        className="apx-choice" onSaved={() => onDone("OK. OMA carries on without an account.")} />}
     </div>
   );
 }

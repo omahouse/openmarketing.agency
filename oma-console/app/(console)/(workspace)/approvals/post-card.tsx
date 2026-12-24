@@ -133,7 +133,7 @@ export function PostCard({ row, now, selected, asked, onOpen, onDone, pager, inC
       campaign={inCampaign ? null : campaign} where={inCampaign ? "" : row.type === "task" ? where ?? "" : campaign?.name ?? where ?? ""}
       // On the Approvals board its tabs say what waits for a yes. A campaign shows one card at a time, so there it says so.
       status={state === "approval" && !asked && !inCampaign ? undefined : status} statusState={asked && state === "approval" ? "asked" : state}
-      body={row.type === "task" ? <TaskPanel task={row.task} answer={answer} onOpen={onOpen} /> : <PostBody item={item!} onOpen={onOpen} noted={stuck} />}
+      body={row.type === "task" ? <TaskPanel task={row.task} answer={answer} onOpen={onOpen} onDone={onDone} /> : <PostBody item={item!} onOpen={onOpen} noted={stuck} />}
       note={stuck && <PostNote tone="wait">{blockedLine(row)}</PostNote>}
       when={when} error={error || deleteError}
       buttons={<>
@@ -161,7 +161,8 @@ export function PostCard({ row, now, selected, asked, onOpen, onDone, pager, inC
             anything else opens in full. */}
         {row.type === "task" && (answer ? <TaskAnswerButtons state={answer} /> : tools.length
           ? <Link className="apx-ink" href={campaignToolsPath(row.task.campaign!.id, tools.map(({ id }) => id))}>Connect</Link>
-          : <button type="button" className="apx-ink" onClick={onOpen}>{fixLabel(row)}</button>)}
+          // Its form saves the account right there; the open view is for telling the agent something else.
+          : <button type="button" className={row.task.appLogin ? "apx-soft" : "apx-ink"} onClick={onOpen}>{fixLabel(row)}</button>)}
         {state === "blocked" && row.type === "issue" && <button type="button" className="apx-ink" onClick={onOpen}>{fixLabel(row)}</button>}
       </>} />
   );

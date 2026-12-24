@@ -12,7 +12,8 @@ import { useState, type ReactNode } from "react";
 import { ArrowRight, CalendarClock, Check, ChevronDown, Coins, KeyRound, Plug, RotateCcw, SkipForward, Upload, X } from "lucide-react";
 
 import { answerBlockedTask, operateTask } from "@/app/actions/tasks";
-import { updateCampaignPublicationAction } from "@/app/actions/workspace";
+import { updateAppLoginAction, updateCampaignPublicationAction } from "@/app/actions/workspace";
+import { AppLoginAsk } from "@/components/app-login";
 import { BlockQuestionsForm } from "@/components/block-questions-form";
 import { SiteCode } from "@/components/code-block";
 import { NativePreview } from "@/components/native-preview";
@@ -131,6 +132,8 @@ export function TaskBlocker({ task, head, onDone, fix }: {
       {details && <MarkdownContent className="q-details" text={details} />}
     </div>
     {fix}
+    {task.appLogin && task.campaign && <AppLoginAsk campaignId={task.campaign.id} login={task.appLogin} update={updateAppLoginAction}
+      onDone={(message) => { onDone(message); router.refresh(); }} />}
     {tools.length > 0 && task.campaign && <div className="ap-acts">
       <Link className="cb pri q-cush" href={campaignToolsPath(task.campaign.id, tools.map(({ id }) => id))} prefetch={false}>
         <Plug size={16} strokeWidth={2.6} aria-hidden="true" />{tools.length > 2 ? "Connect in Tools" : `Connect ${toolNames}`}</Link>
@@ -169,7 +172,7 @@ export function TaskBlocker({ task, head, onDone, fix }: {
         <SkipForward size={15} aria-hidden="true" />{busy === "drop" ? "Stopping…" : "Don’t publish it"}</button>
     </div>}
     <AskBox label={`Tell ${agent} something else`} placeholder={stopped ? `Or tell ${agent} what to do differently`
-      : options.length || questions.length || tools.length ? `Or tell ${agent} something else` : `How should ${agent} unblock this?`}
+      : options.length || questions.length || tools.length || task.appLogin ? `Or tell ${agent} something else` : `How should ${agent} unblock this?`}
       busy={Boolean(busy)} maxLength={maxTaskComment}
       onSend={(body) => answer("note", { body }, `Sent to ${agent}. It’s off your list until they reply.`)} />
     {error && <p className="ds-problem" role="alert">{error}</p>}
