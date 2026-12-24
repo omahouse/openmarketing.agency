@@ -426,24 +426,23 @@ def refresh_catalogs() -> bool:
     return bool(get_catalog(force_refresh=True))
 
 
+def override_url(provider: str) -> str:
+    """The operator's own list for ``provider`` (``model_catalog.providers.<name>.url``), or ""."""
+    cfg = _load_catalog_config()
+    provider_cfg = cfg["providers"].get(provider) if cfg["enabled"] else None
+    url = provider_cfg.get("url") if isinstance(provider_cfg, dict) else None
+    return url.strip() if isinstance(url, str) else ""
+
+
 def _fetch_provider_override(provider: str) -> dict[str, Any] | None:
     """If ``model_catalog.providers.<name>.url`` is set, fetch that instead."""
-    cfg = _load_catalog_config()
-    if not cfg["enabled"]:
-        return None
-    provider_cfg = cfg["providers"].get(provider)
-    if not isinstance(provider_cfg, dict):
-        return None
-    override_url = provider_cfg.get("url")
-    if not isinstance(override_url, str) or not override_url.strip():
-        return None
+    url = override_url(provider)
     # Overrides are usually third-party self-hosted: skip the disk cache, re-request every call
     # (except during a failure backoff; the caller then falls back to the main manifest).
-    override_url = override_url.strip()
-    if _backing_off("override", override_url):
+    if not url or _backing_off("override", url):
         return None
-    outcome = _fetch_manifest(override_url, DEFAULT_FETCH_TIMEOUT)
-    _note_fetch_result("override", override_url, isinstance(outcome, Changed))
+    outcome = _fetch_manifest(url, DEFAULT_FETCH_TIMEOUT)
+    _note_fetch_result("override", url, isinstance(outcome, Changed))
     return outcome.body if isinstance(outcome, Changed) else None
 
 
