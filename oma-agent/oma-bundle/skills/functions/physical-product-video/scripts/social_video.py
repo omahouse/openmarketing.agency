@@ -202,7 +202,7 @@ def make_command(args):
                               "--cover", str(out / "cover.jpg")])
     if track.about.get("credit"):
         print(f"The caption or description must carry: {track.about['credit']}")
-    print("Now look at the cover and at a few frames yourself." if verdict.returncode == 0 else "Fix what is listed in the storyboard and run make again.")
+    print(f"Now look at the cover, and at every change of scene: check_video.py {out / 'video.mp4'} --looks {out / 'looks'}" if verdict.returncode == 0 else "Fix what is listed in the storyboard and run make again.")
     return min(verdict.returncode, 2)
 
 
