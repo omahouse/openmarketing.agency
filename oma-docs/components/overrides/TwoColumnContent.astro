@@ -1,0 +1,32 @@
+---
+/** The page beside its table of contents. */
+const { toc } = Astro.locals.starlightRoute;
+---
+
+<div class:list={['columns', { toc }]}>
+  <div class="page"><slot /></div>
+  {toc && <aside class="print:hidden"><slot name="right-sidebar" /></aside>}
+</div>
+
+<style>
+  .page {
+    min-width: 0;
+  }
+
+  @media (min-width: 72rem) {
+    .toc {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 15.5rem;
+      padding-inline-end: var(--oma-gutter);
+    }
+    aside {
+      position: sticky;
+      top: var(--sl-nav-height);
+      align-self: start;
+      max-height: calc(100dvh - var(--sl-nav-height));
+      overflow-y: auto;
+      padding-block: 2.5rem;
+      scrollbar-width: none;
+    }
+  }
+</style>

@@ -56,12 +56,13 @@ On an Apple Silicon Mac, for example:
 
 ```sh
 make build-cli
+version=$(bun -p 'require("./oma-cli/package.json").version')
 mkdir -p /tmp/oma-bin/darwin-arm64 && cp oma-cli/dist/oma /tmp/oma-bin/darwin-arm64/
-node packages/npm/build.mjs --version 0.2.10 --bin-dir /tmp/oma-bin --out /tmp/oma-npm --platform darwin-arm64
-python3 packages/pypi/build.py --version 0.2.10 --bin-dir /tmp/oma-bin --out /tmp/oma-wheels --platform darwin-arm64
+node packages/npm/build.mjs --version "$version" --bin-dir /tmp/oma-bin --out /tmp/oma-npm --platform darwin-arm64
+python3 packages/pypi/build.py --version "$version" --bin-dir /tmp/oma-bin --out /tmp/oma-wheels --platform darwin-arm64
 ```
 
-Replace `0.2.10` with the current `oma-cli/package.json` version and `darwin-arm64` with your platform. `make build-cli` builds only for the current machine.
+Replace `darwin-arm64` with your platform; `make build-cli` builds only for the current machine. A local build ships `package-readme.md` as it is, with image paths that only work in the repository. To ship what a release ships, run `python3 packages/readme.py --out /tmp/README.md` and pass `--readme /tmp/README.md` to each builder.
 
 `build.mjs` deletes its `--out` folder before it writes. Each output folder is ready for `npm pack` or `npm publish`.
 

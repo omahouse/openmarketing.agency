@@ -1,0 +1,186 @@
+---
+title: Debugging
+description: Find out what is wrong in your dev stack, where every log and data file is, and how to fix the usual failures.
+---
+
+When something doesn't work, the hard part is finding which part to look at. OMA has a CLI, a Console and three Agent processes, and each keeps its own log. This page helps you get from "it's broken" to one file.
+
+Run the commands here from the repository root. They use the checkout's own CLI, `./oma-cli/dist/oma`. With an installed OMA, type `oma` instead.
+
+## First look
+
+<Steps>
+<Step>
+
+### Ask what is running
+
+```sh
+./oma-cli/dist/oma status
+```
+
+You get one line for each service: `agent`, `gateway`, `kanban`, `workspace` and `console`. Start with the first one that isn't healthy.
+
+</Step>
+<Step>
+
+### Ask for more detail
+
+```sh
+./oma-cli/dist/oma doctor
+```
+
+`doctor` adds the credentials the Console uses, the tunnel, and any open incidents.
+
+</Step>
+<Step>
+
+### Read that service's log
+
+```sh
+./oma-cli/dist/oma logs workspace --follow
+```
+
+Now do the thing that fails, and watch what appears.
+
+</Step>
+</Steps>
+
+If everything is healthy and the result is still wrong, the problem is in the code or the data. [How OMA works inside](/docs/developer/how-it-works#where-to-look-when-a-flow-breaks) has a table for that: what you see, and where to look.
+
+## Where everything is
+
+All of it is under `.oma/` at the root of your checkout, which Git ignores.
+
+| Path | What it holds |
+| --- | --- |
+| `.oma/logs/oma-supervisor.log` | Starts, stops, crashes, and Console Watch. |
+| `.oma/logs/oma-gateway.log` | The Gateway: chat, agent runs, and the dispatcher that starts tasks. |
+| `.oma/logs/oma-workspace.log` | The Workspace API, which the Console calls. |
+| `.oma/logs/oma-kanban.log` | The Kanban dashboard service. |
+| `.oma/console/oma.sqlite` | The Console's database: account, sessions, settings. |
+| `.oma/console-only/` | The same, for `make dev-console`. |
+| `.oma/agent/` | Everything the agents own. The code calls it `HERMES_HOME`. |
+| `.oma/agent/kanban/boards/<board>/kanban.db` | The tasks of one board. Task logs are in `logs/` beside it. |
+| `.oma/agent/oma/campaigns/<id>/` | One campaign: its `config.yaml`, and its publications in `data.sqlite3`. |
+| `.oma/checkout-runtime.json` | Which build of the Agent your stack runs. |
+| `.oma/config.yaml` | Your settings. `.oma/native-install.json` has the ones in use. |
+
+The Console's own log is in Docker, not in a file. Read it with `./oma-cli/dist/oma logs console`.
+
+<Callout type="warn">
+
+`.oma/` holds real keys and customer data. Don't attach the folder, or a whole log, to an issue.
+
+</Callout>
+
+## Look at the data
+
+Open databases read-only, so you can't change them by accident. To see the tables of the Console's database:
+
+```sh
+sqlite3 -readonly .oma/console/oma.sqlite ".tables"
+```
+
+Ready-made queries for tasks and publications are in [Look at the data](/docs/developer/how-it-works#look-at-the-data).
+
+## Debug one part
+
+### Console
+
+Print from server code with `console.log` and read it with `./oma-cli/dist/oma logs console --follow`. Output from code that runs in the browser is in the browser's own console.
+
+If your edit doesn't show up, check that Watch copies its folder: `app`, `components`, `lib`, `public` or `scripts`. A change to `package.json` or `package-lock.json` rebuilds the container instead, which takes longer; `oma-supervisor.log` shows it.
+
+To take the agents out of the picture, run the Console alone:
+
+```sh
+make dev-console
+```
+
+Pages that need the Agent then say `Couldn’t reach the agent workspace. Check that oma-agent is running.` That is expected here. In the full stack, it means the Console got no answer from the Workspace API: read `logs workspace`.
+
+To stop in a debugger, run one test with Node's inspector and attach Chrome or your editor to it:
+
+```sh
+cd oma-console
+node --inspect-brk --import tsx --test tests/agent-setup.test.ts
+```
+
+### Agent
+
+A `print(..., file=sys.stderr)` in the Workspace API ends up in `oma-workspace.log`. The Workspace API doesn't log each request, so an empty log doesn't mean that nothing was called.
+
+Never log message text, names, addresses or keys at `INFO` or above. Log a length or an ID instead.
+
+Most Agent code is quicker to debug in a test than in the running stack:
+
+```sh
+cd oma-agent
+scripts/run_tests.sh tests/hermes_cli/test_oma_channels.py
+```
+
+#### Check that the Agent runs your code
+
+The Agent doesn't run from `oma-agent/`. It runs from a copy that `make dev-install` builds, so an edit does nothing until you build again. This surprises everybody once.
+
+See which build is in use:
+
+```sh
+cat .oma/checkout-runtime.json
+```
+
+`release` is the name of a folder in `.oma/agent-runtime/releases/`. Compare your file with the one in it. If there is a difference, the stack is running older code:
+
+```sh
+diff oma-agent/hermes_cli/oma_workspace/server.py \
+  .oma/agent-runtime/releases/<release>/oma-agent/hermes_cli/oma_workspace/server.py
+```
+
+To run your code, stop the stack, then:
+
+```sh
+make dev-install
+make dev
+```
+
+### CLI
+
+`make dev` builds the CLI from your source each time, unless you set `OMA_BIN`. If a change to the CLI seems to have no effect, check that `OMA_BIN` is empty, and that you typed `./oma-cli/dist/oma` and not an installed `oma`.
+
+You can also run it from source, without a build:
+
+```sh
+cd oma-cli
+bun src/cli.ts --help
+```
+
+The supervisor is part of the CLI. When a service stops and doesn't come back, the reason is in `oma-supervisor.log`.
+
+## Common failures
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| `Run make dev-install first.` | This checkout has no Agent build yet. | Run `make dev-install`. |
+| `Invalid OMA checkout artifact descriptor. Run make dev-install.` | The file that names the current build is damaged or from an older version. | Run `make dev-install`. |
+| `Native OMA console port 3000 is already in use.` (or another service and port) | Something else has the port. Often it is a second OMA. | Stop it, or change the port under `ports:` in `.oma/config.yaml` and run `make reconfigure`. |
+| `OMA is already running.` | The stack is running in the background. | Follow it with `logs agent --follow`, or run `./oma-cli/dist/oma stop` first. |
+| `Docker socket not found at …` | Docker isn't running, or isn't where OMA expects it. | Start Docker, then run `docker info`. |
+| `This directory has released OMA installation state; use a separate checkout for development.` | Someone ran `oma install` in this folder. | Use a separate clone for development. |
+| `Install uv and make it available on PATH, then rerun make dev-install.` | uv is missing. | Install [uv](https://docs.astral.sh/uv/) and open a new shell. |
+| `No native agent logs yet. Run oma start agent.` | The Agent has never started here. | Start the stack, and read `oma-supervisor.log` if it stops. |
+| An Agent edit does nothing | The stack runs an older build. | [Check that the Agent runs your code](#check-that-the-agent-runs-your-code). |
+| `bun install` stops because the lockfile is frozen | `package.json` and `bun.lock` don't match, often after a merge. | Run `bun install` without `--frozen-lockfile` and commit the new `bun.lock`. |
+| Agent tests you expected didn't run | The runner leaves out `integration` and `e2e` folders unless you name them. | Give the path: `scripts/run_tests.sh tests/e2e/<file>`. |
+
+Failures that people using OMA also meet, such as sign-in and hosting, are in the user guide's [Troubleshooting](/docs/user/troubleshooting).
+
+## Ask for help
+
+Still stuck after half an hour? Ask. [Open an issue](https://github.com/useoma/openmarketing.agency/issues/new) with:
+
+- what you did, what you expected, and what happened
+- your system, and the commit you are on (`git rev-parse --short HEAD`)
+- the output of `./oma-cli/dist/oma doctor`
+- the few log lines around the failure
+
+Read them through first, and take out keys, email addresses, domains and customer names.

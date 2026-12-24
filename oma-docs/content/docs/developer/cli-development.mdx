@@ -7,7 +7,7 @@ description: Build, run and test the oma command-line tool in oma-cli/.
 
 ## What you need
 
-- [Bun](https://bun.sh). CI uses Bun `1.4.4` (`.github/workflows/oma-cli.yml`). [VERIFY: lowest Bun version that builds the CLI]
+- [Bun](https://bun.sh). CI and the release builds use Bun `1.4.4` (`.github/workflows/oma-cli.yml`). The repository does not declare a minimum version, so use that one if an older Bun gives you trouble.
 - macOS or Linux. The Make targets that use the CLI stop on other systems.
 - Docker, only for the Docker tests and for running a stack.
 
@@ -32,12 +32,14 @@ Each file in `src/` owns one area. The main groups:
 
 | Area | Modules |
 | --- | --- |
-| Stack lifecycle | `stack.ts` (install, upgrade, start, stop, status, logs), `native-stack.ts` (the installed stack and its paths), `native-supervisor.ts` and `foreground-supervisor.ts` (the supervisor process), `native-agent.ts` (starts and checks the Agent's Gateway, Kanban and Workspace services), `native-compose.ts` (Compose files and default ports), `native-transition.ts`, `stack-operation.ts` |
+| Stack lifecycle | `stack.ts` (install, upgrade, start, stop, status, logs), `native-stack.ts` (the installed stack and its paths), `native-supervisor.ts` and `foreground-supervisor.ts` (the supervisor process), `native-agent.ts` (starts and checks the Agent's Gateway, Kanban and Workspace services), `native-compose.ts` (Compose files and default ports), `container-logs.ts` (container log limits), `native-transition.ts`, `stack-operation.ts` |
 | Docker | `docker.ts`, `native-docker.ts` (finds a usable Docker Engine and explains an unsupported one) |
-| Releases and updates | `release.ts` (release index, bundle checks), `self-update.ts` (`oma cli install`, `upgrade`, `uninstall`), `native-backup.ts` (snapshots before an upgrade) |
+| Releases and updates | `release.ts` (release index, bundle checks), `self-update.ts` (`oma cli install`, `upgrade`, `uninstall`), `native-backup.ts` (snapshots before an upgrade), `old-releases.ts` (removes releases nothing uses) |
 | Local development | `local-dev.ts` (`make dev-install`), `checkout-runtime.ts` (detects and checks a source checkout), `dev-install-lock.ts`, `console-watch.ts` (Compose Watch for Console source) |
 | Hosting and ingress | `hosting-*.ts`, `ingress-command.ts`, `managed-tunnel*.ts`, `tunnel-health.ts`, `public-access-check.ts`, `public-access-verifier.ts`, `console-domain.ts`, `native-console-origin.ts`, `console-relay.ts`, `console-edit-policy.ts` |
 | Catalog apps | `host-app-manager.ts`, `native-app-manager.ts`, `native-app-operations.ts`, `catalog-runtime.ts`, `catalog-health.ts` |
+| AI clients | `mcp-command.ts` (`oma mcp` and its key commands) |
+| Usage data | `product-analytics.ts` (`oma analytics` and the anonymous usage events) |
 | Health | `incidents.ts` (the host incident journal), `incident-monitor.ts` (health checks), `maintenance-setting.ts` |
 | Host setup | `operator-config.ts` (`.oma/config.yaml`), `installation-directory.ts`, `boot-service.ts` (systemd and launchd), `host-python.ts`, `owner-bootstrap.ts` (`oma register`, `oma reset-password`, `oma configure-agents` and `oma mcp` server and key actions through the Console container) |
 | Locks | `file-lock.ts`, `directory-lock.ts`, `owned-process-group.ts` |
@@ -81,7 +83,7 @@ Once the dev stack is running, use the checkout binary as you would on an instal
 ./oma-cli/dist/oma restart console
 ```
 
-The supervisor and Watch write to `./.oma/logs/oma-supervisor.log`. Every command is listed in the [CLI reference](/docs/user/cli-reference).
+The supervisor and Watch write to `./.oma/logs/oma-supervisor.log`. Every command is listed in the [CLI reference](/docs/user/cli-reference). To run a change without building the binary, or to attach a debugger, see [Debugging](/docs/developer/debugging#cli).
 
 ## Check your changes
 
@@ -92,7 +94,7 @@ bun run typecheck   # tsc --noEmit
 bun test
 ```
 
-These are the checks CI runs for every change under `oma-cli/`. CI also builds the binary and checks that `dist/oma --version` matches `package.json`.
+CI runs both for every change under `oma-cli/`. It also builds the binary, checks that `dist/oma --version` matches `package.json`, and tries `oma cli status` and a dry run of `oma apps init`.
 
 - Tests named `*.docker.test.ts` start real containers. They are skipped unless you set `OMA_TEST_DOCKER=1`:
 
@@ -110,4 +112,4 @@ These are the checks CI runs for every change under `oma-cli/`. CI also builds t
 - After you resolve a merge conflict, run `bunx tsc --noEmit -p . && bun test` in `oma-cli/` before you push.
 - When you add or change a command, update the help text in `src/cli.ts` and the [CLI reference](/docs/user/cli-reference).
 - Structured commands accept `--output text|json`. Keep JSON output stable; scripts and the hosting controller read it.
-- The CLI version in `package.json` must match the `oma-cli-vX.Y.Z` release tag. See [Releases](/docs/developer/releases).
+- The CLI version in `package.json` must match `components.oma-cli.version` in `oma/versions.yaml` and the `oma-cli-vX.Y.Z` release tag. See [Releases](/docs/developer/releases).

@@ -15,13 +15,13 @@ openmarketing.agency/
 ├── oma-captcha/        the CAPTCHA solver (Python, Camofox plugin)
 ├── oma/                build, version and release tooling
 ├── packages/           npm and PyPI package builders for the CLI
-├── oma-docs/           this documentation site (Fumadocs)
+├── oma-docs/           this documentation site (Astro with Starlight)
 ├── tests/              cross-part tests and smoke scripts
 ├── docs/               older long-form Markdown guides
 ├── .github/workflows/  CI and release workflows
 ├── Makefile            build and dev entry points
 ├── config.example.yaml example .oma/config.yaml
-├── AGENTS.md           rules for contributors and coding agents
+├── AGENTS.md           rules for coding agents, useful for people too
 └── CLAUDE.md           includes AGENTS.md
 ```
 
@@ -117,13 +117,13 @@ See [Releases](/docs/developer/releases).
 | `platforms.json` | Release platforms with their npm and wheel tags. |
 | `npm/build.mjs`, `npm/oma/` | Builds the `openmarketing.agency` npm package and one package per platform. |
 | `pypi/build.py` | Builds one wheel per platform. |
-| `package-readme.md` | The README shown on npm and PyPI. |
+| `package-readme.md`, `readme.py` | The README shown on npm and PyPI, and the script that points its images at R2. |
 
 See [Packages](/docs/developer/packages).
 
 ## oma-docs
 
-The Fumadocs site you are reading. Pages are in `content/docs/user/` and `content/docs/developer/`. See [Docs site](/docs/developer/docs-site).
+The site you are reading, built with [Astro](https://astro.build) and [Starlight](https://starlight.astro.build). Pages are MDX files in `content/docs/user/` and `content/docs/developer/`. The build writes a static site to `oma-docs/out`. See [Docs site](/docs/developer/docs-site).
 
 ## tests
 
@@ -140,9 +140,10 @@ See [Testing](/docs/developer/testing).
 | Workflow | When it runs | What it does |
 | --- | --- | --- |
 | `oma-ci.yml` | Pull requests, pushes to `main`, manual | Console checks, stack checks and Agent channel tests. A manual run can also build and smoke-test native Linux amd64 artifacts. |
-| `oma-cli.yml` | Changes under `oma-cli/`, manual | CLI typecheck, tests and build. |
+| `oma-cli.yml` | Changes under `oma-cli/` or to the CLI workflows, manual | CLI typecheck, tests and build. |
+| `docs.yml` | Pull requests that change `oma-docs/`, manual | Checks and builds this site. Only a manual run deploys it. |
 | `release.yml` | Tag `vX.Y.Z` | Releases the native stack. |
-| `native-darwin.yml` | Called by other workflows | Builds the native macOS Agent. |
+| `native-darwin.yml` | Called by `release.yml` | Builds the native macOS Agent. |
 | `release-cli.yml` | Tag `oma-cli-vX.Y.Z`, manual | Releases the CLI to GitHub, R2, npm and PyPI from one build. A manual run builds and checks without publishing. |
 
 ## docs

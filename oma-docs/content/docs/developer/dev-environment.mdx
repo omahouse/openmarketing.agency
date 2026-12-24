@@ -10,8 +10,8 @@ You can run the whole stack from a source checkout on macOS or Linux. It uses th
 - macOS or Linux.
 - Git, `make`, [Bun](https://bun.sh) and [uv](https://docs.astral.sh/uv/). On Debian or Ubuntu, also install `build-essential`, `unzip` (the Bun installer needs it), and the browser libraries `libnspr4` and `libnss3`: `make dev-install` tries to add missing browser libraries with `sudo -n apt-get`, which fails for an account without `sudo`. uv runs the Agent build with Python 3.14 from the locked `oma/` tooling project, whatever your system `python3` is.
 - `python3` on your `PATH` for `make dev`.
-- Docker with Compose and Buildx. Linux uses the local rootful engine. On macOS the engine must let containers reach a Mac loopback listener through `host.docker.internal` (verified with Colima).
-- Docker Engine 28 or later if you want to turn on Camofox.
+- Docker with Compose and Buildx. Linux uses the local rootful Docker Engine; Docker Desktop for Linux, rootless Docker, snap Docker and Podman are not supported. On macOS the engine must let containers reach a Mac loopback listener through `host.docker.internal` (verified with Colima).
+- Docker Engine 28 or later on macOS. On Linux you need version 28 only if you turn on Camofox.
 
 Run every command below from the repository root as your normal user. Do not use `sudo`. Use a separate directory and test credentials: the dev stack runs as your login user and keeps everything in `.oma/` at the repository root.
 
@@ -22,13 +22,15 @@ Run every command below from the repository root as your normal user. Do not use
 
 ### Build the Agent runtime
 
+The stack runs a built copy of the Agent, not your source files, so build it once before the first start.
+
 ```sh
 make dev-install
 ```
 
 This builds `oma-cli/dist/oma` (with `bun install --frozen-lockfile` and `bun run build --current`), then runs `oma dev-setup`. That builds a fresh native Agent runtime from `oma-agent/` and prepares OMA's CAPTCHA solver. It does not start any services. If the build fails, the previous runtime stays in place.
 
-Run it while the dev stack is stopped. Other dev targets stop with `Run make dev-install first.` until it has run once. The checkout must not hold state from a released installation; use a separate directory for that.
+Run it while the dev stack is stopped. Until it has run once, `make dev`, `make dev-background` and `make reconfigure` stop with `Run make dev-install first.` The checkout must not hold state from a released installation; use a separate directory for that.
 
 </Step>
 <Step>
@@ -39,7 +41,7 @@ Run it while the dev stack is stopped. Other dev targets stop with `Run make dev
 make dev
 ```
 
-`make dev` builds the Console dev image for your user ID and group ID, starts the stack in the foreground and follows the supervisor log. It returns readiness only after the Console, the authenticated Agent connections and the private ingress are up.
+`make dev` builds the Console dev image for your user ID and group ID, starts the stack in the foreground and follows the supervisor log. The stack is ready only when the Console, its authenticated connections to the Agent and the private ingress are all up.
 
 To start the same stack in the background instead, run `make dev-background`. It returns when the stack is ready.
 
@@ -49,6 +51,8 @@ To start the same stack in the background instead, run `make dev-background`. It
 ### Open the Console
 
 Open [http://localhost:3000](http://localhost:3000). Create the account, add a model key, and paste a website link, as in the [user quickstart](/docs/user/quickstart).
+
+If the page does not load or an agent does not answer, go to [Debugging](/docs/developer/debugging).
 
 </Step>
 </Steps>
@@ -92,11 +96,13 @@ Use `oma-dev` from the repository root.
 
 ### Logs
 
-The supervisor and Console Watch write to `.oma/logs/oma-supervisor.log`. The native workers write their own logs in the same folder, for example `oma-gateway.log`, `oma-workspace.log` and `oma-kanban.log`.
+The supervisor and Console Watch write to `.oma/logs/oma-supervisor.log`. The native workers write their own logs in the same folder, `oma-gateway.log`, `oma-kanban.log` and `oma-workspace.log`. [Debugging](/docs/developer/debugging#where-everything-is) lists every log and state file.
 
 ### Console edits
 
-Both `make dev` and `make dev-background` run Compose Watch. Watch syncs the Console's `app`, `components`, `lib`, `public` and `scripts` folders and its `next.config.ts`, `proxy.ts` and `tsconfig.json` into the container, where `next dev` reloads them. The container keeps its own dependencies and build output.
+Both `make dev` and `make dev-background` run Compose Watch. Watch syncs the Console's `app`, `components`, `lib`, `public` and `scripts` folders and its `next.config.ts`, `proxy.ts`, `instrumentation.ts` and `tsconfig.json` into the container, where `next dev` reloads them.
+
+The container keeps its own dependencies and build output. Watch does not sync `package.json` or `package-lock.json`, so after you change a dependency, stop the stack and run `make dev` again to rebuild the image.
 
 ### Agent edits
 
@@ -124,7 +130,7 @@ The dev stack supports the same [hosting modes](/docs/user/hosting-modes) as an 
 
 ### Camofox
 
-Camofox is off by default. To turn it on, open **Apps → Camofox** in the dev Console. It listens only on loopback (`OMA_CAMOFOX_PORT`, default `9377`). Turning it on or off briefly restarts the Agent services. Stopping the stack or running `make dev-clean` keeps the setting; turn it off in Apps to turn it off for good.
+Camofox is off by default. To turn it on, open **Apps → Camofox** in the dev Console. It listens only on loopback, on `ports.camofox` in `.oma/config.yaml` (default `9377`). Turning it on or off briefly restarts the Agent services. Stopping the stack or running `make dev-clean` keeps the setting; turn it off in Apps to turn it off for good.
 
 ### Use a prebuilt CLI
 
@@ -195,4 +201,4 @@ This runs this docs site with live reload on [http://localhost:3100](http://loca
 | `docs-dev` | Runs the docs site on port 3100. |
 | `docs-build` | Builds the static docs site into `oma-docs/out`. |
 
-The dev targets stop with an error on systems other than macOS and Linux.
+The targets that use the CLI stop with an error on systems other than macOS and Linux.

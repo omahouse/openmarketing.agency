@@ -1,0 +1,140 @@
+---
+/** The site's icons, from Lucide by name. Add an import and a line to `icons` to use another one. */
+import House from '@lucide/astro/icons/house';
+import BookOpen from '@lucide/astro/icons/book-open';
+import Server from '@lucide/astro/icons/server';
+import SquareTerminal from '@lucide/astro/icons/square-terminal';
+import HeartHandshake from '@lucide/astro/icons/heart-handshake';
+import Sailboat from '@lucide/astro/icons/sailboat';
+import Rocket from '@lucide/astro/icons/rocket';
+import LayoutDashboard from '@lucide/astro/icons/layout-dashboard';
+import Megaphone from '@lucide/astro/icons/megaphone';
+import Route from '@lucide/astro/icons/route';
+import CircleCheck from '@lucide/astro/icons/circle-check';
+import Cpu from '@lucide/astro/icons/cpu';
+import Plug from '@lucide/astro/icons/plug';
+import MessageCircle from '@lucide/astro/icons/message-circle';
+import Bot from '@lucide/astro/icons/bot';
+import LayoutGrid from '@lucide/astro/icons/layout-grid';
+import LifeBuoy from '@lucide/astro/icons/life-buoy';
+import Wrench from '@lucide/astro/icons/wrench';
+import Lock from '@lucide/astro/icons/lock';
+import Download from '@lucide/astro/icons/download';
+import CircleArrowUp from '@lucide/astro/icons/circle-arrow-up';
+import Power from '@lucide/astro/icons/power';
+import Database from '@lucide/astro/icons/database';
+import Laptop from '@lucide/astro/icons/laptop';
+import Network from '@lucide/astro/icons/network';
+import Globe from '@lucide/astro/icons/globe';
+import Cloud from '@lucide/astro/icons/cloud';
+import SlidersHorizontal from '@lucide/astro/icons/sliders-horizontal';
+import Variable from '@lucide/astro/icons/variable';
+import Sprout from '@lucide/astro/icons/sprout';
+import GitPullRequest from '@lucide/astro/icons/git-pull-request';
+import Lightbulb from '@lucide/astro/icons/lightbulb';
+import Workflow from '@lucide/astro/icons/workflow';
+import Map from '@lucide/astro/icons/map';
+import FolderTree from '@lucide/astro/icons/folder-tree';
+import Hammer from '@lucide/astro/icons/hammer';
+import ChefHat from '@lucide/astro/icons/chef-hat';
+import Bug from '@lucide/astro/icons/bug';
+import FlaskConical from '@lucide/astro/icons/flask-conical';
+import Monitor from '@lucide/astro/icons/monitor';
+import Tag from '@lucide/astro/icons/tag';
+import Package from '@lucide/astro/icons/package';
+import Search from '@lucide/astro/icons/search';
+import Copy from '@lucide/astro/icons/copy';
+import Check from '@lucide/astro/icons/check';
+import ChevronRight from '@lucide/astro/icons/chevron-right';
+import ChevronDown from '@lucide/astro/icons/chevron-down';
+import Menu from '@lucide/astro/icons/menu';
+import X from '@lucide/astro/icons/x';
+import ArrowRight from '@lucide/astro/icons/arrow-right';
+import ArrowLeft from '@lucide/astro/icons/arrow-left';
+import ArrowUpRight from '@lucide/astro/icons/arrow-up-right';
+import Pencil from '@lucide/astro/icons/pencil';
+import Info from '@lucide/astro/icons/info';
+import TriangleAlert from '@lucide/astro/icons/triangle-exclamation-point';
+import OctagonAlert from '@lucide/astro/icons/octagon-exclamation-point';
+import TextAlignStart from '@lucide/astro/icons/text-align-start';
+import FileText from '@lucide/astro/icons/file-text';
+import Sparkles from '@lucide/astro/icons/sparkles';
+import Hash from '@lucide/astro/icons/hash';
+import CornerDownLeft from '@lucide/astro/icons/corner-down-left';
+
+const icons = {
+  'house': House,
+  'book-open': BookOpen,
+  'server': Server,
+  'square-terminal': SquareTerminal,
+  'heart-handshake': HeartHandshake,
+  'sailboat': Sailboat,
+  'rocket': Rocket,
+  'layout-dashboard': LayoutDashboard,
+  'megaphone': Megaphone,
+  'route': Route,
+  'circle-check': CircleCheck,
+  'cpu': Cpu,
+  'plug': Plug,
+  'message-circle': MessageCircle,
+  'bot': Bot,
+  'layout-grid': LayoutGrid,
+  'life-buoy': LifeBuoy,
+  'wrench': Wrench,
+  'lock': Lock,
+  'download': Download,
+  'circle-arrow-up': CircleArrowUp,
+  'power': Power,
+  'database': Database,
+  'laptop': Laptop,
+  'network': Network,
+  'globe': Globe,
+  'cloud': Cloud,
+  'sliders-horizontal': SlidersHorizontal,
+  'variable': Variable,
+  'sprout': Sprout,
+  'git-pull-request': GitPullRequest,
+  'lightbulb': Lightbulb,
+  'workflow': Workflow,
+  'map': Map,
+  'folder-tree': FolderTree,
+  'hammer': Hammer,
+  'chef-hat': ChefHat,
+  'bug': Bug,
+  'flask-conical': FlaskConical,
+  'monitor': Monitor,
+  'tag': Tag,
+  'package': Package,
+  'search': Search,
+  'copy': Copy,
+  'check': Check,
+  'chevron-right': ChevronRight,
+  'chevron-down': ChevronDown,
+  'menu': Menu,
+  'x': X,
+  'arrow-right': ArrowRight,
+  'arrow-left': ArrowLeft,
+  'arrow-up-right': ArrowUpRight,
+  'pencil': Pencil,
+  'info': Info,
+  'triangle-alert': TriangleAlert,
+  'octagon-alert': OctagonAlert,
+  'text-align-start': TextAlignStart,
+  'file-text': FileText,
+  'sparkles': Sparkles,
+  'hash': Hash,
+  'corner-down-left': CornerDownLeft,
+};
+
+interface Props {
+  name: string;
+  size?: number;
+  class?: string;
+}
+
+const { name, size = 16, class: className } = Astro.props;
+const Lucide = icons[name as keyof typeof icons];
+if (!Lucide) throw new Error(`No icon named "${name}" in components/Icon.astro.`);
+---
+
+<Lucide size={size} stroke-width={1.9} class={className} aria-hidden="true" />

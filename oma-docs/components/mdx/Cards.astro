@@ -1,0 +1,20 @@
+---
+/** A grid of links to other pages. */
+---
+
+<div class="cards not-content"><slot /></div>
+
+<style>
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+    gap: 0.9rem;
+    margin-block: 1.5rem;
+  }
+  /* Three cards sit in one row, not two and a leftover. */
+  @media (min-width: 60em) {
+    .cards:has(> :global(:nth-child(3):last-child)) {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+</style>
