@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, LoaderCircle } from "lucide-react";
 
 import { Cushion } from "@/components/design-system";
+import { LocalTime } from "@/components/local-time";
 import { currentStep, fetchUpdates, isUpdating, releaseNotesUrl, updateSteps, type UpdateStatus } from "@/lib/updates";
 
 const askEvery = 2_000;
@@ -111,7 +112,7 @@ export function UpdateSettings({ initial }: { initial: UpdateStatus | null }) {
       {status && !updating && status.check_failed && <p className="upd-problem" role="status">OMA couldn’t reach its release server at the last check.</p>}
       {status?.cli_update && !updating && <p className="hst-note">The <code>oma</code> command on the host has its own update: <code>{status.cli_update}</code></p>}
       {status?.checked_at && !updating && <div className="hst-foot"><p>
-        Last checked <time dateTime={status.checked_at} suppressHydrationWarning>{new Date(status.checked_at).toLocaleString()}</time>.
+        Last checked <LocalTime at={Date.parse(status.checked_at) / 1000} />.
         OMA checks about once an hour while the Console is open.
       </p></div>}
     </section>

@@ -6,6 +6,14 @@ import { bundledConsoleRef, imageRepository } from './release';
 
 const removing = '.removing-';
 
+/** Remove what a killed download or unpacking left behind, up to several GB each time. Caller holds the installation lock. */
+export function removeInterruptedDownloads(oma: string) {
+  const runtime = join(oma, 'agent-runtime');
+  for (const name of readdirSync(runtime)) {
+    if (name.startsWith('.release-') && lstatSync(join(runtime, name)).isDirectory()) removeTree(join(runtime, name));
+  }
+}
+
 /**
  * Remove the releases that upgrades left behind (about 2 GiB each), with their Console images. The ones to `keep` stay,
  * and so does a release that the Agent's data still uses: `inUse` names those. Caller holds the installation lock.
