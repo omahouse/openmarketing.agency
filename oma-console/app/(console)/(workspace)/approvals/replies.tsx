@@ -6,7 +6,7 @@
 
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useId, useState, useTransition, type ReactNode } from "react";
 import { BookOpen, Heart, Sparkles } from "lucide-react";
 
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
@@ -116,8 +116,10 @@ export function ReplyPost({ title, platform, rows, open, onToggle }: {
  * A reply open in the drawer: the post, the comment, OMA's reply to correct right there, and why OMA answered that
  * way. Skip and Approve reply at the bottom.
  */
-export function ReplyReview({ row, onDone, onClose, onFull }: {
+export function ReplyReview({ row, chat, onDone, onClose, onFull }: {
   row: Draft; onDone: (message: string) => void; onClose: () => void;
+  /** The button that opens a chat about it, where the page has a chat. */
+  chat?: ReactNode;
   /** Opens its full review instead: asking the team for changes, its checks, its time. */
   onFull: () => void;
 }) {
@@ -153,7 +155,8 @@ export function ReplyReview({ row, onDone, onClose, onFull }: {
     <div className="apx-rv">
       <header className="apx-drawer-head">
         <h2><PlatformMark platform={item.platform} size={18} />Reply to {name}</h2>
-        <button type="button" className="apx-close" aria-label="Close" onClick={onClose}>×</button>
+        <span className="apx-head-acts">{chat}
+          <button type="button" className="apx-close" aria-label="Close" onClick={onClose}>×</button></span>
       </header>
       <div className="apx-rv-body">
         {(parent || target?.title) && <section>

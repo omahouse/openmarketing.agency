@@ -119,6 +119,7 @@
 .apx-busy-people .apx-more { background: #14232e; color: #fff; }
 
 /* The open item: its full review, or what moves it on, in a panel centred over the board on a navy scrim. */
+/* With a chat about it, the panel is centred over the page and the chat stays bright beside it. */
 .apx-scrim { position: fixed; inset: 0; z-index: 59; background: rgba(10, 37, 48, 0.32); animation: ds-fade 0.2s ease both; }
 .apx-drawer {
   --apx-top: clamp(16px, 7vh, 72px);
@@ -127,6 +128,14 @@
   background: #fff; box-shadow: 0 40px 80px -30px rgba(10, 37, 48, 0.6), 0 4px 14px -6px rgba(10, 37, 48, 0.2), 0 0 0 1px rgba(10, 37, 48, 0.06);
   transform: translateX(-50%); animation: apx-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both; outline: none;
 }
+@media (min-width: 1001px) {
+  .workbench:not([data-chat-minimized="true"]):has(.apx-drawer[data-beside]) .workbench-chat { z-index: 60; }
+  .workbench:not([data-chat-minimized="true"]) .apx-drawer[data-beside] {
+    --apx-room: calc(100vw - var(--workbench-rail) - var(--workbench-chat));
+    left: calc(var(--workbench-rail) + var(--apx-room) / 2); width: min(680px, calc(var(--apx-room) - 32px));
+  }
+  .workbench:not([data-chat-minimized="true"]) .apx-drawer[data-beside][data-kit] { width: min(840px, calc(var(--apx-room) - 32px)); }
+}
 @keyframes apx-in { from { transform: translate(-50%, 10px) scale(0.985); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
 .apx-drawer-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px 12px; }
 .apx-drawer-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: #14232e; font-size: 16px; font-weight: 600; }
@@ -134,7 +143,13 @@
   display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px;
   background: none; color: #6b7680; font: inherit; font-size: 24px; line-height: 1; cursor: pointer;
 }
-.apx-close:hover { background: #f7f5f1; color: #14232e; }
+.apx-head-acts { display: inline-flex; align-items: center; gap: 4px; }
+.apx-chat {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px;
+  background: none; color: #6b7680; cursor: pointer;
+}
+:is(.apx-close, .apx-chat):hover { background: #f7f5f1; color: #14232e; }
+.apx-chat:focus-visible { outline: 2px solid #3858e9; outline-offset: -2px; }
 .apx-drawer-body.ap-d { flex: 1; overflow-y: auto; padding: 4px 24px 24px; border-radius: 0; box-shadow: none; }
 /* The open view scrolls as one: its parts keep their own height, or a preview that hides its overflow would be squeezed
    to fit and cut its words off. */
@@ -227,6 +242,7 @@
 .apx-drawer-body.ap-d:is([data-type="task"], [data-type="issue"]) { gap: 14px; padding: 18px 24px 24px; }
 .apx-drawer-body:is([data-type="task"], [data-type="issue"]) {
   .ap-dh { gap: 6px; padding-right: 40px; }
+  .apx-drawer-head:has(.apx-chat) + & .ap-dh { padding-right: 74px; }
   .ap-dh > svg { display: none; }
   .ap-dh > strong {
     display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 8px; background: #fdeedd; color: #a8520c;

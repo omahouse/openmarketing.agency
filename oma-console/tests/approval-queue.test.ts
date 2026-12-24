@@ -11,7 +11,7 @@ import {
   approveLabel, approvedLine, approvesOnCard, boardTabs, cardWhen, headLine, heldOnReviewer, missedTimeLine, openRow, plainWords, queueRows,
   replyItems, rowSummary, rowTimes, sameTimeAhead, taskKey, type Row,
 } from "../app/(console)/(workspace)/approvals/queue";
-import { AskOmaContext } from "../components/ask-oma";
+import { AskOmaContext, StartChatContext } from "../components/ask-oma";
 import { fileAsk } from "../lib/block-questions";
 import { missedTime } from "../lib/campaign-overview";
 import { draftEditorPath } from "../lib/console-links";
@@ -94,6 +94,20 @@ const blockedTask = (id: string, createdAt: string, options: string[]): BlockedT
   summary: "Which logo should the launch post use?", stopped: false, reason: "Which logo should the launch post use?",
   createdAt: Date.parse(createdAt) / 1000, comments: [], commentsOmitted: 0,
   campaign: { id: "launch", name: "Product Launch" }, block: { event: 4, options },
+});
+
+test("an open card has a chat icon where the page has a chat, and leaves the chat free once it is about the card", () => {
+  const blocked = { items: [blockedTask("t9", "2035-01-01T06:00:00+00:00", ["Blue", "Red"])], more: 0 };
+  const groups = [{ id: "launch", name: "Product Launch", skipped: 0, items: [xReply, publication("p1", "pending_approval", "Our launch is live")] }];
+  const card = (props: Partial<Parameters<typeof ApprovalQueue>[0]>, chat = true) => render(createElement(StartChatContext.Provider,
+    { value: chat ? () => {} : null }, createElement(ApprovalQueue, { groups, blocked, ...props }))).match(/<aside[^]*<\/aside>/)?.[0] ?? "";
+  const task = { focusTask: "campaign-launch/t9" };
+  for (const opened of [task, ...["x1", "p1"].map((publicationId) => ({ initial: { campaignId: "launch", publicationId } }))]) {
+    assert.match(card(opened), /aria-label="Ask OMA about this"/);
+    assert.doesNotMatch(card(opened, false), /Ask OMA about this/);
+  }
+  assert.match(card(task), /aria-modal="true"/);
+  assert.match(card({ ...task, chat: true }), /data-beside="true" role="dialog" aria-modal="false"/);
 });
 
 test("a blocked task's card reads its words as its review does, offers the files it hands over, and takes uploads it asks for", () => {
