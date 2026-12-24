@@ -1,0 +1,59 @@
+---
+/** A link to another page. `icon` is a name from components/Icon.astro; without one, a docs page shows its sidebar icon. */
+import { locate } from '../../navigation.mjs';
+import Icon from '../Icon.astro';
+
+interface Props {
+  title: string;
+  href: string;
+  icon?: string;
+}
+
+const { title, href } = Astro.props;
+const icon = Astro.props.icon ?? locate(href.replace(/^\//, '').replace(/#.*$/, ''))?.page.icon ?? 'arrow-up-right';
+---
+
+<a class="card" href={href}>
+  <span class="icon"><Icon name={icon} size={19} /></span>
+  <span class="title">{title}</span>
+  <span class="text"><slot /></span>
+</a>
+
+<style>
+  .card {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--oma-border);
+    border-radius: 1.1rem;
+    background: var(--oma-surface);
+    padding: 1.15rem 1.25rem 1.25rem;
+    color: var(--oma-muted);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    text-decoration: none;
+    transition: border-color 0.2s, box-shadow 0.25s, translate 0.25s var(--oma-out);
+  }
+  .card:hover {
+    border-color: var(--oma-accent-line);
+    box-shadow: var(--oma-shadow);
+    translate: 0 -2px;
+  }
+  .icon {
+    display: grid;
+    place-items: center;
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: 0.75rem;
+    background: var(--oma-accent-wash);
+    color: var(--oma-accent);
+  }
+  .title {
+    margin-top: 0.85rem;
+    color: var(--oma-ink);
+    font-size: 1.0313rem;
+    font-weight: 650;
+  }
+  .text {
+    margin-top: 0.15rem;
+  }
+</style>

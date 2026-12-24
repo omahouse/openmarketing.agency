@@ -1,0 +1,206 @@
+---
+/** The top of a page: its group, title and description, and the page as Markdown for an AI chat. */
+import { locate } from '../../navigation.mjs';
+import Icon from '../Icon.astro';
+
+const { entry, editUrl } = Astro.locals.starlightRoute;
+const group = locate(entry.id)?.group.label;
+const doc = entry.id.startsWith('docs/');
+const markdown = `/llms.mdx/${entry.id}.md`;
+const question = encodeURIComponent(`Read ${new URL(markdown, Astro.site).href}, I want to ask questions about it.`);
+---
+
+{
+  doc && (
+    <header>
+      <div class="row">
+        {group && <p class="group">{group}</p>}
+        <oma-page-actions data-markdown={markdown} data-pagefind-ignore class="print:hidden">
+          <button type="button" class="copy">
+            <Icon name="copy" size={14} class="idle" />
+            <Icon name="check" size={14} class="done" />
+            <span>Copy page</span>
+          </button>
+          <details>
+            <summary aria-label="More ways to use this page">
+              <Icon name="chevron-down" size={14} />
+            </summary>
+            <div class="menu">
+              <a href={markdown}><Icon name="file-text" /> View as Markdown</a>
+              <a href={`https://claude.ai/new?q=${question}`} target="_blank" rel="noopener">
+                <Icon name="sparkles" /> Open in Claude
+              </a>
+              <a href={`https://chatgpt.com/?q=${question}`} target="_blank" rel="noopener">
+                <Icon name="message-circle" /> Open in ChatGPT
+              </a>
+              {editUrl && (
+                <a href={editUrl.href}>
+                  <Icon name="pencil" /> Edit on GitHub
+                </a>
+              )}
+            </div>
+          </details>
+        </oma-page-actions>
+      </div>
+      <h1 id="_top">{entry.data.title}</h1>
+      {entry.data.description && <p class="description">{entry.data.description}</p>}
+    </header>
+  )
+}
+
+<script>
+  class PageActions extends HTMLElement {
+    connectedCallback() {
+      const button = this.querySelector<HTMLButtonElement>('.copy')!;
+      const label = button.querySelector('span')!;
+      const menu = this.querySelector('details')!;
+
+      button.addEventListener('click', async () => {
+        try {
+          // Safari only allows a copy that starts in the click, so hand it the pending text.
+          const text = fetch(this.dataset.markdown!).then((response) => {
+            if (!response.ok) throw new Error(response.statusText);
+            return response.text();
+          });
+          if ('ClipboardItem' in window) {
+            const blob = text.then((value) => new Blob([value], { type: 'text/plain' }));
+            await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
+          } else {
+            await navigator.clipboard.writeText(await text);
+          }
+          this.dataset.copied = '';
+          label.textContent = 'Copied';
+        } catch {
+          label.textContent = 'Copy failed';
+        }
+        setTimeout(() => {
+          delete this.dataset.copied;
+          label.textContent = 'Copy page';
+        }, 1800);
+      });
+
+      document.addEventListener('click', (event) => {
+        if (!menu.contains(event.target as Node)) menu.open = false;
+      });
+      this.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !menu.open) return;
+        menu.open = false;
+        menu.querySelector('summary')?.focus();
+      });
+    }
+  }
+  customElements.define('oma-page-actions', PageActions);
+</script>
+
+<style>
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 2.125rem;
+  }
+
+  .group {
+    color: var(--oma-accent);
+    font-size: 0.9063rem;
+    font-weight: 650;
+  }
+
+  h1 {
+    margin-top: 0.35rem;
+    color: var(--oma-ink);
+    font-family: var(--oma-display);
+    font-size: var(--sl-text-h1);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+
+  .description {
+    margin-top: 0.85rem;
+    color: var(--oma-muted);
+    font-size: 1.1563rem;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  oma-page-actions {
+    position: relative;
+    display: flex;
+    flex: none;
+    margin-inline-start: auto;
+    border: 1px solid var(--oma-border);
+    border-radius: 0.65rem;
+    background: var(--oma-surface);
+    font-size: 0.8125rem;
+    font-weight: 550;
+  }
+
+  .copy,
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    height: 2rem;
+    border: 0;
+    background: none;
+    color: var(--oma-muted);
+    cursor: pointer;
+    transition: color 0.15s, background 0.15s;
+  }
+  .copy {
+    border-radius: 0.6rem 0 0 0.6rem;
+    padding-inline: 0.7rem;
+  }
+  summary {
+    border-inline-start: 1px solid var(--oma-border);
+    border-radius: 0 0.6rem 0.6rem 0;
+    padding-inline: 0.5rem;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  .copy:hover,
+  summary:hover,
+  details[open] summary {
+    background: var(--oma-hover);
+    color: var(--oma-ink);
+  }
+  .copy :global(.done),
+  [data-copied] .copy :global(.idle) {
+    display: none;
+  }
+  [data-copied] .copy :global(.done) {
+    display: block;
+    color: #3f9a5c;
+  }
+
+  .menu {
+    position: absolute;
+    inset: calc(100% + 0.4rem) 0 auto auto;
+    z-index: 3;
+    width: 13.5rem;
+    border: 1px solid var(--oma-border);
+    border-radius: 0.85rem;
+    background: var(--oma-surface);
+    box-shadow: var(--oma-shadow-lift);
+    padding: 0.35rem;
+  }
+  .menu a {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    border-radius: 0.55rem;
+    padding: 0.45rem 0.6rem;
+    color: var(--oma-body);
+    font-size: 0.875rem;
+    text-decoration: none;
+  }
+  .menu a:hover {
+    background: var(--oma-hover);
+    color: var(--oma-ink);
+  }
+</style>

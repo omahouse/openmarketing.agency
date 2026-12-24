@@ -1,0 +1,229 @@
+---
+/** Two rows: the logo, search and links, then a tab for each guide. */
+import { locate, tabs } from '../../navigation.mjs';
+import Icon from '../Icon.astro';
+import Search from '../Search.astro';
+import ThemeSwitch from '../ThemeSwitch.astro';
+
+const { entry } = Astro.locals.starlightRoute;
+const current = locate(entry.id)?.tab;
+const home = Astro.url.pathname === '/';
+const repository = 'https://github.com/useoma/openmarketing.agency';
+---
+
+<div class="bar">
+  <a href="/" class="logo" aria-label="OMA Docs, home">
+    <img src="/images/oma-logo.webp" alt="" width="30" height="30" />
+    <span class="name">OMA</span>
+    <span class="tag">Docs</span>
+  </a>
+  <div class="search"><Search /></div>
+  <div class="links">
+    <a href="https://openmarketing.agency" class="link">Website</a>
+    <a href={repository} class="link github">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"
+        ><path
+          d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.55v-2.02c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.66.8.55A11.5 11.5 0 0 0 12 .5Z"
+        ></path></svg
+      >
+      <span>GitHub</span>
+    </a>
+    <a href="/docs/user/quickstart" class="start">Quickstart <Icon name="chevron-right" size={15} /></a>
+    <ThemeSwitch />
+  </div>
+</div>
+<nav class="tabs" aria-label="Guides">
+  <a href="/" aria-current={home ? 'page' : undefined}><Icon name="house" />Home</a>
+  {
+    tabs.map((tab) => (
+      <a href={tab.href} aria-current={tab === current ? 'true' : undefined}>
+        <Icon name={tab.icon} />
+        {tab.label}
+      </a>
+    ))
+  }
+</nav>
+
+<script>
+  // On a phone the tabs scroll sideways: bring the current one into view.
+  const tabs = document.querySelector<HTMLElement>('.tabs');
+  const current = tabs?.querySelector<HTMLElement>('[aria-current]');
+  if (tabs && current) tabs.scrollLeft = current.offsetLeft - (tabs.clientWidth - current.offsetWidth) / 2;
+</script>
+
+<style>
+  .bar,
+  .tabs {
+    width: 100%;
+    max-width: var(--oma-shell);
+    margin-inline: auto;
+    padding-inline: var(--oma-gutter);
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    height: 3.5rem;
+  }
+
+  .logo {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--oma-ink);
+    text-decoration: none;
+  }
+  .logo img {
+    border-radius: 22.5%;
+  }
+  .name {
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .tag {
+    border-radius: 999px;
+    background: var(--oma-chip);
+    padding: 0.15rem 0.55rem;
+    color: var(--oma-muted);
+    font-family: var(--oma-display);
+    font-size: 0.75rem;
+    font-weight: 800;
+    line-height: 1.4;
+  }
+
+  .search {
+    margin-inline-start: auto;
+  }
+
+  .links {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+  }
+
+  .link,
+  .start {
+    display: none;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.9063rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .link {
+    color: var(--oma-muted);
+    transition: color 0.15s;
+  }
+  .link:hover {
+    color: var(--oma-ink);
+  }
+
+  /* The Console's coal cushion, for the one main action; cream by night. */
+  .start {
+    gap: 0.2rem;
+    height: 2.25rem;
+    border-radius: 0.7rem;
+    background: linear-gradient(180deg, #45423f 0%, #262422 55%, #151413 100%);
+    box-shadow:
+      inset 0 1px 2px rgba(255, 255, 255, 0.28),
+      inset 0 -2px 4px rgba(0, 0, 0, 0.4),
+      0 6px 12px -8px rgba(21, 20, 19, 0.5);
+    padding-inline: 0.95rem 0.7rem;
+    color: #fff7ed;
+    font-weight: 600;
+    transition: translate 0.15s, filter 0.15s;
+  }
+  .start:hover {
+    translate: 0 -1px;
+    filter: brightness(1.12);
+  }
+  :global([data-theme='dark']) .start {
+    background: linear-gradient(180deg, #fff 0%, #fff7ed 55%, #ded7c9 100%);
+    box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.08);
+    color: #0a2530;
+  }
+  :global([data-theme='dark']) .start:hover {
+    filter: brightness(0.95);
+  }
+
+  .tabs {
+    display: flex;
+    gap: 1.6rem;
+    height: 2.75rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(90deg, transparent 0, #000 var(--oma-gutter), #000 calc(100% - var(--oma-gutter)), transparent 100%);
+  }
+  .tabs a {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--oma-muted);
+    font-size: 0.9063rem;
+    font-weight: 500;
+    text-decoration: none;
+    outline-offset: -3px;
+    transition: color 0.15s;
+  }
+  .tabs a:hover {
+    color: var(--oma-ink);
+  }
+  .tabs a::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: transparent;
+    transition: background 0.15s;
+  }
+  .tabs a:hover::after {
+    background: var(--oma-border-strong);
+  }
+  .tabs a[aria-current] {
+    color: var(--oma-ink);
+    font-weight: 650;
+  }
+  .tabs a[aria-current]::after {
+    background: var(--oma-accent);
+  }
+  .tabs a[aria-current] :global(svg) {
+    color: var(--oma-accent);
+  }
+
+  @media (min-width: 50em) {
+    .bar {
+      display: grid;
+      grid-template-columns: 1fr minmax(0, 27.5rem) 1fr;
+      gap: 1.5rem;
+      height: 4rem;
+    }
+    .search {
+      margin: 0;
+    }
+    .links {
+      justify-content: flex-end;
+    }
+    .tabs {
+      height: 3rem;
+      mask-image: none;
+    }
+  }
+  @media (min-width: 62rem) {
+    .start,
+    .github {
+      display: inline-flex;
+    }
+  }
+  @media (min-width: 76rem) {
+    .link {
+      display: inline-flex;
+    }
+  }
+</style>

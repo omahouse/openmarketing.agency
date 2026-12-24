@@ -1,0 +1,394 @@
+---
+title: Recipes for common changes
+description: Pick the change you want to make and see every file it touches, the checks to run, and a real commit that did it.
+---
+
+You know what you want to change. This page tells you which files a complete change touches, so you don't find the last one in review.
+
+Each recipe lists the files in the order you'd edit them, what has to change with them, the checks to run, and a merged commit to read next to your own work. You don't need to know the whole repository. Most changes stay in one or two folders.
+
+| I want to… | Start here | Size | You need |
+| --- | --- | --- | --- |
+| [Add or change an `oma` command](#add-or-change-an-oma-command) | `oma-cli/src/cli.ts` | Small to medium | Bun |
+| [Add a Console page, action or API route](#add-a-console-page-action-or-api-route) | `oma-console/app/`, `oma-console/lib/server/` | Medium | Node.js 24 |
+| [Add a setting to `.oma/config.yaml`](#add-a-setting-to-omaconfigyaml) | `oma-cli/src/operator-config.ts` | Small | Bun, plus Node.js 24 if the Console reads it |
+| [Add a catalog app](#add-a-catalog-app) | `oma-cli/catalog/apps/` | Medium; large if campaigns use it | Bun, Docker |
+| [Add a marketing channel](#add-a-marketing-channel) | `plays/vocab.yaml`, `channels/` | Small; medium if OMA posts there | Python 3.14, uv |
+| [Improve or add a play](#improve-or-add-a-play) | `plays/<play-id>/` | Small to large | Python 3.14, uv |
+| [Change what the agent is told](#change-what-the-agent-is-told) | `oma-agent/oma-bundle/skills/`, `oma-agent/SOUL.md` | Small | Python 3.14, uv |
+| [Add a Workspace API endpoint](#add-a-workspace-api-endpoint) | `oma-agent/hermes_cli/oma_workspace/` | Large: Python and TypeScript | uv and Node.js 24 |
+| [Fix a docs page](#fix-a-docs-page) | `oma-docs/content/docs/` | Small | A text editor; Bun to preview |
+
+New here? A docs fix or a play improvement is a good first change. To set up your tools, see [Dev environment](/docs/developer/dev-environment). The checks below assume you installed each folder's dependencies once: `bun install --frozen-lockfile` in `oma-cli/`, `npm ci` in `oma-console/`, and the [test environment](/docs/developer/agent-development#work-on-the-agent-on-its-own) in `oma-agent/`.
+
+<Callout type="info">
+Some code looks odd on purpose. The CAPTCHA solver, browser automation, and the publishing and approval flows must keep working as they do now. If one of them worries you, write that in your pull request description and leave the code as it is. See [Three things to know before you change code](/docs/developer#three-things-to-know-before-you-change-code).
+</Callout>
+
+## Add or change an oma command
+
+Use this when someone should be able to do something from the host's terminal: a new command, a new verb on an existing one, or a new flag.
+
+### Files to change
+
+1. **A module in `oma-cli/src/`** for the work itself. `maintenance-setting.ts` and `boot-service.ts` are good models. Keep `cli.ts` for parsing and printing.
+2. **[`oma-cli/src/cli.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/cli.ts)**, in two places:
+   - the `help` text at the top, which `oma --help` prints
+   - a `case` in `main()`, with its own usage text for `--help`. Reject arguments you don't expect, and send the result through `emit()`, so `--output json` works.
+3. **`oma-cli/src/product-analytics.ts`**, if the command changes something. The `counted` list names the commands and the words after them that OMA counts. A command that isn't listed isn't counted. Never add a word a person can type freely.
+4. **A test in `oma-cli/tests/`**, named after your module.
+5. **[`cli-reference.mdx`](https://github.com/useoma/openmarketing.agency/blob/main/oma-docs/content/docs/user/cli-reference.mdx)** in the user guide.
+
+Commands under `oma apps` work differently. They live in `oma-cli/src/app-manager/cli/index.ts`, and each one needs an entry in `dataSchemas` (`src/app-manager/schemas/index.ts`) and a matching `oma-cli/schemas/output/<command>.schema.json`. `tests/app-manager/core.test.ts` fails if the JSON file is missing.
+
+<Callout type="warn">
+Treat JSON output as a contract. Scripts and the hosting controller read it, so add fields instead of renaming or removing them.
+</Callout>
+
+### Check it
+
+From `oma-cli/`:
+
+```sh
+bun src/cli.ts <command> --help   # try it without building
+bun run typecheck
+bun test
+```
+
+### See it done
+
+[`c030e7f2`](https://github.com/useoma/openmarketing.agency/commit/c030e7f2f0487d104e86715f3d696ec9ec6d2464) added `oma mcp key create|list|revoke`: the module, both help texts, tests and the CLI reference. It also changed the Console's side of the keys. For a smaller one, [`343251aa`](https://github.com/useoma/openmarketing.agency/commit/343251aa552174d47aa9a098595fc91c2494570e) added `oma service` with one module, a few lines in `cli.ts` and one test file.
+
+More detail: [CLI development](/docs/developer/cli-development).
+
+## Add a Console page, action or API route
+
+Use this when the owner should see or do something new in the web Console.
+
+The Console has a rule that surprises people: **everything a person can do there, an AI client must be able to do over MCP, or you must say why not.** A test enforces it. So a new page, server action or route handler comes with an MCP tool.
+
+### Files to change
+
+1. **`oma-console/lib/server/`** for the logic. If you write a route handler, put its body here and pass the session check in as an argument, as `owner-time-zone-http.ts` does. Your MCP tool can then call the same function.
+2. **The entry point**, which stays thin:
+   - a page: `app/(console)/(workspace)/<path>/page.tsx`. Call `requireUser()` from `lib/dal.ts`.
+   - a server action: `app/actions/<area>.ts`. Call `requireUser()` here too.
+   - a route: `app/api/<path>/route.ts`. Pass `getSessionUser` to your handler.
+3. **For a page, its chat entry:** `app/(console)/@conversation/<path>/page.tsx`. This is the chat panel beside your page. It is usually one line that re-exports `workspace-page`. Without it, the panel can open empty, and `tests/conversation-slot.test.ts` fails.
+4. **For a page, a way to reach it.** A Settings tab goes in `components/settings-navigation.tsx`.
+5. **`proxy.ts`**, only if you need it. New paths are private by default. If your API route answers signed-out callers with its own JSON `401`, add it to the list of such routes, or they get redirected to the login page.
+6. **`lib/server/mcp/tools/<area>.ts`**: define the tool, name your entry points in `covers`, and add the tool to the `tools` list at the bottom of the file. If no tool makes sense, add the entry point to `excluded` with a reason.
+7. **[`mcp/tools.mdx`](https://github.com/useoma/openmarketing.agency/blob/main/oma-docs/content/docs/developer/mcp/tools.mdx)**: add a row under the same area, in the same order as the `tools` list.
+8. **A test in `oma-console/tests/`**, and the user page for the feature, often [Console](/docs/user/console).
+
+Data that belongs to the agents, such as campaigns, posts and brands, stays in the Agent. If your page needs data the Console can't read yet, [add a Workspace API endpoint](#add-a-workspace-api-endpoint) first.
+
+### Check it
+
+From `oma-console/`, start with the three tests that catch a forgotten file:
+
+```sh
+node --import tsx --test tests/mcp-parity.test.ts tests/mcp-docs.test.ts tests/conversation-slot.test.ts
+```
+
+Then run what CI runs:
+
+```sh
+npm test
+npm run lint
+npm run typecheck
+npm run build
+node tests/console-routing.smoke.mjs
+node tests/console-routing.smoke.mjs --dev
+```
+
+### See it done
+
+[`71012003`](https://github.com/useoma/openmarketing.agency/commit/71012003b7574c09a590b0666f28f61d5aa17adc) added **Settings → Privacy**: the page, its chat entry, the settings tab, an API route, the `proxy.ts` entry and two MCP tools. Its rows in the tool reference came later, in [`cacf066f`](https://github.com/useoma/openmarketing.agency/commit/cacf066f1f1000dc97a79f7ce6173528d9710c05). Put yours in the same pull request, because `mcp-docs.test.ts` fails without them.
+
+More detail: [Console development](/docs/developer/console-development) and [how to add an MCP tool](/docs/developer/mcp#add-a-tool).
+
+## Add a setting to .oma/config.yaml
+
+Use this for a host setting that the operator chooses and rarely changes, such as a port or how the Console is reached.
+
+First, check that it belongs there:
+
+- **A secret** never goes in this file.
+- **A switch that should work on a running stack** doesn't either. OMA saves the resolved settings when someone runs `oma reconfigure`, so an edit does nothing until then. Give a live switch its own file, as `oma-cli/src/maintenance-setting.ts` does with `.oma/maintenance.json`.
+
+### Files to change
+
+1. **[`oma-cli/src/operator-config.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/operator-config.ts)**: add the key to `schema`, always optional. Put rules that involve two keys in `superRefine`. Error messages must not repeat the value, because someone may have pasted a secret there.
+2. **`oma-cli/src/native-compose.ts`**: give it a default in `resolveNativeSettings()`.
+3. **The code that uses it:**
+   - For the Console, add an `OMA_…` variable to the `console` object in `resolveNativeSettings()`, then read it in `oma-console/lib/server/settings.ts`.
+   - For the CLI or the supervisor, add it to the `NativeSettings` type and read it from `pin.settings` in `native-stack.ts`. Handle a missing value: a stack installed before your change has saved settings without your key.
+4. **Tests:** `oma-cli/tests/operator-config.test.ts` for what is accepted and refused, and `native-compose.test.ts` or `catalog-runtime.test.ts` for the default in each hosting mode.
+5. **[`config.example.yaml`](https://github.com/useoma/openmarketing.agency/blob/main/config.example.yaml)** at the repository root.
+6. **[Config reference](/docs/user/config-reference)**: the table for its section, and the full example at the end, which is a copy of `config.example.yaml`. If you added an `OMA_…` variable, add it to [Environment variables](/docs/user/environment-variables#console-container) too.
+
+`oma-cli/schemas/config.schema.json` looks like the place to declare your key, but it isn't. It describes the catalog app manager's own config.
+
+### Check it
+
+From `oma-cli/`:
+
+```sh
+bun run typecheck
+bun test tests/operator-config.test.ts tests/native-compose.test.ts tests/catalog-runtime.test.ts
+bun test
+```
+
+To try it in a checkout, edit `.oma/config.yaml`, stop the stack, then run `make reconfigure` and `make dev`.
+
+### See it done
+
+[`fdde4b2a`](https://github.com/useoma/openmarketing.agency/commit/fdde4b2a4209b784f7cdadd6712e10eef39fda64) is small and easy to read: it changed the default of `console.docsEnabled`, with the example file and a test. For a new key, look at how [`390e9386`](https://github.com/useoma/openmarketing.agency/commit/390e93864ba8588cf408414d66f89d5174835f93) added `hosting.trustedProvisioningUrl` to `operator-config.ts` and `config.example.yaml`. The rest of that commit is a much larger hosting feature. Both are older than this docs site, so neither shows the docs step.
+
+## Add a catalog app
+
+Use this when OMA should be able to run another open-source app on the owner's server. There are two sizes of this change: OMA can **install** the app, or campaigns can also **use** it. Ship the first one on its own; it is useful by itself.
+
+### Make it installable
+
+1. **`oma-cli/catalog/apps/<id>/`**. Copy the app closest to yours. [`shlink`](https://github.com/useoma/openmarketing.agency/tree/main/oma-cli/catalog/apps/shlink) is a good model: one service and a PostgreSQL database.
+
+   | File | What it holds |
+   | --- | --- |
+   | `manifest.yml` | Version, resources, routes, volumes, generated secrets and hooks. `id` must match the folder name. |
+   | `compose.yml` | The services. The main one is named after the app's ID. |
+   | `hooks/*.sh` | Setup, a check that the app works, and the database dump and restore. |
+   | `README.md` | How to install, use, verify, back up and restore it. |
+
+2. **`oma-cli/catalog/catalog.json`**: raise `version`. OMA refuses to replace an installed catalog with one that has a lower version.
+3. **The logo:** a file in `oma-console/public/design-system/logos/`, and an entry in `logos` in `oma-console/components/design-system/art.ts`. Without it, the Apps page draws a placeholder.
+4. **The docs:** the table on [Apps](/docs/user/apps), plus the app lists in the root `README.md` and `packages/package-readme.md`.
+
+The catalog linter holds every app to the same rules:
+
+- Each image has a tag and a digest, and exists for every platform the app declares. The default is amd64 and arm64.
+- Every service has a health check.
+- No service publishes ports, runs privileged, uses host networking or mounts host paths.
+- Each volume is declared in the manifest and named `oma_<id>_<key>`.
+
+Run it with Docker running. It checks the whole catalog folder, not one app, and asks the image registries about platforms:
+
+```sh
+cd oma-cli
+bun src/cli.ts apps --home "$(mktemp -d)" catalog lint catalog
+bun run typecheck
+bun test
+```
+
+If the lint fails, add `--output json` to see each error.
+
+Then rebuild the CLI with `make build-cli`, because the catalog is embedded in the binary, and install the app on your dev stack:
+
+```sh
+./oma-cli/dist/oma apps install <id> --plan
+./oma-cli/dist/oma apps install <id>
+./oma-cli/dist/oma apps verify <id>
+```
+
+If your dev stack already has a catalog, it keeps its own copy. Run `./oma-cli/dist/oma apps update --plan` to see what loading the new one changes, then the same command without `--plan`.
+
+### Let campaigns use it
+
+This part crosses into the Agent, because OMA has to hand the campaign its own access to the app without showing the password to an agent.
+
+- **The host side:** `oma-cli/src/app-manager/<id>-provision.ts` gets the credential from the installed app. Connect it in `native-app-manager.ts` and `host-app-manager.ts`.
+- **The Agent side,** in `oma-agent/hermes_cli/`: `oma_workspace/integration_bindings.py`, `app_api.py`, `managed_mcp.py` and `server.py`, then `oma_campaigns/schemas/integrations.json`, `connection_state.py` and `integrations.py`.
+- **Tests on both sides,** such as `oma-cli/tests/app-manager/shlink-provision.test.ts` and `oma-agent/tests/hermes_cli/test_oma_shlink_connector.py`.
+
+### See it done
+
+Shlink, in order: [`ca3a2722`](https://github.com/useoma/openmarketing.agency/commit/ca3a2722782abd333d482bb6115584500fb82e2b) made it installable, [`31942f0b`](https://github.com/useoma/openmarketing.agency/commit/31942f0bc7b50aee14e8250d3fd102d3e1c128f3) let campaigns use it, and [`9fba222b`](https://github.com/useoma/openmarketing.agency/commit/9fba222b03ab8bc2c3c762554141c45bb939ec9f) added the logo that was missing until then.
+
+## Add a marketing channel
+
+Use this when campaigns should plan for a place they don't know yet: a social network, a kind of site, a source of numbers.
+
+This is not about the chat apps where the owner talks to OMA, such as Slack. Those are [chat channels](/docs/user/chat-channels), and they are separate code.
+
+The first three paths below are under `oma-agent/oma-bundle/skills/oma/oma-campaigns/`.
+
+### Files to change
+
+1. **`plays/vocab.yaml`**: add the channel under `channels` with a `name`, a `write_policy` and, if it helps, a `note`. The ID is snake_case. Use `write_policy: api`; the other values are old planning labels.
+2. **`channels/<channel>.md`**: the rules for that place. Copy a close one, such as `pinterest.md`. Say when you checked the rules and link the official pages, so the next person can check again. `plays.py validate` warns when a play uses a channel without this file.
+3. **The plays that should offer it:** add it to `requires` in `play.yaml`, explain it in `rules.md`, raise the play's version and regenerate the catalog. See [Writing plays](/docs/developer/writing-plays).
+4. **[Plays](/docs/user/plays)** in the user guide, if owners will notice.
+
+**If OMA posts there,** there is usually no adapter to write. The publisher sends an approved post through the account connected to the campaign, and your rules file tells it how. What you add is the limits OMA checks before anyone reviews a draft:
+
+5. **`oma-agent/hermes_cli/oma_campaigns/schemas/platform-rules.json`**: text and media limits, and `who_posts`, which says whether OMA or a person sends each kind of action. The key is the platform's ID in `integrations.json`, next to it, and `channel` names your rules file. The two can differ: `google-business-profile` uses `business_profile.md`.
+6. **The three sections the tests require** in your rules file: `## Formats and media`, `## When the platform says no` and `## Public questions`. It also needs a line that reads exactly like `Checked 2026-12-24.`
+7. **`oma-console/lib/platform-look.ts`**, for the platform's name and tile. Without an entry the Console uses the ID and a generic web tile.
+
+Directories and launch sites are the exception. They have their own code in `hermes_cli/oma_campaigns/` (`directory_*.py` and `launch_*.py`), which this recipe doesn't cover.
+
+### Check it
+
+From `oma-agent/`, with the environment from [Agent development](/docs/developer/agent-development#work-on-the-agent-on-its-own):
+
+```sh
+.venv/bin/python oma-bundle/skills/oma/oma-campaigns/scripts/plays.py validate
+scripts/run_tests.sh tests/skills/test_oma_campaigns_skill.py tests/hermes_cli/test_oma_social_publishing.py tests/hermes_cli/test_oma_person_delivery.py
+```
+
+CI runs only a small part of the Agent's tests, and these aren't in it. Run them yourself and say so in your pull request.
+
+### See it done
+
+- **A channel for plays:** [`6b9bba86`](https://github.com/useoma/openmarketing.agency/commit/6b9bba864a5058fc1982a276edc19f15ae452758) added `short_links`: the vocabulary entry, the rules file, three plays and the regenerated catalog.
+- **Platforms OMA posts to:** [`06c8a85c`](https://github.com/useoma/openmarketing.agency/commit/06c8a85cbaf47d36e6da6ff7ada8c77bb9d9b70a) created `platform-rules.json` and wrote rules for Facebook, LinkedIn, TikTok, Pinterest and others. The skill files were in `oma-agent/skills/oma/` then; they are in `oma-agent/oma-bundle/skills/oma/` now.
+
+## Improve or add a play
+
+Use this when you know a marketing job well and want OMA to do it better. You mostly write YAML and Markdown.
+
+1. **The play's folder,** `oma-agent/oma-bundle/skills/oma/oma-campaigns/plays/<play-id>/`: `play.yaml`, `rules.md`, `example.md` and `functions.lock.yaml`. Raise `version` in `play.yaml` and `play_version` in the lock file together.
+2. **`plays/catalog.yaml`**: regenerate it with `plays.py catalog --write`. Don't edit it by hand.
+3. **`plays/README.md`** and the user page [Plays](/docs/user/plays), when you add, rename or change what a play offers.
+4. **For a new play, everything that names the plays:** `ideas/catalog.yaml`, the `oma-campaigns` skill's `SKILL.md`, the cards in `oma-onboarding/references/cards/` and the root `README.md`. Search for the ID of an existing play to find them all.
+
+[Writing plays](/docs/developer/writing-plays) has every field, the validator's rules and the commands to run.
+
+**See it done:** [`594145b1`](https://github.com/useoma/openmarketing.agency/commit/594145b1b793c70ed99e7597311198f9784b5aeb) added TikTok to an existing play. [`4da2d6c8`](https://github.com/useoma/openmarketing.agency/commit/4da2d6c8222b9cdac00cdc551d2b1628474b672b) added that play in the first place.
+
+## Change what the agent is told
+
+Use this when an agent does the wrong thing because its instructions are missing, unclear or out of date. It is often a one-line fix. The hard part is finding the right line.
+
+| What you want to change | Where it is, under `oma-agent/` |
+| --- | --- |
+| How the default agent does a job, such as brand research | `oma-bundle/skills/oma/<skill>/SKILL.md` and its `references/` |
+| What the default agent always knows | `SOUL.md` |
+| What every role in a campaign is told | The guidance text in `hermes_cli/oma_campaigns/install.py` |
+| The rules of one platform | `oma-bundle/skills/oma/oma-campaigns/channels/<channel>.md` |
+| How one play works | That play's `rules.md` |
+| How one asset is made, such as an article | `oma-bundle/skills/functions/<name>/`, which plays [pin by version](/docs/developer/writing-plays#functions-and-pins) |
+
+Search for a phrase the agent used, and change the text where it lives. Don't add a second rule somewhere else: two rules that disagree are worse than one that is wrong.
+
+### Edit a skill
+
+1. **Change the skill,** then search `oma-agent/tests/skills/` for the words you changed. Some tests check that a rule is still there.
+2. **If you add a new `oma-*` skill,** also name it in `agent/skill_selection.py`, which decides who gets it: the default agent, a campaign's team lead or the Maintenance agent.
+3. **If the owner will notice,** update the user page.
+
+An upgrade replaces the skills in `skills/oma/` and updates the ones in `skills/functions/`. It never replaces the other collections, such as `marketingskills`, so your edit there reaches new installs, not existing ones.
+
+### Edit SOUL.md
+
+An upgrade replaces an installed `SOUL.md` only when it recognizes the text as one OMA shipped, so that nobody loses their own edits. You have to teach it the version you're replacing:
+
+1. Copy the **old** text to `tests/hermes_cli/fixtures/oma-default-soul-before-<change>.md`.
+2. Add `before-<change>` to `SHIPPED` in `tests/hermes_cli/default_soul/test_upgrade.py`.
+3. Move the old value of `CURRENT` from that test into `_PREVIOUS_OMA_SOUL_SHA256` in `hermes_cli/default_soul.py`.
+4. Edit `SOUL.md`, run the test, and set `CURRENT` to the new fingerprint it reports.
+
+If you skip this, every install that still has the stock text keeps the old persona for good. The test is there to stop that.
+
+### Check it
+
+From `oma-agent/`:
+
+```sh
+scripts/run_tests.sh tests/skills/test_oma_campaigns_skill.py         # or the test for your skill
+scripts/run_tests.sh tests/hermes_cli/default_soul/test_upgrade.py    # after a SOUL.md edit
+python scripts/check
+```
+
+Tests can't tell you whether the agent now behaves better. Try it: stop your dev stack, run `make dev-install`, start the stack again and give the agent the task that went wrong. Put what you saw in the pull request.
+
+### See it done
+
+[`3f08eefc`](https://github.com/useoma/openmarketing.agency/commit/3f08eefc59f9fa2142514fd3a16b66769534370f) taught the default agent to dismiss, finish and stop tasks from the chat. It has all four `SOUL.md` steps, the skill's command table, the command itself, tests and the user page. For a new skill, see how [`958a9b68`](https://github.com/useoma/openmarketing.agency/commit/958a9b68e9b604d42e775dc1d6067df1f0686a79) registered `oma-campaign-planning`.
+
+## Add a Workspace API endpoint
+
+Use this when the Console needs something only the Agent knows or can change. The Workspace API is the private HTTP service between them. See [Architecture](/docs/developer/architecture) for the picture.
+
+You'll write some Python and some TypeScript. Do the Python side first, because you can test it on its own.
+
+### In the Agent
+
+1. **The logic,** in `oma-agent/hermes_cli/oma_campaigns/` if it is about campaigns.
+2. **A small module in `oma-agent/hermes_cli/oma_workspace/`** for the HTTP part. [`owner_time.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_workspace/owner_time.py) shows a fixed path, and [`planned_posts.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_workspace/planned_posts.py) a path with IDs in it. Follow them:
+   - Say what each path takes and returns in the docstring at the top.
+   - Read the body with `handler.read_update(<max bytes>)`.
+   - Hold `handler.server.edit_lock` while you write.
+   - Raise `WorkspaceError(status, message)` when something is wrong. The owner may see the message, so write it for them.
+   - Answer through `reply_with()`.
+3. **[`server.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_workspace/server.py)**: add your module to `do_GET`, `do_POST` or `do_PUT`, beside `owner_time` or `planned_posts`. The server checks the token before your code runs.
+4. **A test in `oma-agent/tests/hermes_cli/`** that starts a real `WorkspaceHTTPServer` on port `0` and sends requests to it. `test_oma_planned_posts.py` has one to copy.
+
+### In the Console
+
+5. **A function in `oma-console/lib/server/`** that calls `workspaceRequest(path, body, method)`. With a body and no method it sends a `PUT`, so pass `"POST"` when you mean it. Check the answer with a Zod schema before you use it.
+6. **The timeout,** if your endpoint is slow. `workspaceRequest` in `agent-workspace.ts` allows 6 seconds for most requests and 70 for a `POST`.
+7. **The page, action or route that uses it,** with its MCP tool. That is [its own recipe](#add-a-console-page-action-or-api-route).
+8. **A Console test** with a fake Workspace. `tests/publication-calendar.test.ts` shows how.
+
+If the endpoint changes something, consider counting it: add the route to `_ROUTES` in `oma_workspace/owner_events.py` and describe the event in `docs/posthog-events.md`. Send kinds and counts only, never anything the owner typed.
+
+### Check it
+
+```sh
+cd oma-agent
+scripts/run_tests.sh tests/hermes_cli/test_oma_planned_posts.py    # use your own test file
+python scripts/check
+
+cd ../oma-console
+npm test
+npm run lint
+npm run typecheck
+```
+
+Then try both sides together. Agent code doesn't reload by itself: stop the stack, run `make dev-install`, and start `make dev`.
+
+### See it done
+
+[`d5e88e78`](https://github.com/useoma/openmarketing.agency/commit/d5e88e78d0aa0d2e27c6ecddfa95dd03c1ac4793) is the whole path in one commit: endpoints to add, change and remove planned posts, the Console functions, three MCP tools, tests on both sides and the docs. The route was already connected in `server.py` by [`958a9b68`](https://github.com/useoma/openmarketing.agency/commit/958a9b68e9b604d42e775dc1d6067df1f0686a79), so look there for that step.
+
+## Fix a docs page
+
+Use this when a page is wrong, unclear or missing a step. If something here confused you, you're the best person to fix it, because you still remember what was confusing.
+
+1. **Edit the page** in [`oma-docs/content/docs/`](https://github.com/useoma/openmarketing.agency/tree/main/oma-docs/content/docs). The path matches the URL: `/docs/user/apps` is `user/apps.mdx`.
+2. **Check the fact in the code,** not in another page. If you can't check it, say so in the pull request.
+3. **Look for the same fact elsewhere.** Search `oma-docs/content/` for it. Fix the page that owns it, and link to that page from the others.
+4. **If you rename a heading,** search for links to its old anchor.
+
+Two pages have a partner that must change with them. The [tool reference](/docs/developer/mcp/tools) must match the registered MCP tools, and the [config reference](/docs/user/config-reference) ends with a copy of `config.example.yaml`.
+
+### Check it
+
+From the repository root:
+
+```sh
+make docs-dev     # preview on http://localhost:3100
+make docs-build   # fails on broken MDX
+```
+
+If you changed `mcp/tools.mdx`, also run this from `oma-console/`:
+
+```sh
+node --import tsx --test tests/mcp-docs.test.ts
+```
+
+Merging doesn't publish the site. A maintainer starts that by hand.
+
+**See it done:** [`eaa6b49a`](https://github.com/useoma/openmarketing.agency/commit/eaa6b49ac7b4468382491d175f6d70019659b7de) updated one user page after a feature moved in the Console.
+
+More detail, including how to add a page: [Docs site](/docs/developer/docs-site).
+
+## Before you open the pull request
+
+- Run the checks for each folder you touched. [Testing](/docs/developer/testing) lists them all, and which ones CI runs for you.
+- Say what you tested and what you couldn't.
+- If you noticed something that worries you but isn't part of your change, write it in the description.
+
+Is your change not on this page? Find the closest existing example and trace it: `git log -S "<a name from it>"` shows the commits that added it, and those commits show you the files.

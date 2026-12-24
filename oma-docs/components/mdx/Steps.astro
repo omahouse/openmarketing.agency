@@ -1,0 +1,12 @@
+---
+/** A numbered procedure. Each step is a `Step`, usually with a `###` heading. */
+---
+
+<div class="steps" role="list"><slot /></div>
+
+<style>
+  .steps {
+    counter-reset: step;
+    margin-block: 1.75rem;
+  }
+</style>

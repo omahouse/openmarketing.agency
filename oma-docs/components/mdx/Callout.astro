@@ -1,0 +1,67 @@
+---
+/** A note that must stand out. */
+import Icon from '../Icon.astro';
+
+interface Props {
+  type?: 'info' | 'warn' | 'error';
+  title?: string;
+}
+
+const { type = 'info', title } = Astro.props;
+const kinds = {
+  info: { icon: 'info', label: 'Note' },
+  warn: { icon: 'triangle-alert', label: 'Warning' },
+  error: { icon: 'octagon-alert', label: 'Danger' },
+};
+const { icon, label } = kinds[type];
+---
+
+<aside class="callout" data-type={type} aria-label={title ?? label}>
+  <Icon name={icon} size={18} />
+  <div>
+    {title && <p class="title">{title}</p>}
+    <slot />
+  </div>
+</aside>
+
+<style>
+  .callout {
+    --line: var(--oma-info-line);
+    display: flex;
+    gap: 0.8rem;
+    margin-block: 1.5rem;
+    border: 1px solid var(--line);
+    border-radius: 0.95rem;
+    background: var(--wash, var(--oma-info-wash));
+    padding: 0.95rem 1.1rem;
+    font-size: 0.9688rem;
+    line-height: 1.65;
+  }
+  .callout[data-type='warn'] {
+    --line: var(--oma-warn-line);
+    --wash: var(--oma-warn-wash);
+  }
+  .callout[data-type='error'] {
+    --line: var(--oma-error-line);
+    --wash: var(--oma-error-wash);
+  }
+  .callout > :global(svg) {
+    flex: none;
+    margin-top: 0.22rem;
+    color: var(--oma-info);
+  }
+  .callout[data-type='warn'] > :global(svg) {
+    color: var(--oma-warn);
+  }
+  .callout[data-type='error'] > :global(svg) {
+    color: var(--oma-error);
+  }
+  .callout > div {
+    min-width: 0;
+    margin: 0 !important;
+  }
+  .title {
+    color: var(--oma-ink);
+    font-weight: 650;
+  }
+</style>

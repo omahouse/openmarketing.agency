@@ -1,0 +1,185 @@
+---
+/**
+ * A light/dark switch in the Console's harbor style. Day: a harbor-sky well with a lemon sun over a swaying wave.
+ * Night: a harbor-navy well with a cream moon and lemon stars. Colors, shadows and easings come from
+ * oma-console/components/design-system/tokens.css. The look follows `data-theme` on <html>.
+ */
+---
+
+<oma-theme-switch>
+  <button type="button" role="switch" aria-checked="false" aria-label="Dark mode">
+    <span class="star"></span><span class="star"></span><span class="star"></span>
+    <svg class="wave" viewBox="0 0 80 10" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 6 Q5 1 10 6 T20 6 T30 6 T40 6 T50 6 T60 6 T70 6 T80 6 V10 H0 Z"></path>
+    </svg>
+    <span class="knob"><span class="crater"></span><span class="crater"></span></span>
+  </button>
+</oma-theme-switch>
+
+<script>
+  const key = 'oma-docs-theme';
+  const root = document.documentElement;
+  const system = matchMedia('(prefers-color-scheme: dark)');
+
+  const stored = () => {
+    try {
+      const theme = localStorage.getItem(key);
+      return theme === 'light' || theme === 'dark' ? theme : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
+  function show(theme: string) {
+    root.dataset.theme = theme;
+    document
+      .querySelectorAll('oma-theme-switch button')
+      .forEach((button) => button.setAttribute('aria-checked', String(theme === 'dark')));
+  }
+
+  system.addEventListener('change', () => {
+    if (!stored()) show(system.matches ? 'dark' : 'light');
+  });
+  window.addEventListener('storage', (event) => {
+    if (event.key === key) show(stored() ?? (system.matches ? 'dark' : 'light'));
+  });
+
+  class ThemeSwitch extends HTMLElement {
+    connectedCallback() {
+      show(root.dataset.theme ?? 'light');
+      this.querySelector('button')?.addEventListener('click', () => this.toggle());
+    }
+
+    toggle() {
+      const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem(key, next);
+      } catch {}
+      if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return show(next);
+
+      const box = this.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      const transition = document.startViewTransition(() => show(next));
+      void transition.ready.then(() => {
+        root.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+          { duration: 650, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', pseudoElement: '::view-transition-new(root)' },
+        );
+      });
+    }
+  }
+  customElements.define('oma-theme-switch', ThemeSwitch);
+</script>
+
+<style>
+  oma-theme-switch {
+    display: inline-flex;
+    flex: none;
+  }
+
+  button {
+    position: relative;
+    width: 56px;
+    height: 30px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    background: linear-gradient(180deg, #d0f2f7, #a7e4ee);
+    box-shadow:
+      inset 0 2px 5px rgba(10, 37, 48, 0.1),
+      inset 0 1px 1px rgba(10, 37, 48, 0.06),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  .knob {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff0bf, #ffe18e 55%, #f4cc5e);
+    box-shadow:
+      inset 0 2px 3px rgba(255, 255, 255, 0.7),
+      0 0 0 4px rgba(255, 225, 142, 0.35),
+      0 4px 10px -2px rgba(190, 150, 30, 0.45);
+    transition: transform 0.6s var(--oma-spring);
+  }
+
+  button:hover .knob {
+    transform: translateX(2px) rotate(8deg);
+  }
+
+  .crater {
+    position: absolute;
+    border-radius: 50%;
+    background: #c9bda6;
+    box-shadow: inset 0 1px 1px rgba(10, 37, 48, 0.2);
+    opacity: 0;
+    transform: scale(0.2);
+    transition: opacity 0.3s, transform 0.5s var(--oma-spring);
+  }
+  .crater:nth-child(1) { top: 6px; left: 12px; width: 6px; height: 6px; }
+  .crater:nth-child(2) { top: 13px; left: 6px; width: 4px; height: 4px; }
+
+  .star {
+    position: absolute;
+    width: 2px;
+    height: 2px;
+    border-radius: 50%;
+    background: #fff0bf;
+    box-shadow: 0 0 4px rgba(255, 225, 142, 0.8);
+    opacity: 0;
+    transform: translateY(8px) scale(0.3);
+    transition: opacity 0.4s, transform 0.6s var(--oma-spring);
+  }
+  .star:nth-child(1) { top: 7px; left: 10px; width: 3px; height: 3px; transition-delay: 0.1s; }
+  .star:nth-child(2) { top: 15px; left: 19px; transition-delay: 0.18s; }
+  .star:nth-child(3) { top: 19px; left: 8px; transition-delay: 0.26s; }
+
+  .wave {
+    position: absolute;
+    left: -12px;
+    bottom: -1px;
+    width: 80px;
+    height: 9px;
+    fill: #fff;
+    opacity: 0.85;
+    animation: sway 4s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+    transition: transform 0.5s var(--oma-out), opacity 0.4s;
+  }
+  @keyframes sway {
+    50% { translate: 8px 0; }
+  }
+
+  :global([data-theme='dark']) button {
+    background: linear-gradient(180deg, #2e5262, #151413);
+    box-shadow:
+      inset 0 2px 5px rgba(0, 0, 0, 0.4),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  }
+  :global([data-theme='dark']) .knob {
+    transform: translateX(26px) rotate(-30deg);
+    background: radial-gradient(circle at 35% 30%, #fff, #fff7ed 55%, #ded7c9);
+    box-shadow:
+      inset 0 2px 3px rgba(255, 255, 255, 0.8),
+      0 0 0 4px rgba(255, 247, 237, 0.08),
+      0 4px 10px -2px rgba(0, 0, 0, 0.5);
+  }
+  :global([data-theme='dark']) button:hover .knob {
+    transform: translateX(24px) rotate(-38deg);
+  }
+  :global([data-theme='dark']) .crater,
+  :global([data-theme='dark']) .star {
+    opacity: 1;
+    transform: none;
+  }
+  :global([data-theme='dark']) .wave {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+</style>

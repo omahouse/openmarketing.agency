@@ -1,0 +1,150 @@
+---
+/** The frame of every page: the header, the sidebar (a menu on a phone) and the page. */
+import AnalyticsNotice from '../AnalyticsNotice.astro';
+import Icon from '../Icon.astro';
+
+const { hasSidebar } = Astro.locals.starlightRoute;
+---
+
+<header class="top"><slot name="header" /></header>
+<div class="shell">
+  {
+    hasSidebar && (
+      <nav class="side print:hidden" aria-label="Pages in this guide">
+        <button class="menu" popovertarget="starlight__sidebar" aria-label="Open the menu">
+          <Icon name="menu" size={18} class="open" />
+          <Icon name="x" size={18} class="close" />
+        </button>
+        <oma-sidebar popover="" id="starlight__sidebar">
+          <slot name="sidebar" />
+        </oma-sidebar>
+      </nav>
+    )
+  }
+  <div class="main-frame"><slot /></div>
+</div>
+<AnalyticsNotice />
+
+<script>
+  /** The sidebar: a popover on a phone, a sticky column on a wider screen. It keeps its scroll place between pages. */
+  class Sidebar extends HTMLElement {
+    connectedCallback() {
+      const wide = matchMedia('(min-width: 50em)');
+      const fit = () => (this.popover = wide.matches ? null : 'auto');
+      fit();
+      wide.addEventListener('change', fit);
+      this.addEventListener('toggle', (event) => {
+        const open = (event as ToggleEvent).newState === 'open';
+        document.querySelector('.main-frame')?.toggleAttribute('inert', open);
+      });
+
+      const key = `oma-docs-sidebar:${document.querySelector('.tabs [aria-current]')?.getAttribute('href')}`;
+      this.scrollTop = Number(sessionStorage.getItem(key)) || 0;
+      const current = this.querySelector<HTMLElement>('[aria-current="page"]');
+      if (current) {
+        const box = current.getBoundingClientRect();
+        const pane = this.getBoundingClientRect();
+        if (box.top < pane.top + 24 || box.bottom > pane.bottom - 24) current.scrollIntoView({ block: 'center' });
+      }
+      addEventListener('pagehide', () => sessionStorage.setItem(key, String(this.scrollTop)));
+    }
+  }
+  customElements.define('oma-sidebar', Sidebar);
+</script>
+
+<style>
+  .top {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: var(--sl-z-index-navbar);
+    height: var(--sl-nav-height);
+    border-bottom: 1px solid var(--oma-border);
+    background: color-mix(in srgb, var(--oma-bg) 86%, transparent);
+    backdrop-filter: blur(14px) saturate(1.5);
+  }
+
+  .shell {
+    max-width: var(--oma-shell);
+    margin-inline: auto;
+    padding-top: calc(var(--sl-nav-height) + var(--sl-mobile-toc-height));
+  }
+  /* The home and 404 pages run edge to edge, and set their own widths inside. */
+  .shell:has(:global(.bare)) {
+    max-width: none;
+  }
+
+  .main-frame {
+    min-width: 0;
+  }
+
+  .menu {
+    position: fixed;
+    top: 0.75rem;
+    right: 0.9rem;
+    z-index: calc(var(--sl-z-index-navbar) + 1);
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    background: none;
+    color: var(--oma-ink);
+    cursor: pointer;
+  }
+  .menu :global(.close),
+  .menu:has(~ :popover-open) :global(.open) {
+    display: none;
+  }
+  .menu:has(~ :popover-open) :global(.close) {
+    display: block;
+  }
+
+  /* Room for the menu button beside the theme switch. */
+  @media (max-width: 49.99em) {
+    :global([data-has-sidebar]) .top :global(.bar) {
+      padding-inline-end: 3.4rem;
+    }
+    :global(body:has(#starlight__sidebar:popover-open)) {
+      overflow: hidden;
+    }
+  }
+
+  oma-sidebar {
+    position: fixed;
+    inset: var(--sl-nav-height) 0 0;
+    z-index: var(--sl-z-index-menu);
+    width: 100%;
+    height: auto;
+    margin: 0;
+    overflow-y: auto;
+    border: 0;
+    background: var(--oma-bg);
+    padding: 1.25rem var(--oma-gutter) 3rem;
+    color: inherit;
+  }
+
+  @media (min-width: 50em) {
+    .shell:has(> .side) {
+      display: grid;
+      grid-template-columns: calc(var(--sl-sidebar-width) + var(--oma-gutter) - 1rem) minmax(0, 1fr);
+    }
+    .menu {
+      display: none;
+    }
+    oma-sidebar {
+      position: sticky;
+      inset: auto;
+      top: var(--sl-nav-height);
+      display: block;
+      height: calc(100dvh - var(--sl-nav-height));
+      overscroll-behavior: contain;
+      padding: 1.75rem 1rem 3rem calc(var(--oma-gutter) - 0.75rem);
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+      mask-image: linear-gradient(180deg, transparent, #000 1.5rem, #000 calc(100% - 3rem), transparent);
+    }
+    oma-sidebar:hover {
+      scrollbar-color: var(--oma-border-strong) transparent;
+    }
+  }
+</style>

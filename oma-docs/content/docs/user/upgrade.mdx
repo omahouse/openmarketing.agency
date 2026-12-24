@@ -65,7 +65,7 @@ If a rollback runs, the state of the failed release is kept in `.oma/backups/fai
 
 After each install or upgrade, OMA keeps the two newest `pre-` snapshots and the newest `failed-` folder, and deletes older ones. Snapshots hold a full copy of the Agent's data, so check free disk space before you upgrade.
 
-There is no command to roll back a finished upgrade. [VERIFY: whether a manual restore from `.oma/backups/pre-*` to an older release is supported, and the steps]
+There is no command to roll back a finished upgrade. OMA uses these snapshots only to undo an upgrade that fails, so copying one back by hand is not supported.
 
 Snapshots are not a backup. They live on the same disk as the installation. See [Data and backups](/docs/user/data-and-backups).
 
@@ -106,37 +106,66 @@ For an administrator-managed CLI, run `sudo /usr/local/bin/oma cli upgrade`.
 
 Upgrade with the tool you installed with. `oma cli upgrade` does not manage these installs.
 
-```sh title="npm"
+<Tabs items={['npm', 'pnpm', 'Yarn 1', 'Bun', 'Deno', 'pipx', 'uv', 'pip']}>
+<Tab value="npm">
+
+```sh
 npm install -g openmarketing.agency@latest
 ```
 
-```sh title="pnpm"
+</Tab>
+<Tab value="pnpm">
+
+```sh
 pnpm add -g openmarketing.agency@latest
 ```
 
-```sh title="Yarn 1 (classic)"
+</Tab>
+<Tab value="Yarn 1">
+
+```sh
 yarn global add openmarketing.agency@latest
 ```
 
-```sh title="Bun"
+</Tab>
+<Tab value="Bun">
+
+```sh
 bun update -g openmarketing.agency
 ```
 
-```sh title="Deno"
+</Tab>
+<Tab value="Deno">
+
+```sh
 deno install -g -A -f -n oma --minimum-dependency-age=0 npm:openmarketing.agency@X.Y.Z
 ```
 
-```sh title="pipx"
+</Tab>
+<Tab value="pipx">
+
+```sh
 pipx upgrade openmarketing.agency
 ```
 
-```sh title="uv"
+</Tab>
+<Tab value="uv">
+
+```sh
 uv tool upgrade openmarketing.agency
 ```
 
-```sh title="pip (inside your virtual environment)"
+</Tab>
+<Tab value="pip">
+
+Inside your virtual environment:
+
+```sh
 pip install -U openmarketing.agency
 ```
+
+</Tab>
+</Tabs>
 
 For Deno, give the new version: Deno keeps the version it resolved when you first installed, even with `@latest`. Find the current version on the [CLI release index](https://release.openmarketing.agency/oma-cli/versions/releases.json). `--minimum-dependency-age=0` lets Deno install a release published in the last 24 hours, which it refuses by default.
 

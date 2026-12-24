@@ -1,0 +1,393 @@
+---
+/** Search across the docs (⌘K, Ctrl+K or /). Pagefind's index is written by the build, so search needs one. */
+import Icon from './Icon.astro';
+
+const popular = [
+  { label: 'Quickstart', href: '/docs/user/quickstart', icon: 'rocket' },
+  { label: 'CLI reference', href: '/docs/user/cli-reference', icon: 'square-terminal' },
+  { label: 'Troubleshooting', href: '/docs/user/troubleshooting', icon: 'life-buoy' },
+  { label: 'Your first contribution', href: '/docs/developer/first-contribution', icon: 'sprout' },
+];
+---
+
+<oma-search>
+  <button type="button" class="field" aria-haspopup="dialog" aria-label="Search the docs">
+    <Icon name="search" size={16} />
+    <span class="hint">Search the docs…</span>
+    <kbd>Ctrl K</kbd>
+  </button>
+  <dialog aria-label="Search the docs">
+    <div class="box">
+      <div class="query">
+        <Icon name="search" size={18} />
+        <input
+          type="text"
+          role="combobox"
+          aria-label="Search the docs"
+          aria-controls="oma-search-results"
+          aria-expanded="true"
+          aria-autocomplete="list"
+          placeholder="Search the docs…"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          enterkeyhint="go"
+        />
+        <button type="button" class="close" aria-label="Close search">Esc</button>
+      </div>
+      <div class="results" id="oma-search-results" role="listbox" aria-label="Results"></div>
+      <p class="status" role="status"></p>
+      <template>
+        <p class="heading">Popular pages</p>
+        {
+          popular.map((page) => (
+            <a href={page.href} role="option">
+              <Icon name={page.icon} />
+              <span class="text">
+                <span class="title">{page.label}</span>
+              </span>
+            </a>
+          ))
+        }
+      </template>
+    </div>
+  </dialog>
+</oma-search>
+
+<script>
+  interface Result {
+    url: string;
+    excerpt: string;
+    meta: { title?: string };
+    sub_results: { title: string; url: string; excerpt: string }[];
+  }
+  interface Pagefind {
+    debouncedSearch(query: string): Promise<{ results: { data(): Promise<Result> }[] } | null>;
+  }
+
+  /** The build writes `install.html`; the site serves `/docs/user/install`. */
+  const clean = (url: string) => url.replace(/\.html(?=#|$)/, '');
+
+  class Search extends HTMLElement {
+    #pagefind?: Promise<Pagefind>;
+    #latest = 0;
+
+    connectedCallback() {
+      const dialog = this.querySelector('dialog')!;
+      const field = this.querySelector<HTMLButtonElement>('.field')!;
+      const input = this.querySelector('input')!;
+      const results = this.querySelector<HTMLElement>('.results')!;
+      const status = this.querySelector<HTMLElement>('.status')!;
+      const template = this.querySelector('template')!;
+
+      if (/Mac|iPhone|iPad/.test(navigator.platform)) field.querySelector('kbd')!.textContent = '⌘ K';
+
+      const options = () => [...results.querySelectorAll<HTMLAnchorElement>('a')];
+      const select = (index: number) => {
+        const all = options();
+        const next = all.length ? (index + all.length) % all.length : -1;
+        all.forEach((option, i) => {
+          option.id = `oma-search-option-${i}`;
+          option.setAttribute('aria-selected', String(i === next));
+        });
+        if (next < 0) return input.removeAttribute('aria-activedescendant');
+        input.setAttribute('aria-activedescendant', all[next].id);
+        all[next].scrollIntoView({ block: 'nearest' });
+      };
+      const selected = () => options().findIndex((option) => option.getAttribute('aria-selected') === 'true');
+
+      const showPopular = () => {
+        results.replaceChildren(template.content.cloneNode(true));
+        status.textContent = '';
+        select(0);
+      };
+
+      const search = async () => {
+        const query = input.value.trim();
+        const run = ++this.#latest;
+        if (!query) return showPopular();
+        try {
+          const path = '/pagefind/pagefind.js';
+          this.#pagefind ??= import(/* @vite-ignore */ path);
+          const found = await (await this.#pagefind).debouncedSearch(query);
+          if (!found || run !== this.#latest) return;
+          const pages = await Promise.all(found.results.slice(0, 7).map((result) => result.data()));
+          if (run !== this.#latest) return;
+          results.replaceChildren(...pages.flatMap((page) => this.#page(page)));
+          results.scrollTop = 0;
+          status.textContent = pages.length ? '' : `Nothing found for “${query}”. Try fewer or simpler words.`;
+          select(0);
+        } catch {
+          this.#pagefind = undefined;
+          results.replaceChildren();
+          status.textContent = 'Search needs a built site. Run `bun run build`, then `bun run start`.';
+        }
+      };
+
+      const open = () => {
+        if (dialog.open) return;
+        dialog.showModal();
+        input.select();
+        if (!input.value) showPopular();
+      };
+
+      field.addEventListener('click', open);
+      this.querySelector('.close')!.addEventListener('click', () => dialog.close());
+      dialog.addEventListener('click', (event) => {
+        if (event.target === dialog || (event.target as Element).closest('a')) dialog.close();
+      });
+      input.addEventListener('input', search);
+      results.addEventListener('pointermove', (event) => {
+        const option = (event.target as Element).closest('a');
+        if (option && option.getAttribute('aria-selected') !== 'true') select(options().indexOf(option));
+      });
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown') select(selected() + 1);
+        else if (event.key === 'ArrowUp') select(selected() - 1);
+        else if (event.key === 'Enter') options()[selected()]?.click();
+        else return;
+        event.preventDefault();
+      });
+      addEventListener('keydown', (event) => {
+        const typing = (event.target as Element).closest?.('input, textarea, select, [contenteditable]');
+        if ((event.key === 'k' && (event.metaKey || event.ctrlKey)) || (event.key === '/' && !typing)) {
+          event.preventDefault();
+          if (dialog.open) dialog.close();
+          else open();
+        }
+      });
+    }
+
+    /** A page and up to three of its headings. Excerpts come from our own pages, with matches in <mark>. */
+    #page(page: Result) {
+      const title = page.meta.title ?? '';
+      const guide = page.url.includes('/docs/developer') ? 'Contributor guide' : 'User guide';
+      const headings = page.sub_results.filter((sub) => sub.url.includes('#') && sub.title !== title).slice(0, 3);
+      const link = (url: string, text: string, excerpt: string, note = '') => {
+        const a = document.createElement('a');
+        a.href = clean(url);
+        a.role = 'option';
+        if (!note) a.className = 'sub';
+        const body = document.createElement('span');
+        body.className = 'text';
+        const name = document.createElement('span');
+        name.className = 'title';
+        name.textContent = text;
+        if (note) {
+          const small = document.createElement('small');
+          small.textContent = note;
+          name.append(small);
+        }
+        const summary = document.createElement('span');
+        summary.className = 'excerpt';
+        summary.innerHTML = excerpt;
+        body.append(name, summary);
+        a.append(body);
+        return a;
+      };
+      return [
+        link(page.url, title, page.excerpt, guide),
+        ...headings.map((sub) => link(sub.url, sub.title, sub.excerpt)),
+      ];
+    }
+  }
+  customElements.define('oma-search', Search);
+</script>
+
+<style>
+  oma-search {
+    display: block;
+  }
+
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    height: 2.25rem;
+    border: 0;
+    background: none;
+    color: var(--oma-muted);
+    font-size: 0.9063rem;
+    cursor: pointer;
+  }
+  .hint,
+  .field kbd {
+    display: none;
+  }
+
+  @media (min-width: 50em) {
+    .field {
+      width: 100%;
+      height: 2.5rem;
+      border: 1px solid var(--oma-border);
+      border-radius: 0.8rem;
+      background: var(--oma-surface);
+      padding-inline: 0.9rem 0.6rem;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .field:hover {
+      border-color: var(--oma-border-strong);
+      box-shadow: var(--oma-shadow);
+    }
+    .hint {
+      display: block;
+    }
+    .field kbd {
+      display: block;
+      margin-inline-start: auto;
+      border-radius: 0.4rem;
+      background: var(--oma-chip);
+      padding: 0.1rem 0.45rem;
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+  }
+
+  dialog {
+    width: min(40rem, calc(100vw - 1.5rem));
+    max-width: none;
+    max-height: none;
+    margin: min(12vh, 7rem) auto auto;
+    border: 1px solid var(--oma-border);
+    border-radius: 1.15rem;
+    background: var(--oma-surface);
+    box-shadow: 0 32px 80px -20px rgba(0, 0, 0, 0.45);
+    padding: 0;
+    color: var(--oma-body);
+    overflow: hidden;
+  }
+  dialog::backdrop {
+    background: rgba(10, 20, 26, 0.42);
+    backdrop-filter: blur(5px);
+  }
+  dialog[open] {
+    animation: rise 0.22s var(--oma-out);
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 -10px;
+    }
+  }
+
+  .box {
+    display: flex;
+    flex-direction: column;
+    max-height: min(36rem, 76vh);
+  }
+  .query {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    border-bottom: 1px solid var(--oma-border);
+    padding: 0 0.9rem 0 1.15rem;
+    color: var(--oma-muted);
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 3.5rem;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: var(--oma-ink);
+    font-size: 1.0625rem;
+  }
+  input::placeholder {
+    color: var(--oma-faint);
+  }
+  .close {
+    border: 0;
+    border-radius: 0.4rem;
+    background: var(--oma-chip);
+    padding: 0.15rem 0.5rem;
+    color: var(--oma-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .results {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.5rem;
+  }
+  .status:not(:empty) {
+    padding: 1.25rem 1.25rem 2rem;
+    color: var(--oma-muted);
+    text-align: center;
+  }
+
+  /* Results are made in the browser, so they carry no scope of their own. */
+  .results :global(.heading) {
+    padding: 0.5rem 0.75rem 0.35rem;
+    color: var(--oma-faint);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .results :global(a) {
+    display: flex;
+    gap: 0.75rem;
+    border-radius: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    color: var(--oma-muted);
+    text-decoration: none;
+  }
+  .results :global(a svg) {
+    flex: none;
+    margin-top: 0.25rem;
+  }
+  .results :global(a.sub) {
+    margin-inline-start: 0.85rem;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+    box-shadow: inset 2px 0 0 var(--oma-border);
+    padding-block: 0.4rem;
+  }
+  .results :global(a[aria-selected='true']) {
+    background: var(--oma-accent-wash);
+  }
+  .results :global(a.sub[aria-selected='true']) {
+    box-shadow: inset 2px 0 0 var(--oma-accent);
+  }
+  .results :global(.text) {
+    min-width: 0;
+    flex: 1;
+  }
+  .results :global(.title) {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    color: var(--oma-ink);
+    font-size: 0.9688rem;
+    font-weight: 600;
+  }
+  .results :global(.sub .title) {
+    font-size: 0.9063rem;
+    font-weight: 550;
+  }
+  .results :global(small) {
+    flex: none;
+    color: var(--oma-faint);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  .results :global(.excerpt) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 0.8438rem;
+    line-height: 1.5;
+  }
+  .results :global(.sub .excerpt) {
+    -webkit-line-clamp: 1;
+  }
+  .results :global(mark) {
+    background: none;
+    color: var(--oma-accent);
+    font-weight: 650;
+  }
+</style>
