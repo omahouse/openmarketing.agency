@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import Module, { createRequire } from "node:module";
 import { test } from "node:test";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { createElement, type ReactElement } from "react";
+import { createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
@@ -37,6 +37,8 @@ for (const [path, exports] of Object.entries<Record<string, unknown>>({
   stub.loaded = true;
   require.cache[resolved] = stub;
 }
+const { PublicationBlocker } = require("../app/(console)/(workspace)/approvals/blockers.tsx") as
+  typeof import("../app/(console)/(workspace)/approvals/blockers");
 const { ApprovalQueue } = require("../app/(console)/(workspace)/approvals/approval-queue.tsx") as
   typeof import("../app/(console)/(workspace)/approvals/approval-queue");
 const { DraftEditor } = require("../components/draft-editor.tsx") as typeof import("../components/draft-editor");
@@ -419,6 +421,21 @@ test("opens a draft's own link drawn as its platform shows it, with its checks, 
     items: [{ ...xReply, status: "approved" as const }] }], initial: { campaignId: "launch", publicationId: "x1" } }));
   assert.match(queued, /<div class="ap-acts"><button type="button" class="cb wh q-cush ml"><svg[^]*?<\/svg>Cancel<\/button><\/div>/,
     "an approved post that hasn't gone out can still be taken back");
+});
+
+test("a held publication's parts have keys of their own, so a redraw never adds a second form", () => {
+  const item = publication("listing", "approved", "Listing copy", { platform: "toolhub", kind: "directory-listing",
+    needsPassword: { message: "Toolhub already has an account." },
+    needsInput: { message: "Toolhub needs the funding facts.", questions: ["Total funding", "Funding rounds"] },
+    blocked: { digest: "d1", nextStep: "needs_input", error: "The form asks for the funding." } });
+  let drawn: ReactElement<{ children: ReactNode }> | undefined;
+  // Static rendering never redraws, so this reads the keys React would match the parts by.
+  const Probe = () => drawn = PublicationBlocker({ entry: { campaignId: "seo", campaignName: "Listings", publication: item },
+    head: null, onDone: () => {} });
+  render(createElement(Probe));
+  const keys = [drawn!.props.children].flat().filter(isValidElement).map(({ key }) => key).filter((key) => key !== null);
+  assert.ok(keys.length >= 3, "the password, the questions and the retry row");
+  assert.deepEqual(keys, [...new Set(keys)]);
 });
 
 test("asks for what a held publication needs: answers, a browser step, a password or an account", () => {

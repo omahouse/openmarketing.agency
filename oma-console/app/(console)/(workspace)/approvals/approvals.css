@@ -512,6 +512,9 @@
 .publication-approval > p { flex-basis: 100%; }
 .publication-approval label { color: var(--ds-ink); font-size: 13px; font-weight: 600; }
 .publication-approval .ds-input { width: auto; max-width: 100%; height: 38px; }
+.publication-approval form label { margin-right: 10px; }
+.publication-approval > p > label { display: block; margin-bottom: 6px; }
+.publication-approval > p > .ds-input { width: min(100%, 420px); }
 .publication-approval .ds-problem { flex-basis: 100%; margin: 0; }
 
 /* A person step's instructions, and the finished work it hands over: a profile kit per platform, or a preview's files. */

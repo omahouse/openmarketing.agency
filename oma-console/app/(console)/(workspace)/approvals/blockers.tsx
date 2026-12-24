@@ -211,9 +211,10 @@ export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head
         : <MarkdownContent className="q-p" text={explain} />}</div>}
     {personStep && <LiveBrowser key={personStep.askedAt} campaignId={campaignId} publicationId={id} revision={revision}
       reason={personStep.reason} url={personStep.url} />}
-    {needsPassword && <ListingPassword key={revision} campaignId={campaignId} publicationId={id} revision={revision}
+    {/* Siblings need keys of their own: with one key for two of them, React adds a second form on each redraw. */}
+    {needsPassword && <ListingPassword key={`password-${revision}`} campaignId={campaignId} publicationId={id} revision={revision}
       message={needsPassword.message} directory={directory} />}
-    {needsInput && <ListingQuestions key={revision} campaignId={campaignId} publicationId={id} revision={revision}
+    {needsInput && <ListingQuestions key={`questions-${revision}`} campaignId={campaignId} publicationId={id} revision={revision}
       message={needsInput.message} questions={needsInput.questions} />}
     {!aboutMail && signIn}
     {blocked?.nextStep === "add_badge" && publication.content.code && <SiteCode code={publication.content.code} />}
