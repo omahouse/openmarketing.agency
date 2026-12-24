@@ -618,7 +618,8 @@ export const Stage: React.FC<{
     <StageContext.Provider value={reg}>
       <LookContext.Provider value={l}>
         <GroundContext.Provider value={{ cues, ink }}>
-          <div ref={root} data-stage="" style={{ position: 'absolute', inset: 0, background: look.ground, overflow: 'hidden', fontFamily: l.font }}>
+          {/* lnum: some brand typefaces draw their digits like small letters, and "$10" reads as "$1o". Off where a font has only one kind. */}
+          <div ref={root} data-stage="" style={{ position: 'absolute', inset: 0, background: look.ground, overflow: 'hidden', fontFamily: l.font, fontFeatureSettings: '"lnum"' }}>
             <Grounds cues={cues} />
             {children}
           </div>
