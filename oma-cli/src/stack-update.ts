@@ -40,43 +40,53 @@ const failedMessage = `The update failed, and OMA went back to the previous vers
 const brokenMessage = `The update failed and OMA could not fully go back. Run oma doctor on the host; .oma/logs/${logName} has the details.`;
 const interruptedMessage = 'The update was interrupted. Run oma status on the host to check OMA.';
 
-function readJournal(oma: string): Journal | undefined {
+const readJournal = (oma: string) => readRecord(join(oma, journalName), journalSchema);
+const save = (oma: string, journal: Journal) => saveRecord(join(oma, journalName), journal);
+
+/** A private record of one detached operation; one this CLI can't read counts as none. */
+export function readRecord<T>(path: string, schema: z.ZodType<T>): T | undefined {
   let fd: number;
-  try { fd = openSync(join(oma, journalName), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); }
+  try { fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); }
   catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return; throw error; }
   try {
     const info = fstatSync(fd);
-    if (!info.isFile() || info.uid !== process.geteuid?.() || info.size > 8192 || info.mode & 0o077) throw new Error('Unsafe OMA update record.');
-    return journalSchema.safeParse(JSON.parse(readFileSync(fd, 'utf8'))).data;
+    if (!info.isFile() || info.uid !== process.geteuid?.() || info.size > 8192 || info.mode & 0o077) throw new Error(`Unsafe OMA record: ${path}`);
+    return schema.safeParse(JSON.parse(readFileSync(fd, 'utf8'))).data;
   } finally { closeSync(fd); }
 }
-function save(oma: string, journal: Journal) {
-  const path = join(oma, journalName), stage = `${path}.${randomUUID()}`;
-  try { writeFileSync(stage, `${JSON.stringify(journal)}\n`, { flag: 'wx', mode: 0o600 }); renameSync(stage, path); }
+export function saveRecord(path: string, record: object) {
+  const stage = `${path}.${randomUUID()}`;
+  try { writeFileSync(stage, `${JSON.stringify(record)}\n`, { flag: 'wx', mode: 0o600 }); renameSync(stage, path); }
   finally { rmSync(stage, { force: true }); }
 }
 
-const alive = (pid: number) => {
+export const alive = (pid: number) => {
   try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === 'EPERM'; }
 };
-const unfinished = (journal: Journal) => journal.state === 'queued' || journal.state === 'running';
+type Progress = { state: string; pid?: number; started_at: string };
+export const unfinished = (journal: Progress) => journal.state === 'queued' || journal.state === 'running';
+/** Whether an unfinished operation has no worker left to finish it. */
+export const workerLost = (journal: Progress) => unfinished(journal)
+  && (journal.pid ? !alive(journal.pid) : Date.now() - Date.parse(journal.started_at) > startWithin);
 
 /** The last update, reporting one whose worker died as failed. */
 function lastUpdate(oma: string): Journal | null {
   const journal = readJournal(oma);
   if (!journal) return null;
-  const lost = unfinished(journal) && (journal.pid ? !alive(journal.pid) : Date.now() - Date.parse(journal.started_at) > startWithin);
-  return lost ? { ...journal, state: 'failed', message: interruptedMessage } : journal;
+  return workerLost(journal) ? { ...journal, state: 'failed', message: interruptedMessage } : journal;
 }
 
-async function launchWorker(directory: string, executable = process.execPath) {
+const launchWorker = (directory: string, executable = process.execPath) => launchDetached(directory, '_update-apply', logName, executable);
+
+/** Run a hidden oma command that outlives this supervisor, which the command stops. */
+export async function launchDetached(directory: string, command: string, log: string, executable = process.execPath) {
   const entry = process.argv[1];
-  const args = [...(entry.startsWith('/$bunfs/') ? [] : [entry]), '_update-apply'];
-  const path = join(directory, '.oma', 'logs', logName);
+  const args = [...(entry.startsWith('/$bunfs/') ? [] : [entry]), command];
+  const path = join(directory, '.oma', 'logs', log);
   const fd = openSync(path, constants.O_CREAT | constants.O_APPEND | constants.O_WRONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600);
   try {
-    const log = fstatSync(fd);
-    if (!log.isFile() || log.uid !== process.geteuid?.() || log.nlink !== 1 || log.mode & 0o077) throw new Error('Unsafe OMA update log.');
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.uid !== process.geteuid?.() || info.nlink !== 1 || info.mode & 0o077) throw new Error(`Unsafe OMA log: ${log}`);
     await new Promise<void>((resolve, reject) => {
       const child = spawn(executable, args, { cwd: directory, detached: true, stdio: ['ignore', fd, fd], env: installedBaseEnv });
       child.once('error', reject);
