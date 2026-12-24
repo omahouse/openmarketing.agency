@@ -269,6 +269,11 @@ def setup_campaign(home: Path, campaign_id: object) -> dict:
     return _run(home, "setup", campaign_id)
 
 
+def install_planned(home: Path) -> dict:
+    """Install, paused, each picked campaign whose own plan is done, as the onboarding job does on its next run."""
+    return _run(home, "provision", "--when-ready")
+
+
 def setup_suggested_campaign(home: Path) -> str:
     """Confirm the plan where there is no list to pick from, such as a chat: set up the campaign OMA put first. Returns
     its name."""

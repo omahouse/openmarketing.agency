@@ -41,7 +41,7 @@ stage's check; cards carry idempotency keys, so each command is safe to run agai
 from __future__ import annotations
 
 import argparse
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 import datetime as dt
 import json
@@ -1046,7 +1046,30 @@ def _untried(state: dict) -> list[dict]:
     return [entry for entry in _setups(state) if entry["campaign"] not in (state.get("provisioned") or {})]
 
 
+@contextmanager
+def _installing(graph: Graph, wait: bool):
+    """Only one run installs at a time: a second one would take a campaign that is being installed for a broken one.
+    The job and Workspace both run this, so the later one leaves the work to the other."""
+    try:
+        import fcntl
+    except ImportError:  # not on Windows
+        yield True
+        return
+    with graph.state_path.with_name(".onboarding-install.lock").open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        except BlockingIOError:
+            yield False
+        else:
+            yield True
+
+
 def provision(graph: Graph, when_ready: bool) -> dict:
+    with _installing(graph, wait=not when_ready) as mine:
+        return _provision(graph, when_ready) if mine else {"waiting": ["another run is installing"]}
+
+
+def _provision(graph: Graph, when_ready: bool) -> dict:
     """Install each picked campaign paused once its own card is done; one still being planned holds up no other."""
     state = _load(graph.state_path)
     # The job tries each campaign once; run by hand, every picked campaign is checked again.
