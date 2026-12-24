@@ -2,6 +2,7 @@
 
 The campaign records the tools ({id: source}) its plan was last reviewed against. A resume after they
 change queues one review card for the orchestrator; ``plan-tools`` and ``plan-save`` are its read and write.
+The campaign's other work waits for that card (``plan_hold``), and the card may rewrite the play's first tasks.
 The orchestrator also revises the goals and plan with ``plan-save`` when its daily learn step (in the day's first
 campaign review) learns from what happened (``learning.LEARN_STEP``); each such revision states its reason and keeps
 what it replaced.
@@ -21,17 +22,18 @@ from hermes_cli.oma_campaigns.connection_state import PLAN_TOOLS, PLAN_TOOLS_AT,
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _install_lock
 from hermes_cli.oma_campaigns.instructions import saved_text as read_instructions
 from hermes_cli.oma_campaigns.integrations import integration_catalog
+from hermes_cli.oma_campaigns.kickoff import replace_waiting, waiting
 from hermes_cli.oma_campaigns.learning import (
     LEARNINGS_FILE, checked_results_day, learnings, mark_results_learned, plan_changes, record_plan_change,
     results_state,
 )
 from hermes_cli.oma_campaigns.plan_flow_card import ask_for_flow
+from hermes_cli.oma_campaigns.plan_hold import REVIEW_AUTHOR as AUTHOR
+from hermes_cli.oma_campaigns.plan_hold import open_review
 from hermes_cli.oma_campaigns.schema import retired_flow, retired_flow_field, validate_record
-from hermes_cli.oma_campaigns.source import read_mapping
+from hermes_cli.oma_campaigns.source import campaign_fields, read_mapping
 
-AUTHOR = "oma-plan-tools"
 CLI = "hermes --run-module hermes_cli.oma_campaigns"
-_CLOSED = {"done", "archived"}
 MAX_ITEMS, MAX_ITEM = 32, 2000
 _MAX_REASON = 1000
 _SHOWN_CHANGES = 5
@@ -79,7 +81,11 @@ def _card_body(changes: dict) -> str:
         "5. Move open cards that rely on a removed tool to the fallback, or close them with the reason. A blocked "
         "card that waits only for a tool that is connected now carries on: say so with `kanban_comment` and "
         "`kanban_unblock` it.",
-        '6. Write `{"plans": [...], "flow": {...}}` with the full revised plan and its rewritten flow (add '
+        "6. When plan-tools shows a `kickoff`, those first tasks wait for this card. Rewrite each one that names a "
+        "removed tool, and make sure the added tools get their first work. Save the whole list as "
+        '`"kickoff": [...]` in step 7, in the format you read it; OMA replaces the waiting cards. Don\'t create or '
+        "close those cards yourself.",
+        '7. Write `{"plans": [...], "flow": {...}}` with the full revised plan and its rewritten flow (add '
         '`"goals": [...]` when you changed them, or `{}` if everything already fits) to a file, then run '
         f'`{CLI} plan-save --reviewed <tools_digest> --revision <plans_revision> --reason "<what changed and why>" '
         "< <file>` with the values from plan-tools. If it says the tools or the plan changed, run plan-tools again "
@@ -101,8 +107,7 @@ def on_resume(home: Path, campaign: dict, board: str) -> dict:
     orchestrator = campaign["orchestrator"]
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
         # The open card reads the current tools when it runs, so a later change needs no second card.
-        if not any(task.created_by == AUTHOR and task.status not in _CLOSED
-                   for task in kanban_db.list_tasks(conn, assignee=orchestrator)):
+        if open_review(conn, orchestrator) is None:
             kanban_db.create_task(
                 conn, board=board, assignee=orchestrator, created_by=AUTHOR,
                 title="Update the plan for the campaign's changed tools", body=_card_body(changes),
@@ -133,6 +138,8 @@ def plan_tools(home: Path, campaign_id: str) -> dict:
         "goals": config.get("goals", []),
         "plans": config.get("plans", []),
         "plans_revision": _revision(config),
+        # The play's first tasks while they wait for the plan review, which may rewrite them; null otherwise.
+        "kickoff": waiting(home, config),
         "flow": None if retired_flow(config.get("flow")) else config.get("flow"),
         # The owner's instructions win over the play; planning reads them beside the plan they may change.
         "instructions": instructions,
@@ -158,7 +165,7 @@ def _items(payload: dict, key: str) -> list[str] | None:
 
 
 def _revised(payload: object) -> tuple[list[str] | None, list[str] | None, dict | None]:
-    if not isinstance(payload, dict) or set(payload) - {"goals", "plans", "flow"}:
+    if not isinstance(payload, dict) or set(payload) - {"goals", "plans", "flow", "kickoff"}:
         raise ValueError('Supply {"goals": [...], "plans": [...], "flow": {...}} with the full revised goals, plan '
                          "and flow (leave out what you didn't change), or {} if everything already fits.")
     goals, plans = _items(payload, "goals"), _items(payload, "plans")
@@ -193,9 +200,11 @@ def save_plan(home: Path, campaign_id: str, reviewed: str, revision: str, payloa
     Changed goals or plan steps need a reason; the change log keeps it with what they replaced. Goals or steps that
     change without a new flow lose the old flow, which no longer summarises them. *results_through* records the
     results day the team lead learned from, so later runs read only newer results. ``changed_items`` names the
-    items the save edited or removed, so the team lead can check it touched only what its reason covers.
+    items the save edited or removed, so the team lead can check it touched only what its reason covers. A
+    ``kickoff`` replaces the play's first tasks while they still wait for the plan review.
     """
     goals, plans, flow = _revised(payload)
+    kickoff = payload.get("kickoff")
     reason = (reason or "").strip()
     if len(reason) > _MAX_REASON:
         raise ValueError(f"Keep the reason under {_MAX_REASON} characters.")
@@ -216,9 +225,19 @@ def save_plan(home: Path, campaign_id: str, reviewed: str, revision: str, payloa
                    **plan_review_fields(config, datetime.now(UTC))}
         if flow is None and changed:
             updated.pop("flow", None)
+        if kickoff is not None:
+            if not kickoff:
+                raise ValueError("kickoff must keep at least one first task.")
+            if waiting(home, config) is None:
+                raise ValueError("The first tasks already started. Leave out kickoff and change their cards instead.")
+            updated["kickoff"] = kickoff
         validate_record("campaign", updated, path)
+        if kickoff is not None:
+            campaign_fields(updated, campaign_id)  # Each first task's owner is in the roster.
         # Replace, not merge: tools dropped since the last review leave the reviewed mapping.
         atomic_config_replace(path, updated)
+        if kickoff is not None and kickoff != config["kickoff"]:
+            replace_waiting(home, updated)
         if changed:
             record_plan_change(path.parent, reason, config)
         if results_through is not None:
@@ -228,6 +247,7 @@ def save_plan(home: Path, campaign_id: str, reviewed: str, revision: str, payloa
         ask_for_flow(home, updated, board)
     return {"campaign_id": campaign_id, "goals_saved": "goals" in changed, "plans_saved": plans is not None,
             "changed_items": {key: _item_changes(config.get(key, []), value) for key, value in changed.items()},
+            "kickoff_saved": kickoff is not None,
             "flow_saved": flow is not None, "flow_cleared": "flow" in config and "flow" not in updated,
             "reviewed_at": updated[PLAN_TOOLS_AT],
             "results_learned_through": results_state(path.parent)["results_learned_through"]}

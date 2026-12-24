@@ -9,12 +9,16 @@ cards already created.
 
 from datetime import UTC, datetime
 from functools import lru_cache
+from hashlib import sha256
+import json
 import re
 from pathlib import Path
+import sqlite3
 
 from agent.runtime_scope import bind_profile_scope
 from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing
+from hermes_cli.oma_campaigns.plan_hold import open_review
 from hermes_cli.oma_campaigns.source import kickoff_owner
 
 AUTHOR = "oma-kickoff"
@@ -51,14 +55,54 @@ def queue_kickoff(home: Path, campaign: dict, board: str) -> dict:
         return campaign
     campaign_id = campaign["id"]
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
-        created: list[str] = []
-        for number, item in enumerate(campaign["kickoff"], 1):
-            created.append(kanban_db.create_task(
-                conn, board=board, assignee=kickoff_owner(campaign_id, item["owner"]), created_by=AUTHOR,
-                title=_title(item), body=item["task"].strip(), workspace_kind="scratch",
-                parents=_parents(item, number, created),
-                idempotency_key=f"{AUTHOR}:{campaign_id}:{number}"))
+        _create(conn, campaign, board, key=f"{AUTHOR}:{campaign_id}")
     return {**campaign, "kickoff_queued_at": datetime.now(UTC).isoformat()}
+
+
+def _create(conn: sqlite3.Connection, campaign: dict, board: str, *, key: str, first: tuple[str, ...] = ()) -> None:
+    """Put the kickoff on the board; tasks that wait for no other task wait for *first*."""
+    created: list[str] = []
+    for number, item in enumerate(campaign["kickoff"], 1):
+        created.append(kanban_db.create_task(
+            conn, board=board, assignee=kickoff_owner(campaign["id"], item["owner"]), created_by=AUTHOR,
+            title=_title(item), body=item["task"].strip(), workspace_kind="scratch",
+            parents=_parents(item, number, created) or first,
+            idempotency_key=f"{key}:{number}"))
+
+
+def _held(conn: sqlite3.Connection, campaign: dict) -> tuple[str, list[str]] | None:
+    """The open plan review and the kickoff cards that wait for it, or None once any of them started."""
+    review = open_review(conn, campaign["orchestrator"])
+    cards = [task for task in kanban_db.list_tasks(conn) if task.created_by == AUTHOR]
+    if review is None or not cards or any(task.status != "todo" for task in cards):
+        return None
+    return review, [task.id for task in cards]
+
+
+def waiting(home: Path, campaign: dict) -> list[dict] | None:
+    """The kickoff tasks the open plan review may still rewrite."""
+    board = campaign.get("kanban_board")
+    if not board or not campaign.get("kickoff") or campaign.get("installation_state") != "installed":
+        return None
+    with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
+        return campaign["kickoff"] if _held(conn, campaign) else None
+
+
+def replace_waiting(home: Path, campaign: dict) -> None:
+    """Put the campaign's rewritten kickoff on the board in place of the cards that still wait for the review."""
+    board = campaign["kanban_board"]
+    edition = sha256(json.dumps(campaign["kickoff"], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+    with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
+        held = _held(conn, campaign)
+        if held is None:
+            raise ValueError("The first tasks already started. Change their cards on the board instead.")
+        review, old = held
+        # Archiving a card lets go the ones that wait for it, so each one waits for the review first.
+        for task_id in old:
+            kanban_db.link_tasks(conn, review, task_id, inherit_notifications=False)
+        for task_id in old:
+            kanban_db.archive_task(conn, task_id)
+        _create(conn, campaign, board, key=f"{AUTHOR}:{campaign['id']}:{edition}", first=(review,))
 
 
 def play_dir(home: Path, play_id: str) -> Path | None:
