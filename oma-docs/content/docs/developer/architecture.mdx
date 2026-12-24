@@ -3,7 +3,7 @@ title: Architecture
 description: How the CLI, Console, Agent and optional services fit together at run time, and where each kind of data lives.
 ---
 
-This page gives the big picture for contributors. The full request flows, with sequence diagrams, are in [`docs/architecture.md`](https://github.com/useoma/openmarketing.agency/blob/main/docs/architecture.md). For the folders behind each part, see [Repository layout](/docs/developer/repository-layout).
+This page gives the big picture for contributors. If the terms are new to you, read [Core concepts](/docs/developer/core-concepts) first. The full request flows, with sequence diagrams, are in [`docs/architecture.md`](https://github.com/useoma/openmarketing.agency/blob/main/docs/architecture.md). For the folders behind each part, see [Repository layout](/docs/developer/repository-layout).
 
 ## System map
 
@@ -68,9 +68,11 @@ The Console's server code calls the Agent over HTTP. The browser never talks to 
 | `OMA_AGENT_URL` | Gateway | `/run/oma-keys/gateway.key` |
 | `OMA_APP_MANAGER_URL` | Host app manager | `/run/oma-keys/app-manager.key` |
 
-The CLI writes the keys to `.oma/keys/` and mounts each one read-only into the Console under `/run/oma-keys/`. The Console sees no other Agent state.
+The CLI writes the keys to `.oma/keys/` and mounts each one read-only into the Console under `/run/oma-keys/`. Two more keys, `incidents.key` and `external-mcp-admin.key`, cover incidents and the registration of external MCP servers.
 
-On Linux the Console container uses host networking and calls the Agent on `127.0.0.1`. On macOS the Agent runs as a macOS process and Docker's containers run in a VM, so the Console calls it through `host.docker.internal`.
+Apart from its own data, the Console mounts only one other folder: `.oma/static`, read-only, with the files agents publish for anyone with the link. It sees no other Agent state.
+
+On Linux the Console container uses host networking and calls the Agent on `127.0.0.1`. A small `console-relay` container connects Traefik to it. On macOS the Agent runs as a macOS process and Docker's containers run in a VM, so the Console calls it through `host.docker.internal`.
 
 ## Where data lives
 

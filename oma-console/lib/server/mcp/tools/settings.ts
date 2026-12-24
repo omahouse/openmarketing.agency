@@ -1149,6 +1149,7 @@ export const area: ToolArea = {
     "route:app/api/secrets/[id]/route.ts#GET": "Lets the secret form in the chat check it can reach Console; it returns nothing about a request.",
     "route:app/api/secrets/[id]/route.ts#OPTIONS": "The browser's cross-origin preflight for the secret form.",
     "action:app/actions/secrets.ts#saveSecretRequestAction": "The owner enters secrets here in Console so they never pass through MCP; the tool that needs one makes the link and check_secret_request follows it.",
+    "route:app/api/agent/claude-sign-in/route.ts#POST": "The owner signs in on Claude's page from Console, and the result is a model key; MCP clients ask for one with a secret form.",
     "route:app/api/settings/mcp-keys/route.ts#GET": "MCP API keys are managed only by the signed-in owner in Console, never by a key holder.",
     "route:app/api/settings/mcp-keys/route.ts#POST": "A key must not be able to mint further keys; create keys in Console.",
     "route:app/api/settings/mcp-keys/route.ts#DELETE": "Keys are revoked by the owner in Console so a leaked key cannot lock the owner out.",

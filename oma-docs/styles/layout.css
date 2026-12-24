@@ -1,0 +1,100 @@
+/* The page around the text: panels, and Starlight's table of contents. */
+.content-panel {
+  padding: 0 var(--oma-gutter);
+}
+.content-panel:first-child {
+  padding-top: 2rem;
+}
+.content-panel + .content-panel {
+  border: 0;
+  padding-top: 2rem;
+}
+
+@media (min-width: 50em) {
+  .content-panel:first-child {
+    padding-top: 2.5rem;
+  }
+}
+
+.sl-container {
+  margin-inline: auto;
+}
+
+/* Beside the page: On this page */
+aside .right-sidebar-panel {
+  padding: 0;
+}
+aside .right-sidebar-panel .sl-container {
+  width: auto;
+  max-width: none;
+}
+aside .right-sidebar-panel h2 {
+  margin-bottom: 0.65rem;
+  color: var(--oma-ink);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+starlight-toc ul {
+  border-inline-start: 1px solid var(--oma-border);
+  padding: 0;
+}
+starlight-toc ul ul {
+  border: 0;
+}
+starlight-toc a {
+  margin-inline-start: -1px;
+  border-inline-start: 2px solid transparent;
+  padding: 0.26rem 0 0.26rem calc(1rem + 0.85rem * var(--depth, 0)) !important;
+  color: var(--oma-muted) !important;
+  font-size: 0.8438rem !important;
+  line-height: 1.45;
+  transition: color 0.15s;
+}
+starlight-toc a:hover {
+  color: var(--oma-ink) !important;
+}
+starlight-toc a[aria-current='true'] {
+  border-color: var(--oma-accent);
+  color: var(--oma-accent) !important;
+  font-weight: 600;
+}
+
+/* On a phone or tablet it is a bar under the header. */
+mobile-starlight-toc nav {
+  background: var(--oma-bg);
+  border-top: 0;
+}
+mobile-starlight-toc summary {
+  padding-inline: var(--oma-gutter);
+}
+mobile-starlight-toc .toggle {
+  border-color: var(--oma-border);
+  background: var(--oma-surface);
+}
+mobile-starlight-toc .dropdown {
+  background: var(--oma-surface);
+}
+@media (min-width: 50em) and (max-width: 71.99rem) {
+  mobile-starlight-toc nav {
+    inset-inline-start: calc(var(--sl-sidebar-width) + var(--oma-gutter) - 1rem);
+  }
+}
+
+/* The home and 404 pages lay themselves out. */
+main:has(.bare) {
+  padding: 0;
+}
+main:has(.bare) > .content-panel {
+  padding: 0;
+}
+main:has(.bare) > .content-panel:first-child {
+  display: none;
+}
+main:has(.bare) .sl-container {
+  max-width: none;
+}
+main:has(.bare) footer {
+  max-width: var(--oma-shell);
+  margin-inline: auto;
+  padding-inline: var(--oma-gutter);
+}

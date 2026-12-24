@@ -1,0 +1,186 @@
+---
+title: Your first contribution
+description: A guided walk from cloning OMA to opening a pull request, starting with a small change to these docs.
+---
+
+In this tutorial you make a small, real improvement to OMA and send it. You start with the page you are reading now, because the docs need no Docker and no model key. After that, there is a taste of changing the Console.
+
+You need:
+
+- a [GitHub](https://github.com) account, and Git with `make`
+- [Node.js](https://nodejs.org) 22.23.4 or later, and [Bun](https://bun.sh)
+
+## Part 1: improve these docs
+
+<Steps>
+<Step>
+
+### Get your own copy
+
+[Fork the repository](https://github.com/useoma/openmarketing.agency/fork) on GitHub, then clone your fork. Put your GitHub name in place of `YOUR-NAME`:
+
+```sh
+git clone https://github.com/YOUR-NAME/openmarketing.agency.git
+cd openmarketing.agency
+git remote add upstream https://github.com/useoma/openmarketing.agency.git
+```
+
+`origin` is now your fork, where you push. `upstream` is the original, where you get new changes.
+
+</Step>
+<Step>
+
+### Start a branch
+
+A branch keeps this change apart from the next one:
+
+```sh
+git switch -c docs/my-first-fix
+```
+
+</Step>
+<Step>
+
+### Run the docs on your machine
+
+```sh
+make docs-dev
+```
+
+The first run downloads the site's packages. When it says it is ready, open [http://localhost:3100/docs/developer/first-contribution](http://localhost:3100/docs/developer/first-contribution). This is your copy of this page.
+
+</Step>
+<Step>
+
+### Change something
+
+Open `oma-docs/content/docs/developer/first-contribution.mdx` in your editor. Change a word in the first paragraph and save. The page in your browser updates by itself.
+
+Now undo that, and make a change you mean. Some ideas:
+
+- a sentence you had to read twice
+- a step that didn't work the way the page said
+- a word nobody explained
+
+Every page has an **Edit this page** link at the foot, which shows you the file it comes from. If you change a command or a setting, check it against the code first: the [rule for facts](/docs/developer/docs-site#ground-every-fact) is short.
+
+</Step>
+<Step>
+
+### Check it
+
+Stop the preview with Ctrl+C, then build the site the way CI does:
+
+```sh
+make docs-build
+```
+
+The build stops if a page has a syntax error or a link goes nowhere. When all is well, the last line starts with `Checked` and counts the links and pages.
+
+</Step>
+<Step>
+
+### Commit and push
+
+Look at your change once more, then commit it:
+
+```sh
+git diff
+git add oma-docs
+git commit -m "docs: say what the first run downloads"
+git push -u origin docs/my-first-fix
+```
+
+Write your own message. It says what is different now, after a word for the kind of change. See [Branches and commits](/docs/developer/pull-requests#branches-and-commits).
+
+</Step>
+<Step>
+
+### Open the pull request
+
+Open your fork on GitHub and choose **Compare & pull request**. Tell us in a sentence or two what was unclear and what you changed. Then send it.
+
+That's it: you have made your first contribution. A maintainer reviews it and may ask for a change. Push another commit to the same branch and the pull request updates.
+
+</Step>
+</Steps>
+
+## Part 2: change something in the Console
+
+The Console is the web app people use to run OMA. You can run it alone, without the agents, which is enough to change how a page looks. This part needs Node.js 24.
+
+<Steps>
+<Step>
+
+### Start the Console
+
+From the repository root:
+
+```sh
+cd oma-console
+npm ci
+OMA_DATA_DIR="$(mktemp -d)" npm run dev
+```
+
+`OMA_DATA_DIR` gives it an empty folder for its database, so nothing you do here touches a real installation. Open [http://localhost:3000/login](http://localhost:3000/login). The first page takes a few seconds, because Next.js compiles it when you ask for it.
+
+If port 3000 is taken, add `-- --port 3999` to the last command and use that port.
+
+</Step>
+<Step>
+
+### Make a visible change
+
+Open `oma-console/app/login/login-form.tsx`. Near the end, find the button's text:
+
+```tsx
+<>
+  Sign in
+  <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
+</>
+```
+
+Change `Sign in` to `Come aboard` and save. The button changes in your browser.
+
+You have now found a piece of the interface in the code, changed it and seen the result. Much of the work on the Console is this loop.
+
+</Step>
+<Step>
+
+### Run a test
+
+In a second terminal, from `oma-console/`, run one test file:
+
+```sh
+node --import tsx --test tests/agent-setup.test.ts
+```
+
+It takes a few seconds and ends with a summary. Look for `fail 0`.
+
+</Step>
+<Step>
+
+### Put it back
+
+This one was practice. Stop the Console with Ctrl+C, then undo the change from `oma-console/`:
+
+```sh
+git restore app/login/login-form.tsx
+```
+
+</Step>
+</Steps>
+
+## Where to go next
+
+<Cards>
+  <Card title="Dev environment" href="/docs/developer/dev-environment">
+    Run the whole stack from your checkout, with the agents.
+  </Card>
+  <Card title="Recipes" href="/docs/developer/recipes">
+    Find the files for the change you have in mind.
+  </Card>
+  <Card title="Core concepts" href="/docs/developer/core-concepts">
+    Learn the words the code uses.
+  </Card>
+</Cards>

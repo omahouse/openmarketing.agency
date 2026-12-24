@@ -20,7 +20,7 @@ Take the first line that fits. A real picture wins over a drawing.
 | a known person, company, place, thing, event, work of art | `photo` | `file`; `label` (2 to 5 words, optional); for a slow move over a tall picture `from` and `to`: `[x, y, zoom]`, x and y from 0 to 1 |
 | two or three known things, one after the other | `photos` | `items`: `[{"file", "label", "on"}]` |
 | something that the press wrote about | `article` | `source` ("TechCrunch, January 2025"), `title` (the exact headline), `url`, `mark` (the part to mark), `on` |
-| an amount, a count, a record | `counter` | `to` (a number), `prefix` ("$"), `label`: what is counted ("months", "raised", "users"), never the topic; `icon: "bot"` only when an AI did it; `sec` |
+| an amount, a count, a record | `counter` | `to` (a number, with its decimals: 1.5 stays 1.5), `prefix` ("$"), `suffix` ("%"), `label`: what is counted ("months", "raised", "users"), never the topic; `icon: "bot"` only when an AI did it; `sec` |
 | from this much to that much | `bars` | `from`: `{"value", "label"}`, `to`: `{"value", "label", "on"}`, `unit`, `title` |
 | something that grew or fell, with no numbers said | `trend` | `label`: what it counts ("Users"), `from` and `to`: the ends of the time ("2015", "today"), `shape`: `even` (the default), `down`, or `faster` / `slower` with `said`: the speaker's words for it |
 | a few against many | `versus` | `few` (a number), `fewLabel`, `many` (up to 240), `manyLabel`, `on` |
@@ -49,6 +49,8 @@ The screen is the picture, so a screen clip has few beats. In `person` they are 
 
 `$KIT/run pictures "<what the speaker names>" pics` looks on Wikimedia Commons and Openverse, keeps only free licences, saves the maker's name beside each file and writes `pics/<name>.sheet.jpg`. Look at the sheet and take the picture that shows exactly the thing that is named. Use plain names ("Costco warehouse", "David and Goliath painting"), and other words when nothing fits. The brand's own photos and screens: `$KIT/run pictures --own <file> pics --by "<brand>"`.
 
+- `NOT SEARCHED: … (too busy)` means that a library did not answer: search again later with the same words, one search at a time. It does not mean that there is no picture.
+- A free licence on Flickr is only the word of the person who put the picture there. A studio portrait, a film still, an album cover or an old press photo of a known person is not theirs to give: leave it. Take the picture from Wikimedia Commons or the Wikipedia article.
 - A picture shows the thing that is named at that moment. A handshake, a laptop, a city at night show nothing: take the speaker instead.
 - A real person is shown only when the speaker names them, whole face, never with a joke, a price or a claim written on them. Nobody who is not a public person.
 - Never a picture from a search page, a news site or another channel. Never an AI picture of a real person, place or event.
@@ -56,17 +58,18 @@ The screen is the picture, so a screen clip has few beats. In `person` they are 
 
 ## Truth
 
-A drawing says something, so it needs the same proof as a sentence. Draw only what the speaker says: they said "without the human's feedback", so "not asked yet" is right, and a founder asleep in bed is invented. A headline is copied from the page that you opened, letter for letter. A guess ("I think not even 1%") stays a guess in the caption. A number's label says what it counts: the speaker says "over the last ten years", so the label is "years", not "US population growth". A drawn curve without numbers rises evenly: a steep curve says "faster and faster", and that needs the speaker's words. Draw it with `trend`, which checks that `said` is said while it is on. Write a scene of your own only when no scene here fits, and then it follows these rules too.
+A drawing says something, so it needs the same proof as a sentence. Draw only what the speaker says: they said "without the human's feedback", so "not asked yet" is right, and a founder asleep in bed is invented. A headline is copied from the page that you opened, letter for letter. A guess ("I think not even 1%") stays a guess in the caption. A number's label says what it counts: the speaker says "over the last ten years", so the label is "years", not "US population growth". A picture shows the thing that is spoken of, never one like it: while they talk about one bakery, the shop of another bakery is wrong, even with no label. Read the picture's own title before you use it. A label uses words that are said while it is on, not what you know about the subject: they said "at night", so "every night" is wrong. A drawn curve without numbers rises evenly: a steep curve says "faster and faster", and that needs the speaker's words. Draw it with `trend`, which checks that `said` is said while it is on. Write a scene of your own only when no scene here fits, and then it follows these rules too.
 
 ## Rhythm
 
-- The first beat is the strongest picture of the clip, or the face when the line itself is the surprise. The opening picture replaces the hook text.
+- The first beat is the strongest picture of the clip, or the face when the line itself is the surprise. The opening picture replaces the hook text. A `tag` over the speaker does not: it goes under the caption until the hook is gone.
 - A new picture every 2 to 7 seconds. The speaker comes back for opinions, jokes and the last line, and is in view for at least a third of the clip.
 - Three to eight beats in 30 seconds. At least two kinds of scenes. Never the same scene twice, except `photo`.
 - Never more than 12 seconds of the same face: the plan check fails it. A strong sentence, a joke or a turn is a good moment for `close`.
 - Never more than 16 seconds of only the speaker, even when `speaker` and `close` take turns: the plan check fails it too. Something is said there that can be shown: a name, a number, a list (`collect`, `hello`), a rise (`trend`).
 - A long answer with nothing to show is a weak clip: take a shorter stretch, or the reserve pick.
 - Keep words on scenes short: a label has 2 to 5 words.
+- While a page lies over the picture (the plan says when), `speaker` shows the page above and the speaker below. It is a new picture by itself: no scene is needed there, and the best is to let the viewer read it.
 - The last beat is the speaker with a `tag` that names the show (`"icon": "play"`).
 
 ## A good list (made up)
@@ -90,6 +93,6 @@ Why it is good: the last line opens the clip and makes a stranger ask who she is
 ## A bad list, and what is wrong (made up)
 
 - `photo` of a smiling chef from a stock page while the speaker says "she fixed it": it is not her, and the viewer thinks it is.
-- `counter` to 250 while the speaker says "two hundred".
+- `counter` to 250 while the speaker says "two hundred". Or to 2 when they say "two percent": without the `suffix` it is another number.
 - Eleven beats in 20 seconds: nobody can follow.
 - `full` scenes from start to end: the person who tells the story is never seen.

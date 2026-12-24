@@ -31,39 +31,71 @@ Install it with any one of these.
 
 **From npm.** npm, pnpm, Yarn and Bun need Node.js 18 or later on `PATH`. Deno doesn't:
 
-```sh title="npm"
+<Tabs items={['npm', 'pnpm', 'Yarn 1', 'Bun', 'Deno']}>
+<Tab value="npm">
+
+```sh
 npm install -g openmarketing.agency
 ```
 
-```sh title="pnpm"
+</Tab>
+<Tab value="pnpm">
+
+```sh
 pnpm add -g openmarketing.agency
 ```
 
-```sh title="Yarn 1 (classic)"
+</Tab>
+<Tab value="Yarn 1">
+
+```sh
 yarn global add openmarketing.agency
 ```
 
-```sh title="Bun"
+</Tab>
+<Tab value="Bun">
+
+```sh
 bun add -g openmarketing.agency
 ```
 
-```sh title="Deno"
+</Tab>
+<Tab value="Deno">
+
+```sh
 deno install -g -A -n oma npm:openmarketing.agency
 ```
 
+</Tab>
+</Tabs>
+
 **From PyPI:**
 
-```sh title="pipx"
+<Tabs items={['pipx', 'uv', 'pip']}>
+<Tab value="pipx">
+
+```sh
 pipx install openmarketing.agency
 ```
 
-```sh title="uv"
+</Tab>
+<Tab value="uv">
+
+```sh
 uv tool install openmarketing.agency
 ```
 
-```sh title="pip (inside a virtual environment)"
+</Tab>
+<Tab value="pip">
+
+Inside a virtual environment:
+
+```sh
 pip install openmarketing.agency
 ```
+
+</Tab>
+</Tabs>
 
 **As a standalone download:** [download a release](/docs/user/install#download-a-standalone-release), check it, then run `./oma cli install`.
 

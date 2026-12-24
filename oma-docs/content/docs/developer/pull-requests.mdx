@@ -1,0 +1,146 @@
+---
+title: Pull requests
+description: How to branch, commit, check and describe a change so that it is easy to review and merge.
+---
+
+A good pull request answers three questions before the reviewer asks them: what was wrong, what changed, and how you know it works. This page shows how that looks in this repository.
+
+## Before you start
+
+- **Search first.** Look through [open and merged pull requests](https://github.com/useoma/openmarketing.agency/pulls?q=is%3Apr) for the same idea.
+- **Agree on big changes first.** For a new feature, a new dependency or a change to publishing or approvals, open an issue before you write the code.
+- **Keep it to one thing.** A bug fix and a refactor are two pull requests. Leave unrelated formatting and renames alone.
+
+## Branches and commits
+
+Branch from `main`. Name the branch for what it does, starting with `feat/` or `fix/`: `feat/short-links`, `fix/approval-date`.
+
+Commits and pull request titles use the same form:
+
+```text
+type(area): what is different now
+```
+
+| Part | Common values |
+| --- | --- |
+| Type | `feat`, `fix`, `docs`, `test`, `refactor`, `ci`, `chore` |
+| Area | `console`, `agent`, `cli`, `campaigns`, `plays`, `mcp`, `chat`, `apps`, `docs` |
+
+Write what a person notices, not what you did to the code. These are from the history:
+
+```text
+fix(console): a listing shows its brand's logo, not the product's first letter
+feat(console): refresh the model list each time the picker opens
+feat(agent): list new OpenRouter models below the curated ones
+```
+
+## What a complete change includes
+
+| If you | Also |
+| --- | --- |
+| Fix a bug | Add a test that fails without the fix. |
+| Add or change an `oma` command | Update its help text in `oma-cli/src/cli.ts` and the [CLI reference](/docs/user/cli-reference). |
+| Add a Console page, action or API route | Add an MCP tool for it, or exclude it with a reason. A test checks this: see [Covers and the parity test](/docs/developer/mcp#covers-and-the-parity-test). |
+| Add, rename or remove a play | Regenerate the play catalog and update [Plays](/docs/user/plays). See [Writing plays](/docs/developer/writing-plays). |
+| Change anything a user sees or types | Update its page in the user guide, in the same pull request. |
+
+[Recipes](/docs/developer/recipes) lists the files for each kind of change.
+
+## Run the checks
+
+Run the checks of every part you touched:
+
+<Tabs items={['Console', 'CLI', 'Agent', 'Docs']}>
+<Tab value="Console">
+
+```sh
+cd oma-console
+npm test
+npm run lint
+npm run typecheck
+npm run build
+```
+
+</Tab>
+<Tab value="CLI">
+
+```sh
+cd oma-cli
+bun run typecheck
+bun test
+```
+
+</Tab>
+<Tab value="Agent">
+
+```sh
+cd oma-agent
+scripts/run_tests.sh tests/hermes_cli/   # the tests for the area you changed
+python scripts/check
+```
+
+</Tab>
+<Tab value="Docs">
+
+```sh
+cd oma-docs
+bun run types:check
+bun run build
+```
+
+</Tab>
+</Tabs>
+
+If a check fails, see whether it also fails on `main` without your change. If it does, say so in the pull request and carry on. [Testing](/docs/developer/testing) covers setup and what CI runs.
+
+## Describe it
+
+There is no form to fill in. Use the headings that help. This shape works well:
+
+```md
+## Why
+
+What was wrong or missing, for whom. Link the issue.
+
+## What changes
+
+What is different now, in plain words. Add a screenshot for anything visible.
+
+## How it was checked
+
+The commands you ran and what they reported. What you tried by hand.
+
+## Not tested yet
+
+What you couldn't check, and anything you want the reviewer to look at.
+```
+
+The last heading matters most. Nobody minds an honest gap, and it tells the reviewer where to look. [Pull request #694](https://github.com/useoma/openmarketing.agency/pull/694) is a good example: it says how the bug was found, which part of the fix was not proven, and which tests already failed on `main`.
+
+If you think some existing behaviour is a problem but your task is not about it, write that down here too and leave the code as it is.
+
+<Callout type="warn">
+Look through your diff for keys, tokens and customer data before you push. Screenshots and logs count too. The dev stack keeps real credentials in `.oma/`, which Git ignores.
+</Callout>
+
+## After you open it
+
+1. **CI runs.** On a first pull request from a fork, GitHub may wait for a maintainer to start it. [What CI runs](/docs/developer/testing#what-ci-runs) lists the jobs.
+2. **Someone reviews it.** Push more commits to the same branch to answer comments. If you disagree, say why; you may well be right.
+3. **It is merged into `main`.** That doesn't release it. It reaches users with the next version tag: see [Releases](/docs/developer/releases).
+
+### When main has moved
+
+Bring `main` into your branch and keep both sides. If both added code in the same place, keep both additions, unless one replaces the other on purpose. Then build and test what both sides touched, before you push. For the CLI:
+
+```sh
+cd oma-cli && bunx tsc --noEmit -p . && bun test
+```
+
+## Security problems
+
+Don't put the details of a security problem in a public issue or pull request. Open an issue that says only that you found one and which part it is in, and ask for a private way to send the rest.
+
+## License
+
+OMA is under the [Apache License 2.0](https://github.com/useoma/openmarketing.agency/blob/main/LICENSE). Under its section 5, what you contribute is licensed under the same terms unless you say otherwise. If you bring in someone else's work, such as a skill, a font or an image, say where it came from and include its license.

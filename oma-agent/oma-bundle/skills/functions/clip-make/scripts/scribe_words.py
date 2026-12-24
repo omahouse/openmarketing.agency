@@ -10,7 +10,11 @@ Output: {"source", "duration", "model", "segments": [{"s", "e", "text", "spk", "
          "events": [{"s", "e", "text"}], "speakers": [...]}
 A segment ends at a speaker change or a pause of 1 s or more.
 """
-import argparse, json, math, re
+import argparse, json, math, re, sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from said_numbers import plain_numbers  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("src"); ap.add_argument("out"); ap.add_argument("--source", default="")
@@ -33,19 +37,6 @@ for it in items:
         words.append({"w": it["text"].strip(), "s": round(float(it["start"]), 2), "e": round(float(it["end"]), 2),
                       "p": round(math.exp(lp), 2) if isinstance(lp, (int, float)) else it.get("p"),
                       "spk": it.get("speaker_id")})
-
-def plain_numbers(words):
-    """A speech service writes "port 5,000" and "in 2,026". Ports, years and version-like numbers take no comma."""
-    bare = lambda w: re.sub(r"\W", "", w["w"].lower()) if w else ""
-    for i, w in enumerate(words):
-        m = re.fullmatch(r"(\d{1,2}),(\d{3})(\W*)", w["w"])
-        if not m:
-            continue
-        near = {bare(words[j]) for j in (i - 2, i - 1, i + 1) if 0 <= j < len(words)}
-        number = int(m.group(1) + m.group(2))
-        if near & {"port", "ports", "localhost"} or (1990 <= number <= 2049 and near & {"in", "since", "year", "by", "january", "december"}):
-            w["w"] = m.group(1) + m.group(2) + m.group(3)
-    return words
 
 
 segments, cur = [], []

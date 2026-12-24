@@ -23,7 +23,7 @@ export type ConsoleAnalytics = { installId: string; environment: string; version
 
 // Every fixed word in the Console's routes. Anything else in a path is an ID, a slug or a name, and becomes ":id".
 const ROUTE_WORDS = new Set(("account activity agent agent-setup agents analytics api approvals apps assets authorize brand brands browser " +
-  "calendar call callback campaign-integrations campaigns channels chat connect console console-domain default-tools docs drafts " +
+  "calendar call callback campaign-integrations campaigns channels chat claude-sign-in connect console console-domain default-tools docs drafts " +
   "external-mcps files health history home hosting incidents jobs layouts lifecycle login logos lookup maintenance mcp mcp-apps " +
   "mcp-keys media model-catalog monitoring oauth onboarding onboarding-backup plan playbook preview-files previews privacy progress " +
   "provider-auth publications read ready register report research resources screen secrets settings static tasks time-zone tools updates uploads " +

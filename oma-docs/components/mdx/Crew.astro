@@ -1,0 +1,44 @@
+---
+/** The Console's agent characters in a row, as a friendly opening for the contributor guide. */
+const crew = ['blob', 'clover', 'cloud', 'flower', 'puff', 'stone'];
+---
+
+<div class="crew not-content" aria-hidden="true">
+  {crew.map((name) => <img src={`/images/agents/${name}.webp`} alt="" width="84" height="84" />)}
+</div>
+
+<style>
+  .crew {
+    display: flex;
+    justify-content: center;
+    gap: clamp(0.4rem, 2vw, 1.25rem);
+    overflow: hidden;
+    border: 1px solid var(--oma-border);
+    border-radius: 1.25rem;
+    background:
+      radial-gradient(120% 90% at 50% 115%, #a7e4ee 0, transparent 60%),
+      linear-gradient(180deg, #fff6d8, #e6f6f8);
+    padding: 2.25rem 1rem 0;
+  }
+  :global([data-theme='dark']) .crew {
+    background:
+      radial-gradient(120% 90% at 50% 115%, #1c4350 0, transparent 60%),
+      linear-gradient(180deg, #14130f, #10191c);
+  }
+  img {
+    width: clamp(2.5rem, 11vw, 5.25rem);
+    height: auto;
+    translate: 0 14%;
+    filter: drop-shadow(0 8px 8px rgba(10, 37, 48, 0.18));
+    transition: translate 0.45s var(--oma-spring);
+  }
+  img:nth-child(even) {
+    translate: 0 24%;
+  }
+  .crew:hover img {
+    translate: 0 6%;
+  }
+  .crew:hover img:nth-child(even) {
+    translate: 0 14%;
+  }
+</style>

@@ -53,7 +53,8 @@ def half_box(box, size):
 
 
 def picture(source, faces, lo, hi, size):
-    """The speaker's own picture in this shot: cut off at straight lines that run along the whole window (a frame, a bar)."""
+    """The speaker's own picture in this shot: cut off at straight lines that run along the whole window (a frame, a bar), from corner to
+    corner. A lamp, a shelf or the edge of a table is a straight line too, but it ends before the corner."""
     SRC_W, SRC_H = size
     here = [b for t, b in faces if b and lo <= t <= hi and b[2] * b[3] >= SUBJECT * SRC_W * SRC_H]
     if not here:
@@ -63,8 +64,8 @@ def picture(source, faces, lo, hi, size):
     for tt in ts:
         raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{tt:.3f}", "-i", source, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
                              capture_output=True).stdout
-        if len(raw) == SRC_W * SRC_H:
-            acc.append(np.frombuffer(raw, np.uint8).reshape(SRC_H, SRC_W).astype(np.float32))
+        if len(raw) >= SRC_W * SRC_H and len(raw) % SRC_W == 0:         # size can end above the recording's own captions
+            acc.append(np.frombuffer(raw, np.uint8).reshape(-1, SRC_W)[:SRC_H].astype(np.float32))
     if not acc:
         return 0, 0, SRC_W, SRC_H
     g = np.mean(acc, axis=0); step = 3
@@ -72,9 +73,47 @@ def picture(source, faces, lo, hi, size):
     rows_ = (np.abs(g[step:, xa:xb] - g[:-step, xa:xb]) > 7).mean(axis=1); cols_ = (np.abs(g[ya:yb, step:] - g[ya:yb, :-step]) > 7).mean(axis=0)
     top = [i for i in np.where(rows_ > 0.9)[0] if i < fy - 0.05 * fh]; bot = [i for i in np.where(rows_ > 0.9)[0] if i > fy + fh * 1.05]
     lef = [i for i in np.where(cols_ > 0.9)[0] if i < fx - 0.05 * fw]; rig = [i for i in np.where(cols_ > 0.9)[0] if i > fx + fw * 1.05]
-    y0 = max(top) + step + 3 if top else 0; y1 = min(bot) - 3 if bot else SRC_H
-    x0 = max(lef) + step + 3 if lef else 0; x1 = min(rig) - 3 if rig else SRC_W
+    X0, X1, Y0, Y1 = max(lef) if lef else 0, min(rig) if rig else SRC_W, max(top) if top else 0, min(bot) if bot else SRC_H
+    whole_row = lambda i: (np.abs(g[step:, X0:X1] - g[:-step, X0:X1])[max(0, i - 2):i + 3] > 7).any(axis=0).mean() >= 0.9
+    whole_col = lambda i: (np.abs(g[Y0:Y1, step:] - g[Y0:Y1, :-step])[:, max(0, i - 2):i + 3] > 7).any(axis=1).mean() >= 0.9
+    y0 = int(Y0) + step + 3 if top and whole_row(Y0) else 0; y1 = int(Y1) - 3 if bot and whole_row(Y1) else SRC_H
+    x0 = int(X0) + step + 3 if lef and whole_col(X0) else 0; x1 = int(X1) - 3 if rig and whole_col(X1) else SRC_W
     return x0, y0, x1, y1
+
+
+def lean(path, src_times, faces, shots, near, size):
+    """Per frame: how far the window must move sideways, so that the speaker's face stays whole inside it. 0 nearly always: only for a
+    speaker who leans over or gets up. near: per frame, how many times nearer the window comes later (a "close" beat)."""
+    out = np.zeros(len(path)); seen = [(t, b) for t, b in faces if b and b[2] * b[3] >= SUBJECT * size[0] * size[1]]
+    if not seen:
+        return out
+    ts = np.array([t for t, _ in seen]); marks = [0.0] + list(shots) + [1e9]; k = 0
+    shot = np.searchsorted(marks, np.array(src_times) + 1e-6, side="right") - 1; order_ = np.diff(np.array(src_times), prepend=src_times[0]) < -0.5
+    while k < len(path):
+        j = k + 1
+        while j < len(path) and shot[j] == shot[k] and not order_[j]:
+            j += 1
+        lo, hi = marks[shot[k]], marks[shot[k] + 1]; here = [i for i in range(len(seen)) if lo <= ts[i] <= hi and src_times[k] - 1 <= ts[i] <= src_times[j - 1] + 1]
+        if len(here) >= 3:                       # one sample alone never moves the window: at a camera cut it can show the next shot
+            calm = lambda c: [median(seen[i][1][c] for i in here[min(max(0, n - 1), len(here) - 3):][:3]) for n in range(len(here))]
+            t_ = np.array(src_times[k:j]); f = [np.interp(t_, ts[here], calm(c)) for c in (0, 2)]
+            v = np.array([path[i][2] / near[i] for i in range(k, j)]); c = np.array([path[i][0] + path[i][2] / 2 for i in range(k, j)])
+            left, right = f[0] - 0.12 * f[1], f[0] + 1.12 * f[1]; need = np.where(right - left >= v, (left + right) / 2 - c, np.maximum(0, right - c - v / 2) + np.minimum(0, left - c + v / 2))
+            if (np.abs(need) > 0.05 * v).sum() >= 9:          # for a third of a second or longer
+                n = j - k; wide = [need[max(0, i - 14):i + 15] for i in range(n)]; reach = np.array([w.max() if w.max() > -w.min() else w.min() for w in wide])
+                g_ = np.exp(-0.5 * (np.arange(-24, 25) / 8) ** 2); out[k:j] = np.convolve(np.pad(reach, 24, mode="edge"), g_ / g_.sum(), mode="valid")
+        k = j
+    return out
+
+
+def content(pictures):
+    """The part (x, y, w, h) of a drawing that is not empty ground, from some grey pictures of it; None when the picture has no plain ground."""
+    g = np.stack(pictures).astype(np.int16); H0, W0 = g.shape[1:]; m = max(2, W0 // 60)
+    rim = np.concatenate([g[:, :, :m].ravel(), g[:, :, -m:].ravel()]); ground = int(np.median(rim))
+    if (np.abs(rim - ground) > 10).mean() > 0.02:
+        return None
+    on = (np.abs(g - ground) > 24).any(0); xs, ys = np.where(on.sum(0) > 1)[0], np.where(on.sum(1) > 1)[0]
+    return (int(xs[0]), int(ys[0]), int(xs[-1] - xs[0] + 1), int(ys[-1] - ys[0] + 1)) if len(xs) and len(ys) else None
 
 
 def closer_at(words, duration):

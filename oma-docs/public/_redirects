@@ -1,0 +1,3 @@
+# Cloudflare Pages redirects. /docs was the old landing page; the home page is now the site root.
+/docs / 301
+/docs/ / 301

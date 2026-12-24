@@ -56,7 +56,7 @@ here.
 | cli | `POSTHOG_PROJECT_KEY` in `oma-cli/src/product-analytics.ts` | Compiled into the `oma` binary | `OMA_POSTHOG_KEY` when it runs |
 | agent | `POSTHOG_PROJECT_KEY` in `oma-agent/hermes_cli/oma_campaigns/product_analytics.py` | Read from the source when it runs | `OMA_POSTHOG_KEY` when it runs |
 | console | `POSTHOG_PROJECT_KEY` in `oma-console/lib/product-analytics.ts` | Built in by `next build` | `OMA_POSTHOG_KEY` when it runs, for server events only. Browser events always use the constant |
-| docs | `POSTHOG_KEY` in `oma-docs/components/analytics.tsx` | Built in by the docs build | `NEXT_PUBLIC_POSTHOG_KEY` at build time |
+| docs | `POSTHOG_KEY` in `oma-docs/lib/analytics.ts` | Built in by the docs build | `PUBLIC_POSTHOG_KEY` at build time |
 | landing | `POSTHOG_KEY` in `src/components/Analytics.tsx` of `oma-landing` | Built in by the site build | `NEXT_PUBLIC_POSTHOG_KEY` at build time |
 
 To move OMA to another project, change all five. The project ID (`836393`) isn't in the code: PostHog works the project out
@@ -552,7 +552,7 @@ Console never records: `disable_session_recording` is set and it never loads Pos
 
 ## Landing page and docs events
 
-Code: `src/components/Analytics.tsx` in the `oma-landing` repo, and `oma-docs/components/analytics.tsx`.
+Code: `src/components/Analytics.tsx` in the `oma-landing` repo, and `oma-docs/lib/analytics.ts`.
 
 `install_command_copied` is the only event of our own here. Its `manager` is the tab that was open: `npm`, `pnpm`, `bun`,
 `pipx` or `uv`. The rest are the browser events below. Both sites send only from a production build.

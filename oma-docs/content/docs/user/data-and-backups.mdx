@@ -43,9 +43,9 @@ A full `oma stop` also stops the hosted apps and Traefik, without removing their
 
 Store the archive somewhere other than this server, and protect it like a password.
 
-[VERIFY: whether files under `.oma/catalog-apps/volumes/` can be owned by a container user that the OMA account cannot read, which would make a plain `tar` incomplete. If so, back up apps with app backups below.]
+Check what `tar` prints. The apps' containers write the data in `.oma/catalog-apps/volumes/`, and some of them run as their own user, so on Linux your account may not be able to read every file. If `tar` reports `Permission denied`, those files are missing from the archive. Use the [app backups](#back-up-hosted-apps) below for your apps.
 
-[VERIFY: the supported steps to restore a full `.oma` backup on a new host, including whether `oma install` of the same version is needed to load the Console image.]
+OMA has no command that restores a full archive, and there is no supported way to move one to another server. The archive is tied to its host: it records the account IDs that own the installation, and OMA refuses to run as a different account. It also doesn't contain the Console image, and `oma install` doesn't download that again for a version that is already installed. Keep the archive as a copy of your data, not as a way to move OMA.
 
 ## Back up hosted apps
 
@@ -78,7 +78,9 @@ oma apps schedule install
 oma apps schedule status
 ```
 
-[VERIFY: whether `oma apps schedule` is supported for an installed stack, where it writes its timers, and whether its `update-check` job can apply app updates.] See [Apps](/docs/user/apps) for the rest of the app commands.
+This adds four jobs: the nightly backup (between 01:00 and 05:00 by default), an update check, an hourly check of the apps, and a repair check after a restart. The update check only records that an update exists. It doesn't install it, unless `updates` is set to `auto` in the app manager's settings.
+
+The jobs belong to the account that runs the command. On Linux they are systemd timers in `~/.config/systemd/user`, and they run while you are signed out only if an administrator turns on lingering for the account with `loginctl enable-linger`. On macOS they are LaunchAgents in `~/Library/LaunchAgents`. To take them away, run `oma apps schedule remove`. See [Apps](/docs/user/apps) for the rest of the app commands.
 
 ## Reset the Console password
 

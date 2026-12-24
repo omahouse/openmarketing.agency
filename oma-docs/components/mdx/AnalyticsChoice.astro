@@ -1,0 +1,64 @@
+---
+/** The docs' own analytics switch, on the privacy page: on or off for this browser. */
+---
+
+<oma-analytics-choice class="not-content">
+  <span role="status">Checking…</span>
+  <button type="button" hidden></button>
+</oma-analytics-choice>
+
+<script>
+  import { analytics, changed, choose } from '../../lib/analytics';
+
+  class AnalyticsChoice extends HTMLElement {
+    connectedCallback() {
+      const text = this.querySelector('span')!;
+      const button = this.querySelector('button')!;
+      const started = analytics();
+      if (!started) {
+        text.textContent = 'Docs analytics doesn’t run in this preview.';
+        return;
+      }
+      let on = true;
+      const read = () =>
+        void started.then((posthog) => {
+          on = !posthog.has_opted_out_capturing();
+          text.textContent = on ? 'Docs analytics is on in this browser.' : 'Docs analytics is off in this browser.';
+          button.textContent = on ? 'Turn off' : 'Turn on';
+          button.hidden = false;
+        });
+      read();
+      addEventListener(changed, read);
+      button.addEventListener('click', () => choose(!on));
+    }
+  }
+  customElements.define('oma-analytics-choice', AnalyticsChoice);
+</script>
+
+<style>
+  oma-analytics-choice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-block: 1.25rem;
+    border: 1px solid var(--oma-border);
+    border-radius: 0.95rem;
+    background: var(--oma-surface);
+    padding: 0.9rem 1.1rem;
+    font-size: 0.9375rem;
+  }
+  span {
+    flex: 1;
+  }
+  button {
+    border: 0;
+    border-radius: 999px;
+    background: var(--oma-accent);
+    padding: 0.35rem 1rem;
+    color: var(--oma-accent-ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+</style>
