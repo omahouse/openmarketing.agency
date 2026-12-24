@@ -51,9 +51,9 @@ export function useAgentModelForm(models: StandaloneModels, setup: boolean) {
     baseUrl: models.default.baseUrl || models.maintenance.baseUrl,
   });
   const modelCatalog = useModelCatalog();
-  const { catalog } = modelCatalog;
+  const { catalog, reload } = modelCatalog;
   const takesKey = pickerTakesKey(catalog, selection);
-  const { claudeKey, setClaudeKey } = useClaudeKey(catalog, selection);
+  const { claudeKey, setClaudeKey } = useClaudeKey(catalog, selection, reload);
   // A save used the sign-in, so the next one keeps the saved key.
   const [settled, setSettled] = useState(result);
   if (result !== settled) {

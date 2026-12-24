@@ -38,7 +38,7 @@ export function CampaignSettings({
   const { catalog, failed, reload, refreshing } = useModelCatalog();
   const takesKey = pickerTakesKey(catalog, selection);
   const [result, action, pending] = useActionState((firstStart ? deployCampaignAction : saveCampaignSettingsAction).bind(null, campaignId), {});
-  const { claudeKey, setClaudeKey } = useClaudeKey(catalog, selection);
+  const { claudeKey, setClaudeKey } = useClaudeKey(catalog, selection, reload);
   // A save used the sign-in, so the next one keeps the saved key.
   const [settled, setSettled] = useState(result);
   if (result !== settled) {

@@ -46,6 +46,8 @@ const guide = (claudeKey = "") => renderToStaticMarkup(createElement(ClaudeSubsc
 test("the Claude guide signs in from Console and keeps the terminal steps as a fallback", () => {
   const html = guide();
   assert.match(html, />Sign in with Claude</);
+  assert.match(html, /<dialog class="claude-dialog"/);
+  assert.doesNotMatch(html, /<dialog[^>]* open/);
   assert.match(html, /<details><summary>Use a terminal instead<.*claude setup-token/);
   // After a sign-in only saving is left; the reference itself is never shown.
   const signedIn = guide(claudeKeyReference(sessionId));
