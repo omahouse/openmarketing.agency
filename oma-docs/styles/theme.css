@@ -1,6 +1,6 @@
 /*
  * OMA's look, taken from the Console: oma-console/public/oma-brand.css (brand colors) and
- * oma-console/components/design-system/tokens.css (warm neutrals, harbor tints, display face).
+ * oma-console/components/design-system/tokens.css (warm neutrals, display face).
  * Light is warm paper with harbor blue; dark is a near-black with a faint warm cast and a lighter harbor blue.
  * Everything else reads the --oma-* tokens below, and Starlight's --sl-* tokens are mapped onto them.
  */
@@ -168,14 +168,6 @@
     --sl-mobile-toc-height: 0rem;
   }
 }
-
-/* Harbor tints (tokens.css), for cards and trail stops. */
-[data-tint='sky'] { --tint: #a7e4ee; --tint-top: #dff6f9; --tint-deep: #59b7d0; --tint-night: #12303a; }
-[data-tint='peach'] { --tint: #ffb59a; --tint-top: #ffe6dc; --tint-deep: #f39a78; --tint-night: #3a2119; }
-[data-tint='lemon'] { --tint: #ffe18e; --tint-top: #fff6d8; --tint-deep: #f4cc5e; --tint-night: #352b12; }
-[data-tint='mint'] { --tint: #aee6c4; --tint-top: #e2f7ea; --tint-deep: #8dd5aa; --tint-night: #15301f; }
-[data-tint='lilac'] { --tint: #d2c6ff; --tint-top: #efeaff; --tint-deep: #bbaaf6; --tint-night: #252038; }
-[data-tint='coral'] { --tint: #f7c2b6; --tint-top: #fdebe6; --tint-deep: #e69182; --tint-night: #381f1b; }
 
 html {
   scrollbar-gutter: stable;
