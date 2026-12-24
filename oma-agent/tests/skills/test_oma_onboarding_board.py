@@ -4,6 +4,7 @@ A fake ``hermes`` on PATH stores cards in a JSON file, so the real script runs u
 real Kanban fence, it refuses every call from a card worker's commands (``HERMES_DELEGATED_CHILD_CONTEXT``).
 """
 
+import hashlib
 import json
 import os
 import re
@@ -638,6 +639,44 @@ def test_progress_says_how_far_each_picked_campaign_is(tmp_path, monkeypatch, st
     states = {reached for _, reached in expected}
     assert progress["provisioningComplete"] is (states == {"installed"})
     assert progress["provisioningFailed"] is ("failed" in states)
+
+
+def test_a_campaign_is_installed_only_once_its_own_plan_is_written(tmp_path, monkeypatch):
+    """A draft of the plan holds only the idea, so no way to start it, in the Console or by command, may skip its plan."""
+    from hermes_cli.oma_campaigns import install as installer
+    from hermes_cli.oma_workspace import onboarding, server
+    from hermes_cli.oma_workspace.errors import WorkspaceError
+
+    root = tmp_path / "oma"
+    plan = ["listings", "seo", "posts", "launch", "ready", "running"]
+    _write(root / "brand/.onboarding.yaml", {
+        "campaigns": plan, "confirmed_at": "2026-12-24T10:00:00+00:00", "provisioned": {"ready": "installed", "running": "installed"},
+        "setup": [{"campaign": cid, "card": f"campaign-{n}"} for n, cid in enumerate(plan[1:], 1)]})
+    statuses = {"campaign-1": "running", "campaign-2": "blocked", **{f"campaign-{n}": "done" for n in (3, 4, 5)}}
+    monkeypatch.setattr(onboarding, "_cards", lambda: (True, [
+        {"key": key, "status": status, "startedAt": None, "completedAt": None, "failure": "", "blockReason": ""}
+        for key, status in statuses.items()]))
+    for cid in (*plan, "own"):
+        _write(root / f"campaigns/{cid}/config.yaml", {
+            "id": cid, "name": cid, "description": "", "orchestrator": f"{cid}__lead", "agents": [f"{cid}__lead"],
+            "kickoff": [{"title": "Begin"}], **({"installation_state": "installed", "lifecycle_state": "paused"} if cid in plan[4:] else {}),
+            **({"kickoff_queued_at": "2026-12-24T11:00:00+00:00"} if cid == "running" else {})})
+    installed = []
+    monkeypatch.setattr(installer, "_install", lambda home, cid: installed.append(cid) or {})
+
+    assert {item["id"]: item.get("setup") for item in server.records(root)["campaigns"]} == {
+        "listings": "idea", "seo": "planning", "posts": "blocked", "launch": "installing", "ready": "installed",
+        "running": None, "own": None}, "a campaign says how far its setup is until it first runs"
+    for cid, reason in (("listings", "still an idea"), ("seo", "still writing its plan"), ("posts", "needs you")):
+        with pytest.raises(ValueError, match=reason):
+            installer.install(tmp_path, cid)
+        revision = hashlib.sha256((root / f"campaigns/{cid}/config.yaml").read_bytes()).hexdigest()
+        with pytest.raises(WorkspaceError, match=reason) as refused:
+            server.sync_campaign_configuration(root, cid, {"revision": revision}, deploy=True)
+        assert refused.value.status == 409
+    for cid in ("launch", "own"):
+        installer.install(tmp_path, cid)
+    assert installed == ["launch", "own"], "a finished plan, and a campaign that isn't from the plan"
 
 
 @pytest.mark.platforms("posix")

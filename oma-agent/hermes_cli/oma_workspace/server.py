@@ -37,7 +37,7 @@ from ruamel.yaml.scalarstring import LiteralScalarString
 
 from hermes_cli.oma_campaigns import connection_state, error_reports, workspace_tools
 from hermes_cli.oma_campaigns.integrations import canonical_integration_id, composio_integration_ids, connectable, integration_catalog
-from hermes_cli.oma_campaigns.kickoff import play_flow, play_notice
+from hermes_cli.oma_campaigns.kickoff import pending as kickoff_pending, play_flow, play_notice
 from tools.mcp_approved_http import DIRECT_MCP_ENV_PREFIX, POLICY_KEY, load_endpoints
 
 from . import DEFAULT_WORKSPACE_PORT
@@ -58,7 +58,7 @@ from .model_catalog import MODEL_KEY
 from .monitoring_plan import MonitoringPlanWorker, plan_in_background, read_campaign_plan
 from .onboarding import (
     confirm_onboarding, onboarding_activity, onboarding_post_media, onboarding_posts, onboarding_progress,
-    onboarding_search, request_plan_changes, setup_campaign, start_onboarding, steer_plan_revision,
+    onboarding_search, request_plan_changes, require_plan, setup_campaign, setup_states, start_onboarding, steer_plan_revision,
 )
 from . import document_design
 from .paths import MAX_FILE_SIZE, managed_path, open_directory, open_relative_file, read_file, relative_path, replace_file
@@ -500,7 +500,7 @@ def update_campaign_app_login(root, campaign_id, request):
         raise WorkspaceError(503, "Could not save the sign-in.") from None
 
 
-def project(collection, source, directory, record_id=None, *, home):
+def project(collection, source, directory, record_id=None, *, home, setups=None):
     data = parse_record(source, record_id)
     record_id = data["id"]
     record = {
@@ -534,6 +534,9 @@ def project(collection, source, directory, record_id=None, *, home):
             "notice": play_notice(home, data),
             **({"playFlow": flow} if not data.get("flow") and (flow := play_flow(home, data)) else {}),
             **campaign_starts.describe(home / "oma", record_id),
+            # How far OMA's setup of a campaign of the onboarding plan is, until it first runs: ``idea`` while nobody picked it.
+            **({"setup": setup} if (setup := (setups or {}).get(record_id))
+               and (installation != "installed" or kickoff_pending(data)) else {}),
         }
     jobs = data.get("jobs")
     return {
@@ -549,6 +552,7 @@ def records(root):
     result = {collection: [] for collection in COLLECTIONS}
     singletons = {}
     skipped = 0
+    setups = setup_states(root.parent)
     try:
         with open_directory(root) as workspace:
             for collection, path in SINGLETONS.items():
@@ -570,7 +574,7 @@ def records(root):
                                 with open_directory(record_id, directory) as record:
                                     source, _ = read_file(record)
                                     # Inside the block: the projection reads the record's other files through it.
-                                    result[collection].append(project(collection, source, record, record_id, home=root.parent))
+                                    result[collection].append(project(collection, source, record, record_id, home=root.parent, setups=setups))
                             except (OSError, WorkspaceError):
                                 skipped += 1
                 except FileNotFoundError:
@@ -1665,6 +1669,7 @@ def sync_campaign_configuration(root, campaign_id, request, *, deploy=False):
         if deploy and not routed:
             if data.get("installation_state") == "installing":
                 raise WorkspaceError(412, "This campaign has an incomplete installation. Check its agent profiles and board before retrying.")
+            require_plan(root.parent, campaign_id)
             try:
                 run_campaign_command(
                     root, [sys.executable, "-m", "hermes_cli.oma_campaigns", "install", campaign_id], {}

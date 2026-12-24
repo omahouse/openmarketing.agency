@@ -127,6 +127,30 @@ def onboarding_progress(home: Path) -> dict:
             "provisioningFailed": any(entry["state"] == "failed" for entry in setups)}
 
 
+_UNPLANNED = {
+    "idea": "This campaign is still an idea from your plan. Set it up first, so its team gets a plan of its own.",
+    "planning": "This campaign’s team lead is still writing its plan. It can start once the plan is done.",
+    "blocked": "This campaign’s plan isn’t finished: a step of it stopped and needs you.",
+}
+
+
+def setup_states(home: Path) -> dict[str, str]:
+    """How far each campaign of the onboarding plan is: ``idea`` until the user picks it, then its ``setup`` state.
+    Empty without a plan, or while it can't be read."""
+    try:
+        progress = onboarding_progress(home)
+    except WorkspaceError:
+        return {}
+    picked = {entry["campaignId"]: entry["state"] for entry in progress["setup"]}
+    return {cid: picked.get(cid, "idea") for cid in progress["campaignIds"]}
+
+
+def require_plan(home: Path, campaign_id: str) -> None:
+    """Refuse to install a campaign of the onboarding plan before its own plan is written: its draft holds only the idea."""
+    if refusal := _UNPLANNED.get(setup_states(home).get(campaign_id, "")):
+        raise WorkspaceError(409, refusal)
+
+
 def _run(home: Path, action: str, *args: str) -> dict:
     try:
         script = managed_path(home, "skills", "oma", BOARD, "scripts", "board.py")
