@@ -8,6 +8,8 @@ No single model id is special-cased.
 from __future__ import annotations
 
 import re
+import time
+from collections.abc import Collection
 from typing import Any
 
 # Structured catalog types that mean "this row is not a chat completion".
@@ -60,6 +62,29 @@ def new_openai_chat_models(live: list[str], known: list[str]) -> list[str]:
         model for model in live
         if model not in known and (m := _OPENAI_GPT_RE.fullmatch(model.lower())) and int(m[1]) >= newest
         and _OPENAI_NON_AGENT_VARIANTS.isdisjoint(m[2].split("-"))]
+
+
+# How long a model OpenRouter added stays listed without a place in the curated list.
+OPENROUTER_NEW_MODEL_SECONDS = 90 * 24 * 3600
+
+
+def new_openrouter_models(live: dict[str, dict[str, Any]], known: Collection[str]) -> list[str]:
+    """The *live* OpenRouter ids missing from *known* that were added lately, newest first: models that
+    call tools and write only text. ``~vendor/x-latest`` aliases stay out, and so does a ``:batch`` or
+    ``:free`` variant of a listed model. A model sold only as a variant shows."""
+    oldest = time.time() - OPENROUTER_NEW_MODEL_SECONDS
+
+    def is_new(model_id: str, item: dict[str, Any]) -> bool:
+        base, _, variant = model_id.partition(":")
+        if model_id in known or model_id.startswith("~") or (variant and (base in live or base in known)):
+            return False
+        created, tools, kind = item.get("created"), item.get("supported_parameters"), item.get("architecture")
+        return (isinstance(created, (int, float)) and created >= oldest
+                and isinstance(tools, list) and "tools" in tools
+                and isinstance(kind, dict) and kind.get("output_modalities") == ["text"])
+
+    new = [model_id for model_id, item in live.items() if is_new(model_id, item)]
+    return sorted(new, key=lambda model_id: live[model_id]["created"], reverse=True)
 
 
 def note_generation_model(model_id: Any) -> None:

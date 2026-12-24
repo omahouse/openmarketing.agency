@@ -1,7 +1,7 @@
 /**
  * Settings → Agents: three tiles saying what each agent runs on now (default, maintenance, browser), then one card with
  * a menu of four panels: Model, Composio tools, Agent browser and Time zone. Model and Composio save together as one
- * form; the browser and the time zone save on their own.
+ * form; the browser and the time zone save on their own. When the hosting service supplies the keys, only those two show.
  */
 
 "use client";
@@ -102,11 +102,12 @@ function browserDetail(camofox: CamofoxState) {
   return status.healthy ? "On and ready" : status.running ? "On · not ready yet" : "On · stopped";
 }
 
-export function AgentSettings({ form, maintenance }: { form: AgentModelForm; maintenance: boolean | null }) {
+export function AgentSettings({ form, maintenance, hostKeys = false }: { form: AgentModelForm; maintenance: boolean | null; hostKeys?: boolean }) {
+  const shownPanels = hostKeys ? panels.filter(({ id }) => id !== "model" && id !== "composio") : panels;
   const { result, action, pending, refreshing, camofoxBusy, setCamofoxBusy, reloadModels, current, selection, setSelection,
     modelCatalog: { catalog, failed, reload, refreshing: refreshingModels }, takesKey, providerName, reasoningEffort,
     setReasoningEffort, setSpeed, speedOptions, shownSpeed, composioUrl, setComposioUrl, composioKeyRequired } = form;
-  const [panel, setPanel] = useState<Panel>("model");
+  const [panel, setPanel] = useState<Panel>(shownPanels[0].id);
   const [claudeOpen, setClaudeOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const camofox = useCamofox({ blocked: pending || refreshing, onBusy: setCamofoxBusy, onSettled: reloadModels });
@@ -117,8 +118,8 @@ export function AgentSettings({ form, maintenance }: { form: AgentModelForm; mai
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    const index = panels.findIndex((item) => item.id === panel);
-    const next = panels[(index + step + panels.length) % panels.length].id;
+    const index = shownPanels.findIndex((item) => item.id === panel);
+    const next = shownPanels[(index + step + shownPanels.length) % shownPanels.length].id;
     setPanel(next);
     menu.current?.querySelector<HTMLButtonElement>(`[data-panel-tab="${next}"]`)?.focus();
   }
@@ -140,25 +141,25 @@ export function AgentSettings({ form, maintenance }: { form: AgentModelForm; mai
     <div className="agt">
       <div className="agt-tiles" role="group" aria-label="Your agents now">
         <Tile label="Default" on={Boolean(current.default.modelId)} face={agents.ball}
-          value={current.default.modelId || "No model yet"}
-          detail={current.default.provider ? `${name(current.default.provider)} · ${effortLabel(current.default.reasoningEffort)}` : "Not set up"} />
+          value={hostKeys ? "Ready" : current.default.modelId || "No model yet"}
+          detail={hostKeys ? "AI included" : current.default.provider ? `${name(current.default.provider)} · ${effortLabel(current.default.reasoningEffort)}` : "Not set up"} />
         <Tile label="Maintenance" on={maintenance === true && Boolean(current.maintenance.modelId)} face={agents.clover}
-          value={current.maintenance.modelId || "No model yet"}
-          detail={[current.maintenance.provider && name(current.maintenance.provider),
+          value={hostKeys ? maintenance === null ? "Ready" : maintenance ? "Switched on" : "Switched off" : current.maintenance.modelId || "No model yet"}
+          detail={hostKeys ? "AI included" : [current.maintenance.provider && name(current.maintenance.provider),
             maintenance === null ? "" : maintenance ? "Switched on" : "Switched off"].filter(Boolean).join(" · ") || "Not set up"} />
         <Tile label="Browser" on={Boolean(status?.enabled && status.healthy)} face={agents.puff} value="Camofox" detail={browserDetail(camofox)} />
       </div>
 
       <div className="agt-card">
         <div className="agt-menu" role="tablist" aria-orientation="vertical" aria-label="Agent settings" ref={menu} onKeyDown={moveFocus}>
-          {panels.map((item) => (
+          {shownPanels.map((item) => (
             <button key={item.id} type="button" role="tab" id={`agt-tab-${item.id}`} data-panel-tab={item.id}
               aria-selected={panel === item.id} aria-controls={`agt-panel-${item.id}-body`} tabIndex={panel === item.id ? 0 : -1}
               onClick={() => setPanel(item.id)}>{item.label}</button>
           ))}
         </div>
 
-        <form action={action} className="agt-form" aria-label="Model and Composio"
+        {!hostKeys && <form action={action} className="agt-form" aria-label="Model and Composio"
           onInvalidCapture={(event) => {
             // A required field on the other panel blocks the save: show that panel, then point at the field.
             const owner = (event.target as HTMLElement).closest<HTMLElement>("[data-panel]")?.dataset.panel as Panel | undefined;
@@ -246,7 +247,7 @@ export function AgentSettings({ form, maintenance }: { form: AgentModelForm; mai
             </div>
             {saveBar("Changes apply to every agent.")}
           </section>
-        </form>
+        </form>}
 
         <section className="agt-panel" role="tabpanel" id="agt-panel-browser-body" data-panel="browser" aria-labelledby="agt-tab-browser"
           hidden={panel !== "browser"}>

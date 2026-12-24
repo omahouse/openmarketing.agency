@@ -82,6 +82,37 @@ class TestFetchOpenRouterModels:
         # Image-only model advertised supported_parameters WITHOUT tools → must be dropped.
         assert "google/gemini-3-pro-image-preview" not in ids
 
+    @staticmethod
+    def _live_with_new_models(monkeypatch):
+        def item(model_id, days_old, *, tools=True, outputs=("text",), price="1"):
+            return {"id": model_id, "created": time.time() - days_old * 86400,
+                    "supported_parameters": ["tools"] if tools else ["temperature"],
+                    "architecture": {"output_modalities": list(outputs)},
+                    "pricing": {"prompt": price, "completion": price}}
+
+        items = [
+            item("a/curated", 400), item("a/curated:batch", 1), item("a/older", 20), item("a/newest", 1),
+            item("a/newest:free", 1, price="0"), item("a/only-free:free", 5, price="0"), item("~a/latest", 1),
+            item("a/no-tools", 1, tools=False), item("a/draws", 1, outputs=("image", "text")), item("a/old", 400),
+            {"id": "a/undated", "supported_parameters": ["tools"]},
+        ]
+        monkeypatch.setattr(_models_mod, "_fetch_live_catalog_index",
+                            lambda *a, **k: (items, {entry["id"]: entry for entry in items}))
+        monkeypatch.setattr("hermes_cli.model_catalog.get_curated_openrouter_models", lambda: [("a/curated", "")])
+
+    def test_new_models_follow_the_curated_ones(self, monkeypatch):
+        """New text models that call tools show newest first; variants of listed models, aliases and the rest don't."""
+        self._live_with_new_models(monkeypatch)
+        expected = [("a/curated", "recommended"), ("a/newest", ""), ("a/only-free:free", "free"), ("a/older", "")]
+        assert fetch_openrouter_models(force_refresh=True) == expected
+        assert fetch_openrouter_models(cache_only=True) == expected
+
+    def test_an_operators_own_list_gets_no_additions(self, monkeypatch):
+        self._live_with_new_models(monkeypatch)
+        monkeypatch.setattr("hermes_cli.config.load_config", lambda: {
+            "model_catalog": {"providers": {"openrouter": {"url": "https://example.com/mine.json"}}}})
+        assert fetch_openrouter_models(force_refresh=True) == [("a/curated", "recommended")]
+
 
 class TestOpenRouterToolSupportHelper:
     """Unit tests for _openrouter_model_supports_tools (Kilo port #9068)."""

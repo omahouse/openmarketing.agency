@@ -31,13 +31,14 @@ function Field({ id, label, hint, wide = false, children }: {
 
 /**
  * First-run setup asks for everything in one column of panels. Settings → Agents draws the same form as status tiles
- * and a card with a menu of panels (`AgentSettings`); `maintenance` is whether the host's Maintenance agent is on.
+ * and a card with a menu of panels (`AgentSettings`); `maintenance` is whether the host's Maintenance agent is on,
+ * `hostKeys` whether the hosting service supplies the keys (Settings then asks for none).
  */
-export function StandaloneModelSettings({ models, setup = false, maintenance = null }: {
-  models: StandaloneModels; setup?: boolean; maintenance?: boolean | null;
+export function StandaloneModelSettings({ models, setup = false, maintenance = null, hostKeys = false }: {
+  models: StandaloneModels; setup?: boolean; maintenance?: boolean | null; hostKeys?: boolean;
 }) {
   const form = useAgentModelForm(models, setup);
-  if (!setup) return <AgentSettings form={form} maintenance={maintenance} />;
+  if (!setup) return <AgentSettings form={form} maintenance={maintenance} hostKeys={hostKeys} />;
   const { result, action, pending, refreshing, camofoxBusy, setCamofoxBusy, reloadModels, current, selection, setSelection,
     modelCatalog: { catalog, failed, reload, refreshing: refreshingModels }, takesKey, reasoningEffort, setReasoningEffort,
     setSpeed, speedOptions, shownSpeed, composioUrl, setComposioUrl, composioKeyRequired } = form;

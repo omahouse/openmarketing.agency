@@ -10,6 +10,7 @@ import { catalogError, modelCatalog, speeds, speedsFor, takesApiKey, type ModelC
 
 import { composioSignInLink, unconnectedTools } from "../campaign-tools-view";
 import { publicationNoteField } from "../publication-note";
+import { hostKeysMessage, hostSuppliesKeys } from "./host-keys";
 
 export const workspaceId = z.string().max(64).regex(/^[a-z0-9]+(?:[-_][a-z0-9]+|__[a-z0-9]+)*$/);
 const revision = z.string().regex(/^[a-f0-9]{64}$/);
@@ -769,7 +770,8 @@ const toolConnections = z.object({
     z.array(toolIntegration).optional(),
   ),
 });
-export type CampaignToolConnections = z.infer<typeof toolConnections>;
+/** `hostKeys`: Composio isn't set up, and the hosting service is the one to add it. */
+export type CampaignToolConnections = z.infer<typeof toolConnections> & { hostKeys?: boolean };
 
 /** Read saved source and per-source readiness; older agents return only the Composio check. */
 export async function readCampaignToolConnections(id: string): Promise<CampaignToolConnections> {
@@ -813,7 +815,8 @@ export async function refreshCampaignToolConnections(id: string, fresh = false):
 function parseCampaignToolConnections(value: unknown): CampaignToolConnections {
   const result = toolConnections.safeParse(value);
   if (!result.success) throw new WorkspaceRequestError(502, "The agent workspace returned invalid tool connections.");
-  return result.data;
+  // Without Composio, only the host can add it: the owner has no key to enter.
+  return !result.data.configured && hostSuppliesKeys() ? { ...result.data, hostKeys: true } : result.data;
 }
 
 /**
@@ -1313,6 +1316,10 @@ async function applyCampaignConfiguration(
   const current = campaign?.configuration;
   if (!campaign || !current) return { error: "Couldn’t load this campaign’s settings. Check that oma-agent is running." };
   if (current.revision !== settings.revision) return { error: "This campaign changed. Reload its settings and try again." };
+  // Blank fields mean the workspace's model, which the host supplies; a campaign's saved override may stay.
+  const ownModel = Boolean(settings.provider || settings.modelId || settings.baseUrl) && (settings.provider !== current.provider
+    || settings.modelId !== current.modelId || settings.baseUrl !== current.baseUrl);
+  if ((modelKey || ownModel) && hostSuppliesKeys()) return { error: hostKeysMessage };
 
   const install = start && campaign.installationState !== "installed";
   if (start && campaign.lifecycleState === "resumed") {

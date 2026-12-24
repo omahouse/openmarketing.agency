@@ -200,6 +200,7 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
     var name = str(row.name) || str(row.id);
     var binding = O.isObject(row.binding) ? row.binding : null;
     if (!(binding && binding.source === "oma-managed") && row.composio) {
+      if (data.hostKeys) return { note: name + " can't be connected yet: your hosting service hasn't turned on app sign-ins.", check: true };
       if (!data.configured) return { note: "Add your Composio key in Settings to connect " + name + ".", href: "/settings#composio-url" };
       var signedIn = signedInTo(row, data);
       if (signedIn || row.composio_instant) {
@@ -388,7 +389,8 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
         h("h2", { id: "tc-title", text: "Connections" }),
         rows.length ? h("span", { text: "This campaign uses " + joinNames(rows.map(function (r) { return str(r.name) || str(r.id); })) + "." }) : null
       ]),
-      data.configured === false ? h("p", { class: "tc-problem", role: "alert", text: "Composio isn't set up for OMA yet. Add its key in Console settings." }) : null,
+      data.configured === false ? h("p", { class: "tc-problem", role: "alert", text: data.hostKeys
+        ? "Your hosting service hasn't turned on app sign-ins yet." : "Composio isn't set up for OMA yet. Add its key in Console settings." }) : null,
       rows.length ? h("ul", { class: "tc-list" }, rows.map(function (item) { return row(item, data); }))
         : h("p", { class: "tc-empty", text: "This campaign doesn’t use any tools yet." }),
       waiting ? h("p", { class: "tc-fine", text: "Some tool changes haven’t reached the agents yet." }) : null,

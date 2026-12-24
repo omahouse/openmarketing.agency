@@ -34,6 +34,7 @@ export const instantStatus = "Composio Instant · no account needed";
 
 function composioStatus(status: CampaignToolConnections, toolkit: string | null, check?: string, instant?: boolean) {
   if (!toolkit) return "No Composio toolkit is mapped";
+  if (status.hostKeys) return "App sign-ins aren’t turned on by your hosting service yet";
   if (!status.configured) return "Composio setup required";
   const connected = status.connections[toolkit];
   if (connected === true) return "Composio account authorized";
@@ -300,7 +301,7 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
         {source === "composio" && runsOnInstant(row, status) && <ComposioWalletNote name={row.name} />}
         {source === "composio" && !row.composio_instant && <p>{composioState}. {status.configured
           ? <>Choose {row.name} on Composio’s Apps page and sign in. <a href={composioConnectUrl()} target="_blank" rel="noreferrer">Open Composio Apps</a></>
-          : <Link href="/settings#composio-url">Open Composio settings</Link>}</p>}
+          : !status.hostKeys && <Link href="/settings#composio-url">Open Composio settings</Link>}</p>}
         {source === "external-mcp" && !externalChoices.length && <p className="campaign-integration-preview">
           No approved External MCPs. Open <Link href="/external-mcps" prefetch={false}>External MCPs</Link> to add one, then refresh connections.
         </p>}

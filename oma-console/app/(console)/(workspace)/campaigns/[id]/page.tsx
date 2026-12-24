@@ -8,6 +8,7 @@ import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { campaignWord } from "@/app/onboarding/campaign-look";
 import { campaignTone } from "@/lib/campaign-tone";
 import { CampaignDetail } from "@/components/campaign-detail";
+import { hostSuppliesKeys } from "@/lib/server/host-keys";
 import { CampaignInstructions } from "@/components/campaign-instructions";
 import { CampaignAssets } from "@/components/campaign-assets";
 import { CampaignOverviewPanel } from "@/components/campaign-overview";
@@ -116,6 +117,7 @@ async function Detail({ params, searchParams }: Props) {
     <CampaignDetail
       key={saved.id}
       campaign={saved}
+      hostKeys={hostSuppliesKeys()}
       kanban={kanban}
       overview={<CampaignPlan campaign={saved} agentIds={agents} original={<CampaignOverview workspace={records} campaign={saved} />}
         planLayout={saved.plans.length ? readPlanLayout(user.id, saved) : undefined} />}
