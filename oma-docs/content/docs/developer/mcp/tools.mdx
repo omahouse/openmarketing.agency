@@ -187,6 +187,10 @@ Agents and their model, providers, channels, external MCP servers, apps, hosting
 | `set_product_analytics` | Write | Turn this installation's anonymous product analytics on or off for the Console, the CLI and the agents. Applies at once. Inputs: `enabled`. |
 | `read_updates` | Read | Read the installed OMA version, whether a newer release is out (Settings → Updates), and how a running or the last update went. Inputs: `check` (optional). |
 | `update_oma` | Write, destructive | Update this OMA installation to the newer release `read_updates` reports. Agents and chat pause during the switch, and the connection drops while the Console restarts. Inputs: `version`. |
+| `read_backups` | Read | List the backups of OMA's own data on its host (Settings → Backups), the free disk space, and how a running or the last backup or rollback went. No inputs. |
+| `create_backup` | Write | Make a backup of OMA's data on its host. Agents and the Console pause for a moment, and the connection may drop. No inputs. |
+| `roll_back_oma` | Write, destructive | Put OMA back to a backup: its data and its OMA version. Settings, keys and the owner's password go back too, and running campaigns come back paused. Inputs: `id`. |
+| `delete_backup` | Write, destructive | Delete one backup from OMA's host for good. Inputs: `id`. |
 | `read_default_agent_tools` | Read | List the local apps the default agent (the one you chat with) can use, whether each is connected, and the revision for set_default_agent_tool. No inputs. |
 | `set_default_agent_tool` | Write | Connect or disconnect one local app for the default agent. Inputs: `revision`, `id`, `connect`. |
 | `list_external_mcps` | Read | List the external MCP servers registered for OMA's agents: name, URL, status, tool count, auth kind and whether OAuth is authorized. No inputs. |
