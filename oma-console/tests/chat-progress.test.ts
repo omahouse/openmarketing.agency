@@ -67,3 +67,14 @@ test("a finished setup keeps its recorded steps without a working line", () => {
   assert.doesNotMatch(markup, /role="status"|chat-steps-spin/);
   assert.equal(render({ active: false }), "");
 });
+
+test("an OMA command says what it does for the person, not that a check runs", () => {
+  const tools: ChatToolCall[] = [
+    { id: "1", name: "terminal", status: "completed", step: "overview" },
+    { id: "2", name: "terminal", status: "running", step: "brand" },
+  ];
+  const markup = render({ run: running, tools });
+  assert.match(markup, /Updating your brand…/);
+  assert.match(markup, /Checked your campaigns/);
+  assert.doesNotMatch(markup, /check…|Still on it/);
+});

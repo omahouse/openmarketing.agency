@@ -434,3 +434,21 @@ test("uses the default profile for chat even when the configured gateway URL nam
   assert.deepEqual(await getAgentRun(account, handle, "default"), { status: "completed", answer: "From the default profile." });
   assert.equal(requests.mock.callCount(), 4);
 });
+
+test("a terminal step travels as what it does, never as its command", async () => {
+  const { projectActivityEvents } = await import("../lib/server/agent-activity-events");
+  const cli = "hermes --run-module hermes_cli.";
+  const commands: [string, string | undefined][] = [
+    [cli + "oma_campaigns change brand <<'JSON' {\"set\": {\"name\": \"Private\"}} JSON", "brand"],
+    [cli + "oma_campaigns change campaign private-id", "campaign"],
+    [cli + "oma_campaigns post edit private-id 12", "post"],
+    [cli + "oma_campaigns post show private-id 12", "read"],
+    [cli + "oma_campaigns overview", "overview"],
+    ["cat private.txt", undefined],
+  ];
+  const frames = commands.map(([preview], index) => `data: ${JSON.stringify({ event: "tool.started", tool: "terminal", tool_call_id: "c" + index, preview })}\n\n`);
+  const text = await new Response(projectActivityEvents(new Response(frames.join("")).body!, "gateway-key", "chat")).text();
+  const steps = text.trim().split("\n\n").map((frame) => JSON.parse(frame.slice(6)).tool.step);
+  assert.deepEqual(steps, commands.map(([, step]) => step));
+  assert.doesNotMatch(text, /rivate|oma_campaigns/);
+});

@@ -1,10 +1,31 @@
 /** Projects the gateway’s public assistant events into brief, redacted dashboard updates. */
 
-import type { AgentActivityUpdate } from "@/lib/agent-activity";
+import type { AgentActivityUpdate, OmaStep } from "@/lib/agent-activity";
 
 const previewLength = 480;
 const frameLimit = 1024 * 1024;
 const redaction = "[redacted]";
+
+// OMA's commands as the agent runs them in its terminal, by what they do for the person.
+const omaCommands: readonly [RegExp, OmaStep][] = [
+  [/\boma_campaigns change brand\b/, "brand"],
+  [/\boma_campaigns (?:change campaign|mode|replies|plan-save|configure)\b/, "campaign"],
+  [/\boma_campaigns (?:post (?!show)|planned-posts-)/, "post"],
+  [/\boma_campaigns (?:task|answer)\b/, "task"],
+  [/\boma_campaigns (?:create|install|lifecycle|refresh-skills)\b/, "team"],
+  [/\boma_campaigns (?:overview|waiting|campaigns|campaign-state|status|list)\b/, "overview"],
+  [/\boma_campaigns analytics-/, "analytics"],
+  [/\boma_(?:workspace\.preferences|campaigns\.owner_timezone)\b/, "settings"],
+  [/\boma_campaigns (?:link-tools|plan-tools|integrations|workspace-tools)\b/, "tools"],
+  [/\boma_workspace\.(?:previews|public_files) publish\b/, "preview"],
+  [/\boma_(?:campaigns|workspace)\b/, "read"],
+];
+
+/** What a terminal step does for the person, from the gateway's preview of its command: a known word, never the command. */
+function omaStep(tool: string, preview: unknown): OmaStep | undefined {
+  if (tool !== "terminal" || typeof preview !== "string") return;
+  return omaCommands.find(([command]) => command.test(preview))?.[1];
+}
 
 function redact(value: string, key: string) {
   return value.replaceAll(key, redaction);
@@ -71,7 +92,8 @@ export function projectActivityEvents(source: ReadableStream<Uint8Array>, key: s
           const status = event.event === "tool.started" ? "running" : event.error === true ? "failed" : "completed";
           // A kept MCP App view is fetched by its call ID, so the flag only travels with one.
           const app = id && status === "completed" && event.app === true;
-          update = { phase: "tool", tool: { ...(id ? { id } : {}), name, status, ...(app ? { app: true as const } : {}) } };
+          const step = omaStep(name, event.preview);
+          update = { phase: "tool", tool: { ...(id ? { id } : {}), name, status, ...(step ? { step } : {}), ...(app ? { app: true as const } : {}) } };
         } else if (mode === "chat" && event?.event === "reasoning.available") {
           // Hermes can send raw provider reasoning here. Signal activity without forwarding its contents.
           update = { phase: "reasoning" };
