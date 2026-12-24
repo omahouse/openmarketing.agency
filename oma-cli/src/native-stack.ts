@@ -9,7 +9,7 @@ import { bootServiceId, removeBootService } from './boot-service';
 import { createForegroundSupervisor } from './foreground-supervisor';
 import { agentSocket, queryAgentSupervisor, serveAgentSupervisor, startAgentSupervisor, stopAgentSupervisor, type AgentSupervisorStatus, type StartupScope } from './native-supervisor';
 import { addToSnapshot, discardLiveCopy, finishLiveCopy, pruneNativeSnapshots, restoreNativeState, snapshotNativeState, startLiveCopy, type LiveCopy } from './native-backup';
-import { removeOldReleases } from './old-releases';
+import { removeInterruptedDownloads, removeOldReleases } from './old-releases';
 import { nativeComposeSpec, nativeDeploymentSettings, defaultAppManagerPort, camofoxScreenPort, type NativeSettings } from './native-compose';
 import { startNativeAppManager } from './native-app-manager';
 import { CatalogDockerUnavailable, catalogConfigured, prepareConsoleBackend, probeConsoleIngress, stageCatalogUrlMigration, syncCatalogRuntime, validateCatalogIngress, withCatalogUpgradeLock } from './catalog-runtime';
@@ -696,6 +696,8 @@ export function nativeStack(dir: string, project: string, checkout = false) {
       if (beforePin && !isDeepStrictEqual(readPin(oma), beforePin)) throw new Error('The applied OMA settings changed; retry the command.');
       if (!current && !callerOwned) { chownSync(oma, 0, identity.gid); chmodSync(oma, mode); }
       protectedDir(runtimeDir, { uid, gid: caller?.gid ?? 0 }, 0o755, true);
+      try { removeInterruptedDownloads(oma); }
+      catch (error) { warning(`Could not remove an interrupted download in .oma/agent-runtime: ${error instanceof Error ? error.message : String(error)}`); }
       const settings = beforePin?.settings ?? nativeDeploymentSettings(dir, browser());
       await validateCatalogIngress(oma, settings);
       const pin: NativePin = { schema: 1, agentUser, identity, consoleIdentity, settings, dev: beforePin?.dev ?? args.dev,

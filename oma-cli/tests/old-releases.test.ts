@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { removeOldReleases } from '../src/old-releases';
+import { removeInterruptedDownloads, removeOldReleases } from '../src/old-releases';
 import { withProgressOutput } from '../src/progress';
 
 async function fixture(use: (oma: string, releases: string) => Promise<void>) {
@@ -42,6 +42,19 @@ test('nothing goes when the Agent cannot say what is still used', () => fixture(
   })).rejects.toThrow('a board could not be read');
   expect(readdirSync(releases)).toHaveLength(4);
   expect(images).toEqual([]);
+}));
+
+test('a download that was killed goes, and the releases stay', () => fixture(async (oma, releases) => {
+  const runtime = join(oma, 'agent-runtime');
+  mkdirSync(join(runtime, '.release-abc123/payload'), { recursive: true });
+  writeFileSync(join(runtime, '.release-abc123/bundle.tar.gz'), 'half a bundle');
+  chmodSync(join(runtime, '.release-abc123/payload'), 0o555);
+  mkdirSync(join(oma, 'elsewhere'));
+  symlinkSync(join(oma, 'elsewhere'), join(runtime, '.release-link'));
+  removeInterruptedDownloads(oma);
+  expect(readdirSync(runtime).sort()).toEqual(['.release-link', 'releases']);
+  expect(readdirSync(releases)).toHaveLength(4);
+  expect(existsSync(join(oma, 'elsewhere'))).toBe(true);
 }));
 
 test('what an interruption left goes, and anything else in the folder stays', () => fixture(async (oma, releases) => {
