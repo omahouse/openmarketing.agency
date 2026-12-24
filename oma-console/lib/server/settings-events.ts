@@ -22,6 +22,13 @@ export function hostingChanged({ action, mode }: Body): Counted {
 /** An OMA update started from the Console; looking for one isn't counted. */
 export const updateStarted = ({ action }: Body): Counted => action === "apply" ? ["oma_update_started"] : null;
 
+const backupActions = new Set(["create", "rollback", "delete"]);
+/** A backup made, deleted or gone back to; never which one. */
+export function backupsChanged({ action }: Body): Counted {
+  const known = word(backupActions, action);
+  return known ? ["backups_changed", { action: known }] : null;
+}
+
 export const consoleUrlChanged = (): Counted => ["console_url_changed"];
 
 export const maintenanceSwitched = ({ enabled }: Body): Counted => ["maintenance_switched", { enabled: enabled === true }];
