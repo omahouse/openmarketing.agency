@@ -8,9 +8,9 @@ functions:
   launch-page: 1        # contract 6, gates_launch.py, claim check
   maker-notes: 2        # contract 6; a finished comment for each pick and reply, posted by the maker
   launch-email: 1       # contract 6; opted-in lists only
-  product-capture: 2    # contract 7, launch_assets.py
+  product-capture: 3    # contract 7, launch_assets.py; screens, and the main job in parts for the film
   ph-gallery: 2
-  launch-film: 31       # a film of its own for every product, and the directing stays with the maker: rules for size, verbs and pictures (v18 to v25) made the films alike, and the owner chose the one made without them; no judge or score in a run
+  launch-film: 32       # a film of its own for every product, made from the product's real parts at work; the directing stays with the maker: rules for size, verbs and pictures (v18 to v25) made the films alike, and the owner chose the one made without them; no judge or score in a run
   launch-plan: 3        # plan.py, ready.py; v3: the film's own cover on YouTube before the launch is submitted; v2: planning again keeps the launch day already chosen
   launch-desk: 1        # desk.py, recap.py
 programs:
