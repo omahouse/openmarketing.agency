@@ -111,6 +111,11 @@ test("lists a blocked delivery as held on its owner, retries it at a time and dr
   const again = await retryCampaignPublication("demo", id, { revision: 1, approver: "owner", result_digest: digest,
     scheduled_at: "2035-01-02T09:30:00+05:45" });
   assert.equal(again.revision, 1);
+  // The owner's answer about a directory's mail goes with the retry; nothing but their two answers does.
+  await retryCampaignPublication("demo", id, { revision: 1, approver: "owner", result_digest: digest, mail: "open" });
+  assert.deepEqual(calls.pop()?.body, { revision: 1, approver: "owner", result_digest: digest, mail: "open" });
+  await assert.rejects(retryCampaignPublication("demo", id, { revision: 1, approver: "owner", result_digest: digest, mail: "trust" }),
+    (error: unknown) => error instanceof WorkspaceRequestError && error.status === 422);
   await dropCampaignPublication("demo", id, { revision: 1, approver: "owner", result_digest: digest });
   // A delivery card that asks the owner is dropped by its open question: "Don't publish it".
   await dropCampaignPublication("demo", id, { revision: 1, approver: "owner", block_event: 12 });

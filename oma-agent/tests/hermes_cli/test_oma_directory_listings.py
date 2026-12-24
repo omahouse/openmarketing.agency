@@ -1633,6 +1633,41 @@ def test_a_publisher_leaves_mail_from_an_untrusted_sender_to_the_owner():
     assert _listing_stage("failed", None, {"error": "x", "next_step": "sender_mismatch"}, False) == "parked"
 
 
+def test_the_owners_answer_about_a_mail_reaches_the_publisher_on_the_same_card(directory_campaign, monkeypatch):
+    from hermes_cli.oma_campaigns import directory_web
+    from hermes_cli.oma_workspace.server import WorkspaceError, campaign_publications
+
+    home, _ = directory_campaign
+    directory = "saasaitools-com"
+    draft = {**DRAFT, "platform": directory, "target": {"id": "demo.example", "url": PRODUCT}}
+    mailbox = draft["account"]["id"].lower()
+    mail = {"from": "hello@saasgems.com", "received_at": 2051222400, "why": directory_web.OTHER_SENDER}
+    publication_id = _prepare(home, draft)
+    claim = publications.claim_publication(home, "demo", PUBLISHER, publication_id, 1)
+    directory_web._keep_question(home, f"{directory}:{mailbox}", mail)
+    result = {"error": "OMA isn't sure who sent the mail from SaaS AI Tools.", "next_step": "sender_mismatch"}
+    finish = (home, "demo", PUBLISHER, publication_id, 1, claim["claim_token"], result)
+    finished = publications.finish_publication(*finish)
+    # Approvals gets who sent it, when, and why it stayed closed; a replayed receipt is the same one.
+    assert finished["result"]["mail"] == mail and publications.finish_publication(*finish)["result"] == finished["result"]
+    block = finished["block_card"]
+    with connect_closing(board="campaign-demo") as conn:
+        run = kanban_db.get_task(conn, block["task_id"]).current_run_id
+        assert kanban_db.block_task(conn, block["task_id"], kind=block["kind"], reason=block["reason"], expected_run_id=run)
+    [listed] = publications.list_publications(home, "demo", id=publication_id)["publications"]
+    answer = {"revision": 1, "approver": "owner", "result_digest": listed["result_digest"]}
+    retry = lambda **fields: campaign_publications(home / "oma", "demo", publication_id=publication_id, operation="retry",
+                                                   request={**answer, **fields})
+    with pytest.raises(WorkspaceError, match="not waiting for an answer"):
+        retry(mail="maybe")
+    assert retry(mail="open")["status"] == "approved"
+    with connect_closing(board="campaign-demo") as conn:
+        assert kanban_db.get_task(conn, block["task_id"]).status in ("ready", "todo")
+        assert "hello@saasgems.com is real" in kanban_db.list_comments(conn, block["task_id"])[-1].body
+    with directory_web._locked_accounts(home) as accounts:
+        assert accounts[f"mail:{directory}:{mailbox}"]["real"] == {"from": mail["from"], "received_at": mail["received_at"]}
+
+
 def test_the_owner_chooses_once_how_badge_directories_go(directory_campaign):
     from hermes_cli.oma_campaigns import directory_existing
     from hermes_cli.oma_campaigns.connection_state import selected_ids

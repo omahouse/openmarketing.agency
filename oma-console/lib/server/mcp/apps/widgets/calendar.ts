@@ -588,6 +588,12 @@ export const calendarWidget: WidgetSource = {
     var sub = st === "planning" ? str(item.campaignName) : [account, str(item.campaignName)].filter(Boolean).join(" · ");
     var reason = str(item.blockedReason) || str(item.error) || (O.isObject(item.blocked) ? str(item.blocked.error) : "");
     var detail = delivery && delivery.detail && reason && delivery.detail.indexOf(reason) === 0 ? delivery.detail.slice(reason.length).trim() : delivery && delivery.detail;
+    if (st === "blocker" && O.isObject(item.blocked) && item.blocked.nextStep === "sender_mismatch") {
+      reason = "Is this mail really from " + platformName(str(item.platform)) + "?";
+      detail = "OMA did not open it. Open it in Approvals to answer.";
+    }
+    // Agents write Markdown; a card's one line shows the words only.
+    reason = reason.replace(/\\*\\*|\\u0060/g, "");
     var approval = item.status !== "draft" ? O.consoleLink("/approvals/" + encodeURIComponent(str(item.campaignId)) + "/" + encodeURIComponent(str(item.id))) : "";
     var about = "About the " + (st === "blocker" ? "blocked " : "") + destinationLabel(item) + " “" + headline(item) + "” in " + str(item.campaignName) + " (" + (item.planned ? "planned post " : "publication ") + str(item.id) + "): ";
     var note = notes[key];

@@ -1764,7 +1764,8 @@ def campaign_publications(root, campaign_id, query="", *, publication_id=None, r
         "edit": (pub.edit_publication, {"revision", "approver", "text"}, {"title"}),
         # A blocked delivery: try the same approved copy again (now, or at scheduled_at), or drop it. A drop names the
         # error it answers (result_digest), or the open question of a card that still holds its claim (block_event).
-        "retry": (retry.retry_blocked_publication, {"revision", "approver", "result_digest"}, {"scheduled_at"}),
+        # `mail` is the owner's answer about a directory's mail OMA left closed: open or confirmed.
+        "retry": (retry.retry_blocked_publication, {"revision", "approver", "result_digest"}, {"scheduled_at", "mail"}),
         "drop": (retry.drop_blocked_publication, {"revision", "approver"}, {"result_digest", "block_event"}),
     }
     try:

@@ -446,11 +446,26 @@ test("asks for what a held publication needs: answers, a browser step, a passwor
   assert.match(locked, /AZN8 needs its password<\/h2>/);
   assert.match(locked, /AZN8 password/);
 
-  const mismatch = open({ ...listing, status: "approved", platform: "toolhub", blocked: { digest: "d1", nextStep: "sender_mismatch",
-    error: "Toolhub: the confirmation mail came from hello@mailbrand.io at 14:05, not from toolhub.com, so OMA didn’t open it." } });
+  // A mail OMA didn't open: one short question with the owner's answers as buttons. What the agent wrote stays in the
+  // technical details, and a mail that looks fake can't be opened from here.
+  const aboutMail = (why?: string) => open({ ...listing, status: "approved", platform: "toolhub", blocked: { digest: "d1",
+    nextStep: "sender_mismatch", error: "**Toolhub**: DMARC failed for hello@mailbrand.io.",
+    ...(why && { mail: { from: "hello@mailbrand.io", receivedAt: "2035-01-01T08:20:00.000Z", why } }) } });
+  const answers = (html: string) => [...html.matchAll(/class="q-o"[^]*?<strong>([^<]*)<\/strong>/g)].map(([, label]) => label);
+  const mismatch = aboutMail("other_sender");
   assert.match(mismatch, /Is this mail really from Toolhub\?<\/h2>/);
-  assert.match(mismatch, /came from hello@mailbrand\.io at 14:05[^<]*OMA opens only mail from the directory’s own site\. If you know this sender/);
-  assert.match(mismatch, />Try again now<\/button>[^]*?Drop it<\/button>/, "the owner decides: try again or drop it");
+  assert.match(mismatch, /OMA is not sure who sent it, so OMA did not open it\.<\/p>[^]*?From <b>hello@mailbrand\.io<\/b>/);
+  assert.deepEqual(answers(mismatch), ["Yes, open it", "No, stop this listing", "I confirmed it myself"]);
+  assert.doesNotMatch(mismatch.slice(0, mismatch.indexOf("Technical details")), /DMARC|Try again|Drop it/);
+  assert.match(aboutMail("fake"), /This mail looks fake\. OMA did not open it\./);
+  assert.deepEqual(answers(aboutMail("fake")), ["No, stop this listing", "I confirmed it myself"]);
+  assert.match(aboutMail("no_link"), /Please confirm your Toolhub account<\/h2>/);
+  assert.deepEqual(answers(aboutMail("no_link")), ["I confirmed it myself", "Stop this listing"]);
+  assert.deepEqual(answers(aboutMail()), ["Look again", "No, stop this listing", "I confirmed it myself"], "an older card");
+
+  // Agents write Markdown: a blocked delivery shows it as such.
+  assert.match(open({ ...listing, status: "approved", platform: "toolhub", blocked: { digest: "d1", nextStep: "manual",
+    error: "**Sign in** to Toolhub first." } }), /<strong>Sign in<\/strong> to Toolhub first\./);
 
   // The owner chose to add directory badges themselves: the card shows the code, ready to copy, and asks for a retry.
   const code = [{ label: "presenton.ai footer", code: '<a href="https://toolhub.example/t/demo">Featured on Toolhub</a>' }];

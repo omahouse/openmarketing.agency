@@ -365,7 +365,7 @@ test("lists the publications held on the reviewer, newest first, and leaves out 
   const issues = publicationIssues(publications);
   assert.deepEqual(issues.map(({ id, title, action }) => [id, title, action]), [
     ["l-badge", "Add the Listhive badge to your site", "Get the code"],
-    ["l-mail", "Is this mail really from Toolhub?", "Check the mail"],
+    ["l-mail", "Is this mail really from Toolhub?", "Answer"],
     ["p-fail", "Reply to @dana_ships didn’t go out", "See why"],
     ["l-cap", "Tracxn needs you in the publisher’s browser", "Open browser"],
     ["l-pw", "IndieLineup needs its password", "Add password"],

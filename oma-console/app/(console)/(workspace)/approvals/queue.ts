@@ -10,6 +10,7 @@ import { goesOutAt, hasReleaseTime, missedTime, shortWhen, wasDueAt } from "@/li
 import {
   answersSomeone, draftChannel, draftPlace, draftShape, draftSummary, personName, sendVerb, shapeWord,
 } from "@/lib/draft-identity";
+import { asksAboutMail, mailTitle, mailWords } from "@/lib/directory-mail";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublication, CampaignPublicationGroup } from "@/lib/server/agent-publications";
 import type { BlockedTask } from "@/lib/server/blocked-tasks";
@@ -160,7 +161,7 @@ export function issueTitle(item: CampaignPublication) {
   if (item.needsPassword) return `${name} needs its password`;
   if (item.needsInput) return `${name} has questions about your brand`;
   if (item.personStep) return `${name} needs you in the publisher’s browser`;
-  if (item.blocked?.nextStep === "sender_mismatch") return `Is this mail really from ${name}?`;
+  if (item.blocked && asksAboutMail(item.blocked)) return mailTitle(item.platform, item.blocked);
   if (item.blocked?.nextStep === "add_badge") return `Add the ${name} badge to your site`;
   if (item.blocked) return isSubmission(item) ? `Couldn’t list on ${name} yet` : `The ${draftShape(item) === "post" ? "post" : "draft"} for ${name} is blocked`;
   return isSubmission(item) ? `Couldn’t list on ${name}` : `The ${draftShape(item) === "post" ? "post" : "draft"} for ${name} didn’t go out`;
@@ -347,7 +348,8 @@ export function blockedLine(row: Row) {
   if (row.type === "draft" && item.needsConnection) {
     return `OMA can’t publish this yet. Connect ${platformName(item.needsConnection.platform)} so it can go out.`;
   }
-  return item.blockedReason || item.deliveryIssue?.error || issueTitle(item);
+  if (item.blocked && asksAboutMail(item.blocked)) return mailWords(item.blocked);
+  return plainWords(item.blockedReason || item.deliveryIssue?.error || issueTitle(item));
 }
 
 /** The button on a card that waits for the reviewer, named for what fixes it. A task answered right on its card has

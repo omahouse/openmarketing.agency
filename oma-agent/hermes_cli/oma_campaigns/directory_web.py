@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 
 from .directory_catalog import excluded, get_directory, load_catalog
 from .directory_imap import ImapMailbox, check_settings
+from .directory_mail_policy import imitates, mail_policy
 from .directory_provider import (DirectoryGmail, DirectoryProviderError, _headers, _message_body, _message_time,
                                  _public_url, _result_clauses, resolve_tracking_link)
 from .directory_routes import DIRECTORY_ROUTES
@@ -40,6 +41,7 @@ _CODE_BEFORE = re.compile(r"(?<![0-9A-Za-z])([0-9]{4,8})(?![0-9A-Za-z])[^0-9A-Za
                           r"(?:is your|is the)\s+(?:verification|confirmation|login|sign[- ]in|one[- ]time)?\s*code",
                           re.IGNORECASE)
 _LINK_STEP = re.compile(r"(?:confirm|verif|activat|magic|login|sign[-_]?in|auth|callback|token|validate)", re.IGNORECASE)
+_LINK_CONFIRM = re.compile(r"(?:confirm|verif|activat|validat)", re.IGNORECASE)
 _LINK_SKIP = re.compile(r"(?:unsubscribe|preferences|privacy|terms|/legal|support|help|twitter\.|facebook\.|linkedin\.)",
                         re.IGNORECASE)
 
@@ -164,6 +166,8 @@ def record_account(home: Path, directory_id: str, email: str, state: str) -> dic
         if key not in accounts:
             raise ValueError("Create the directory account first.")
         accounts[key][state + "_at"] = int(time())
+        if state == "confirmed":
+            accounts.pop(_MAIL + key, None)  # The question about its confirmation mail is settled.
         return {"directory": directory_id, "email": email.strip().lower(), "state": state}
 
 
@@ -187,6 +191,13 @@ _STAMPS_AS = {"gmail.com": "google.com", "googlemail.com": "google.com", "fastma
 # Microsoft leaves its name out of the checks it writes on every message.
 _UNNAMED_STAMPS = {"office365.com", "outlook.com"}
 _MISMATCH_LIMIT = 3
+# A directory's own mail may arrive a little after its form was accepted.
+_SIGN_UP_WINDOW = 15 * 60
+_CONFIRM = re.compile(r"\b(?:verif(?:y|ication)|confirm(?:ation)?|activat(?:e|ion)|validat(?:e|ion))\b", re.IGNORECASE)
+_RESET = re.compile(r"reset|forgot|password|recover", re.IGNORECASE)
+_MAIL = "mail:"
+# Why OMA left a mail closed. The owner can have it opened for the first two; `fake` and `no_link` it never opens.
+UNSURE, OTHER_SENDER, FAKE, NO_LINK = "unsure", "other_sender", "fake", "no_link"
 _IMAGE_LIMIT = 5
 
 
@@ -241,12 +252,25 @@ def _addressed_to(headers: dict, address: str) -> bool:
     return address in {email.lower() for _, email in getaddresses([headers.get("to", "")])}
 
 
+def _signers(message: dict) -> set[str]:
+    """Domains whose own DKIM signature on this message the receiving server found good."""
+    return {found.group(1) for check in _checks(message)
+            if (found := re.match(r"dkim=pass\b.*?\bheader\.(?:i=[^\s@]*@|d=)([a-z0-9.-]+)(?=\s|$)", check))}
+
+
 def _auth_domains(message: dict) -> tuple[set[str], str]:
     """Domains that passed DMARC (or aligned DKIM) for this message, from the receiving server's own header."""
-    passed = {found.group(1) for check in _checks(message)
+    checks = _checks(message)
+    passed = {found.group(1) for check in checks
               if (found := re.match(r"dmarc=pass\b.*?\bheader\.from=([a-z0-9.-]+)", check))}
-    sender = re.search(r"@([a-z0-9.-]+)>?\s*$", _headers(message).get("from", "").lower())
-    return passed, sender.group(1) if sender else ""
+    found = re.search(r"@([a-z0-9.-]+)>?\s*$", _headers(message).get("from", "").lower())
+    sender = found.group(1) if found else ""
+    # A domain that publishes no DMARC record gets no DMARC result, however well it signs its mail. Its own good
+    # signature (or its parent's or subdomain's) is the same proof DMARC would have accepted.
+    if sender and not any(check.startswith("dmarc=") for check in checks) \
+            and any(_on_domain(sender, {signer}) or _on_domain(signer, {sender}) for signer in _signers(message)):
+        passed.add(sender)
+    return passed, sender
 
 
 def _trusted(message: dict, address: str, entry: dict, domains: set[str], since: int) -> bool:
@@ -264,6 +288,39 @@ def _trusted(message: dict, address: str, entry: dict, domains: set[str], since:
     if any(_on_domain(domain, SENDING_SERVICES) for domain in passed) and _on_domain(sender, SENDING_SERVICES):
         return _names_directory(message, entry, domains)
     return False
+
+
+def _expected(message: dict, address: str, domains: set[str], account: dict, since: int, policy) -> bool:
+    """Whether this is the confirmation mail OMA's own sign-up asked for, sent by the mail service the directory uses
+    but not signed with the directory's name, as small sites often leave it. All of this must hold: it is from the
+    directory's address and asks to confirm, it came within minutes of the sign-up, a known mail service signed it,
+    and the directory's own DNS names that service and doesn't ask to refuse such mail. Only its confirmation link to
+    the directory's own site may be used, never a code or a password reset."""
+    headers = _headers(message)
+    sender, subject = _auth_domains(message)[1], headers.get("subject", "")
+    created, signed_up = account.get("created_at"), account.get("registered_at") or account.get("created_at")
+    if (not _on_domain(sender, domains) or not _addressed_to(headers, address) or not created
+            or account.get("confirmed_at") or account.get("reset_requested_at") or account.get("reset_at")
+            or not max(created, since) <= _message_time(message, headers) <= signed_up + _SIGN_UP_WINDOW
+            or not _CONFIRM.search(subject) or _RESET.search(subject)):
+        return False
+    services = {_registrable(signer) for signer in _signers(message) if _on_domain(signer, SENDING_SERVICES)}
+    published = policy(sender, _registrable(sender)) if services else None
+    return (published is not None and published.dmarc in (None, "none")
+            and bool(services & {_registrable(name) for name in published.senders}))
+
+
+def _why_closed(message: dict, domains: set[str], policy) -> str:
+    """Why OMA left this mail closed, for the owner's question."""
+    if not _checks(message):
+        return UNSURE  # The inbox's server wrote no checks, so nothing speaks for or against it.
+    passed, sender = _auth_domains(message)
+    if _on_domain(sender, domains):
+        if not _signers(message):
+            return FAKE
+        published = policy(sender, _registrable(sender))
+        return FAKE if published is not None and published.dmarc in ("quarantine", "reject") else UNSURE
+    return OTHER_SENDER if sender in passed and not imitates(sender, domains) else FAKE
 
 
 def _names_directory(message: dict, entry: dict, domains: set[str]) -> bool:
@@ -310,7 +367,7 @@ _ANCHOR_STEP = re.compile(r"confirm|verif|activat|sign ?in|log ?in|get started|c
                           re.IGNORECASE)
 
 
-def _links(body: str, domains: set[str], *, resolve=resolve_tracking_link) -> list[str]:
+def _links(body: str, domains: set[str], *, resolve=resolve_tracking_link, confirm_only=False) -> list[str]:
     candidates = [(url, "") for url in re.findall(r"https://[^\s<>\"']+", body)]
     candidates += [(url, re.sub(r"<[^>]*>", " ", text)) for url, text in _ANCHOR.findall(body)]
     links, resolved = [], 0
@@ -328,6 +385,9 @@ def _links(body: str, domains: set[str], *, resolve=resolve_tracking_link) -> li
             parsed = _public_url(url) if url else None
             if not parsed:
                 continue
+        if confirm_only and (_RESET.search(url) or _RESET.search(label)
+                             or not (_CONFIRM.search(label) or _LINK_CONFIRM.search(parsed.path + "?" + parsed.query))):
+            continue
         if (_LINK_STEP.search(parsed.path) or _LINK_STEP.search(parsed.query) or _ANCHOR_STEP.search(label)) \
                 and url not in links:
             links.append(url)
@@ -391,31 +451,40 @@ def _images(home: Path, message: dict, gmail, account_id: str | None) -> list[st
 
 
 def directory_inbox(home: Path, directory_id: str, email: str, since: int, *, gmail: DirectoryGmail | None = None,
-                    imap: ImapMailbox | None = None, resolve=resolve_tracking_link) -> dict:
+                    imap: ImapMailbox | None = None, resolve=resolve_tracking_link, policy=mail_policy) -> dict:
     """Read the newest trusted email from the directory and return its confirmation link, code, or code images."""
     # A launch board with an API may still need a browser sign-in once, such as SaaS Page's key page.
     entry = web_directory(directory_id) or get_launch(directory_id)
     if entry is None:
         raise ValueError("Choose a catalog or added directory without a dedicated route, or a launch board.")
-    return read_venue_mail(home, directory_id, entry, email, since, gmail=gmail, imap=imap, resolve=resolve)
+    return read_venue_mail(home, directory_id, entry, email, since, gmail=gmail, imap=imap, resolve=resolve,
+                           policy=policy)
 
 
 def read_venue_mail(home: Path, directory_id: str, entry: dict, email: str, since: int, *,
                     gmail: DirectoryGmail | None = None, imap: ImapMailbox | None = None,
-                    resolve=resolve_tracking_link) -> dict:
+                    resolve=resolve_tracking_link, policy=mail_policy) -> dict:
     """Read the newest trusted email from a venue (``entry`` names it and its website) for its link or code. With
-    none, it lists in ``mismatch`` who sent mail that names the venue but isn't trusted, so the owner can decide."""
-    if type(since) is not int or not time() - _MAX_LOOKBACK <= since <= time() + 60:
+    none, it lists in ``mismatch`` who sent mail that names the venue but isn't trusted, and keeps the newest one so
+    the owner can decide. A mail the owner said is real is read whatever ``since`` is."""
+    now = time()
+    if type(since) is not int or not now - _MAX_LOOKBACK <= since <= now + 60:
         raise ValueError("Pass --since as the Unix time the directory step started, within the last 7 days.")
     email = email.strip().lower()
     domains = venue_domains(entry)
+    key = f"{directory_id}:{email}"
+    with _locked_accounts(home) as accounts:
+        account = dict(accounts.get(key) or {})
+        real = (accounts.get(_MAIL + key) or {}).get("real")
+    # Once read, its link or code is spent for a later step: a resent mail asks again.
+    if real and (real["received_at"] < now - _MAX_LOOKBACK or since > real.get("used_at", since)):
+        real = None
     account_id = None
     settings = imap_settings(home, email) if imap is None and gmail is None else None
     if imap is not None or settings is not None:
         imap = imap or ImapMailbox(settings)
-        messages = imap.fetch(since)
+        messages = named = imap.fetch(min(since, real["received_at"]) if real else since)
         gmail = None
-        named = messages
     else:
         gmail = gmail or DirectoryGmail(home)
         account_id = gmail.mailbox(email)
@@ -423,18 +492,23 @@ def read_venue_mail(home: Path, directory_id: str, entry: dict, email: str, sinc
         query = "{" + " ".join(f"from:{domain}" for domain in senders) + "}"
         messages = gmail.fetch_messages(account_id, email, f'{query} to:"{email}" after:{since}')
         named = None
-    trusted = [message for message in messages if isinstance(message, dict) and _trusted(message, email, entry, domains, since)]
-    trusted.sort(key=lambda message: _message_time(message, _headers(message)), reverse=True)
+
+    def read(message: dict, *, hosts: set[str] = frozenset(), confirm_only: bool = False) -> dict | None:
+        headers, body = _headers(message), _message_body(message)
+        links = _links(body, domains | hosts, resolve=resolve, confirm_only=confirm_only)
+        code = None if confirm_only else _code(headers.get("subject", "") + "\n" + body)
+        return {"directory": directory_id, "found": True, "subject": headers.get("subject", "")[:200],
+                "received_at": int(_message_time(message, headers)), "links": links[:3], "code": code} \
+            if links or code else None
+
+    ordered = sorted((message for message in messages if isinstance(message, dict)),
+                     key=lambda message: _message_time(message, _headers(message)), reverse=True)
+    trusted = [message for message in ordered if _trusted(message, email, entry, domains, since)]
     for message in trusted:
-        headers = _headers(message)
-        body = _message_body(message)
         # A sign-in service's confirmation links to its project host, which only this message may add.
         auth_host = _auth_host(message)
-        links = _links(body, domains | ({auth_host} if auth_host else set()), resolve=resolve)
-        code = _code(headers.get("subject", "") + "\n" + body)
-        if links or code:
-            return {"directory": directory_id, "found": True, "subject": headers.get("subject", "")[:200],
-                    "received_at": int(_message_time(message, headers)), "links": links[:3], "code": code}
+        if result := read(message, hosts={auth_host} if auth_host else set()):
+            return result
     for message in trusted:
         images = _images(home, message, gmail, account_id)
         if images:
@@ -442,11 +516,36 @@ def read_venue_mail(home: Path, directory_id: str, entry: dict, email: str, sinc
             return {"directory": directory_id, "found": True, "subject": headers.get("subject", "")[:200],
                     "received_at": int(_message_time(message, headers)), "links": [], "code": None, "images": images,
                     "hint": "The email shows its code only as an image. Read it with vision_analyze, then type it."}
+    if real:
+        if gmail is not None:
+            theirs = gmail.fetch_messages(account_id, email,
+                                          f'from:{real["from"]} to:"{email}" after:{real["received_at"] - 1}')
+        else:
+            theirs = messages
+        approved = [message for message in theirs if isinstance(message, dict) and _is_real(message, email, real)]
+        for message in sorted(approved, key=lambda item: _message_time(item, _headers(item)), reverse=True):
+            passed, sender = _auth_domains(message)
+            # The sender's own site counts only when the sender is proven; else only the directory's own site.
+            if result := read(message, hosts={_registrable(sender)} if sender in passed else set()):
+                with _locked_accounts(home) as accounts:
+                    if kept := (accounts.get(_MAIL + key) or {}).get("real"):
+                        kept.setdefault("used_at", int(time()))
+                return {**result, "owner_approved": True}
+        if approved:
+            asked = {"from": real["from"], "received_at": real["received_at"], "why": NO_LINK}
+            _keep_question(home, key, asked)
+            return {"directory": directory_id, "found": False, "checked": len(messages), "mismatch": [asked],
+                    "hint": "The owner says this mail is real, but it has no link OMA may open and no code. Follow the "
+                            "task's rule for a sender mismatch: the owner confirms the account themselves."}
+    for message in ordered:
+        if _expected(message, email, domains, account, since, policy) and (result := read(message, confirm_only=True)):
+            return result
     if named is None:
         # The sender search above never returns mail from another domain, so look for mail naming the venue.
         names = " ".join(sorted({f'"{entry["name"].replace(chr(34), "")}"'} | domains))
         named = gmail.fetch_messages(account_id, email, f'{{{names}}} to:"{email}" after:{since}', limit=_MISMATCH_LIMIT)
-    if mismatch := _mismatches(named, email, entry, domains, since):
+    if mismatch := _mismatches(named, email, entry, domains, since, policy):
+        _keep_question(home, key, mismatch[0])
         return {"directory": directory_id, "found": False, "checked": len(messages), "mismatch": mismatch,
                 "hint": f"Mail that names {entry['name']} came from a sender OMA can't trust. Don't open it or use "
                         "its links or code: follow the task's rule for a sender mismatch."}
@@ -454,8 +553,49 @@ def read_venue_mail(home: Path, directory_id: str, entry: dict, email: str, sinc
             "hint": "Nothing yet. Wait 20–60 seconds and check again, or resend the email from the directory."}
 
 
-def _mismatches(messages: list, email: str, entry: dict, domains: set[str], since: int) -> list[dict]:
-    """Who sent mail that names the venue but isn't trusted (another domain, or a failed sender check), and when.
+def _is_real(message: dict, address: str, real: dict) -> bool:
+    """Whether this is the mail the owner said is real, or a later one its proven sender sent (a resent link)."""
+    headers = _headers(message)
+    sender = re.search(r"[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}", headers.get("from", "").lower())
+    if not sender or sender.group(0) != real["from"] or not _addressed_to(headers, address):
+        return False
+    at = int(_message_time(message, headers))
+    passed, domain = _auth_domains(message)
+    return at == real["received_at"] or (domain in passed and at > real["received_at"])
+
+
+# The owner's question -----------------------------------------------------------------------------
+
+def _keep_question(home: Path, key: str, mail: dict) -> None:
+    with _locked_accounts(home) as accounts:
+        accounts[_MAIL + key] = {**(accounts.get(_MAIL + key) or {}), "asked": mail}
+
+
+def mail_question(home: Path, directory_id: str, email: str) -> dict | None:
+    """The mail OMA left closed for this directory: who sent it, when it came and why OMA didn't open it. Never its
+    words, links or code."""
+    with _locked_accounts(home) as accounts:
+        asked = (accounts.get(f"{_MAIL}{directory_id}:{email.strip().lower()}") or {}).get("asked")
+    return dict(asked) if asked else None
+
+
+def answer_mail(home: Path, directory_id: str, email: str, mail: dict, answer: str) -> None:
+    """Keep the owner's answer about that mail: ``open`` (it is real, OMA may read it) or ``confirmed`` (they
+    confirmed the account themselves). Only the owner's own action in Approvals calls this."""
+    key = f"{directory_id}:{email.strip().lower()}"
+    if answer == "open" and mail["why"] not in (UNSURE, OTHER_SENDER):
+        raise ValueError("OMA can't open this mail. Confirm the account yourself, or stop this listing.")
+    with _locked_accounts(home) as accounts:
+        if answer == "open":
+            accounts[_MAIL + key] = {"asked": mail, "real": {"from": mail["from"], "received_at": mail["received_at"]}}
+            return
+        accounts.pop(_MAIL + key, None)
+        if key in accounts:
+            accounts[key]["confirmed_at"] = int(time())
+
+
+def _mismatches(messages: list, email: str, entry: dict, domains: set[str], since: int, policy) -> list[dict]:
+    """Who sent mail that names the venue but isn't trusted (another domain, or a failed sender check), when, and why.
     Never its links, code or words: the owner finds the mail by its sender and time, and decides."""
     found = {}
     for message in messages:
@@ -467,6 +607,8 @@ def _mismatches(messages: list, email: str, entry: dict, domains: set[str], sinc
         text = "\n".join((headers.get("from", ""), headers.get("subject", ""), _message_body(message))).lower()
         if (sender and email in headers.get("to", "").lower() and at >= since
                 and any(name in text for name in {entry["name"].lower()} | domains)):
-            found.setdefault(sender.group(0), int(at))
-    newest = sorted(found.items(), key=lambda item: item[1], reverse=True)[:_MISMATCH_LIMIT]
-    return [{"from": sender, "received_at": at} for sender, at in newest]
+            if int(at) > found.get(sender.group(0), (0, None))[0]:
+                found[sender.group(0)] = (int(at), message)
+    newest = sorted(found.items(), key=lambda item: item[1][0], reverse=True)[:_MISMATCH_LIMIT]
+    return [{"from": sender, "received_at": at, "why": _why_closed(message, domains, policy)}
+            for sender, (at, message) in newest]

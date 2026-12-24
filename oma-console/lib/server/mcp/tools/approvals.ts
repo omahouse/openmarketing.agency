@@ -655,19 +655,23 @@ const retryPublication = defineTool({
   name: "retry_publication",
   title: "Retry publication",
   description: "Send a blocked delivery's same approved copy again, now or at `scheduled_at`. Needs the `blocked.digest` "
-    + "of the error you saw (from list_approvals or read_publication).",
+    + "of the error you saw (from list_approvals or read_publication). When it stopped because OMA wasn't sure who sent a "
+    + "directory's mail (`blocked.nextStep` is `sender_mismatch`), show the person `blocked.mail` and pass their answer as `mail`.",
   access: "write",
   openWorld: true,
   input: {
     campaign_id: campaignId, publication_id: publicationIdInput, revision: revisionInput,
     result_digest: z.string().regex(/^[a-f0-9]{64}$/).describe("The publication's `blocked.digest`: the error being retried."),
     scheduled_at: z.string().optional().describe("Send it at this time instead of now (ISO-8601 with offset)."),
+    mail: z.enum(["open", "confirmed"]).optional().describe("The person's own answer about that mail, never your guess: "
+      + "`open` (it is real, OMA may open it) or `confirmed` (they confirmed the account themselves). Not with `scheduled_at`."),
   },
   covers: [publicationAction],
   run: (input, context) => publicationChange(context, async () => {
     const at = input.scheduled_at || undefined;
     await retryCampaignPublication(input.campaign_id, input.publication_id, {
       revision: input.revision, approver: context.user.id, result_digest: input.result_digest, ...(at && { scheduled_at: at }),
+      ...(input.mail && { mail: input.mail }),
     });
     return { message: at ? "It goes out again at the time you picked." : "Trying it again now." };
   }),
