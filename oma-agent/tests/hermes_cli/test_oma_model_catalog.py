@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.oma_workspace import model_catalog
+from hermes_cli import models
+from hermes_cli.oma_workspace import claude_sign_in, model_catalog
 from hermes_cli.oma_workspace.errors import WorkspaceError
 
 OPTIONS = {"providers": [
@@ -126,3 +127,44 @@ def test_a_claude_token_is_refused_anywhere_else(model):
 def test_ordinary_keys_are_not_checked():
     model_catalog.check_claude_token({"provider": "anthropic", "base_url": "https://gateway.example.com"}, "sk-ant-api03-x")
     model_catalog.check_claude_token({"provider": "openrouter"}, "sk-or-v1-x")
+
+
+@pytest.fixture
+def anthropic_unsaved(monkeypatch):
+    """Anthropic without a saved key: the dashboard's row has no models."""
+    options = {"providers": [{"slug": "anthropic", "name": "Anthropic", "auth_type": "api_key", "models": []}]}
+    monkeypatch.setattr(model_catalog, "request_local_dashboard",
+                        lambda home, path, **_: (200, CARDS if path == "/api/providers/oauth" else options))
+    released = {"claude-known": "2026-09-22", "claude-older": "2026-01-01", "claude-next": "2026-12-21",
+                "claude-next-20261221": "2026-12-21", "claude-later": "2026-12-22"}
+    public = {"anthropic": {"models": {model: {"release_date": date, "tool_call": True} for model, date in released.items()}}}
+    asked = []
+    monkeypatch.setattr("agent.models_dev.fetch_models_dev",
+                        lambda *, allow_network: asked.append(allow_network) or public)
+    monkeypatch.setitem(models._PROVIDER_MODELS, "anthropic", ["claude-known", "claude-next"])
+    monkeypatch.setattr(claude_sign_in, "_sessions", {})
+    return asked
+
+
+def _claude(home, **kwargs):
+    return next(row for row in model_catalog.catalog(home, **kwargs)["providers"] if row["id"] == "anthropic")["models"]
+
+
+def test_without_a_key_newer_public_claude_models_lead_the_built_in_list(anthropic_unsaved, monkeypatch, tmp_path):
+    assert _claude(tmp_path) == ["claude-later", "claude-known", "claude-next"]
+    monkeypatch.setitem(models._PROVIDER_MODELS, "anthropic", ["claude-known"])
+    assert _claude(tmp_path, refresh=True)[0] == "claude-later"
+    assert "claude-older" not in _claude(tmp_path)
+    assert anthropic_unsaved == [False, True, False]  # only a refresh may use the network
+
+
+def test_an_unsaved_claude_sign_in_lists_what_anthropic_offers_that_account(anthropic_unsaved, monkeypatch, tmp_path):
+    session = claude_sign_in._Session("s" * 22, status="approved", token="sign-in-token", token_expires=float("inf"))
+    claude_sign_in._sessions[session.id] = session
+    answers, keys = [["claude-next", "claude-account"], None], []
+    monkeypatch.setattr(models, "_fetch_anthropic_models", lambda *, api_key: keys.append(api_key) or answers.pop(0))
+    expected = ["claude-known", "claude-next", "claude-account"]
+    assert _claude(tmp_path) == expected
+    assert _claude(tmp_path) == expected and keys == ["sign-in-token"]  # asked once
+    assert _claude(tmp_path, refresh=True) == expected and len(keys) == 2  # an outage keeps the last answer
+    assert anthropic_unsaved == []

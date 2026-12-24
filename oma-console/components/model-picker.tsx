@@ -64,9 +64,14 @@ export function acceptsClaudeToken(row: ModelCatalogProvider | undefined, baseUr
   }
 }
 
-/** A Claude sign-in's key, kept only while the form still points at Anthropic's own endpoint. */
-export function useClaudeKey(catalog: ModelCatalog | undefined, value: SavedModel) {
-  const [reference, setClaudeKey] = useState("");
+/** A Claude sign-in's key, kept only while the form still points at Anthropic's own endpoint.
+ *  The agent can ask Anthropic for this account's models right after the sign-in, so a new key reloads the list. */
+export function useClaudeKey(catalog: ModelCatalog | undefined, value: SavedModel, reload: (refresh?: boolean) => void) {
+  const [reference, setReference] = useState("");
+  const setClaudeKey = useCallback((next: string) => {
+    setReference(next);
+    if (next) reload(true);
+  }, [reload]);
   const accepted = acceptsClaudeToken(catalog && catalogRowFor(catalog, value), value.baseUrl);
   return { claudeKey: accepted ? reference : "", setClaudeKey };
 }

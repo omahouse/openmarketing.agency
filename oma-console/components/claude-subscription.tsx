@@ -18,10 +18,11 @@ const INSTALLERS = [
 export const CLAUDE_TOKEN_PREFIX = "sk-ant-oat";
 
 const FAILED = "Claude sign-in failed. Try again.";
-const PROGRESS: Partial<Record<ClaudeSignIn["status"], string>> = {
-  starting: "Getting the Claude sign-in ready…",
-  installing: "Installing Claude Code on your agent’s computer. This can take a minute…",
-  finishing: "Finishing the sign-in…",
+/** What the dialog says while there is nothing for the owner to do. */
+const PROGRESS: Partial<Record<ClaudeSignIn["status"], { title: string; detail: string }>> = {
+  starting: { title: "Getting the Claude sign-in ready…", detail: "This takes a few seconds." },
+  installing: { title: "Installing Claude Code…", detail: "OMA signs in with it on your agent’s computer. It’s only needed the first time, and can take a minute." },
+  finishing: { title: "Finishing the sign-in…", detail: "This takes a few seconds." },
 };
 
 async function claudeAuth(body: object): Promise<ClaudeSignIn> {
@@ -33,15 +34,11 @@ async function claudeAuth(body: object): Promise<ClaudeSignIn> {
   return data as ClaudeSignIn;
 }
 
-/** Opened during the click, because browsers block a tab opened after the install finishes. */
-function openWaitingTab() {
-  const tab = window.open("", "_blank");
-  if (!tab) return null;
-  tab.opener = null;
-  tab.document.title = "Sign in with Claude";
-  tab.document.body.style.cssText = "font: 16px system-ui, sans-serif; padding: 48px; color: #333";
-  tab.document.body.textContent = "Getting the Claude sign-in ready. This page moves to Claude by itself; the first time can take a minute.";
-  return tab;
+/** Opens Claude's page once it is ready. False when the browser blocks it, which it does some seconds after the click. */
+function openClaude(url: string) {
+  const tab = window.open(url, "_blank");
+  if (tab) tab.opener = null;
+  return Boolean(tab);
 }
 
 export function ClaudeSubscriptionGuide({ id, keyField = "below", intro = true, claudeKey, onClaudeKey }: {
@@ -59,14 +56,18 @@ export function ClaudeSubscriptionGuide({ id, keyField = "below", intro = true, 
   const [message, setMessage] = useState("");
   const [code, setCode] = useState("");
   const [wantsCode, setWantsCode] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
   // Each sign-in gets a ticket; cancelling or unmounting retires it so a late poll result is ignored.
   const ticket = useRef(0);
   useEffect(() => () => { ticket.current += 1; }, []);
 
   async function signIn() {
     const mine = ++ticket.current;
-    let tab = openWaitingTab();
+    let offered = false;
+    if (!dialog.current?.open) dialog.current?.showModal();
     setBusy(true);
+    setOpened(false);
     setMessage("");
     setCode("");
     setWantsCode(false);
@@ -74,25 +75,26 @@ export function ClaudeSubscriptionGuide({ id, keyField = "below", intro = true, 
       let state = await claudeAuth({ action: "start" });
       for (;;) {
         if (ticket.current !== mine) {
-          tab?.close();
+          // Cancelled while this answer was on its way, maybe before the sign-in had an ID to cancel.
+          claudeAuth({ action: "cancel", sessionId: state.sessionId }).catch(() => undefined);
           return;
         }
         setSession(state);
         if (state.status === "approved") {
+          dialog.current?.close();
           onClaudeKey(claudeKeyReference(state.sessionId));
           break;
         }
         if (["expired", "cancelled", "error"].includes(state.status)) throw new Error(state.message || FAILED);
         const url = claudeSignInUrl(state, onAgentComputer(window.location.hostname));
-        if (tab && url) {
-          tab.location.replace(url);
-          tab = null;
+        if (url && !offered) {
+          offered = true;
+          setOpened(openClaude(url));
         }
         await new Promise((resolve) => setTimeout(resolve, 1000));
         if (ticket.current === mine) state = await claudeAuth({ action: "poll", sessionId: state.sessionId });
       }
     } catch (error) {
-      tab?.close();
       if (ticket.current === mine) setMessage(error instanceof Error ? error.message : FAILED);
     }
     if (ticket.current !== mine) return;
@@ -105,6 +107,7 @@ export function ClaudeSubscriptionGuide({ id, keyField = "below", intro = true, 
     if (session) claudeAuth({ action: "cancel", sessionId: session.sessionId }).catch(() => undefined);
     setSession(undefined);
     setBusy(false);
+    dialog.current?.close();
   }
 
   async function submitCode() {
@@ -130,44 +133,60 @@ export function ClaudeSubscriptionGuide({ id, keyField = "below", intro = true, 
   }
   const local = typeof window !== "undefined" && onAgentComputer(window.location.hostname);
   const url = session && claudeSignInUrl(session, local);
-  const asksCode = session?.status === "waiting" && (wantsCode || url === session.codeUrl);
+  const ready = Boolean(url) && session?.status === "waiting";
+  const asksCode = ready && (wantsCode || url === session?.codeUrl);
+  const progress = PROGRESS[session?.status ?? "starting"] ?? PROGRESS.starting;
   return (
     <div className="claude-guide" id={id}>
       {intro && <p>Use your Claude Pro or Max plan instead of an API key. This needs extra usage credits on your Claude plan.</p>}
-      <div className="claude-guide-status" aria-live="polite">
-        {busy && <p>{url && session.status !== "finishing" ? "Sign in on the Claude page that opened. This page updates by itself."
-          : PROGRESS[session?.status ?? "starting"]}</p>}
-        {message && <p className="form-error" role="alert">{message}</p>}
-      </div>
       <div className="claude-guide-choice">
-        {!busy ? <Button type="button" size="sm" onClick={signIn}>Sign in with Claude</Button> : <>
-          {url && session.status !== "finishing" && (
-            <Button asChild size="sm" variant="outline">
-              <a href={asksCode ? session.codeUrl : url} target="_blank" rel="noopener noreferrer">Open the Claude page</a>
-            </Button>
-          )}
-          {session?.status === "waiting" && !asksCode && (
-            <Button type="button" size="sm" variant="ghost" onClick={() => setWantsCode(true)}>Use a code instead</Button>
-          )}
-          <Button type="button" size="sm" variant="ghost" onClick={cancel}>Cancel</Button>
-        </>}
+        <Button type="button" size="sm" onClick={signIn} disabled={busy}>Sign in with Claude</Button>
       </div>
-      {asksCode && (
-        <div className="claude-guide-code">
-          <label htmlFor={`${id}-code`}>{wantsCode ? "Open the Claude page again, then paste the code it shows" : "Paste the code Claude shows after you sign in"}</label>
+      {/* Escape cancels the sign-in too, so nothing keeps running behind a closed dialog. */}
+      <dialog ref={dialog} className="claude-dialog" aria-labelledby={`${id}-title`} onCancel={(event) => {
+        event.preventDefault();
+        cancel();
+      }}>
+        <div className="claude-dialog-status" aria-live="polite">
+          {busy && !ready && <span className="claude-dialog-spinner" aria-hidden="true" />}
           <div>
-            {/* The guide sits inside the settings form, so Enter must not submit that form. */}
-            <Input id={`${id}-code`} value={code} onChange={(event) => setCode(event.target.value)} autoComplete="off" spellCheck={false}
-              maxLength={512} onKeyDown={(event) => {
-                if (event.key !== "Enter") return;
-                event.preventDefault();
-                void submitCode();
-              }} />
-            <Button type="button" size="sm" onClick={submitCode} disabled={!code.trim()}>Continue</Button>
+            <h2 id={`${id}-title`}>{!busy ? "Claude sign-in stopped" : ready ? "Sign in with Claude" : progress?.title}</h2>
+            {busy && <p>{!ready ? progress?.detail : opened ? "Sign in on the Claude page that opened. This page updates by itself."
+              : "Claude is ready. Its page opens in a new tab."}</p>}
           </div>
         </div>
-      )}
-      {!busy && <details>
+        {message && <p className="form-error" role="alert">{message}</p>}
+        {asksCode && (
+          <div className="claude-guide-code">
+            <label htmlFor={`${id}-code`}>{wantsCode ? "Open the Claude page again, then paste the code it shows" : "Paste the code Claude shows after you sign in"}</label>
+            <div>
+              {/* The guide sits inside the settings form, so Enter must not submit that form. */}
+              <Input id={`${id}-code`} value={code} onChange={(event) => setCode(event.target.value)} autoComplete="off" spellCheck={false}
+                maxLength={512} onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  void submitCode();
+                }} />
+              <Button type="button" size="sm" onClick={submitCode} disabled={!code.trim()}>Continue</Button>
+            </div>
+          </div>
+        )}
+        <div className="claude-guide-choice">
+          {ready && (
+            <Button asChild size="sm" variant={opened ? "outline" : "default"}>
+              <a href={asksCode ? session?.codeUrl : url} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)}>
+                {opened ? "Open the Claude page again" : "Continue to Claude"}
+              </a>
+            </Button>
+          )}
+          {ready && !asksCode && (
+            <Button type="button" size="sm" variant="ghost" onClick={() => setWantsCode(true)}>Use a code instead</Button>
+          )}
+          {!busy && <Button type="button" size="sm" onClick={signIn}>Try again</Button>}
+          <Button type="button" size="sm" variant="ghost" onClick={cancel}>{busy ? "Cancel" : "Close"}</Button>
+        </div>
+      </dialog>
+      <details>
         <summary>Use a terminal instead</summary>
         <ol>
           <li>Install Claude Code on your computer, if you don’t have it:
@@ -179,7 +198,7 @@ export function ClaudeSubscriptionGuide({ id, keyField = "below", intro = true, 
           <li>Copy the long-lived token it prints. It starts with <code>{CLAUDE_TOKEN_PREFIX}</code>.</li>
           <li>Paste it into the key field {keyField}, then save.</li>
         </ol>
-      </details>}
+      </details>
     </div>
   );
 }
