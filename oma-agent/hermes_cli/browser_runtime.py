@@ -117,6 +117,9 @@ def child_browser_script(executable: str | None) -> str:
     if executable:
         flags = " ".join(_CHILD_BROWSER_FLAGS)
         return ("#!/bin/sh\n# Hermes's own Chromium for browser tools the agent runs; never the user's browser.\n"
+                "# It keeps a socket in TMPDIR (45 more bytes) and aborts when that path is over about 104 bytes: a campaign\n"
+                "# role's TMPDIR sits deep in its profile, so past a safe length it gets the system's short one instead.\n"
+                "if [ ${#TMPDIR} -gt 50 ] && [ -w /tmp ]; then export TMPDIR=/tmp; fi\n"
                 f"exec {shlex.quote(executable)} {flags} \"$@\"\n")
     # A fixed line: chromium_missing_hint() reads the profile's config, which a child env must not wait on.
     hint = "Hermes's Chromium is not installed: run `hermes pm install chromium`. The user's own browser is never used."

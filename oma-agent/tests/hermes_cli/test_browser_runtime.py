@@ -205,3 +205,22 @@ def test_child_browser_never_breaks_a_spawn_or_falls_back_to_the_users_browser(h
     finally:
         unwritable.chmod(0o700)
     assert "CHROME_PATH" not in (lone := {}) and browser_runtime.pin_child_browser(lone) is None and lone == {}
+
+
+@pytest.mark.platforms("posix")
+def test_child_browser_gets_a_temp_folder_short_enough_for_its_socket(homes):
+    """Chromium keeps a socket in TMPDIR and aborts when its path is too long, as in a campaign role's own scratch."""
+    import subprocess
+
+    binary, _ = _fake_pm_chromium(homes / "tools")
+    binary.write_text('#!/bin/sh\necho "${TMPDIR-unset}"\n', encoding="utf-8")
+    env = {"HERMES_HOME": str(homes / "home")}
+    browser_runtime.pin_child_browser(env)
+
+    def temp_folder(**tmpdir):
+        child = {"PATH": os.environ.get("PATH", ""), **tmpdir}
+        return subprocess.run([env["CHROME_PATH"]], env=child, capture_output=True, text=True, check=True).stdout.strip()
+
+    assert temp_folder(TMPDIR="/root/oma/.oma/agent/profiles/product-hunt-launch__video-maker/cache/scratch") == "/tmp"
+    assert temp_folder(TMPDIR="/var/folders/zz/zyxvpxvq6csfxvn_n0000000000000/T") == "/var/folders/zz/zyxvpxvq6csfxvn_n0000000000000/T"
+    assert temp_folder() == "unset"
