@@ -202,9 +202,10 @@ export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head
     {explain && <div className="ap-waiting"><b>WAITING ON YOU</b><p className="q-p">{explain}</p></div>}
     {personStep && <LiveBrowser key={personStep.askedAt} campaignId={campaignId} publicationId={id} revision={revision}
       reason={personStep.reason} url={personStep.url} />}
-    {needsPassword && <ListingPassword key={revision} campaignId={campaignId} publicationId={id} revision={revision}
+    {/* Siblings need keys of their own: with one key for two of them, React adds a second form on each redraw. */}
+    {needsPassword && <ListingPassword key={`password-${revision}`} campaignId={campaignId} publicationId={id} revision={revision}
       message={needsPassword.message} directory={directory} />}
-    {needsInput && <ListingQuestions key={revision} campaignId={campaignId} publicationId={id} revision={revision}
+    {needsInput && <ListingQuestions key={`questions-${revision}`} campaignId={campaignId} publicationId={id} revision={revision}
       message={needsInput.message} questions={needsInput.questions} />}
     {isSubmission(publication) && !needsPassword && !keylessRoutes.has(platform)
       && <ListingSignIn key={id} campaignId={campaignId} publicationId={id} />}
