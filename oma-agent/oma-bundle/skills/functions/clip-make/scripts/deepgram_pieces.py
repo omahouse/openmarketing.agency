@@ -10,10 +10,13 @@ cell: the code to run in COMPOSIO_REMOTE_WORKBENCH. It transcribes every piece a
 the long word lists never pass through the chat. Download that link as all.json.
 --language: the instant account hears English only. With the brand's own Deepgram account in Composio: its code (hi, es, de), or multi
 for two languages in one sentence.
-join: adds each piece's start to its word times and writes the kit's words.json.
+join: adds each piece's start to its word times, writes spoken English numbers as digits, and writes the kit's words.json.
 """
 import argparse, json, re, subprocess, sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from said_numbers import digits, plain_numbers  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("mode", choices=["split", "cell", "join"]); ap.add_argument("src"); ap.add_argument("out")
@@ -59,7 +62,7 @@ def one(i):
     err = None
     for _ in range(2):
         r, err = run_composio_tool("DEEPGRAM_SPEECH_TO_TEXT_PRE_RECORDED", {{"audio_url": f"{{BASE}}/piece-{{i:03d}}.wav", "content_type": "audio/wav",
-            "model": "nova-3", "language": {json.dumps(a.language or "en")}, "punctuate": True, "smart_format": True}})
+            "model": "nova-3", "language": {json.dumps(a.language or "en")}, "punctuate": True, "smart_format": False}})      # smart_format joins two numbers: "six, seven lakh" becomes "$6.07 lakh"
         if r and not err:
             return f"piece-{{i:03d}}", r
         time.sleep(2)
@@ -92,20 +95,6 @@ def words_of(d):
     return None
 
 
-def plain_numbers(words):
-    """A speech service writes "port 5,000" and "in 2,026". Ports, years and version-like numbers take no comma."""
-    bare = lambda w: re.sub(r"\W", "", w["w"].lower()) if w else ""
-    for i, w in enumerate(words):
-        m = re.fullmatch(r"(\d{1,2}),(\d{3})(\W*)", w["w"])
-        if not m:
-            continue
-        near = {bare(words[j]) for j in (i - 2, i - 1, i + 1) if 0 <= j < len(words)}
-        number = int(m.group(1) + m.group(2))
-        if near & {"port", "ports", "localhost"} or (1990 <= number <= 2049 and near & {"in", "since", "year", "by", "january", "december"}):
-            w["w"] = m.group(1) + m.group(2) + m.group(3)
-    return words
-
-
 folder = Path(a.src); P = json.load(open(folder / "pieces.json")); words, missing = [], []
 together = json.load(open(a.results)) if a.results else None
 for p in P["pieces"]:
@@ -119,6 +108,8 @@ for p in P["pieces"]:
 if missing:
     sys.exit(f"no result for {', '.join(missing)}")
 segs, cur = [], []
+if (a.language or "en")[:2] in ("en", "mu"):          # English, or multi
+    words = digits(words)
 for w in plain_numbers(words):
     if cur and w["s"] - cur[-1]["e"] >= 1.0:
         segs.append(cur); cur = []

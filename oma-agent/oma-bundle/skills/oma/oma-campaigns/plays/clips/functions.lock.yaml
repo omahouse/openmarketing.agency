@@ -6,5 +6,5 @@ play_version: 1
 claim_check: 1
 functions:
   brand-look: 1     # look.json from the brand folder
-  clip-make: 10     # YouTube fetch, picture check, transcript in any language, units, same-story check, picks, edge review, real pictures and drawn scenes, styles, four screen layouts, a view for every camera shot, fast silent waits, QA
+  clip-make: 11     # YouTube fetch, picture check, transcript in any language, units with the voices that have no words, same-story check, picks, edge review, real pictures and drawn scenes, styles, four screen layouts, a view for every camera shot, fast silent waits, QA
   media-shelf: 1    # recordings, rights, used stretches, the posting book
