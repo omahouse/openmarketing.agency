@@ -8,7 +8,7 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
-  approveLabel, approvedLine, approvesOnCard, boardTabs, cardWhen, headLine, heldOnReviewer, missedTimeLine, plainWords, queueRows,
+  approveLabel, approvedLine, approvesOnCard, boardTabs, cardWhen, headLine, heldOnReviewer, missedTimeLine, openRow, plainWords, queueRows,
   replyItems, rowSummary, rowTimes, sameTimeAhead, taskKey, type Row,
 } from "../app/(console)/(workspace)/approvals/queue";
 import { AskOmaContext } from "../components/ask-oma";
@@ -351,6 +351,18 @@ test("draws a blocked task's Markdown as links, bold and numbered steps, not as 
   const step = render(createElement(LiveBrowser, { campaignId: "launch", publicationId: "l1", revision: 1, url: "https://saas.test",
     reason: "Tick **I'm not a robot** on [the form](https://saas.test/submit)." }));
   assert.match(step, /<div role="status"><strong>Needs you:<\/strong> Tick <strong>I&#x27;m not a robot<\/strong> on <a href="https:\/\/saas\.test\/submit" target="_blank" rel="noopener noreferrer nofollow">the form<\/a>\.<\/div>/);
+});
+
+test("a card whose closed page OMA opens again keeps its window until OMA asks again", () => {
+  const row = (event: number): Row => queueRows([], [{ ...blockedTask("t4", "2035-01-01T06:00:00+00:00", []), block: { event, options: [] } }]).blockers[0];
+  const [first, again] = [row(1), row(2)];
+  assert.deepEqual(openRow([first], first.key, undefined), { row: first, waits: false });
+  // OMA got the answer "open it again", so the card left the list: without this the window closes on the person.
+  assert.deepEqual(openRow([], first.key, first), { row: first, waits: true });
+  assert.deepEqual(openRow([again], first.key, first), { row: again, waits: false }, "back with a new question, it shows that one");
+  // Any other card that leaves the list, and a window the person closed, stay closed.
+  assert.deepEqual(openRow([], first.key, undefined), { row: undefined, waits: false });
+  assert.deepEqual(openRow([], undefined, first), { row: undefined, waits: false });
 });
 
 test("folds the task as written and its whole thread under the question, each comment's summary and full text visible", () => {

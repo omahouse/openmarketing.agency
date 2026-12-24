@@ -34,11 +34,11 @@ import { PublicationBlocker, TaskBlocker } from "./blockers";
 import { CaughtUp } from "./caught-up";
 import { ByLine, DetailHead, type Pager } from "./detail-parts";
 import { DraftReview } from "./draft-review";
-import { LiveBrowser } from "./live-browser";
+import { LiveBrowser, PageReopening } from "./live-browser";
 import { PostCard } from "./post-card";
 import { ProfileKitReview } from "./profile-kit-review";
 import {
-  approvesOnCard, boardTabs, channelName, entryKey, isReplyRow, isSubmission, opensAsReply, queueRows, readyToPost, replyItems, rowChannel,
+  approvesOnCard, boardTabs, channelName, entryKey, isReplyRow, isSubmission, openRow, opensAsReply, queueRows, readyToPost, replyItems, rowChannel,
   rowSummary, rowText, rowTimes, type Row,
 } from "./queue";
 import { ReplyPost, ReplyReview, ReplyRow } from "./replies";
@@ -62,6 +62,9 @@ function rowPlace(row: Row) {
   const { publication } = row.entry;
   return isSubmission(publication) ? platformName(publication.platform) : draftPlace(publication);
 }
+
+/** The question a task's card asks; it changes each time its agent asks again. */
+const askedEvent = (row: Row) => row.type === "task" ? row.task.block?.event : undefined;
 
 const rowCampaign = (row: Row) => row.type === "task" ? row.task.campaign?.name ?? row.task.boardName : row.entry.campaignName;
 
@@ -119,6 +122,8 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
   const [query, setQuery] = useState("");
   // The drawer: the row whose full review is open. The chat: the card open beside the page.
   const [drawer, setDrawer] = useState(openedRow ? opened : undefined);
+  // The open card whose closed page OMA is opening again.
+  const [reopening, setReopening] = useState<Row>();
   // A reply switched from its reply drawer to its full review.
   const [full, setFull] = useState<string>();
   const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
@@ -199,7 +204,9 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const current = drawer ? [...drafts, ...blockers].find(({ key }) => key === drawer) : undefined;
+  const { row: current, waits } = openRow([...drafts, ...blockers], drawer, reopening);
+  // OMA asked again: the card is back with a new question, so its window has nothing left to wait for.
+  if (current && !waits && reopening?.key === current.key && askedEvent(current) !== askedEvent(reopening)) setReopening(undefined);
   const index = current ? visible.indexOf(current) : -1;
   const panel = useRef<HTMLElement>(null);
 
@@ -232,11 +239,16 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
     const times = now === null ? { short: "", long: "" } : rowTimes(row, now);
     if (row.type === "task") {
       const { task } = row;
+      if (waits) return <>
+        <DetailHead mark={<RowMark row={row} size={24} />} place="Opening the page" campaign={rowWhere(row) || undefined}
+          pager={{ ...pager, total: 0 }} />
+        <PageReopening key={row.key} title={task.title} />
+      </>;
       // A task has no page or platform to name, so the head says what state it is in, and the line below names its agent.
       const login = task.campaign && task.title === appLoginCheckTitle ? appLogins[task.campaign.id] : undefined;
       const browser = task.campaign && task.browserStep && task.block && <LiveBrowser key={task.browserStep.askedAt}
         campaignId={task.campaign.id} publicationId="" revision={0} reason={task.browserStep.reason} url={task.browserStep.url}
-        task={{ board: task.board, id: task.id, event: task.block.event }} />;
+        task={{ board: task.board, id: task.id, event: task.block.event }} onReopening={() => setReopening(row)} />;
       const fix = browser || login && task.campaign && <AppLoginFix campaignId={task.campaign.id} login={login} update={updateAppLoginAction}
         onSaved={() => done(`Saved. ${login.saved ? "OMA tries the new account." : "OMA tries it."}`)} />;
       return <TaskBlocker key={row.key} task={task} onDone={done} fix={fix || undefined} head={<>

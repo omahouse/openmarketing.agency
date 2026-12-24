@@ -2352,7 +2352,7 @@ def active_person_step(home: Path, campaign_id: str, publication_id: str) -> dic
 # A step in the publisher's browser on a card that delivers no publication yet: signing up on a directory to read
 # the form behind its sign-in, or making the account a listing needs. Kept beside the campaign's data by card.
 TASK_ID = re.compile(r"t_[0-9a-f]{8}")
-_BROWSER_STEPS = "browser-steps.json"
+BROWSER_STEPS = "browser-steps.json"
 
 
 def _publisher_card(home: Path, board: str, task_id: str):
@@ -2367,7 +2367,7 @@ def _publisher_card(home: Path, board: str, task_id: str):
 
 def _browser_steps(directory: Path) -> dict:
     try:
-        steps = json.loads((directory / _BROWSER_STEPS).read_text(encoding="utf-8"))
+        steps = json.loads((directory / BROWSER_STEPS).read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
     return steps if isinstance(steps, dict) else {}
@@ -2399,9 +2399,9 @@ def ask_browser_step(home: Path, campaign_id: str, agent_id: str, task_id: str, 
     step = {"kind": "captcha", "url": url, "reason": reason.strip(), "asked_at": _now(), "run_id": run_id}
     steps = {key: value for key, value in _browser_steps(directory).items() if TASK_ID.fullmatch(key)}
     steps[task_id] = step
-    temporary = directory / f".{_BROWSER_STEPS}.{uuid4().hex}"
+    temporary = directory / f".{BROWSER_STEPS}.{uuid4().hex}"
     temporary.write_text(json.dumps(steps), encoding="utf-8")
-    os.replace(temporary, directory / _BROWSER_STEPS)
+    os.replace(temporary, directory / BROWSER_STEPS)
     _close_finished_tabs(home, campaign_id, directory, config, url)
     # A solved check lasts about two minutes and this card resumes later than that, so the person finishes the page's
     # own button too (Create account, Sign up): OMA clicking it on its next run comes too late.
@@ -2410,8 +2410,9 @@ def ask_browser_step(home: Path, campaign_id: str, agent_id: str, task_id: str, 
              "answer Done. OMA does the rest itself: the email, signing in and the form.")
     return {"status": "asked", "block_card": {"tool": "kanban_block", "task_id": task_id, "reason": block},
             "message": "Block your card now with kanban_block, using block_card's task_id and reason, and end this "
-                       "run. Leave the tab open. The person presses the form's own button right after the check (a "
-                       "solved check expires before your next run), so never tell them you will click it. When the "
+                       "run. Leave the tab open: OMA keeps the page there for the person, and opens it again when it is "
+                       "gone, so never tell them to hurry. The person presses the form's own button right after the "
+                       "check (a solved check expires before your next run), so never tell them you will click it. When the "
                        "card resumes, open the same page in your browser again (the session keeps its cookies), see "
                        "where it is, and carry on yourself: confirm an email from the listing inbox, finish signing "
                        "in, read the form."}
@@ -2431,6 +2432,14 @@ def active_browser_step(home: Path, campaign_id: str, task_id: str) -> dict | No
     if card is None or card[0] != publisher or card[1] != "blocked" or run_id != step.get("run_id"):
         return None
     return step
+
+
+def waiting_browser_steps(home: Path, campaign_id: str, since: datetime) -> list[dict]:
+    """The steps asked after ``since`` that a blocked publisher card still waits on."""
+    directory, _ = _campaign(home, campaign_id)
+    recent = [task_id for task_id, step in _browser_steps(directory).items()
+              if isinstance(step, dict) and datetime.fromisoformat(str(step.get("asked_at"))) >= since]
+    return [step for step in (active_browser_step(home, campaign_id, task_id) for task_id in recent) if step]
 
 
 def _input() -> dict:

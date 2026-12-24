@@ -96,6 +96,16 @@ export function waitingSince(row: Row) {
 }
 
 /** Every row of both tabs, across all campaigns. */
+/**
+ * The row the open window shows. A card whose closed page OMA opens again leaves the list until OMA asks again: its
+ * window stays (`waits`) instead of closing on the person, and shows the card as soon as it is back.
+ */
+export function openRow(rows: Row[], key: string | undefined, reopening: Row | undefined): { row?: Row; waits: boolean } {
+  const row = key ? rows.find((item) => item.key === key) : undefined;
+  const waits = !row && !!key && reopening?.key === key;
+  return { row: waits ? reopening : row, waits };
+}
+
 export function queueRows(groups: CampaignPublicationGroup[], tasks: BlockedTask[], linked?: { campaignId: string; publicationId: string }) {
   const entries: Entry[] = groups.flatMap((group) => group.items.map((publication) => ({ campaignId: group.id, campaignName: group.name, publication })));
   // A blocked delivery's card is blocked too; the publication row is the one the reviewer acts on. The card is found by
