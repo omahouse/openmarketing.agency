@@ -111,6 +111,11 @@ def test_mail_naming_the_directory_from_another_domain_is_reported_not_opened(tm
                        sender="SaaS AI Tools <hi@saasaitools.com>", dmarc="saasaitools.com", auth=False, received=at)
     assert web.directory_inbox(tmp_path, "saasaitools-com", EMAIL, since, gmail=Gmail([spoofed]))["mismatch"] \
         == [{"from": "hi@saasaitools.com", "received_at": at, "why": web.FAKE}]
+    # So is a look-alike, however well its own domain signs the mail.
+    alike = _message('SaaS AI Tools <a href="https://saasaitools-mail.com/confirm?k=6">Confirm</a>', received=at,
+                     sender="SaaS AI Tools <hi@saasaitools-mail.com>", dmarc="saasaitools-mail.com")
+    assert web.directory_inbox(tmp_path, "saasaitools-com", EMAIL, since, gmail=Gmail([alike]))["mismatch"] \
+        == [{"from": "hi@saasaitools-mail.com", "received_at": at, "why": web.FAKE}]
 
 
 CONFIRM = ('Welcome to SaaS AI Tools. <a href="https://saasaitools.com/confirm?k=4">Confirm email</a> Your code is 551122 '
