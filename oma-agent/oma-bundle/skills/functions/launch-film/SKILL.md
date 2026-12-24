@@ -1,6 +1,6 @@
 ---
 name: launch-film
-version: 27
+version: 29
 contract: 7
 description: >-
   Makes a Product Hunt launch film (40 to 75 seconds, 1920 x 1080, with its cover, a 9:16 cut and CREDITS.md) whose form,
@@ -10,7 +10,7 @@ description: >-
 humanize: false
 ---
 
-# Launch film (v27)
+# Launch film (v29)
 
 Read `references/contract-7.md` (the input, the spec, the programs, the gates), then `references/forms.md` (what launch
 films really do, the six forms, and how to choose). Product Hunt puts the film first in the gallery, as a small picture that a
@@ -65,6 +65,9 @@ white card, a numbered feature, the next headline, the next card.
      piece of cinetic's library (`frames.mjs library`). This is where the film's idea is made. Give it the most time. A
      `<Part>` drifts, rolls and pushes in by itself, as every shot, the end card and words alone on their ground do, so a hold
      in it is never dead; add `still` when its own camera moves, or when it must sit exactly on the shot under it.
+   - The product's own motion (an icon, a loader, a switch, a menu that opens) plays in `<OwnMotion css={...}>`, from the site's own
+     markup and rules, switches between two states included. Don't write it again: a hand that turns round the wrong point, or
+     both states shown at once, is seen at a glance.
    - Give four or more shots, stops, messages or parts a `does="<what it does for the viewer>"`, each also said in words.
    - `<Lockup>` ends it, set the way the brand sets its own logo. `<Score>` is last: the music bed (`sfx.mjs shortlist`,
      `music <id> --as bed`, `fit` for `startFrom`), chosen for this brand's mood, and the sounds the blocks placed. Write
