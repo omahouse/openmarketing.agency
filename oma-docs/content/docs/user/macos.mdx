@@ -47,7 +47,7 @@ OMA also checks that the Docker CLI can't be replaced by other users. The CLI an
 
 With the Apple silicon Homebrew Docker CLI, Docker can also find credential helpers installed in `/opt/homebrew/bin`.
 
-[VERIFY: how to switch an existing installation to a different Docker engine after it has been pinned.]
+OMA has no command to change this choice later. `oma upgrade` and `oma reconfigure` keep the saved engine, and a new `DOCKER_HOST` or Docker context has no effect on an installed stack. If the saved socket is gone, OMA stops with `Docker socket not found at` and its path. To use a different engine, make a new installation in another folder.
 
 ## Auto-start on a Mac
 
