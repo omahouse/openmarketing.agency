@@ -3,7 +3,7 @@ import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, rea
 import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { run } from '../src/docker';
-import { addToSnapshot, discardLiveCopy, finishLiveCopy, pruneNativeSnapshots, restoreNativeState, snapshotNativeState, startLiveCopy } from '../src/native-backup';
+import { addToSnapshot, discardLiveCopy, discardStagedBackup, finishLiveCopy, listNativeBackups, nativeBackup, pruneNativeSnapshots, restoreNativeState, retireBackup, snapshotNativeState, stageBackup, startLiveCopy, useStagedBackup } from '../src/native-backup';
 
 function fixture(use: (home: string) => void) {
   const home = mkdtempSync(join(tmpdir(), 'oma-native-backup-'));
@@ -174,4 +174,71 @@ test('a rollback leaves untouched state alone, and an abandoned live copy leaves
   const before = readdirSync(join(home, 'backups'));
   discardLiveCopy(startLiveCopy(home, '1.0.0'));
   expect(readdirSync(join(home, 'backups'))).toEqual(before);
+}));
+
+function installation(home: string) {
+  for (const dir of ['agent/cache/uv', 'console', 'keys']) mkdirSync(join(home, dir), { recursive: true });
+  const put = (path: string, value: string) => { mkdirSync(join(home, path, '..'), { recursive: true }); writeFileSync(join(home, path), value); };
+  for (const name of ['oma-native-stack.json', 'native-install.json', 'config.yaml', 'agent/data', 'console/oma.sqlite', 'keys/gateway.key']) put(name, 'then');
+  return { put, get: (path: string) => readFileSync(join(home, path), 'utf8') };
+}
+
+test('a backup brings back data and keys, pauses its running campaigns, and leaves host settings and itself alone', () => fixture(home => {
+  const { put, get } = installation(home);
+  const config = (id: string) => `agent/oma/campaigns/${id}/config.yaml`;
+  put(config('running'), 'id: running\n# owner note\ninstallation_state: installed\nlifecycle_state: resumed\nnotes:\n  lifecycle_state: resumed\n');
+  put(config('implicit'), 'id: implicit\ninstallation_state: installed');
+  const untouched = { stopped: 'installation_state: installed\nlifecycle_state: paused\n', draft: 'installation_state: draft\n', broken: 'a: [\n' };
+  for (const [id, text] of Object.entries(untouched)) put(config(id), text);
+  chmodSync(join(home, config('running')), 0o600);
+  const id = basename(snapshotNativeState(home, '1.2.3', [], 'manual'));
+  expect(id).toMatch(/^manual-1\.2\.3-/);
+  for (const path of ['agent/data', 'console/oma.sqlite', 'keys/gateway.key', 'config.yaml', 'native-install.json', 'oma-native-stack.json']) put(path, 'now');
+  put('agent/later', 'made since');
+  put('agent/cache/uv/wheel', 'cached');
+  const staged = stageBackup(home, id);
+  expect(get('agent/data')).toBe('now');
+  useStagedBackup(home, staged);
+  discardStagedBackup(staged);
+  for (const path of ['agent/data', 'console/oma.sqlite', 'keys/gateway.key']) expect(get(path)).toBe('then');
+  for (const path of ['config.yaml', 'native-install.json', 'oma-native-stack.json']) expect(get(path)).toBe('now');
+  expect(existsSync(join(home, 'agent/later'))).toBe(false);
+  expect(get('agent/cache/uv/wheel')).toBe('cached');
+  expect(get(config('running'))).toBe('id: running\n# owner note\ninstallation_state: installed\nlifecycle_state: pausing\nnotes:\n  lifecycle_state: resumed\n');
+  expect(get(config('implicit'))).toBe('id: implicit\ninstallation_state: installed\nlifecycle_state: pausing\n');
+  for (const [campaign, text] of Object.entries(untouched)) expect(get(config(campaign))).toBe(text);
+  expect(statSync(join(home, config('running'))).mode & 0o777).toBe(0o600);
+  expect(get(`backups/${id}/${config('running')}`)).toContain('installed\nlifecycle_state: resumed');
+  expect(readdirSync(join(home, 'backups'))).toEqual([id]);
+}));
+
+test('a campaign that is a symlink out of the backup is never followed', () => fixture(home => {
+  const { put, get } = installation(home);
+  put('outside/config.yaml', 'installation_state: installed\n');
+  mkdirSync(join(home, 'agent/oma/campaigns/file'), { recursive: true });
+  symlinkSync(join(home, 'outside'), join(home, 'agent/oma/campaigns/folder'));
+  symlinkSync(join(home, 'outside/config.yaml'), join(home, 'agent/oma/campaigns/file/config.yaml'));
+  useStagedBackup(home, stageBackup(home, basename(snapshotNativeState(home, '1.2.3'))));
+  expect(get('outside/config.yaml')).toBe('installation_state: installed\n');
+}));
+
+test('lists what can be rolled back to; pruning spares manual backups and the one in use', () => fixture(home => {
+  installation(home);
+  const at = (id: string, day: number) => utimesSync(join(home, 'backups', id), day, day);
+  const manual = basename(snapshotNativeState(home, '1.0.0', [], 'manual')), partial = basename(snapshotNativeState(home, '1.0.0', ['console']));
+  const automatic = ['1.0.1', '1.0.2', '1.0.3'].map(version => basename(snapshotNativeState(home, version)));
+  mkdirSync(join(home, 'backups/failed-Ab12cD'));
+  mkdirSync(join(home, 'backups/something-else'));
+  [manual, partial, ...automatic, 'failed-Ab12cD'].forEach((id, index) => at(id, 1000 + index));
+  expect(listNativeBackups(home).map(({ id, kind, version, complete }) => [id, kind, version, complete])).toEqual([
+    ['failed-Ab12cD', 'failed', null, false], [automatic[2], 'automatic', '1.0.3', true], [automatic[1], 'automatic', '1.0.2', true],
+    [automatic[0], 'automatic', '1.0.1', true], [partial, 'automatic', '1.0.0', false], [manual, 'manual', '1.0.0', true]]);
+  expect(() => stageBackup(home, partial)).toThrow('can not be restored');
+  for (const id of ['../agent', 'something-else', '.staging-1.0.0-x', '']) expect(nativeBackup(home, id)).toBeUndefined();
+  expect(pruneNativeSnapshots(home, { snapshots: 2, failed: 1, id: automatic[0] })).toEqual([partial]);
+  expect(retireBackup(home, manual)).toBe(join(home, 'backups', `.staging-deleted-${manual}`));
+  expect(nativeBackup(home, manual)).toBeUndefined();
+  expect(retireBackup(home, manual)).toBeUndefined();
+  pruneNativeSnapshots(home);
+  expect(readdirSync(join(home, 'backups')).sort()).toEqual([automatic[1], automatic[2], 'failed-Ab12cD', 'something-else'].sort() as string[]);
 }));

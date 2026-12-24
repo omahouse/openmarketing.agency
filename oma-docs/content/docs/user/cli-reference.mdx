@@ -82,6 +82,26 @@ Upgrades the installed stack. With no argument it upgrades to the newest compati
 
 See [Upgrade](/docs/user/upgrade).
 
+### oma backup
+
+```sh
+oma backup list [--output text|json]
+oma backup create [--output text|json]
+oma backup rollback ID [--output text|json]
+oma backup delete ID [--output text|json]
+```
+
+Manages the backups of the Agent's and the Console's data in `.oma/backups`.
+
+| Command | Meaning |
+| --- | --- |
+| `list` | List the backups, newest first, with the ID, size and kind of each. |
+| `create` | Make a backup. A running stack pauses for a moment; a stopped one stays stopped. |
+| `rollback ID` | Go back to a backup's data and OMA version. OMA saves the current state first, and puts it back if the rollback fails or you press Ctrl+C. |
+| `delete ID` | Delete one backup for good. |
+
+These commands don't ask for confirmation. Hosted apps have separate backups: see `oma apps backup`. Read [Roll back](/docs/user/data-and-backups#roll-back) before you use `rollback`.
+
 ### oma reconfigure
 
 ```sh
@@ -252,7 +272,7 @@ oma console domain set URL [--output text|json]
 ### oma console set
 
 ```sh
-oma console set settings.hosting|settings.updates|apps.domains true|false [--output text|json]
+oma console set settings.hosting|settings.updates|settings.backups|apps.domains true|false [--output text|json]
 ```
 
 Allows (`true`) or blocks (`false`) editing in the Console for one area. Every area is editable until you set it to `false`. Live routes are not changed.
@@ -261,6 +281,7 @@ Allows (`true`) or blocks (`false`) editing in the Console for one area. Every a
 | --- | --- |
 | `settings.hosting` | **Settings → Hosting** |
 | `settings.updates` | Starting an update in **Settings → Updates** |
+| `settings.backups` | Making, deleting and going back to backups in **Settings → Backups** |
 | `apps.domains` | App domain settings |
 
 The setting is stored in `.oma/console-edit-policy.json`, not in `config.yaml`.

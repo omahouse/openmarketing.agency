@@ -13,6 +13,7 @@ The publisher uses the campaign's authorized official connector and the account 
 
 ## Formats and media
 - Text, a link, photos, a video or a Reel. Media is optional, but posts with an image or video reach more people.
+- A link to the brand's own site carries one short name and no tracking tags, such as `?ref=pricing-fb` ([links that people see](../references/tracked-links.md)).
 - Media is a public https link or a published campaign preview file (`preview`). At delivery, pass the preview's `url`, or its `file` as `photo` / `video` when `url` is null (see social-publishing, Uploading preview media at delivery).
 
 ## When the platform says no

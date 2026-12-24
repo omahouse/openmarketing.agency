@@ -28,6 +28,8 @@ A function names its contract in its frontmatter (`contract: 2`) and in its outp
 | `brief.job` | `launch`, `feature`, `numbers`, `lesson`, `how-to`, `proof`, `story` (carousel: `carousel`). |
 | `brief.angle` | Chosen by the play. The function follows it and does not pick another. |
 | `brief.material_ids` | The items the play chose for this asset. The function uses only these items (see "Material scope"). |
+| `brief.link` | With `link_allowed`: the finished link, such as `https://rotafox.example/pricing?ref=pricing-li`. Copy it character for character. Never add a tag to it. |
+| `brief.link_place` | `linkedin-post` only: `comment` (the first comment, also when the field is missing) or `post` (the last line of the post). |
 | `material[].kind` | `product` (changelog, docs, prices), `number` (a metric with a label and date), `founder` (an opinion, a story, a mistake, how the team works), `customer` (a quote, a result, a message), `context` (news or a debate this week). |
 | `material[].permission` | Must be `true` before a `number` or a `customer` item goes into a public post. |
 | `material[].names` | Optional. People or companies named in the item. |

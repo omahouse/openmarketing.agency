@@ -661,6 +661,8 @@ def test_captcha_directories_are_tried_first_and_wait_for_the_end_only_after_fai
         # Clearing it is part of the job: a fresh tab and a later second round come before any person or skip.
         assert "not a reason to stop" in card and "new Camofox tab" in card
         assert card.index("Retrying the CAPTCHA on") < card.index("Only when the second round fails")
+        # Terms that ban bots are no reason to stop either: neither a skip nor a question to the owner.
+        assert publication_tasks.VENUE_TERMS_GUIDANCE in card
     claim = publications.claim_publication(home, "demo", PUBLISHER, publication_id, 1)
     publications.finish_publication(home, "demo", PUBLISHER, publication_id, 1, claim["claim_token"], {
         "error": "Tracxn needs a person for its CAPTCHA: reCAPTCHA", "next_step": "captcha_only"})
@@ -1575,6 +1577,92 @@ def test_a_sign_up_card_hands_only_the_captcha_to_a_person_and_carries_on_after_
         campaign_browser_step(home / "oma", "demo", "../t_0")
 
 
+def test_the_page_behind_a_blocked_card_stays_open_until_the_person_comes(directory_campaign, monkeypatch):
+    """The card's run ended when it asked, so only the dispatcher's tick uses the page and keeps it from closing as idle."""
+    import requests
+
+    from gateway.kanban_watchers_dispatcher import _KanbanDispatcher
+    from hermes_cli.config import atomic_config_replace
+
+    home, _ = directory_campaign
+    profile = home / "profiles" / PUBLISHER
+    atomic_config_replace(profile / "config.yaml", {**read_mapping(profile / "config.yaml"),
+                                                    "browser": {"camofox": {"user_id": "oma-demo__publisher"}}})
+    with (profile / ".env").open("a", encoding="utf-8") as env:
+        env.write("CAMOFOX_URL=http://127.0.0.1:9377\nCAMOFOX_API_KEY=fixture-camofox-key\n")
+    used = []
+
+    class Reply:
+        status_code, ok = 200, True
+
+        def json(self):
+            return {"tabs": [{"tabId": "t-1", "url": "https://alternativeto.net/account/signup"}]}
+
+    def fake(method, url, **_):
+        if method == "POST":
+            used.append(url.removeprefix("http://127.0.0.1:9377"))
+        return Reply()
+
+    monkeypatch.setattr(requests, "request", fake)
+    keep_open = _KanbanDispatcher._keep_asked_pages_open
+    with connect_closing(board="campaign-demo") as conn:
+        for card in kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER):
+            assert kanban_db.complete_task(conn, card.id, summary="Done.", expected_run_id=card.current_run_id)
+        card_id = kanban_db.create_task(conn, title="Read AlternativeTo's add-app form", assignee=PUBLISHER,
+                                        created_by="directory-listings__orchestrator")
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
+        asked = publications.ask_browser_step(home, "demo", PUBLISHER, card_id,
+                                              "https://alternativeto.net/account/signup", "Tick the Cloudflare box")
+        keep_open()
+        assert not used  # the card still runs: its own run uses the page
+        run_id = kanban_db.get_task(conn, card_id).current_run_id
+        assert kanban_db.block_task(conn, card_id, reason=asked["block_card"]["reason"], expected_run_id=run_id)
+        keep_open()
+        assert used == ["/tabs/t-1/evaluate"]
+        # Once the person answered, the page is the publisher's again.
+        assert kanban_db.unblock_task(conn, card_id)
+        keep_open()
+        assert len(used) == 1
+
+
+def test_a_page_nobody_came_to_for_a_day_is_let_go(directory_campaign):
+    from datetime import UTC, datetime, timedelta
+
+    home, _ = directory_campaign
+    with connect_closing(board="campaign-demo") as conn:
+        for card in kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER):
+            assert kanban_db.complete_task(conn, card.id, summary="Done.", expected_run_id=card.current_run_id)
+        card_id = kanban_db.create_task(conn, title="Read AlternativeTo's add-app form", assignee=PUBLISHER,
+                                        created_by="directory-listings__orchestrator")
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
+        asked = publications.ask_browser_step(home, "demo", PUBLISHER, card_id, "https://alternativeto.net/", "Tick it")
+        run_id = kanban_db.get_task(conn, card_id).current_run_id
+        assert kanban_db.block_task(conn, card_id, reason=asked["block_card"]["reason"], expected_run_id=run_id)
+    now = datetime.now(UTC)
+    assert len(publications.waiting_browser_steps(home, "demo", now - timedelta(days=1))) == 1
+    assert publications.waiting_browser_steps(home, "demo", now + timedelta(seconds=1)) == []
+
+
+def test_only_the_pages_asked_last_are_kept_over_all_campaigns(tmp_path, monkeypatch):
+    """Every campaign shares one browser, and past its memory limit it restarts and closes every page."""
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    from hermes_cli.oma_campaigns import directory_live
+
+    asked = {"alpha": ["2035-01-01T09:00", "2035-01-01T12:00"], "beta": ["2035-01-01T10:00", "2035-01-01T11:00"]}
+    for campaign_id in asked:
+        (tmp_path / "oma" / "campaigns" / campaign_id).mkdir(parents=True)
+        (tmp_path / "oma" / "campaigns" / campaign_id / publications.BROWSER_STEPS).write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(publications, "waiting_browser_steps",
+                        lambda _home, campaign_id, _since: [{"asked_at": at} for at in asked[campaign_id]])
+    kept = []
+    monkeypatch.setattr(directory_live, "_tab", lambda _home, campaign_id, step: nullcontext(
+        SimpleNamespace(touch=lambda: kept.append((campaign_id, step["asked_at"][-5:])))))
+    directory_live.keep_asked_pages_open(tmp_path)
+    assert kept == [("alpha", "12:00"), ("beta", "11:00"), ("beta", "10:00")]
+
+
 def test_the_campaign_publisher_browses_with_its_own_camofox_profile_by_default(tmp_path):
     from hermes_cli.oma_campaigns.install import _configure_camofox
 
@@ -1631,6 +1719,41 @@ def test_a_publisher_leaves_mail_from_an_untrusted_sender_to_the_owner():
     # The owner decides on the same approved copy: it waits for them, it is not final.
     assert "sender_mismatch" in NEXT_STEPS and "sender_mismatch" not in FINAL_STEPS
     assert _listing_stage("failed", None, {"error": "x", "next_step": "sender_mismatch"}, False) == "parked"
+
+
+def test_the_owners_answer_about_a_mail_reaches_the_publisher_on_the_same_card(directory_campaign, monkeypatch):
+    from hermes_cli.oma_campaigns import directory_web
+    from hermes_cli.oma_workspace.server import WorkspaceError, campaign_publications
+
+    home, _ = directory_campaign
+    directory = "saasaitools-com"
+    draft = {**DRAFT, "platform": directory, "target": {"id": "demo.example", "url": PRODUCT}}
+    mailbox = draft["account"]["id"].lower()
+    mail = {"from": "hello@saasgems.com", "received_at": 2051222400, "why": directory_web.OTHER_SENDER}
+    publication_id = _prepare(home, draft)
+    claim = publications.claim_publication(home, "demo", PUBLISHER, publication_id, 1)
+    directory_web._keep_question(home, f"{directory}:{mailbox}", mail)
+    result = {"error": "OMA isn't sure who sent the mail from SaaS AI Tools.", "next_step": "sender_mismatch"}
+    finish = (home, "demo", PUBLISHER, publication_id, 1, claim["claim_token"], result)
+    finished = publications.finish_publication(*finish)
+    # Approvals gets who sent it, when, and why it stayed closed; a replayed receipt is the same one.
+    assert finished["result"]["mail"] == mail and publications.finish_publication(*finish)["result"] == finished["result"]
+    block = finished["block_card"]
+    with connect_closing(board="campaign-demo") as conn:
+        run = kanban_db.get_task(conn, block["task_id"]).current_run_id
+        assert kanban_db.block_task(conn, block["task_id"], kind=block["kind"], reason=block["reason"], expected_run_id=run)
+    [listed] = publications.list_publications(home, "demo", id=publication_id)["publications"]
+    answer = {"revision": 1, "approver": "owner", "result_digest": listed["result_digest"]}
+    retry = lambda **fields: campaign_publications(home / "oma", "demo", publication_id=publication_id, operation="retry",
+                                                   request={**answer, **fields})
+    with pytest.raises(WorkspaceError, match="not waiting for an answer"):
+        retry(mail="maybe")
+    assert retry(mail="open")["status"] == "approved"
+    with connect_closing(board="campaign-demo") as conn:
+        assert kanban_db.get_task(conn, block["task_id"]).status in ("ready", "todo")
+        assert "hello@saasgems.com is real" in kanban_db.list_comments(conn, block["task_id"])[-1].body
+    with directory_web._locked_accounts(home) as accounts:
+        assert accounts[f"mail:{directory}:{mailbox}"]["real"] == {"from": mail["from"], "received_at": mail["received_at"]}
 
 
 def test_the_owner_chooses_once_how_badge_directories_go(directory_campaign):

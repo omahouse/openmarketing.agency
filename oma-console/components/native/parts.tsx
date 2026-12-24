@@ -49,7 +49,8 @@ export function shortLink(url: string) {
 }
 
 /** Text with its links, mentions and hashtags coloured the way the platform colours them. */
-export function Rich({ text, mentions = true }: { text: string; mentions?: boolean }) {
+/** `whole` keeps each link as it is written, where the platform shows all of it. */
+export function Rich({ text, mentions = true, whole }: { text: string; mentions?: boolean; whole?: boolean }) {
   const parts: ReactNode[] = [];
   const pattern = mentions ? /(https?:\/\/[^\s<>()]+[^\s<>().,!?;:'"])|((?:^|(?<=\s))[@#][\p{L}\p{N}_]+)/gu : linkPattern;
   let last = 0;
@@ -57,7 +58,7 @@ export function Rich({ text, mentions = true }: { text: string; mentions?: boole
     const index = match.index ?? 0;
     if (index > last) parts.push(text.slice(last, index));
     const value = match[0];
-    parts.push(<span key={index} className="np-link">{value.startsWith("http") ? shortLink(value) : value}</span>);
+    parts.push(<span key={index} className="np-link">{value.startsWith("http") && !whole ? shortLink(value) : value}</span>);
     last = index + value.length;
   }
   if (last < text.length) parts.push(text.slice(last));

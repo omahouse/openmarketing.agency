@@ -18,6 +18,7 @@ The publisher uses the bot the brand installed on its own server. Submit new ann
 
 ## Formats and media
 - Messages are at most 2,000 characters, with up to 10 attachments.
+- A link to the brand's own site carries one short name and no tracking tags, such as `?ref=pricing-discord` ([links that people see](../references/tracked-links.md)).
 - Use threads for long answers and events for scheduled sessions.
 
 ## When the platform says no

@@ -33,6 +33,7 @@ BAIT = [
     (re.compile(r"\b(dm|message) me\b[^.\n]{0,20}[\"'“‘][A-Za-z]{2,}", re.I), "DM-keyword gate"),
     (re.compile(r"\b(repost|rt) (this|the first)\b", re.I), "asks for a repost"),
 ]
+COMMENT_WORDS = 8  # beside the link, in a LinkedIn first comment
 REPLY_KINDS = {"question", "lead", "price", "complaint", "praise", "objection", "correction", "hostile", "spam", "other"}
 PRIVATE_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|\+?\d[\d ()-]{8,}\d")
 EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF☀-➿]")
@@ -93,6 +94,11 @@ def link_in(text):
             continue
         return m.group(0)
     return None
+
+
+def shown_links(text):
+    """Every https link of *text*, without the punctuation that ends its sentence."""
+    return [url.rstrip(".,;:!?)\"'”’") for url in re.findall(r"https?://\S+", text)]
 
 
 def norm_line(s):
@@ -302,12 +308,12 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
             for rx, why in BAIT:
                 if rx.search(t):
                     F("place", f"{lab} {where}", f"bait: {why}: {rx.search(t).group(0)!r}")
-        utm = brief.get("utm_campaign")
-        if utm:
-            for where, t in texts:
-                for url in re.findall(r"https?://\S+", t):
-                    if f"utm_campaign={utm}" not in url:
-                        F("place", f"{lab} {where}", f"link without utm_campaign={utm}: {url[:80]!r}")
+        for where, t in texts:
+            for url in shown_links(t):
+                if "utm_" in url:
+                    F("place", f"{lab} {where}", f"a link with tracking tags that readers see: {url[:80]!r}; use brief.link")
+                elif brief.get("link") and url != brief["link"]:
+                    F("place", f"{lab} {where}", f"{url[:80]!r} is not the brief's link {brief['link']!r}")
         if fn in ("x-post", "x-thread"):
             for where, t in texts:
                 if MENTION_RE.search(t):
@@ -334,8 +340,14 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
             if PRIVATE_RE.search(t):
                 F("honest", lab, f"private detail in public: {PRIVATE_RE.search(t).group(0)!r}")
         comment = d.get("first_comment") or ""
-        if fn in ("linkedin-post", "linkedin-carousel") and len(comment) > 1250:
-            F("place", f"{lab} first comment", f"{len(comment):,} characters; a LinkedIn comment has 1,250 at most")
+        if fn in ("linkedin-post", "linkedin-carousel"):
+            if len(comment) > 1250:
+                F("place", f"{lab} first comment", f"{len(comment):,} characters; a LinkedIn comment has 1,250 at most")
+            if link_in(comment):
+                if len(re.sub(r"https?://\S+", " ", comment).split()) < COMMENT_WORDS:
+                    F("place", f"{lab} first comment", f"fewer than {COMMENT_WORDS} words with the link: say something the reader can use")
+                if "comment" not in (d.get("text") or d.get("caption") or "").lower():
+                    W("place", lab, "the post does not say that the link is in the first comment")
         if fn == "x-post" and link_ok and link_in(d.get("text") or ""):
             F("place", lab, "a link in the post; it goes in first_comment, the first reply")
         if fn == "x-post" and sub and x_length(d.get("text") or "") > 1200:
@@ -358,10 +370,15 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
             first = t.strip().split("\n", 1)[0]
             if len(first) > 210:
                 F("place", lab, f"line 1 has {len(first)} characters; it must fit above the cut (210)")
+            in_post = brief.get("link_place") == "post"
             if link_in(t) and not link_ok:
                 F("place", lab, "a link in the post, and the brief does not allow links")
-            if d.get("first_comment") and link_in(d["first_comment"]) and not link_ok:
+            elif link_in(t) and not in_post:
+                F("place", lab, "a link in the post; it goes in first_comment")
+            if link_in(comment) and not link_ok:
                 F("place", f"{lab} first comment", "a link, and the brief does not allow links")
+            elif link_in(comment) and in_post:
+                F("place", f"{lab} first comment", "a link; the brief puts it on the last line of the post")
         if fn == "linkedin-carousel":
             pages = d.get("pages") or []
             if not 5 <= len(pages) <= 15:

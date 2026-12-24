@@ -140,3 +140,30 @@ test("Approvals and the chat's card name a delivery card for its post, and keep 
   const orphan = await readBlockedTasks([], async () => boards, read, async () => [], async () => null, async () => post);
   assert.equal(orphan.items[0].title, "Publish an approved post", "no campaign owns the board, so no post is read");
 });
+
+test("a task that waits for the product's test account carries the form's data and OMA's words, not the agent's steps", async () => {
+  const steps = "No test account is saved for app.tallyloop.example.\n\n1. Open the campaign's Setup tab.\n2. Choose Add account.";
+  const missing = { url: "https://app.tallyloop.example/login", why: "The tutorials record your app.", noSignIn: false, saved: null };
+  const saved = { id: "vault_1", origin: "https://app.tallyloop.example", identifier: "demo", state: "works" as const, note: "" };
+  const load = async (appLogin: object | null, title = "Task t1", asks = true) => {
+    const boards = [board("campaign-launch", [{ ...task("t1", "blocked"), title }], false, "Launch week")];
+    const read = async (_board: string, id: string) =>
+      detail(id, { blockReason: steps, block: { event: 7, options: [], questions: [], appLogin: asks } });
+    const { items: [card] } = await readBlockedTasks([{ ...campaigns[0], appLogin: appLogin as never }], async () => boards, read);
+    return card;
+  };
+  const card = await load(missing);
+  assert.equal(card.summary, "OMA needs a test account for app.tallyloop.example.\n\nUse one with sample data, not your own.");
+  assert.deepEqual([card.appLogin, card.details, card.reason], [missing, undefined, steps], "its own words stay in the technical details");
+  assert.deepEqual(card.campaign, { id: "launch", name: "Product Launch" });
+
+  const refused = await load({ ...missing, saved: { ...saved, state: "failed", note: "It asks for a code by email." } });
+  assert.match(refused.summary, /^OMA couldn’t sign in to app\.tallyloop\.example\. It asks for a code by email\.\n\nSave another/);
+
+  // No form without a problem to fix, for a question about something else, or twice on OMA's own check.
+  for (const other of [await load({ ...missing, saved }), await load(missing, "Task t1", false), await load(null),
+    await load({ ...missing, saved: { ...saved, state: "failed" } }, "Check the app sign-in")]) {
+    assert.equal(other.appLogin, undefined);
+    assert.match(other.summary, /^No test account is saved/);
+  }
+});

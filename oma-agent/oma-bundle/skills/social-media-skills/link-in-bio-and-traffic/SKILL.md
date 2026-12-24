@@ -5,7 +5,7 @@ description: >-
   my link in bio," "get more clicks," "turn followers into email subscribers / leads / sales," "where do
   I put my link," or to convert reach into an owned audience. Turns rented reach into clicks and an OWNED
   audience: one clear action (not a link-dump), capture-before-sell, correct link placement per platform
-  (in-post links are suppressed on X/LinkedIn/Facebook), and branded short links + UTM tracking. Uses the
+  (in-post links are suppressed on X/LinkedIn/Facebook), and branded short links with one name each. Uses the
   CLICK framework. Reads brand-profile + goals-and-kpis first. OMA publishes the driving posts and
   places links where the API allows; the bio hub / landing page / email tool are external (3rd-party +
   human); clicks/conversions are read from those + GA4, never fabricated. Distinct from
@@ -46,19 +46,19 @@ In this collection, the brand profile, voice, and audience (`brand-profile`, `vo
   more substance; LinkedIn → booking/lead capture.
 - **C — Carry the link correctly per platform:** **X/LinkedIn/Facebook → first comment**; **IG/TikTok →
   bio + Stories sticker + verbal CTA**; **Pinterest → link-out**; **YouTube → description + pinned comment**.
-- **K — Keep it tracked + fresh:** branded short link + **UTM + GA4**; A/B the top hub; rotate weekly,
+- **K — Keep it tracked + fresh:** branded short link with **one name + GA4**; A/B the top hub; rotate weekly,
   audit monthly; **never fabricate** a conversion.
 
 ## The reality (verify-quarterly)
 Rented-vs-owned; revenue-engine-or-leak; the homepage/link-dump mistake; capture-before-sell; the
-per-platform placement table + link suppression; destination-by-intent; branded short links + UTM + GA4;
+per-platform placement table + link suppression; destination-by-intent; branded short links + GA4;
 the bio link as A/B sandbox; living-document cadence: `references/traffic-2026-reality.md`. Placement +
-destination cheat-sheet, capture funnel, hub structure, UTM scheme + worked examples:
+destination cheat-sheet, capture funnel, hub structure, link names + worked examples:
 `references/placement-and-recipes.md`.
 
 ## Honest scope (never violate)
 - **OMA isn't a link-in-bio / landing / email / DM / analytics tool** — those are **external +
-  human.** The agent designs strategy/CTAs/UTM/post copy; OMA **publishes** + places links where
+  human.** The agent designs strategy/CTAs/link names/post copy; OMA **publishes** + places links where
   supported (first comment/caption); **bio updates are in-app.**
 - **Conversions from the link tool + GA4 + native analytics — never fabricated.**
 - **Capture before sell**, value-first; **no cloaking/deceptive redirects/fake urgency** (platform +
@@ -85,7 +85,7 @@ Reads first: **brand-profile**, **goals-and-kpis**. Placement mechanics: **x-gro
 ## Definition of done
 An owned-audience goal tied to a KPI; ONE clear primary action with a value-first capture (lead magnet →
 email) and an intent-matched destination (not the homepage); correct link placement per platform
-(first comment where in-post links are suppressed); a branded short link + UTM scheme + GA4 readout with
+(first comment where in-post links are suppressed); a branded short link with one name + GA4 readout with
 one A/B test; a weekly-rotate/monthly-audit cadence; OMA publishes the driving posts (links placed
 where supported), external tools own the hub/landing/email, conversions never fabricated; correctly
 distinguished from profile-optimization, social-selling-and-dm, email-and-newsletter, and lead-magnets-and-funnels.

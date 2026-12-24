@@ -8,8 +8,9 @@ Writes <out_dir>/review.json (all tables) and <out_dir>/review.md (the founder's
 week.json (the orchestrator collects it; see SKILL.md):
   week_start            "2027-01-11" (Monday); the week is 7 days from it
   posts[]               every founder-posts publication so far: id, platform, job, angle, published_at, first_line,
-                        metrics {reactions, comments, reposts, saves, impressions} or null, metrics_source
-  web[]                 tracked visits: utm_source, utm_content (a publication id or "profile"), date, sessions, signups
+                        metrics {reactions, comments, reposts, saves, impressions} or null, metrics_source,
+                        link and link_place (comment or post) when it has a link
+  web[]                 visits from links: post (a publication id, "profile" or null), date, sessions, signups
   clicks[]              daily clicks on the campaign's short links: date, short_link, post (a publication id or null), count
   self_reported[]       daily counts of signup form answers that name the founder's posts: date, count
   comments[]            the comment desk log: post_id, date, kind, status, flag_founder, replied
@@ -28,6 +29,9 @@ PAUSE_MIN = 4       # posts with a ratio in 4 weeks before a job group can be pa
 SIGNUPS_MORE = 3    # signups in 4 weeks that make a group "more" without enough ratios
 PLAT = {"linkedin": "LinkedIn", "x": "X"}
 WINDOW_DAYS = 28
+PLACE_MIN = 3       # LinkedIn posts with a link, a week old or more, in each place before the places are compared
+PLACE_LEAD = 1.5    # how many times more readers a place must send for each post to win
+PLACE_READERS = 10  # and how many readers it must have sent in all
 
 
 def day(s):
@@ -68,7 +72,7 @@ def main():
     web = w.get("web") or []
 
     def tracked(content, a, b):
-        rows = [r for r in web if r.get("utm_content") == content and a <= day(r["date"]) < b]
+        rows = [r for r in web if r.get("post") == content and a <= day(r["date"]) < b]
         return sum(r.get("sessions") or 0 for r in rows), sum(r.get("signups") or 0 for r in rows)
 
     clicks = w.get("clicks") or []
@@ -81,7 +85,7 @@ def main():
 
     def week_totals(a, b):
         ps = [p for p in posts if a <= p["_day"] < b]
-        sig_posts = sum(r.get("signups") or 0 for r in web if r.get("utm_content") != "profile" and a <= day(r["date"]) < b)
+        sig_posts = sum(r.get("signups") or 0 for r in web if r.get("post") != "profile" and a <= day(r["date"]) < b)
         _, sig_profile = tracked("profile", a, b)
         self_rep = sum(s.get("count") or 0 for s in w.get("self_reported") or [] if a <= day(s["date"]) < b)
         cs = [c for c in comments if a <= day(c["date"]) < b]
@@ -120,6 +124,26 @@ def main():
             verdict = "keep"
         table.append({"platform": plat, "job": job, "posts": g["posts"], "with_ratio": len(g["ratios"]),
                       "median_ratio": med, "signups": g["signups"], "leads": g["leads"], "verdict": verdict})
+
+    # The place of the link on LinkedIn: which one sends more readers for each post, over every post so far
+    reads = "visits" if sources.get("web") else "clicks" if sources.get("clicks") else None
+    places = []
+    for place in ("comment", "post"):
+        ps = [p for p in posts if p["platform"] == "linkedin" and p.get("link_place") == place
+              and p["_day"] <= end - timedelta(days=7)]
+        ratios = [p["ratio"] for p in ps if p["ratio"] is not None]
+        places.append({"place": place, "posts": len(ps), "readers": sum(p[reads] for p in ps) if reads else None,
+                       "for_each_post": round(sum(p[reads] for p in ps) / len(ps), 1) if reads and ps else None,
+                       "median_ratio": round(statistics.median(ratios), 2) if ratios else None})
+    low, high = sorted(places, key=lambda p: p["for_each_post"] or 0)
+    if not reads:
+        link_place = "not measured"
+    elif min(p["posts"] for p in places) < PLACE_MIN:
+        link_place = "too early"
+    elif high["readers"] >= PLACE_READERS and high["for_each_post"] >= PLACE_LEAD * low["for_each_post"]:
+        link_place = high["place"]
+    else:
+        link_place = "no clear difference"
 
     # 4. Gaps in the data
     gaps = []
@@ -168,7 +192,8 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     clean = [{k: v for k, v in p.items() if not k.startswith("_")} for p in week_posts]
     review = {"week_start": w["week_start"], "message": [line1, line2, line3], "this_week": this_week,
-              "last_week": last_week, "posts": clean, "groups": table, "gaps": gaps}
+              "last_week": last_week, "posts": clean, "groups": table,
+              "link_places": {"verdict": link_place, "counted": reads, "places": places}, "gaps": gaps}
     json.dump(review, open(os.path.join(out_dir, "review.json"), "w"), indent=1, ensure_ascii=False, default=str)
     md = [f"# Week of {w['week_start']}", "", *line_list([line1, line2, line3]), "", "## Posts this week", "",
           "| Post | Platform | Job | Result | Usual | Ratio | " + ("Clicks | " if sources.get("clicks") else "") + "Visits | Signups | Leads |",
@@ -182,6 +207,12 @@ def main():
     for g in table:
         md.append(f"| {g['platform']} | {g['job']} | {g['posts']} | {g['with_ratio']} | {fmt(g['median_ratio'])} | "
                   f"{g['signups']} | {g['leads']} | {g['verdict']} |")
+    if any(p["posts"] for p in places):
+        md += ["", "## Where the link goes on LinkedIn, all posts so far", "",
+               f"| Place | Posts | {(reads or 'visits').capitalize()} | For each post | Median ratio |", "|---|---|---|---|---|"]
+        md += [f"| {'first comment' if p['place'] == 'comment' else 'in the post'} | {p['posts']} | {fmt(p['readers'])} | "
+               f"{fmt(p['for_each_post'])} | {fmt(p['median_ratio'])} |" for p in places]
+        md += ["", f"Verdict: {link_place}."]
     if gaps:
         md += ["", "## Missing data", ""] + [f"- {x}" for x in gaps]
     open(os.path.join(out_dir, "review.md"), "w").write("\n".join(md) + "\n")

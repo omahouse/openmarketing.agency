@@ -10,11 +10,14 @@ import { useId, useState, useSyncExternalStore, useTransition } from "react";
 import { CalendarClock, RotateCcw, SkipForward } from "lucide-react";
 
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
+import type { DirectoryMail } from "@/lib/directory-mail";
 
 const subscribe = () => () => {};
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-export type BlockedFacts = { error: string; nextStep: string | null; digest: string };
+export type BlockedFacts = { error: string; nextStep: string | null; digest: string;
+  /** The directory's mail OMA didn't open, when that is what stopped it. */
+  mail?: DirectoryMail };
 
 /** The form fields a retry or a drop sends: the exact revision and the error it answers, so a stale click is refused. */
 export function blockedFields(revision: number, blocked: BlockedFacts, operation: "retry" | "drop", scheduledAt?: string) {

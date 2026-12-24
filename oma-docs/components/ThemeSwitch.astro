@@ -1,6 +1,6 @@
 ---
 /**
- * A light/dark switch in the Console's harbor style. Day: a harbor-sky well with a lemon sun over a swaying wave.
+ * A light/dark switch in the Console's harbor style. Day: a harbor-sky well with a lemon sun over a wave.
  * Night: a harbor-navy well with a cream moon and lemon stars. Colors, shadows and easings come from
  * oma-console/components/design-system/tokens.css. The look follows `data-theme` on <html>.
  */
@@ -149,11 +149,7 @@
     height: 9px;
     fill: #fff;
     opacity: 0.85;
-    animation: sway 4s cubic-bezier(0.42, 0, 0.58, 1) infinite;
     transition: transform 0.5s var(--oma-out), opacity 0.4s;
-  }
-  @keyframes sway {
-    50% { translate: 8px 0; }
   }
 
   :global([data-theme='dark']) button {

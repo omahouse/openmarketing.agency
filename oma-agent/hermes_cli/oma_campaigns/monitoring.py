@@ -36,12 +36,13 @@ SOURCE_READS = {
                 "sent campaign its sent count, views (opens), link clicks and bounces.",
     "shlink": "Shlink API: the campaign's short links (filter by tag or search term) and, for each link or tag, its "
               "visits over a date range with referrer and bot flag, so clicks per link, per tag and per day.",
-    "umami": "Umami API: visits, visitors and pageviews over a date range, by page, landing page, referrer, channel or UTM "
-             "tag; how often each event, such as a signup, happened; and, from the sessions that had that event, the "
+    "umami": "Umami API: visits, visitors and pageviews over a date range, by page, landing page, referrer, channel, UTM "
+             "tag or the link's `ref`; how often each event, such as a signup, happened; and, from the sessions that had that event, the "
              "landing page, UTM tags and referring site each one started from. Only from the day the site got the Umami "
              "script.",
     "google-analytics": "GA4 reports: sessions, users, engagement, events and conversions, landing pages, and traffic "
-                        "filtered by source, medium or campaign (for example utm_source=newsletter).",
+                        "filtered by source, medium, campaign (for example utm_source=newsletter) or the landing page's "
+                        "query (for example ref=pricing-li).",
     "google-search-console": "Search Console: clicks, impressions, CTR and position by query and page; and, through "
                              "URL Inspection, whether each named page is in Google's index.",
     PUBLICATIONS: "OMA's own record of this campaign's publications: for each one its kind, platform, status, "
@@ -67,7 +68,7 @@ this campaign and opens its dashboard to answer "is this working, and what shoul
 measures they need for that: not too many and not too few. Every measure must answer a question the campaign's goals \
 or plans raise, and come from a source the campaign can read. Leave out vanity numbers and site-wide totals that \
 don't tell the owner about this campaign; when a broad source such as GA4 matters, scope it to this campaign's \
-traffic (for example by utm_source or landing page) and say so in `how`.
+traffic (for example by its links' names or landing page) and say so in `how`.
 
 The user message is JSON describing the campaign: its goals and plans, the KPIs of the play it was made from \
 (when it has one), its tools (each with whether it is connected and what it can report), its team, and OMA's \

@@ -697,6 +697,27 @@ def test_a_post_carries_its_own_id_in_its_link(bundle, clock):
     assert second["content"]["text"].endswith("utm_content=" + second["id"]) and second["id"] != first["id"]
 
 
+def test_a_writer_hears_that_readers_would_see_the_tracking_tags(bundle, clock):
+    home = _campaign(bundle)
+    def advice(link):
+        saved = publications.save_publication(home, "demo", AUTHOR, {
+            **_post("x", f"Clogs in lime are back.\n---\nSee them: {link}"), "account": {"id": "1"}})
+        return [text for text in saved.get("warnings", []) if "Readers see the tracking tags" in text]
+
+    assert advice("https://clogs.example/lime?utm_source=x&utm_content=9f2c") != []
+    assert advice("https://clogs.example/lime?ref=lime-x") == []
+
+
+@pytest.mark.parametrize("platform", sorted(platform_rules.rules()))
+def test_every_platform_warns_of_tracking_tags_in_a_post(platform):
+    def advice(link):
+        draft = {"platform": platform, "kind": "post", "delivery": "person", "content": {"text": f"Clogs: {link}"}}
+        return [text for text in platform_rules.check(draft)[1] if "Readers see the tracking tags" in text]
+
+    assert advice("https://clogs.example/lime?utm_source=social") != []
+    assert advice("https://clogs.example/lime?ref=lime") == []
+
+
 def test_every_post_gets_its_own_image_or_video(bundle, clock):
     from hermes_cli.oma_workspace import previews
 

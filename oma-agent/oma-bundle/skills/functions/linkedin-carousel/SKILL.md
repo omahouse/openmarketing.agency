@@ -1,6 +1,6 @@
 ---
 name: linkedin-carousel
-version: 4
+version: 5
 contract: 2
 description: >-
   Makes one LinkedIn document post (a "carousel") for a software company or its founder: the
@@ -10,12 +10,13 @@ description: >-
 humanize: false
 ---
 
-# LinkedIn carousel (v4)
+# LinkedIn carousel (v5)
 
 Read `references/contract-2.md` first. It defines the input, the output, the Truth rule, the jobs, the angles and the gates.
 This function returns one draft. Its fields: `caption` (the post text) and `pages`, a list of
 `{"n": 1, "role": "cover" | "context" | "point" | "action", "headline": "…", "body": "…"}`, and `first_comment` (optional):
-the link when `brief.link_allowed` is true, after one short line that says what the reader finds there.
+when `brief.link_allowed` is true, one or two short sentences with a fact from a named item that the pages leave out, then
+`brief.link` as it is. Never only a label and a link.
 
 ## When a carousel is right
 
@@ -32,7 +33,7 @@ If the named items have fewer than 5 units, return `needs_input` with "Fewer tha
 5. One page (`point`) for each unit: a label or number, a headline of 3 to 8 words, a body of 1 to 3 sentences with one concrete value. 60 words or fewer for each page. One unit only on each page.
 6. Last page (`action`): one action or a thank-you. It must agree with the caption ("the full guide is in the first comment" only if a link is allowed).
 7. 5 to 15 pages in total; 7 to 10 is typical.
-8. Caption: line 1 names the reader group or asks them a question (210 characters or fewer); 1 to 3 short lines say what the pages hold; no link in the caption; no hashtags.
+8. Caption: line 1 names the reader group or asks them a question (210 characters or fewer); 1 to 3 short lines say what the pages hold; when a link is allowed, the last line says what it gives and that it is in the first comment (LinkedIn can leave a new comment out of the ones it shows first); no link in the caption; no hashtags.
 9. Write `claims`: one entry for each fact or opinion on any page and in the caption, with the ids that hold it. Read each claim against its item: the same number, the same group, no stronger word ("the most important", "always", "never" only when the item says it). Change or delete a sentence that the item does not hold.
 10. Check every gate and rule. Fix a failure and check again. Return the JSON only.
 
@@ -72,7 +73,7 @@ Why it is good: the cover promises a result and the effort, with the median name
 
 ```json
 {
-  "function": "linkedin-carousel", "version": 4, "contract": 2, "status": "ok", "needs": [],
+  "function": "linkedin-carousel", "version": 5, "contract": 2, "status": "ok", "needs": [],
   "drafts": [
     {"label": "A", "caption": "Café owners: your rota can follow your till.\n5 steps, 18 minutes (median), then 4 minutes a week.",
      "pages": [{"n": 1, "role": "cover", "headline": "Build a café rota from your till data", "body": "5 steps. 18 minutes (median), once."}],

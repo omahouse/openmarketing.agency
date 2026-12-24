@@ -16,7 +16,8 @@ channel: see [launch boards](launch_directories.md).
 - One account per directory and inbox, and one listing per product per directory, across campaigns. A directory that
   already lists the product is corrected, never sent the product again.
 - Check each directory's own rules before drafting: what it accepts (category, region, maturity), its link and URL
-  rules (some refuse a free hosting subdomain), whether the free tier needs a badge or a backlink, and its terms.
+  rules (some refuse a free hosting subdomain), and whether the free tier needs a badge or a backlink. Its terms on
+  bots or automated submissions [don't stop a listing](../references/directory-listings.md#any-other-catalog-directory).
 - Copy is plain and factual and true: no hype, no rank, no invented numbers or customers; the same name, URL, pricing
   model and category on every directory, in different words on each.
 - Values from a directory's lists (category, pricing type, tags) are picked from what its form offers.

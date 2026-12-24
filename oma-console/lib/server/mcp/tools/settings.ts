@@ -9,7 +9,7 @@ import { channelUpdate, whatsappLinkReceipt, whatsappLinkRequest, whatsappLinkSt
 import { getDb } from "../../../db";
 import { takesApiKey } from "../../../model-catalog";
 import { loadAgentWorkspace, prepareStandaloneModel, saveStandaloneModel, workspaceRequest, WorkspaceRequestError } from "../../agent-workspace";
-import { analyticsResponse, appsResponse, consoleDomainResponse, hostingResponse, updatesResponse } from "../../apps-http";
+import { analyticsResponse, appsResponse, backupsResponse, consoleDomainResponse, hostingResponse, updatesResponse } from "../../apps-http";
 import { channelSettingsError, loadChannelSettings } from "../../channels";
 import { ApiError } from "../../common/api-error";
 import { userRead } from "../../common/serialize";
@@ -552,6 +552,55 @@ const updateOma = defineTool({
   input: { version: z.string().regex(/^\d+\.\d+\.\d+$/).describe("latest from read_updates.") },
   covers: ["route:app/api/settings/updates/route.ts#POST"],
   run: (input, context) => callConsoleHandler(updatesResponse, context, { path: "/api/settings/updates", body: { action: "apply", version: input.version } }),
+});
+
+const backupsPath = "/api/settings/backups";
+const backupInput = { id: z.string().min(1).max(80).describe("A backup's id from read_backups.") };
+
+const readBackups = defineTool({
+  name: "read_backups",
+  title: "Read OMA backups",
+  description: "List the backups of OMA's own data on its host (Settings → Backups): when each was made, its OMA version and size, and whether OMA can go back to it. "
+    + "Also the free disk space, and how a running or the last backup or rollback went. Hosted apps aren't in these backups.",
+  access: "read",
+  input: {},
+  covers: ["route:app/api/settings/backups/route.ts#GET", "page:app/(console)/(workspace)/settings/backups/page.tsx"],
+  run: (_input, context) => callConsoleHandler(backupsResponse, context, { path: backupsPath }),
+});
+
+const createBackup = defineTool({
+  name: "create_backup",
+  title: "Back up OMA",
+  description: "Make a backup of OMA's data on its host. Agents and the Console pause for a moment at the end, work in progress stops, and this connection may drop. "
+    + "Returns at once; follow it with read_backups.",
+  access: "write",
+  input: {},
+  covers: ["route:app/api/settings/backups/route.ts#POST"],
+  run: (_input, context) => callConsoleHandler(backupsResponse, context, { path: backupsPath, body: { action: "create" } }),
+});
+
+const rollBackOma = defineTool({
+  name: "roll_back_oma",
+  title: "Roll OMA back",
+  description: "Put OMA back to a backup: its data and its OMA version. Ask the owner first: campaigns, chats, settings, keys and the owner's password all go back to that time, "
+    + "this connection may stop working, and running campaigns come back paused because they could publish again what they published since. "
+    + "OMA saves today's data as a new backup first. Returns at once; follow it with read_backups.",
+  access: "write",
+  destructive: true,
+  input: backupInput,
+  covers: ["route:app/api/settings/backups/route.ts#POST"],
+  run: (input, context) => callConsoleHandler(backupsResponse, context, { path: backupsPath, body: { action: "rollback", id: input.id } }),
+});
+
+const deleteBackup = defineTool({
+  name: "delete_backup",
+  title: "Delete an OMA backup",
+  description: "Delete one backup from OMA's host for good. Ask the owner first.",
+  access: "write",
+  destructive: true,
+  input: backupInput,
+  covers: ["route:app/api/settings/backups/route.ts#POST"],
+  run: (input, context) => callConsoleHandler(backupsResponse, context, { path: backupsPath, body: { action: "delete", id: input.id } }),
 });
 
 const readHosting = defineTool({
@@ -1138,6 +1187,7 @@ export const area: ToolArea = {
     readChannels, setChannelEnabled, saveChannelConnection, setChatRoute, startWhatsappLink, readWhatsappLink, finishWhatsappLink,
     readConsoleUrl, setConsoleUrl, readHosting, changeHosting, readProductAnalytics, setProductAnalytics,
     readUpdates, updateOma,
+    readBackups, createBackup, rollBackOma, deleteBackup,
     readDefaultAgentTools, setDefaultAgentTool,
     listExternalMcps, registerExternalMcp, testExternalMcp, revokeExternalMcp, startExternalMcpOauth, checkExternalMcpOauth,
     listApps, readAppSettings, saveAppSettings, readAppDomains, changeAppDomain, planAppChange, confirmAppChange, readAppOperation,

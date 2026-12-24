@@ -475,26 +475,59 @@ def _saved(metric: str, value: int, **dimensions) -> dict:
             "period_start": "2027-01-13T00:00:00+00:00", "period_end": "2027-01-14T00:00:00+00:00"}
 
 
-def test_the_weekly_review_counts_a_short_links_clicks_visits_and_signups_for_its_post(tmp_path):
+def test_the_weekly_review_finds_a_post_by_the_name_of_its_link(tmp_path):
     post = {"platform": "x", "job": "launch", "angle": "a", "published_at": "2027-01-12T09:00:00Z", "first_line": "One"}
-    posts = [{**post, "id": "pub-1", "short_link": "https://go.brand.test/pricing-x"}, {**post, "id": "pub-2"}]
+    posts = [{**post, "id": "pub-1", "link": "https://go.brand.test/pricing-x"}, {**post, "id": "pub-2"},
+             {**post, "id": "pub-3", "link": "https://brand.test/setup?lang=en&ref=setup-x"}]
     review, table = _review(tmp_path, posts, [
         _saved("post_clicks", 9, short_link="pricing-x"),
-        _saved("post_visits", 7, utm_source="x", utm_content="pricing-x"),
-        _saved("post_signups", 2, utm_source="x", utm_content="pricing-x"),
+        _saved("post_visits", 7, link="pricing-x"), _saved("post_signups", 2, link="pricing-x"),
+        _saved("post_visits", 5, link="setup-x"), _saved("post_signups", 1, link="x"),
+        # A row that was saved while links still carried the post's own ID.
         _saved("post_visits", 4, utm_source="x", utm_content="pub-2")])
     numbers = {row["id"]: (row["clicks"], row["visits"], row["signups"]) for row in review["posts"]}
-    assert numbers == {"pub-1": (9, 7, 2), "pub-2": (0, 4, 0)}
+    assert numbers == {"pub-1": (9, 7, 2), "pub-2": (0, 4, 0), "pub-3": (0, 5, 0)}
+    assert (review["this_week"]["signups_from_posts"], review["this_week"]["signups_from_profile"]) == (2, 1)
     assert "| Clicks |" in table
 
 
 def test_the_weekly_review_shows_clicks_without_web_analytics_and_nothing_about_them_without_shlink(tmp_path):
     posts = [{"id": "pub-1", "platform": "x", "job": "launch", "angle": "a", "published_at": "2027-01-12T09:00:00Z",
-              "first_line": "One", "short_link": "pricing-x"}]
+              "first_line": "One", "link": "pricing-x"}]
     with_clicks, _ = _review(tmp_path, posts, [_saved("post_clicks", 9, short_link="pricing-x")])
     assert "9 clicks on your links" in with_clicks["message"][0]
     without, table = _review(tmp_path, posts, [])
     assert "click" not in " ".join([*without["message"], *without["gaps"]]).lower() and "Clicks" not in table
+
+
+@pytest.mark.parametrize("each, verdict", [
+    ({"comment": [1, 1, 2], "post": [6, 5, 7]}, "post"),
+    ({"comment": [6, 5, 7], "post": [1, 1, 2]}, "comment"),
+    ({"comment": [5, 5, 5], "post": [6, 5, 6]}, "no clear difference"),
+    ({"comment": [0, 0, 0], "post": [1, 0, 1]}, "no clear difference"),
+    ({"comment": [0, 0], "post": [9, 9, 9]}, "too early"),
+])
+def test_the_weekly_review_compares_the_two_places_of_a_linkedin_link(tmp_path, each, verdict):
+    posts, saved = [], []
+    for place, visits in each.items():
+        for number, value in enumerate(visits):
+            name = f"{place}-{number}-li"
+            posts.append({"id": name, "platform": "linkedin", "job": "how-to", "angle": "a", "first_line": name,
+                          "published_at": "2027-01-06T09:00:00Z", "link": f"https://brand.test/?ref={name}",
+                          "link_place": place})
+            saved.append(_saved("post_visits", value, link=name))
+    # A post of this week has not had its week yet, so it counts for neither place.
+    posts.append({**posts[0], "id": "new", "link": "new-li", "published_at": "2027-01-14T09:00:00Z"})
+    review, table = _review(tmp_path, posts, saved)
+    assert review["link_places"]["verdict"] == verdict and f"Verdict: {verdict}." in table
+    assert [row["posts"] for row in review["link_places"]["places"]] == [len(each["comment"]), len(each["post"])]
+
+
+def test_the_weekly_review_says_nothing_of_a_links_place_before_there_is_one(tmp_path):
+    post = {"id": "p", "platform": "linkedin", "job": "story", "angle": "a", "published_at": "2027-01-12T09:00:00Z",
+            "first_line": "One"}
+    review, table = _review(tmp_path, [post], [])
+    assert review["link_places"]["verdict"] == "not measured" and "Where the link goes" not in table
 
 
 def test_every_play_that_counts_clicks_reads_them_in_its_weekly_review():

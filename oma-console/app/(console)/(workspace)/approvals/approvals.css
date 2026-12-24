@@ -408,6 +408,7 @@
 .q-latest .doc-prose.doc-compact { gap: 6px; margin-top: 4px; font-size: inherit; line-height: inherit; }
 :is(.q-p, .q-details, .q-latest) p { white-space: pre-line; }
 :is(.q-p, .q-details, .q-latest).doc-prose a, .q-latest a { color: var(--ds-link); }
+.q-p .mail-link { display: inline-flex; align-items: center; gap: 4px; color: var(--ds-link); font-weight: 600; }
 .q-c { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .q-o { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px; border: 0; border-radius: 18px; background: #fff; color: inherit;
   font: inherit; text-align: left; cursor: pointer;
@@ -512,6 +513,9 @@
 .publication-approval > p { flex-basis: 100%; }
 .publication-approval label { color: var(--ds-ink); font-size: 13px; font-weight: 600; }
 .publication-approval .ds-input { width: auto; max-width: 100%; height: 38px; }
+.publication-approval form label { margin-right: 10px; }
+.publication-approval > p > label { display: block; margin-bottom: 6px; }
+.publication-approval > p > .ds-input { width: min(100%, 420px); }
 .publication-approval .ds-problem { flex-basis: 100%; margin: 0; }
 
 /* A person step's instructions, and the finished work it hands over: a profile kit per platform, or a preview's files. */

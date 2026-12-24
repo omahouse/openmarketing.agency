@@ -19,9 +19,9 @@ import type { BlockedTaskAnswer } from "@/lib/server/workspace-tasks";
 import { maxTaskComment, type TaskActionResult } from "@/lib/tasks";
 
 /** Whether the card can take the answer: an open question, not a paused task, nor one that waits for a tool to be
- * connected or a step in the publisher's browser. */
+ * connected, a test account or a step in the publisher's browser. */
 export function answersOnCard(task: BlockedTask) {
-  return Boolean(task.block) && !task.stopped && !task.block?.tools?.length && !task.browserStep;
+  return Boolean(task.block) && !task.stopped && !task.block?.tools?.length && !task.browserStep && !task.appLogin;
 }
 
 /** A person step ends with "reply here when it's done": its words ask for a done. */
@@ -49,7 +49,7 @@ export function quickReplies(task: BlockedTask): QuickReply[] {
 /** What a task's box is headed: OMA paused it, only the reviewer can do its step, or OMA waits for their answer. */
 export function askHeading(task: BlockedTask) {
   if (task.stopped) return "OMA paused this";
-  const theirs = task.browserStep || task.block?.tools?.length || stepOfTheirs(task)
+  const theirs = task.browserStep || task.appLogin || task.block?.tools?.length || stepOfTheirs(task)
     // An answer in their own voice says what they did: "I merged it on GitHub".
     || task.block?.options.some((option) => /^I(?:['’]ve|['’]ll)?\s/.test(option));
   return theirs ? "OMA needs you" : "OMA needs an answer";

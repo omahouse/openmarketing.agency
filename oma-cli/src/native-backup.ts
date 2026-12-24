@@ -1,4 +1,4 @@
-import { chmodSync, chownSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, renameSync, rmSync, utimesSync, type BigIntStats } from 'node:fs';
+import { chmodSync, chownSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, utimesSync, writeFileSync, type BigIntStats } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { run } from './docker';
 import { operatorConfigName } from './operator-config';
@@ -87,14 +87,16 @@ function backupsRoot(home: string, prior: string) {
   return root;
 }
 
-const publish = (root: string, staged: string) => {
-  const snapshot = join(root, basename(staged).replace('.staging-', 'pre-'));
+/** `pre` is made before a change of release and pruned; `manual` is the owner's own and stays until they delete it. */
+type SnapshotKind = 'pre' | 'manual';
+const publish = (root: string, staged: string, kind: SnapshotKind = 'pre') => {
+  const snapshot = join(root, basename(staged).replace('.staging-', `${kind}-`));
   renameSync(staged, snapshot);
   return snapshot;
 };
 
 /** Caller holds the installation lock with all selected writers stopped. */
-export function snapshotNativeState(home: string, prior: string, skip: readonly StateName[] = []) {
+export function snapshotNativeState(home: string, prior: string, skip: readonly StateName[] = [], kind?: SnapshotKind) {
   const present = presentState(home, skip);
   const root = backupsRoot(home, prior);
   const staged = mkdtempSync(join(root, `.staging-${prior}-`));
@@ -102,7 +104,7 @@ export function snapshotNativeState(home: string, prior: string, skip: readonly 
     parkExcluded(home, root);
     try { for (const name of present) copy(join(home, name), join(staged, name)); }
     finally { unparkExcluded(home, root); }
-    return publish(root, staged);
+    return publish(root, staged, kind);
   } finally { removeTree(staged); }
 }
 
@@ -195,7 +197,7 @@ export function startLiveCopy(home: string, prior: string): LiveCopy {
 export const discardLiveCopy = (copy: LiveCopy) => removeTree(copy.staged);
 
 /** Caller holds the installation lock with the writers of all state but `skip` stopped. */
-export function finishLiveCopy(home: string, { root, staged, seen }: LiveCopy, skip: readonly StateName[] = []) {
+export function finishLiveCopy(home: string, { root, staged, seen }: LiveCopy, skip: readonly StateName[] = [], kind?: SnapshotKind) {
   try {
     const present = presentState(home, skip);
     if (!present.includes('agent')) removeTree(join(staged, 'agent'));
@@ -204,7 +206,7 @@ export function finishLiveCopy(home: string, { root, staged, seen }: LiveCopy, s
       if (!entry(join(staged, name))) mkdirSync(join(staged, name), { mode: 0o700 });
       updateTree(join(home, name), join(staged, name), name, seen, false);
     }
-    return publish(root, staged);
+    return publish(root, staged, kind);
   } finally { removeTree(staged); }
 }
 
@@ -224,35 +226,126 @@ export function restoreNativeState(home: string, snapshot: string, untouched: re
     throw new Error('Invalid OMA rollback snapshot.');
   }
   const candidate = mkdtempSync(join(root, 'failed-'));
-  const restored = mkdtempSync(join(root, '.restore-'));
   const names = state.filter(name => !untouched.includes(name));
+  const restored = copyBack(root, snapshot, names);
+  try { swapIn(home, restored, candidate, names); }
+  finally { removeTree(restored); }
+}
+
+function copyBack(root: string, snapshot: string, names: readonly StateName[]) {
+  const restored = mkdtempSync(join(root, '.restore-'));
   try {
     for (const name of names) {
       const source = join(snapshot, name);
       if (regular(source, directories.has(name))) copy(source, join(restored, name));
     }
-    for (const name of names) {
-      const path = join(home, name);
-      if (regular(path, directories.has(name))) renameSync(path, join(candidate, name));
-      const replacement = join(restored, name);
-      if (regular(replacement, directories.has(name))) renameSync(replacement, path);
+    return restored;
+  } catch (error) { removeTree(restored); throw error; }
+}
+
+/** Put the copied state in place and park what was there. */
+function swapIn(home: string, restored: string, parked: string, names: readonly StateName[]) {
+  for (const name of names) {
+    const path = join(home, name);
+    if (regular(path, directories.has(name))) renameSync(path, join(parked, name));
+    const replacement = join(restored, name);
+    if (regular(replacement, directories.has(name))) renameSync(replacement, path);
+  }
+  // Move excluded caches back from the parked state instead of refilling them.
+  for (const [name, paths] of Object.entries(snapshotExclusions)) {
+    for (const path of paths) {
+      const cache = join(parked, name, ...path), target = join(home, name, ...path);
+      if (!regular(cache, true) || lstatSync(target, { throwIfNoEntry: false }) || !regular(dirname(target), true)) continue;
+      renameSync(cache, target);
     }
-    // Move excluded caches back from the parked candidate instead of refilling them.
-    for (const [name, paths] of Object.entries(snapshotExclusions)) {
-      for (const path of paths) {
-        const cache = join(candidate, name, ...path), target = join(home, name, ...path);
-        if (!regular(cache, true) || lstatSync(target, { throwIfNoEntry: false }) || !regular(dirname(target), true)) continue;
-        renameSync(cache, target);
-      }
-    }
-  } finally { removeTree(restored); }
+  }
+}
+
+/**
+ * What going back to a backup replaces: the Agent's and the Console's data, with the keys the two share. The host's own
+ * settings (address, ports, tunnel, browser) stay, so an old backup can't move the Console to an address that is gone.
+ */
+const backupData = ['agent', 'console', 'keys', 'connector-private', 'app-inventory-private', 'app-provision-private'] as const;
+
+const backupName = /^(?:(pre)-(fresh|\d+\.\d+\.\d+)|(manual)-(\d+\.\d+\.\d+)|(failed))-[A-Za-z0-9]{1,32}$/;
+export type NativeBackup = { id: string; kind: 'automatic' | 'manual' | 'failed'; version: string | null; createdAt: Date;
+  /** Holds everything a rollback needs. A first install's snapshot, and one an interrupted upgrade left, don't. */
+  complete: boolean };
+
+export const validBackupId = (id: string) => backupName.test(id);
+
+/** The backups on this host, newest first. */
+export function listNativeBackups(home: string): NativeBackup[] {
+  const root = join(home, 'backups');
+  if (!regular(root, true)) return [];
+  return readdirSync(root).flatMap(id => {
+    const match = backupName.exec(id), info = match && lstatSync(join(root, id), { throwIfNoEntry: false });
+    if (!match || !info?.isDirectory()) return [];
+    const version = match[2] ?? match[4] ?? null;
+    const complete = !match[5] && version !== null && version !== 'fresh' && (['agent', 'console', 'oma-native-stack.json', 'native-install.json'] as const)
+      .every(name => { try { return regular(join(root, id, name), directories.has(name)); } catch { return false; } });
+    return [{ id, kind: match[5] ? 'failed' as const : match[3] ? 'manual' as const : 'automatic' as const,
+      version: version === 'fresh' ? null : version, createdAt: info.mtime, complete }];
+  }).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id));
+}
+
+export function nativeBackup(home: string, id: string) {
+  const found = validBackupId(id) ? listNativeBackups(home).find(backup => backup.id === id) : undefined;
+  return found && { ...found, path: join(home, 'backups', id) };
+}
+
+/**
+ * Campaigns in old data don't know what they did since, so running on they could publish the same post again. `pausing` is
+ * the state an interrupted pause leaves: nothing starts in it, and the Agent finishes the pause when it comes up.
+ */
+function pauseCampaigns(agent: string) {
+  const campaigns = join(agent, 'oma', 'campaigns');
+  if (![join(agent, 'oma'), campaigns].every(path => regular(path, true))) return;
+  for (const id of readdirSync(campaigns)) {
+    const folder = join(campaigns, id), path = join(folder, 'config.yaml');
+    if (!lstatSync(folder).isDirectory() || !lstatSync(path, { throwIfNoEntry: false })?.isFile()) continue;
+    const text = readFileSync(path, 'utf8');
+    let config: { installation_state?: unknown; lifecycle_state?: unknown } | null;
+    try { config = Bun.YAML.parse(text) as typeof config; } catch { continue; } // The Agent runs nothing from a campaign it can't read.
+    if (config?.installation_state !== 'installed' || (config.lifecycle_state ?? 'resumed') !== 'resumed') continue;
+    const line = 'lifecycle_state: pausing';
+    const paused = 'lifecycle_state' in config ? text.replace(/^(["']?)lifecycle_state\1[ \t]*:.*$/m, line) : `${text.replace(/\n*$/, '\n')}${line}\n`;
+    if ((Bun.YAML.parse(paused) as typeof config)?.lifecycle_state !== 'pausing') throw new Error(`Could not pause campaign ${id} in the backup.`);
+    writeFileSync(path, paused); // In place, so the file keeps its owner and mode.
+  }
+}
+
+/** `parked` takes the data the backup replaces, so deleting that can wait until OMA runs again. */
+export type StagedBackup = { restored: string; parked: string };
+
+/** The slow part of a rollback, done while OMA still runs: a copy of the backup, with its campaigns paused. */
+export function stageBackup(home: string, id: string): StagedBackup {
+  const backup = nativeBackup(home, id);
+  if (!backup?.complete) throw new Error('This backup can not be restored.');
+  const restored = copyBack(join(home, 'backups'), backup.path, backupData);
+  try { pauseCampaigns(join(restored, 'agent')); return { restored, parked: mkdtempSync(join(home, 'backups', '.restore-')) }; }
+  catch (error) { removeTree(restored); throw error; }
+}
+
+export const discardStagedBackup = ({ restored, parked }: StagedBackup) => { removeTree(restored); removeTree(parked); };
+
+/** Caller holds the installation lock with all writers stopped, and has a snapshot of the state this replaces. */
+export const useStagedBackup = (home: string, { restored, parked }: StagedBackup) => swapIn(home, restored, parked, backupData);
+
+/** Take a backup out of the list at once; the caller deletes the folder it returns, which can take a while. */
+export function retireBackup(home: string, id: string) {
+  const backup = nativeBackup(home, id);
+  if (!backup) return;
+  const retired = join(home, 'backups', `.staging-deleted-${id}`);
+  renameSync(backup.path, retired);
+  return retired;
 }
 
 /**
  * Keep the newest upgrade snapshots and failed candidates; delete older ones and
  * staging leftovers from interrupted operations. Caller holds the installation lock.
  */
-export function pruneNativeSnapshots(home: string, keep = { snapshots: 2, failed: 1 }) {
+export function pruneNativeSnapshots(home: string, keep: { snapshots: number; failed: number; id?: string } = { snapshots: 2, failed: 1 }) {
   const root = join(home, 'backups');
   if (!regular(root, true)) return [];
   const entries = readdirSync(root).map(name => ({ name, info: lstatSync(join(root, name)) }))
@@ -261,6 +354,7 @@ export function pruneNativeSnapshots(home: string, keep = { snapshots: 2, failed
     .sort((a, b) => b.info.mtimeMs - a.info.mtimeMs || b.name.localeCompare(a.name));
   const stale = [...newest('pre-').slice(keep.snapshots), ...newest('failed-').slice(keep.failed),
     ...entries.filter(entry => /^\.(?:staging|restore)-/.test(entry.name))];
-  for (const entry of stale) removeTree(join(root, entry.name));
-  return stale.map(entry => entry.name);
+  const removed = stale.filter(entry => entry.name !== keep.id);
+  for (const entry of removed) removeTree(join(root, entry.name));
+  return removed.map(entry => entry.name);
 }
