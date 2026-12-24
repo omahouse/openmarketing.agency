@@ -62,7 +62,8 @@ _SESSION_TURN_EVENT: ContextVar[Any] = ContextVar("HERMES_SESSION_TURN_EVENT", d
 _ACTOR_VAR_NAMES = frozenset({"HERMES_SESSION_ACTOR_ID", "HERMES_SESSION_ACTOR_NAME"})
 
 # "1" while the running turn is one Hermes started itself (``MessageEvent.internal``): nobody wrote it, so a command
-# that needs a person's word refuses it, although the turn runs on that person's route.
+# that needs a person's word refuses it, although the turn runs on that person's route. A Console message runs
+# ``internal`` for trust too, but a person wrote it (``MessageEvent._person_wrote``).
 _SESSION_AUTOMATIC: ContextVar[Any] = ContextVar("HERMES_SESSION_AUTOMATIC", default=_UNSET)
 
 # Whether this channel can route an ASYNC completion back AFTER the turn ends (see
@@ -245,7 +246,8 @@ def _bound_session_value(name: str) -> Any:
     if name in _ACTOR_VAR_NAMES and getattr(_SESSION_TURN_EVENT.get(), "user_id", None) == "":
         return ""  # another sender's input joined the running turn: it has no single actor any more
     if name == _SESSION_AUTOMATIC.name and (event := _SESSION_TURN_EVENT.get()) is not None:
-        return "1" if getattr(event, "internal", False) is True else ""
+        return "1" if (getattr(event, "internal", False) is True
+                       and getattr(event, "_person_wrote", False) is not True) else ""
     var = _VAR_MAP.get(name)
     return _UNSET if var is None else var.get()
 
