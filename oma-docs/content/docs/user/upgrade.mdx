@@ -63,7 +63,7 @@ Each upgrade copies the Agent and Console state into `.oma/backups/pre-<version>
 
 If a rollback runs, the state of the failed release is kept in `.oma/backups/failed-<random>` so you can look at it.
 
-After each install or upgrade, OMA keeps the two newest `pre-` snapshots and the newest `failed-` folder, and deletes older ones. Snapshots hold a full copy of the Agent's data, so check free disk space before you upgrade.
+Before an upgrade and after each install or upgrade, OMA keeps the two newest `pre-` snapshots and the newest `failed-` folder, and deletes older ones. It also removes releases that nothing uses any more, including one left by a failed upgrade. Snapshots hold a full copy of the Agent's data, so check free disk space before you upgrade.
 
 There is no command to roll back a finished upgrade. [VERIFY: whether a manual restore from `.oma/backups/pre-*` to an older release is supported, and the steps]
 

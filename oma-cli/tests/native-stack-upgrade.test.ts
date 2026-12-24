@@ -41,8 +41,10 @@ for (const rollback of [false, true]) {
     write('agent/fixture', 'previous agent data');
     write('catalog-apps/omactl.yml', '');
     write('catalog-apps/fixture', 'app data');
-    const releases = join(oma, 'agent-runtime/releases'), older = ['1.2.1', '1.2.2'], removedImages: string[] = [];
+    const releases = join(oma, 'agent-runtime/releases'), older = ['1.2.1', '1.2.2'], removedImages: string[] = [], useChecks: unknown[] = [];
     for (const version of [...older, previous, candidate]) mkdirSync(join(releases, version), { recursive: true });
+    for (const name of ['pre-1.2.0-a', 'pre-1.2.1-b', 'pre-1.2.2-c']) mkdirSync(join(oma, 'backups', name), { recursive: true, mode: 0o700 });
+    let missedProbes = 0;
 
     let consoleRunning = false, catalogRunning = false, launches = 0, stoppedAppStarts = 0, failCandidateProbe = rollback;
     const app = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response(catalogRunning ? 'catalog app' : 'unavailable', { status: catalogRunning ? 200 : 503 }) });
@@ -58,7 +60,11 @@ for (const rollback of [false, true]) {
       spyOn(agent, 'freeLoopbackPort').mockResolvedValue(true),
       spyOn(agent, 'nativeAgent').mockImplementation(({ releaseDir }) => ({
         async start() { return { credentialsChanged: false }; },
-        async readiness() { return { ready: true, services: { gateway: true, kanban: true, workspace: true } }; },
+        // The new release misses its first probe, as on a busy host; that alone must not roll the upgrade back.
+        async readiness() {
+          const ready = !(releaseDir.endsWith(`/${candidate}`) && launches === 2 && missedProbes++ === 0);
+          return { ready, services: { gateway: ready, kanban: true, workspace: true } };
+        },
         async maintenance() { return null; },
         async appManagerCredentials() { return { operatorKey: '', inventoryKey: '', workspaceKey: '', provisionKey: '' }; },
         async setup() {
@@ -71,7 +77,7 @@ for (const rollback of [false, true]) {
         },
         async configureCamofox() {},
         async releasesInUse(versions: string[]) {
-          expect([releaseDir, versions.sort()]).toEqual([join(releases, candidate), older]);
+          useChecks.push([releaseDir, versions.sort(), readdirSync(join(oma, 'backups')).filter(name => name.startsWith('pre-')).length]);
           return { '1.2.1': 'an unfinished task' };
         },
       }) as unknown as ReturnType<typeof agent.nativeAgent>),
@@ -167,8 +173,11 @@ for (const rollback of [false, true]) {
       expect(installedNative(oma)?.version).toBe(rollback ? previous : candidate);
       expect(readFileSync(join(oma, 'agent/fixture'), 'utf8')).toBe(rollback ? 'previous agent data' : 'candidate Agent data');
       expect(readFileSync(join(oma, 'catalog-apps/fixture'), 'utf8')).toBe('app data');
-      expect(readdirSync(releases).sort()).toEqual(rollback ? [...older, previous, candidate] : ['1.2.1', previous, candidate]);
-      expect(removedImages).toEqual(rollback ? [] : [release.bundledConsoleRef('1.2.2')]);
+      expect(readdirSync(releases).sort()).toEqual(['1.2.1', previous, candidate]);
+      expect(removedImages).toEqual([release.bundledConsoleRef('1.2.2')]);
+      // Room is made before the new release is unpacked, by the release that is running, and again once it is live.
+      expect(useChecks).toEqual([[join(releases, previous), older, 2], ...(rollback ? [] : [[join(releases, candidate), ['1.2.1'], 2]])]);
+      expect(missedProbes).toBeGreaterThan(1);
       expect(JSON.parse(readFileSync(join(oma, 'native-install.json'), 'utf8')).settings).toEqual(settings);
       expect(existsSync(join(oma, 'catalog-apps/state/lock'))).toBe(false);
       if (foreground) {
