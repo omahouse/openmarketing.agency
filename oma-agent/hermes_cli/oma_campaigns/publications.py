@@ -2410,9 +2410,9 @@ def ask_browser_step(home: Path, campaign_id: str, agent_id: str, task_id: str, 
              "answer Done. OMA does the rest itself: the email, signing in and the form.")
     return {"status": "asked", "block_card": {"tool": "kanban_block", "task_id": task_id, "reason": block},
             "message": "Block your card now with kanban_block, using block_card's task_id and reason, and end this "
-                       "run. Leave the tab open: OMA keeps the page there for the person for a day, so never tell "
-                       "them to hurry or that it may close. The person presses the form's own button right after the check (a "
-                       "solved check expires before your next run), so never tell them you will click it. When the "
+                       "run. Leave the tab open: OMA keeps the page there for the person, and opens it again when it is "
+                       "gone, so never tell them to hurry. The person presses the form's own button right after the "
+                       "check (a solved check expires before your next run), so never tell them you will click it. When the "
                        "card resumes, open the same page in your browser again (the session keeps its cookies), see "
                        "where it is, and carry on yourself: confirm an email from the listing inbox, finish signing "
                        "in, read the form."}
@@ -2435,12 +2435,11 @@ def active_browser_step(home: Path, campaign_id: str, task_id: str) -> dict | No
 
 
 def waiting_browser_steps(home: Path, campaign_id: str, since: datetime) -> list[dict]:
-    """The steps asked after ``since`` that a blocked publisher card still waits on, the last asked first."""
+    """The steps asked after ``since`` that a blocked publisher card still waits on."""
     directory, _ = _campaign(home, campaign_id)
     recent = [task_id for task_id, step in _browser_steps(directory).items()
               if isinstance(step, dict) and datetime.fromisoformat(str(step.get("asked_at"))) >= since]
-    steps = [step for step in (active_browser_step(home, campaign_id, task_id) for task_id in recent) if step]
-    return sorted(steps, key=lambda step: step["asked_at"], reverse=True)
+    return [step for step in (active_browser_step(home, campaign_id, task_id) for task_id in recent) if step]
 
 
 def _input() -> dict:

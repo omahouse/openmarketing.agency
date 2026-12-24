@@ -1643,6 +1643,26 @@ def test_a_page_nobody_came_to_for_a_day_is_let_go(directory_campaign):
     assert publications.waiting_browser_steps(home, "demo", now + timedelta(seconds=1)) == []
 
 
+def test_only_the_pages_asked_last_are_kept_over_all_campaigns(tmp_path, monkeypatch):
+    """Every campaign shares one browser, and past its memory limit it restarts and closes every page."""
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    from hermes_cli.oma_campaigns import directory_live
+
+    asked = {"alpha": ["2035-01-01T09:00", "2035-01-01T12:00"], "beta": ["2035-01-01T10:00", "2035-01-01T11:00"]}
+    for campaign_id in asked:
+        (tmp_path / "oma" / "campaigns" / campaign_id).mkdir(parents=True)
+        (tmp_path / "oma" / "campaigns" / campaign_id / publications.BROWSER_STEPS).write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(publications, "waiting_browser_steps",
+                        lambda _home, campaign_id, _since: [{"asked_at": at} for at in asked[campaign_id]])
+    kept = []
+    monkeypatch.setattr(directory_live, "_tab", lambda _home, campaign_id, step: nullcontext(
+        SimpleNamespace(touch=lambda: kept.append((campaign_id, step["asked_at"][-5:])))))
+    directory_live.keep_asked_pages_open(tmp_path)
+    assert kept == [("alpha", "12:00"), ("beta", "11:00"), ("beta", "10:00")]
+
+
 def test_the_campaign_publisher_browses_with_its_own_camofox_profile_by_default(tmp_path):
     from hermes_cli.oma_campaigns.install import _configure_camofox
 

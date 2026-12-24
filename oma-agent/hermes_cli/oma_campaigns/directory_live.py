@@ -397,33 +397,34 @@ def keep_open(home: Path, campaign_id: str, step: dict) -> bool:
 
 # A card asked in the evening still has its page in the morning.
 _KEEP_ASKED_FOR = timedelta(days=1)
-# The pages kept per campaign: Camofox restarts past its memory limit, and that closes every page with them.
-_KEEP_ASKED_PAGES = 5
+# The pages kept over all campaigns. One page takes up to half a gigabyte, and past its memory limit (3 GB) Camofox
+# restarts and closes every page, the agents' own too: more pages kept would lose more than they save.
+_KEEP_ASKED_PAGES = 3
 
 
 def keep_asked_pages_open(home: Path) -> None:
-    """Keep the page behind each blocked publisher card open until the person comes to it.
+    """Keep the pages behind the blocked publisher cards asked last open until the person comes to them.
 
     The card's run ended when it asked, so no agent uses the page meanwhile and Camofox would close it as idle: the
     person then finds it gone each time they open the card. A listing's own step needs none of this: its run waits.
     """
-    since = datetime.now(UTC) - _KEEP_ASKED_FOR
-    for path in sorted((home / "oma" / "campaigns").glob(f"*/{publications.BROWSER_STEPS}")):
+    since, waiting = datetime.now(UTC) - _KEEP_ASKED_FOR, []
+    for path in (home / "oma" / "campaigns").glob(f"*/{publications.BROWSER_STEPS}"):
         campaign_id = path.parent.name
         try:
             steps = publications.waiting_browser_steps(home, campaign_id, since)
         except (OSError, ValueError, sqlite3.Error):
             continue  # one campaign's unreadable record never costs another its page
-        if not steps or real_browser(home, campaign_id):
-            continue
-        for step in steps[:_KEEP_ASKED_PAGES]:
-            try:
-                with _tab(home, campaign_id, step) as tab:
-                    tab.touch()
-            except LiveBrowserError:
-                continue  # this page is gone: Approvals has it opened again when the person comes
-            except (OSError, TimeoutError):
-                return  # the browser doesn't answer, and every campaign shares it
+        if steps and not real_browser(home, campaign_id):
+            waiting += [(step["asked_at"], campaign_id, step) for step in steps]
+    for _, campaign_id, step in sorted(waiting, key=lambda item: item[0], reverse=True)[:_KEEP_ASKED_PAGES]:
+        try:
+            with _tab(home, campaign_id, step) as tab:
+                tab.touch()
+        except LiveBrowserError:
+            continue  # this page is gone: Approvals has it opened again when the person comes
+        except (OSError, TimeoutError):
+            return  # the browser doesn't answer, and every campaign shares it
 
 
 def view(home: Path, campaign_id: str, publication_id: str) -> dict:
