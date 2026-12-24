@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
-import { lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createForegroundSupervisor } from '../src/foreground-supervisor';
-import { queryAgentSupervisor, serveAgentSupervisor, supervisorEnv } from '../src/native-supervisor';
+import { agentSocket, queryAgentSupervisor, serveAgentSupervisor, stopAgentSupervisor, supervisorEnv } from '../src/native-supervisor';
 
 const empty = { gateway: 'inactive', kanban: 'inactive', workspace: 'inactive' } as const;
 
@@ -32,6 +33,27 @@ test('installed supervisor reports worker state, then shuts down over its privat
     await supervisor.shutdown();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('stopping survives a status request that the closing supervisor drops without an answer', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'oma-agent-test-')), cwd = process.cwd();
+  mkdirSync(join(dir, '.oma'));
+  process.chdir(dir);
+  try {
+    let requests = 0;
+    const server = createServer(socket => socket.once('data', data => {
+      const reply = JSON.stringify({ version: '1.2.3', phase: 'stopping', services: empty, credentialsChanged: false });
+      // The status before the stop, the stop, then one dropped request as the supervisor goes away.
+      if (++requests < 3) { socket.end(reply); return; }
+      expect(String(data)).toBe('status\n');
+      socket.end();
+      server.close();
+    }));
+    await new Promise<void>(resolve => server.listen(agentSocket, resolve));
+    chmodSync(agentSocket, 0o600);
+    await stopAgentSupervisor('1.2.3');
+    expect(requests).toBe(3);
+  } finally { process.chdir(cwd); rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('supervisor control refuses a substituted non-socket without modifying it', async () => {

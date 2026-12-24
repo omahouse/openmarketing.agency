@@ -104,6 +104,9 @@ const errors = {
   consoleDomainManaged: [403, 'This Console URL is managed by the hosting provider and cannot be changed here.'],
   consoleHostingReadOnly: [403, 'The host operator has disabled Hosting changes in the Console.'],
   appDomainsReadOnly: [403, 'The host operator has disabled domain changes in the Console.'],
+  updatesReadOnly: [403, 'The host operator has disabled updates from the Console.'],
+  updateStale: [409, 'This version is no longer on offer. Check for updates again.'],
+  updateCheck: [503, 'OMA could not reach its release server. Check the connection of this host and try again.'],
   consoleDomainInvalid: [422, 'Check the Console URL and host ingress settings.'],
   consoleDomainClaimed: [422, 'This hostname is already assigned to a public route on this ingress.'],
   failed: [500, 'The app operation failed. Check the host app-manager history.'],
@@ -202,7 +205,7 @@ const opaqueId = () => randomBytes(16).toString('hex');
 
 /** Capabilities are process-local and belong to this listener's single configured backend. */
 export function serveHostAppManager({ port, operatorKey, inventoryKey, provisionKey, adapter, camofox, consoleDomain, hosting, maintenance,
-  analytics, consolePolicy, incidentReader, incidentRecovery, afterInstall, appChanged, now = () => performance.now() }: {
+  analytics, updates, consolePolicy, incidentReader, incidentRecovery, afterInstall, appChanged, now = () => performance.now() }: {
   port: number; operatorKey: string; inventoryKey: string; provisionKey?: string; adapter: AppManagerBackend; now?: () => number;
   /** Runs after each install, before the operation reports success: it gives the app its public address. Never fails the install. */
   afterInstall?: (appId: string) => Promise<unknown>;
@@ -214,6 +217,7 @@ export function serveHostAppManager({ port, operatorKey, inventoryKey, provision
   maintenance?: MaintenanceControl;
   /** Product analytics for this installation: on or off, and the installation's anonymous ID. */
   analytics?: import('./product-analytics').AnalyticsControl;
+  updates?: import('./stack-update').UpdateControl;
   consolePolicy?: () => ConsoleEditPolicy;
   incidentReader?: { key: string; journal: IncidentReader };
   incidentRecovery?: { key: string; recover(id: string, ticket: string): Promise<CatalogRecoveryStatus> };
@@ -237,6 +241,7 @@ export function serveHostAppManager({ port, operatorKey, inventoryKey, provision
   const configWrites = new Set<Promise<Response>>();
   let recovering: Promise<CatalogRecoveryStatus> | undefined;
   let brandWrite: Promise<Response> | undefined;
+  let updating = false;
   let consoleDomainWrite: Promise<Response> | undefined;
   const readOnly = (key: keyof ConsoleEditPolicy) => consolePolicy?.()[key] === false;
   const withEditPolicy = <T extends object>(status: T, key: keyof ConsoleEditPolicy) =>
@@ -557,6 +562,23 @@ export function serveHostAppManager({ port, operatorKey, inventoryKey, provision
           if (!only(input, ['enabled']) || typeof input.enabled !== 'boolean') throw new AppBridgeError('invalid');
           if (closing) throw new AppBridgeError('unavailable');
           return reply(await analytics.set(input.enabled));
+        }
+        throw new AppBridgeError('missing');
+      }
+      if (pathname === '/update' && updates && canWrite) {
+        if (request.method === 'GET') return reply(await bounded(async () => withEditPolicy(await updates.status(), 'settings.updates')));
+        if (request.method === 'POST') {
+          const { updateChange } = await import('./stack-update');
+          const input = updateChange.safeParse(await parseJson(request, 256));
+          if (!input.success) throw new AppBridgeError('invalid');
+          if (closing) throw new AppBridgeError('unavailable');
+          server.timeout(request, 25); // The release index has 15 seconds to answer.
+          if (input.data.action === 'check') return reply(await bounded(async () => withEditPolicy(await updates.check(), 'settings.updates')));
+          if (readOnly('settings.updates')) throw new AppBridgeError('updatesReadOnly');
+          // An app change in progress would be cut off when the update stops this app manager.
+          if (active || queue.length || updating) throw new AppBridgeError('busy');
+          updating = true;
+          try { return reply(await updates.apply(input.data.version), 202); } finally { updating = false; }
         }
         throw new AppBridgeError('missing');
       }

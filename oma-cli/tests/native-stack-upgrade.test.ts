@@ -39,12 +39,13 @@ for (const rollback of [false, true]) {
     write('compose.native.yaml', '{}');
     write('logs/oma-supervisor.log', '');
     write('agent/fixture', 'previous agent data');
+    write('console/fixture', 'previous console data');
     write('catalog-apps/omactl.yml', '');
     write('catalog-apps/fixture', 'app data');
-    const releases = join(oma, 'agent-runtime/releases'), older = ['1.2.1', '1.2.2'], removedImages: string[] = [];
+    const releases = join(oma, 'agent-runtime/releases'), older = ['1.2.1', '1.2.2'], removedImages: string[] = [], stoppedAt: string[] = [], stages: string[] = [];
     for (const version of [...older, previous, candidate]) mkdirSync(join(releases, version), { recursive: true });
 
-    let consoleRunning = false, catalogRunning = false, launches = 0, stoppedAppStarts = 0, failCandidateProbe = rollback;
+    let consoleRunning = false, catalogRunning = false, launches = 0, prepared = 0, stoppedAppStarts = 0, failCandidateProbe = rollback;
     const app = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response(catalogRunning ? 'catalog app' : 'unavailable', { status: catalogRunning ? 200 : 503 }) });
     let route: ReturnType<typeof upgradeAppRoute> | undefined, routeUrl: URL | undefined;
     const check = async () => {
@@ -68,6 +69,12 @@ for (const rollback of [false, true]) {
             await resume.promise;
           }
           return { credentialsChanged: false };
+        },
+        async prepareDependencies(previousRelease: string) {
+          expect([previousRelease, releaseDir]).toEqual([join(releases, previous), join(releases, candidate)]);
+          // The slow preparation runs while the previous release still works.
+          expect((await control.queryAgentSupervisor(control.agentSocket, 'status'))?.version).toBe(previous);
+          prepared++;
         },
         async configureCamofox() {},
         async releasesInUse(versions: string[]) {
@@ -97,8 +104,16 @@ for (const rollback of [false, true]) {
           if (args[0] === 'image' && args[1] === 'rm') { removedImages.push(args[2]!); return ''; }
           if (args[0] === 'image') return '';
           if (args.includes('ps')) return JSON.stringify([{ Service: 'console', State: consoleRunning ? 'running' : 'exited' }]);
-          if (args.includes('stop')) { consoleRunning = false; return ''; }
-          if (args.includes('up')) { consoleRunning = true; return ''; }
+          if (args.includes('stop')) {
+            if (launches === 2 && consoleRunning) stoppedAt.push(readFileSync(join(oma, 'console/fixture'), 'utf8'));
+            consoleRunning = false;
+            return '';
+          }
+          if (args.includes('up')) {
+            if (launches === 2 && !consoleRunning) write('console/fixture', 'candidate console data');
+            consoleRunning = true;
+            return '';
+          }
           if (args.includes('create')) return '';
           if (args.includes('exec')) {
             if (launches === 2 && failCandidateProbe) { failCandidateProbe = false; throw new Error('candidate probe failed'); }
@@ -145,10 +160,12 @@ for (const rollback of [false, true]) {
           await Bun.sleep(10);
         }
       })();
-      const upgrade = stack.apply('upgrade', { bundle: 'fixture' }).then(value => ({ value }), error => ({ error }));
+      const upgrade = stack.apply('upgrade', { bundle: 'fixture', onStage: stage => stages.push(stage) }).then(value => ({ value }), error => ({ error }));
       try {
         expect(await Promise.race([entered.promise.then(() => 'cutover'), upgrade])).toBe('cutover');
-        expect(consoleRunning).toBe(false);
+        // The Console serves, and saves what people do, until the new Agent is ready.
+        expect(consoleRunning).toBe(true);
+        write('console/fixture', 'saved during the switch');
         await check();
         await expect(acquireLock(join(oma, 'catalog-apps'), { pid: process.pid, opId: 'fixture-app-operation',
           command: 'app mutation', started_at: new Date().toISOString() }, 0)).rejects.toHaveProperty('code', 'LOCK_HELD');
@@ -166,6 +183,11 @@ for (const rollback of [false, true]) {
       expect(route?.identity()).toBe(identityBefore);
       expect(installedNative(oma)?.version).toBe(rollback ? previous : candidate);
       expect(readFileSync(join(oma, 'agent/fixture'), 'utf8')).toBe(rollback ? 'previous agent data' : 'candidate Agent data');
+      expect(prepared).toBe(1);
+      expect(stoppedAt[0]).toBe('saved during the switch');
+      expect(readFileSync(join(oma, 'console/fixture'), 'utf8')).toBe(rollback ? 'saved during the switch' : 'candidate console data');
+      expect(stages).toEqual(['downloading', 'preparing', 'switching', 'console', ...(rollback ? [] : ['finishing'])]);
+      expect(readdirSync(join(oma, 'backups')).filter(name => name.startsWith('.'))).toEqual([]);
       expect(readFileSync(join(oma, 'catalog-apps/fixture'), 'utf8')).toBe('app data');
       expect(readdirSync(releases).sort()).toEqual(rollback ? [...older, previous, candidate] : ['1.2.1', previous, candidate]);
       expect(removedImages).toEqual(rollback ? [] : [release.bundledConsoleRef('1.2.2')]);

@@ -8,12 +8,12 @@ import { freeLoopbackPort, loopbackRequest, nativeAgent, nativeAgentServices, na
 import { bootServiceId, removeBootService } from './boot-service';
 import { createForegroundSupervisor } from './foreground-supervisor';
 import { agentSocket, queryAgentSupervisor, serveAgentSupervisor, startAgentSupervisor, stopAgentSupervisor, type AgentSupervisorStatus, type StartupScope } from './native-supervisor';
-import { pruneNativeSnapshots, restoreNativeState, snapshotNativeState } from './native-backup';
+import { addToSnapshot, discardLiveCopy, finishLiveCopy, pruneNativeSnapshots, restoreNativeState, snapshotNativeState, startLiveCopy, type LiveCopy } from './native-backup';
 import { removeOldReleases } from './old-releases';
 import { nativeComposeSpec, nativeDeploymentSettings, defaultAppManagerPort, camofoxScreenPort, type NativeSettings } from './native-compose';
 import { startNativeAppManager } from './native-app-manager';
 import { CatalogDockerUnavailable, catalogConfigured, prepareConsoleBackend, probeConsoleIngress, stageCatalogUrlMigration, syncCatalogRuntime, validateCatalogIngress, withCatalogUpgradeLock } from './catalog-runtime';
-import { prepareRelayDirectory, startConsoleRelay } from './console-relay';
+import { prepareRelayDirectory, startConsoleRelay, startRelayHolder } from './console-relay';
 import { createConsoleDomainControl } from './console-domain';
 import { initializeOperatorConfig } from './operator-config';
 import { managedConnectorStatePath } from './managed-tunnel-peer';
@@ -48,6 +48,9 @@ export type StackTarget = 'agent' | 'console' | 'camofox';
 export type StackRow = { name: string; state: string; health: string };
 export type StackStatus = { version: string | null; ready: boolean; services: StackRow[]; credentials?: Record<string, string>;
   incidents?: { open: number; pending: number; enabled: boolean; maintenance: boolean } | { unavailable: true } };
+/** What an upgrade is doing, for the Console. OMA works normally until `switching`. */
+export const upgradeStages = ['downloading', 'preparing', 'switching', 'console', 'finishing'] as const;
+export type UpgradeStage = typeof upgradeStages[number];
 type Container = { Service: string; State: string; Health?: string };
 type RuntimeArtifacts = Pick<NativeManifest, 'version' | 'images'> & { generation?: string };
 
@@ -358,7 +361,8 @@ export function nativeStack(dir: string, project: string, checkout = false) {
     } while (performance.now() < deadline);
     throw new Error(`Camofox is not reachable at 127.0.0.1:${camofox}; check local Docker loopback port forwarding.`);
   }
-  async function start(manifest: RuntimeArtifacts, pin: NativePin, targets: readonly StackTarget[], scope: StartupScope = 'stack') {
+  async function start(manifest: RuntimeArtifacts, pin: NativePin, targets: readonly StackTarget[], scope: StartupScope = 'stack',
+    beforeConsole?: () => void) {
     prepareStaticDir(pin);
     if (pin.settings.ingress) await validateCatalogIngress(oma, pin.settings);
     const agent = withAgent(manifest.version, pin);
@@ -397,6 +401,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
     }
     if (targets.includes('console') || (changed && containers().some(s => s.Service === 'console' && active(s.State)))) {
       if (!(await agent.readiness()).ready) throw new Error('Start the OMA agent first.');
+      beforeConsole?.();
       progress('Starting the console and checking its authenticated agent connections');
       upContainer('console', changed);
       try { compose(['exec', '-T', 'console', 'node', '-e', consoleProbe]); }
@@ -551,6 +556,8 @@ export function nativeStack(dir: string, project: string, checkout = false) {
           status: async () => readAnalyticsSetting(oma) ?? (await ensureAnalyticsSetting(oma)).setting,
           set: enabled => setAnalyticsEnabled(oma, enabled),
         },
+        // A checkout updates with git, not from a release.
+        updates: checkout ? undefined : (await import('./stack-update')).createUpdateControl(dir, { installed: version, ready: () => phase === 'ready' }),
         appChanged: change => { void count(apps => appEvent(change, apps)).catch(() => {}); },
         camofox: { status: () => browserStatus(), set: (enabled, expected, report) => setSupervisedBrowser(enabled, { expected, report }) },
       });
@@ -646,8 +653,9 @@ export function nativeStack(dir: string, project: string, checkout = false) {
   async function withLock<T>(work: () => T | Promise<T>, bridge = false) {
     return withStackOperation(oma, work, bridge);
   }
-  async function apply(command: 'install' | 'upgrade', args: { requested?: string; bundle?: string; dev?: boolean; createProject?: boolean; signal?: AbortSignal }) {
-    const { signal } = args;
+  async function apply(command: 'install' | 'upgrade', args: { requested?: string; bundle?: string; dev?: boolean; createProject?: boolean; signal?: AbortSignal;
+    onStage?: (stage: UpgradeStage) => void }) {
+    const { signal, onStage } = args;
     // Every release request sets its own deadline; an interrupt also ends it.
     const request = signal ? ((url: string, options: RequestInit) =>
       fetch(url, { ...options, signal: AbortSignal.any([signal, options.signal!]) })) as typeof fetch : fetch;
@@ -732,35 +740,78 @@ export function nativeStack(dir: string, project: string, checkout = false) {
         if (!staged) return { version: current!.version, changed: false };
         const { manifest, consoleImageId } = staged;
         pin.consoleImageId = consoleImageId;
+        // What makes the switch short: the slow work happens while the old release still runs, Camofox keeps running,
+        // and the old Console serves until the new Agent is ready.
+        let liveCopy: LiveCopy | undefined, snapshot = '', releaseRelay: (() => void) | undefined;
+        let dependenciesReady = false, keepConsole = false, consoleStopped = false, consoleSaved = false;
+        const swapConsole = () => {
+          signal?.throwIfAborted(); // The rollback then never takes the old Console away.
+          onStage?.('console');
+          progress('Replacing the Console');
+          consoleStopped = true;
+          compose(['stop', '--timeout', '-1', 'console']);
+          addToSnapshot(oma, snapshot, 'console');
+          consoleSaved = true;
+        };
         const transition = () => nativeTransition<StackTarget>(Boolean(prior), {
           running: async () => {
             if (!current || !beforePin) return [];
             await assertNoUnmanagedAgent(current.version, beforePin);
-            return running(current);
+            const targets = await running(current);
+            keepConsole = targets.includes('console') && targets.includes('agent');
+            return targets;
           },
-          stopPrevious: async targets => { if (current && beforePin) await stop(current, beforePin, targets, 'core'); },
-          backup: () => snapshotNativeState(oma, prior ?? 'fresh'),
+          stopPrevious: async targets => {
+            if (!current || !beforePin) return;
+            onStage?.('switching');
+            if (keepConsole && beforePin.settings.ingress && process.platform === 'linux') {
+              releaseRelay = startRelayHolder(dir, beforePin.settings.ingress.backendPort, consoleIdentity.uid, consoleIdentity.gid, installedBaseEnv);
+            }
+            progress(keepConsole ? 'Stopping the previous Agent; the Console stays up' : 'Stopping the previous release');
+            await stop(current, beforePin, targets.filter(name => name !== 'camofox' && !(keepConsole && name === 'console')), 'core');
+          },
+          backup: () => {
+            const skip = keepConsole ? ['console' as const] : [];
+            return snapshot = liveCopy ? finishLiveCopy(oma, liveCopy, skip) : snapshotNativeState(oma, prior ?? 'fresh', skip);
+          },
           configure: async () => {
             progress('Configuring the Agent and preparing Console containers');
 
             prepareState(pin);
             const agent = withAgent(manifest.version, pin);
-            await agent.setup({ provisionMissing: !current });
+            await agent.setup({ provisionMissing: !current, dependenciesReady });
             await agent.configureCamofox(browser());
             await writeCompose(manifest, pin);
             writePin(pin);
-            compose(['create', '--pull', 'never']);
+            // Creating the Console's new container would stop the old one, which still serves.
+            if (!keepConsole) compose(['create', '--pull', 'never']);
           },
-          startCandidate: targets => start(manifest, pin, targets, 'core'),
-          commit: () => atomic(join(oma, nativeManifestName), `${JSON.stringify(manifest, null, 2)}\n`),
-          stopCandidate: () => stop(manifest, pin, ['console', 'agent', 'camofox'], 'core'),
-          restore: path => restoreNativeState(oma, path),
+          startCandidate: targets => start(manifest, pin, targets, 'core', keepConsole ? swapConsole : undefined),
+          commit: () => {
+            onStage?.('finishing');
+            atomic(join(oma, nativeManifestName), `${JSON.stringify(manifest, null, 2)}\n`);
+          },
+          stopCandidate: () => stop(manifest, pin, keepConsole && !consoleStopped ? ['agent'] : ['console', 'agent'], 'core'),
+          // Until its copy is complete, no new Console has touched the Console's data.
+          restore: path => restoreNativeState(oma, path, keepConsole && !consoleSaved ? ['console'] : []),
           resumePrevious: async targets => {
             if (current && beforePin) await start(current, beforePin, targets, 'core');
           },
         }, signal);
-        if (prior) await withCatalogUpgradeLock(oma, transition);
-        else await transition();
+        try {
+          if (current && await supervisorStatus(current.version)) {
+            onStage?.('preparing');
+            progress('Preparing the new release while OMA keeps running');
+            dependenciesReady = await withAgent(manifest.version, pin).prepareDependencies(join(runtimeDir, 'releases', current.version), signal);
+            signal?.throwIfAborted();
+            liveCopy = startLiveCopy(oma, current.version);
+          }
+          if (prior) await withCatalogUpgradeLock(oma, transition);
+          else await transition();
+        } finally {
+          releaseRelay?.();
+          if (liveCopy) discardLiveCopy(liveCopy);
+        }
         // Each snapshot copies the Agent's data; without pruning, upgrades fill the disk.
         try { pruneNativeSnapshots(oma); }
         catch (error) { warning(`Could not prune old upgrade snapshots in .oma/backups: ${error instanceof Error ? error.message : String(error)}`); }
@@ -775,6 +826,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
         }
         return { version: manifest.version, changed: true };
       };
+      onStage?.('downloading');
       // Release the multi-gigabyte private archives before stopping writers or taking a snapshot.
       if (args.bundle) {
         progress('Verifying and unpacking the offline bundle');

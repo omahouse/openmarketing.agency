@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { installedNative, nativeStack, type StackStatus, type StackTarget } from './native-stack';
+import { installedNative, nativeStack, type StackStatus, type StackTarget, type UpgradeStage } from './native-stack';
 import { inInstallationDirectory, stackProjectDirectory, validateStackProjectDirectory } from './installation-directory';
 import { checkoutVersion, isCheckout, validateCheckout } from './checkout-runtime';
 import type { StartupScope } from './native-supervisor';
@@ -19,10 +19,11 @@ const requireArtifacts = (stack: ReturnType<typeof runtime>) => {
   return current;
 };
 
-export function applyStack(command: 'install' | 'upgrade', requested?: string, bundle?: string, dev = false, signal?: AbortSignal) {
+export function applyStack(command: 'install' | 'upgrade', requested?: string, bundle?: string, dev = false, signal?: AbortSignal,
+  onStage?: (stage: UpgradeStage) => void) {
   const dir = dev ? workingDir() : stackProjectDirectory();
   if (dev) validateStackProjectDirectory(dir);
-  return native(dir).apply(command, { requested, bundle: bundle && resolve(bundle), dev, createProject: !dev, signal });
+  return native(dir).apply(command, { requested, bundle: bundle && resolve(bundle), dev, createProject: !dev, signal, onStage });
 }
 
 export async function stackStatus(doctor = false): Promise<StackStatus> {
@@ -74,6 +75,13 @@ export async function applyQueuedHosting() {
   validateStackProjectDirectory(dir);
   const stack = runtime(dir);
   return stack.applyQueuedHosting(requireArtifacts(stack));
+}
+
+export async function applyQueuedUpdate() {
+  const dir = workingDir();
+  validateStackProjectDirectory(dir);
+  const { runQueuedUpdate } = await import('./stack-update');
+  return runQueuedUpdate(dir, { upgrade: (version, onStage) => native(dir).apply('upgrade', { requested: version, onStage }) });
 }
 
 export function logs(target: string, follow: boolean) {

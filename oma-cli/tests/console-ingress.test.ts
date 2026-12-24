@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
-import { lstatSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { resolveNativeSettings, nativeComposeSpec, planConsoleIngress } from '../src/native-compose';
 import { parseOperatorConfig } from '../src/operator-config';
 import { consoleRoutes } from '../src/app-manager/routing';
-import { prepareRelayDirectory, startConsoleRelay } from '../src/console-relay';
+import { holdConsoleRelay, prepareRelayDirectory, startConsoleRelay } from '../src/console-relay';
 
 const settings = (yaml = '') => resolveNativeSettings(parseOperatorConfig(yaml));
 
@@ -108,5 +108,38 @@ test('the Unix relay reaches only the local Console and removes its private sock
       expect(await response.text()).toBe('/through-relay');
     } finally { await stop(); }
     expect(() => lstatSync(socket)).toThrow(/ENOENT/);
+  } finally { server.stop(true); rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a held relay keeps the Console reachable from one supervisor to the next', async () => {
+  const root = mkdtempSync(join(import.meta.dir, '.oma-relay-'));
+  const oma = join(root, '.oma');
+  mkdirSync(oma, { mode: 0o700 });
+  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response('console') });
+  const uid = process.geteuid!(), gid = process.getegid!();
+  const directory = join(oma, 'console-relay'), socket = join(directory, 'backend.sock');
+  const ask = async () => (await fetch('http://localhost/', { unix: relative(process.cwd(), socket), headers: { Connection: 'close' } })).text();
+  const until = async (ready: () => boolean) => { for (let i = 0; i < 100 && !ready(); i++) await Bun.sleep(10); expect(ready()).toBe(true); };
+  const ino = () => lstatSync(socket, { throwIfNoEntry: false })?.ino;
+  try {
+    const stopOld = await startConsoleRelay(oma, server.port!, uid, gid);
+    const old = ino(), ended = new AbortController();
+    const holding = holdConsoleRelay(oma, server.port!, uid, gid, ended.signal);
+    await Bun.sleep(60);
+    expect(ino()).toBe(old); // It takes over only once the old supervisor's relay is gone.
+    await stopOld();
+    await until(() => ino() !== undefined);
+    expect(await ask()).toBe('console');
+    expect(lstatSync(socket).mode & 0o777).toBe(0o600);
+    const held = ino();
+    const stopNew = await startConsoleRelay(oma, server.port!, uid, gid);
+    const next = ino();
+    expect(next).not.toBe(held);
+    ended.abort();
+    await holding;
+    expect(ino()).toBe(next); // Ending the hold must not take the new supervisor's socket with it.
+    expect(await ask()).toBe('console');
+    await stopNew();
+    expect(readdirSync(directory)).toEqual([]);
   } finally { server.stop(true); rmSync(root, { recursive: true, force: true }); }
 });
