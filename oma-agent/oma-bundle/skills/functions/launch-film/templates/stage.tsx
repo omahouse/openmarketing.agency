@@ -307,9 +307,10 @@ export const OwnMotion: React.FC<{
       const now = pressed.length % 2 ? after : before;
       const put = (value: string) => parts.forEach((x) => x.setAttribute(name, value));
       if (pressed.length) {
-        // the browser starts a transition only from a state it has drawn once
+        // the browser starts a transition only from a state it has drawn once; one that this frame started already must not
+        // run on from where it stands when the scene is drawn a second time
         put(now === after ? before : after);
-        el.getAnimations({ subtree: true });
+        for (const a of el.getAnimations({ subtree: true })) if (a instanceof CSSTransition) a.cancel();
       }
       put(now);
       for (const a of el.getAnimations({ subtree: true })) {
