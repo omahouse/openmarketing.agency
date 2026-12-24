@@ -3,7 +3,8 @@
 ``kanban_block(kind="needs_input", options=[...])`` keeps the answers it offers on its ``blocked`` event.
 A person either picks one (``choose``: the comment ``Chose: "<label>"``) or writes their own instructions
 (``answer``: their text as the comment). The resumed worker reads comments in its context. The comment and
-the unblock share one transaction, so a refused unblock leaves no answer behind.
+the unblock share one transaction, so a refused unblock leaves no answer behind. A pick about a directory's mail
+(``oma_campaigns.directory_mail_card``) is also saved for ``directory-inbox``, last, so it too needs the unblock.
 """
 
 import json
@@ -87,15 +88,27 @@ def task_block_reason(task: dict, result: dict) -> str:
     return ""
 
 
-def block_options(event) -> list[str]:
-    """The answers the task's open blocker offers; none once it was unblocked or gave up."""
+def _open_payload(event) -> dict:
+    """The task's open blocker as it was saved; empty once it was unblocked or gave up."""
     if event is None or event["kind"] != "blocked":
-        return []
+        return {}
     try:
         payload = json.loads(event["payload"] or "{}")
     except ValueError:
-        return []
-    options = payload.get("options") if isinstance(payload, dict) else None
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def block_mail(event) -> dict | None:
+    """The directory mail the task's open blocker asks the owner about."""
+    from hermes_cli.oma_campaigns.directory_mail_card import asked_mail
+
+    return asked_mail(_open_payload(event))
+
+
+def block_options(event) -> list[str]:
+    """The answers the task's open blocker offers; none once it was unblocked or gave up."""
+    options = _open_payload(event).get("options")
     return [item for item in options if isinstance(item, str)] if isinstance(options, list) else []
 
 
@@ -131,5 +144,9 @@ def answer_blocked_task(conn, task_id: str, request: dict) -> dict:
         kanban_db.add_comment(conn, task_id, author, answer)
         if not kanban_db.unblock_task(conn, task_id, expected_block_event_id=event_id):
             raise WorkspaceError(409, "OMA couldn't continue this task. Its campaign may be paused.")
+        if request["action"] == "choose" and (mail := block_mail(event)):
+            from hermes_cli.oma_campaigns.directory_mail_card import AUTHOR, settle_mail
+
+            kanban_db.add_comment(conn, task_id, AUTHOR, settle_mail(mail, request["option"]))
         resumed = kanban_db.get_task(conn, task_id)
         return {"status": resumed.status if resumed else "", "answer": answer}

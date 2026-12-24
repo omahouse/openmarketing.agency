@@ -17,7 +17,9 @@ FINAL_STEPS = ("already_listed", "revise", "paid_only", "sign_in_only", "site_br
 BLOCKED_FINISH = ("When `finish` records an `error` whose `next_step` the owner can act on, it answers `block_card`: "
                   "block this card yourself with `kanban_block`, kind `needs_input`, and that error as `reason`, so the "
                   "owner tries it again or drops it in Approvals. Stop there: don't complete or retry this card, and "
-                  "don't draft a replacement.")
+                  "don't draft a replacement. The owner reads that `error` on the card, so write it in one or two short "
+                  "sentences a child could read: what is wrong, and the one thing they can do. Leave out Markdown, "
+                  "ids and what you tried or checked.")
 
 
 def _listing_form_guidance(command: str, venue: str) -> str:
@@ -72,10 +74,11 @@ SENDER_MISMATCH_GUIDANCE = (
     "When `directory-inbox` answers with `mismatch`, mail that names the venue came from a sender OMA can't trust "
     "(another domain, or a failed sender check). This rule comes before the password rule: never open that mail, its "
     "links or its code, not through another tool either, and don't sign up again or reset the password. Finish with "
-    "`error` naming the venue, each sender and when it arrived in the owner's local time, and the domain OMA trusts "
-    "(\"Toolhub: the confirmation mail came from hello@mailbrand.io at 14:05, not from toolhub.com, so OMA didn't "
-    "open it\"), and `next_step` `sender_mismatch`. The owner checks that mail: they confirm the account from it "
-    "themselves and try again, or drop the listing. ")
+    "`error`, one short sentence (\"OMA isn't sure who sent the mail from Toolhub.\"), and `next_step` "
+    "`sender_mismatch`. The card itself shows the owner who sent the mail and when, and asks what to do, so leave out "
+    "addresses, times and steps. When they answer that the mail is real, a comment on this card says so and "
+    "`directory-inbox` returns that mail with `owner_approved`: use its link or code. When they confirmed the account "
+    "themselves, sign in and go on. ")
 
 
 def _captcha_guidance(command: str, publication_id: str, revision: int, venue: str, captcha: str) -> str:

@@ -577,6 +577,7 @@ def _calendar_item(campaign_id: str, config: dict, view: dict) -> dict:
         "media_count": len(content.get("media") or []),
         "approval_source": (view.get("approval") or {}).get("source"),
         "url": result.get("url"), "error": result.get("error"), "next_step": result.get("next_step"),
+        **({"mail": result["mail"]} if result.get("mail") else {}),
         # The publisher's sentence for the owner when it went out in another form than approved.
         **({"note": result["note"]} if result.get("note") else {}),
         **{key: view[key] for key in ("delivery_waits", "wait_reason", "delivery_state", "blocked_reason",
@@ -1749,6 +1750,13 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
                                                 "on the card first, or record the error without dropped.")
                 result = {**recorded, "dropped_by": owner, "dropped_at": at}
             result = {**result, "published_at": at} if status == "published" else result
+            if result.get("next_step") == "sender_mismatch":
+                from .directory_web import mail_question
+
+                # Who sent the mail, when, and why it stayed closed: Approvals asks the owner with these facts.
+                draft = _view(row)
+                if mail := mail_question(home, str(draft["platform"]), _listing_mailbox(draft)):
+                    result = {**result, "mail": mail}
             # Keep only the digest on a settled claim so a receipt can be replayed, but the token cannot be read back.
             conn.execute("UPDATE publications SET status = ?, claim_token = ?, result = ?, updated_at = ? WHERE id = ?",
                          (status, receipt_key, json.dumps(result), at, publication_id))
@@ -1789,7 +1797,7 @@ def _check_first_comment(draft: dict, result: dict) -> None:
 _WITH_RECEIPT = {"account", "first_comment_id", "first_comment_error"}
 _ACCOUNT_KEYS = ("account", "account_options", "account_choice")
 # What OMA adds to a recorded result: the publish time, and who dropped a blocked delivery.
-_RECORDED = ("published_at", "dropped_by", "dropped_at")
+_RECORDED = ("published_at", "dropped_by", "dropped_at", "mail")
 
 
 def retryable(result: dict) -> bool:
