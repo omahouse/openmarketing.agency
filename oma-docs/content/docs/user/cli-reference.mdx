@@ -252,14 +252,15 @@ oma console domain set URL [--output text|json]
 ### oma console set
 
 ```sh
-oma console set settings.hosting|apps.domains true|false [--output text|json]
+oma console set settings.hosting|settings.updates|apps.domains true|false [--output text|json]
 ```
 
-Allows (`true`) or blocks (`false`) editing in the Console for one area. Both areas are editable until you set them to `false`. Live routes are not changed.
+Allows (`true`) or blocks (`false`) editing in the Console for one area. Every area is editable until you set it to `false`. Live routes are not changed.
 
 | Key | Console area |
 | --- | --- |
 | `settings.hosting` | **Settings → Hosting** |
+| `settings.updates` | Starting an update in **Settings → Updates** |
 | `apps.domains` | App domain settings |
 
 The setting is stored in `.oma/console-edit-policy.json`, not in `config.yaml`.
