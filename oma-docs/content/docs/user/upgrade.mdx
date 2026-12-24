@@ -24,6 +24,12 @@ Upgrading one does not upgrade the other.
 
 ## Update from the Console
 
+<Callout type="info">
+
+OMA 0.3.1 and older don't have **Settings → Updates**. On those versions, [upgrade from the host](#upgrade-the-stack-from-the-host).
+
+</Callout>
+
 When a newer OMA is out, **Update OMA** appears in the sidebar. Open it, or go to **Settings → Updates**, and choose **Update to X.Y.Z**. OMA checks for a new release about once an hour while the Console is open; **Check for updates** checks now.
 
 The page shows each step and reconnects by itself. You can close it; the update goes on. If the update fails, OMA goes back to the version you had and the page says so. The details are in `.oma/logs/oma-update.log` on the host.
