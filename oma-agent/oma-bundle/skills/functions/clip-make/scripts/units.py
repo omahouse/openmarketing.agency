@@ -13,6 +13,9 @@ Each unit is one sentence (or a long sentence split at a comma or a pause), with
   q                   true when the unit ends with a question mark
   lost                seconds of voice before or in this unit for which the transcript has no words (0: none)
 Also writes <out>.txt: one line per unit for the picker:  u12 [83.4-88.1] p0.8 a0.6 S | text
+PAGE: the show lays a web page or a picture over the speaker here; the clip shows it above the speaker.
+>> before the text: another person starts to speak here. LAUGH: people laugh here (both only after second.py).
+A recording with more than 1500 units also gets <out>.1.txt, <out>.2.txt, ...: parts of about 1200 short lines, to be read one at a time.
 LOST3.4: 3.4 seconds of voice (another language, people who speak at once) or laughter without words, before or in this unit.
 A unit with a0.6 shows a shared screen or slides, and something changes on it during 60% of the unit. No a: people fill the picture.
 """
@@ -46,7 +49,9 @@ def fills(b):
                                                    for f in duo["faces"])
 
 
-face_at = [(t, fills(b)) for t, b in L["faces"]]
+pages = L.get("pages") or []                      # a page over the picture: the clip shows it above the speaker
+on_page = lambda t: any(p["from"] <= t <= p["to"] for p in pages)
+face_at = [(t, fills(b) or on_page(t)) for t, b in L["faces"]]
 words = []
 for w in (w for s in T["segments"] for w in s["words"] if w["w"]):
     if w["w"].startswith("-") and words:         # "air" + "-gapped": one word that the transcript split
@@ -65,7 +70,7 @@ def flush():
 
 for i, w in enumerate(words):
     gap = w["s"] - words[i - 1]["e"] if i else 0.0
-    if cur and (gap >= 1.2 or w.get("spk") != cur[-1].get("spk")):   # a long pause or a new speaker ends a unit
+    if cur and (gap >= 1.2 or w.get("spk") != cur[-1].get("spk") or w.get("turn")):   # a long pause or a new speaker ends a unit
         flush()
     cur.append(w)
     n = len(cur)
@@ -97,7 +102,7 @@ for k, u in enumerate(units):
                 "act": round(sum(1 for t, b in act if b and s <= t <= e) / max(1, sum(1 for t, b in act if s <= t <= e)), 2),
                 "chapter": ch, "q": text.rstrip().endswith(("?", "？", "؟")),
                 "lost": round(sum(b_ - a_ for a_, b_ in lost if prev_e - 0.01 <= b_ and s <= b_ <= e + 0.01 or s <= a_ and b_ <= e), 1),
-                "first": u[0]["w"], "last": u[-1]["w"], "spk": u[0].get("spk"),
+                "first": u[0]["w"], "last": u[-1]["w"], "spk": u[0].get("spk"), "turn": bool(u[0].get("turn")), "page": on_page((s + e) / 2),
                 "laugh": any(s - 0.5 <= ev["s"] <= e + 1.5 and "laugh" in ev["text"].lower() for ev in events)})
 
 for u in out:
@@ -116,7 +121,18 @@ with open(a.out.replace(".json", ".txt"), "w") as f:
         who = f" {u['spk']}" if many and u.get("spk") else ""
         act_ = "" if u["act"] is None else f" a{u['act']:.1f}"
         f.write(f"{u['id']} [{u['s']:.1f}-{u['e']:.1f}] p{u['pause']:.1f}{act_}{' S' if u['shot'] else ''}"
-                f"{' LAUGH' if u['laugh'] else ''}{' LOST%.1f' % u['lost'] if u['lost'] else ''}{who} | {u['text']}\n")
+                f"{' LAUGH' if u['laugh'] else ''}{' PAGE' if u['page'] else ''}{' LOST%.1f' % u['lost'] if u['lost'] else ''}{who} | {'>> ' if u['turn'] else ''}{u['text']}\n")
+PART, OVER = 1200, 40
+if len(out) > 1500:
+    # One careful reading of 3 hours is not possible: parts of short lines; each part begins with the last lines of the one before.
+    n = max(2, round(len(out) / PART)); size = len(out) / n
+    for k in range(n):
+        rows, last = [], None
+        for u in out[max(0, int(k * size) - OVER):int((k + 1) * size)]:
+            mark = "".join([f" LOST{u['lost']:.1f}" if u["lost"] else "", " LAUGH" if u["laugh"] else "", " PAGE" if u["page"] else "", f" a{u['act']:.1f}" if u["act"] else ""])
+            rows.append(f"{u['id']} {u['s']:.0f}{mark} | {'>> ' if u['turn'] else ''}{u['text']}")
+        Path(a.out.replace(".json", f".{k + 1}.txt")).write_text("\n".join(rows) + "\n")
+    print(f"long recording: read {Path(a.out).stem}.1.txt to {Path(a.out).stem}.{n}.txt, one at a time, and write down the candidates of each part before the next one")
 print(f"{len(out)} units, median {sorted(x['e'] - x['s'] for x in out)[len(out) // 2]:.1f} s")
 if not source:
     print("WARN the recording was not found beside the layout file: no check for a voice without words")

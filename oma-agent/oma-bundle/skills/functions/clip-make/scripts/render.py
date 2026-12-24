@@ -71,6 +71,7 @@ import screens  # noqa: E402  (the kit runs with -I, which leaves its own folder
 import who  # noqa: E402
 from brand import WHITE, Brand, as_layer, hexrgb, lum, mix, wrap  # noqa: E402
 from captions import Captions  # noqa: E402
+from pages import above_or_beside, exact  # noqa: E402
 from crop import SOFT, SOFTEST, both_box, closer_at, content, follow_face, lean, half_box, nearer, person, shot_kinds, shot_of_frames, shrink, window  # noqa: E402
 from cuts import Cut, join_words, lost_speech  # noqa: E402
 from letters import join, noto_for, plain, said_runs  # noqa: E402
@@ -125,6 +126,10 @@ def in_place(b):
 
 _f = [b for t, b in faces if in_clip(t)]
 people = sum(1 for b in _f if b and b[2] * b[3] >= BIG) / max(1, len(_f))
+# A page that the show lays over the picture while people read from it: they look away, so fewer faces are found, but they are there.
+PAGES = [p for p in L.get("pages") or [] if any(min(b, p["to"]) - max(a, p["from"]) > 0.3 for a, b in ranges)]
+if PAGES and people >= 0.25:
+    people = sum(1 for t, b in faces if in_clip(t) and (b and b[2] * b[3] >= BIG or any(p["from"] - 0.6 <= t <= p["to"] + 0.6 for p in PAGES))) / max(1, len(_f))
 _cam = L.get("facecam"); _cam = _cam if _cam and _cam[2] >= 0.07 * SRC_W else None      # smaller: a face in a wide view, not a camera picture
 fz = _cam and (L.get("facecam_zone") or _cam)
 _in = [b for b in _f if b and fz and fz[0] <= b[0] + b[2] / 2 <= fz[0] + fz[2] and fz[1] <= b[1] + b[3] / 2 <= fz[1] + fz[3]]
@@ -175,6 +180,7 @@ if C.get("beats"):
 
     # A drawing or a film that the recording itself shows while somebody speaks is a new picture too.
     DRAWN = [(cut.out_time(max(s["from"], FIRST)), cut.out_time(min(s["to"], LAST))) for s in KINDS if s["kind"] == "whole" and min(s["to"], LAST) - max(s["from"], FIRST) >= 1.5] if layout == "shots" else []
+    DRAWN += [(cut.out_time(max(p["from"], a)), cut.out_time(min(p["to"], b))) for p in PAGES for a, b in ranges if min(p["to"], b) - max(p["from"], a) >= 1.5] if layout in ("face", "shots") else []
 
     def only_face(lo, hi):
         """The longest time in lo..hi without a picture that the recording shows."""
@@ -266,17 +272,27 @@ if PLAN:
     print(f"{DUR:.1f} s, {layout}, {len(cut.parts)} part(s)" + (f", music {MUSIC['title']} from {MUSIC['from']:.0f} s, {MUSIC['under']} dB under the voice" if MUSIC else ", no music"))
     for b in BEATS or [{"t": 0, "end": DUR, "show": "screen" if SCREEN else "speaker"}]:
         print(f"{b['t']:5.1f} to {b['end']:5.1f}  {b['show']:8}{b.get('scene') or '':9}| {' '.join(w['w'] for w in inside if b['t'] - 0.02 <= w['os'] < b['end'] - 0.02)}")
+    for p in PAGES if layout in ("face", "shots") else []:
+        for a, b in [(max(p["from"], a), min(p["to"], b)) for a, b in ranges if min(p["to"], b) - max(p["from"], a) > 0.3]:
+            print(f"{cut.out_time(a):5.1f} to {cut.out_time(b):5.1f}  a page lies over the picture: the clip shows the page above and the speaker below, also in speaker and close")
     for t0, t1, sp in cut.waits:
         print(f"{t0:5.1f} to {t1:5.1f}  a silent wait of {(t1 - t0) * sp:.0f} s plays {sp} times faster")
     nums = [i for i, w in enumerate(inside) if re.search(r"\d", w["w"])]
     if nums:
         print("numbers in the captions, check each against the screen or the recording (a wrong one goes into fix): "
               + "; ".join(f"{' '.join(x['w'] for x in inside[max(0, i - 1):i + 2])} ({inside[i]['os']:.1f} s)" for i in nums[:15]))
+    bare = lambda s: re.sub(r"[^\w%$]+", "", s.lower())
+    for a, b, ours, theirs in T.get("differ") or []:
+        here = [w for w in inside if a - 0.05 <= w["s"] and w["e"] <= b + 0.05]
+        if here and bare("".join(w["w"] for w in here)) == bare(ours):
+            print(f"two transcripts differ at {here[0]['os']:.1f} s: the captions say \"{ours}\", YouTube hears \"{theirs}\". Take the one that makes sense (into fix)")
 for x in problems:
     print(x)
 if PLAN or any(x.startswith("FAIL") for x in problems):
     print("PLAN FAIL" if any(x.startswith("FAIL") for x in problems) else "PLAN OK"); sys.exit(1 if any(x.startswith("FAIL") for x in problems) else 0)
 
+for old in (OUT, Path(str(OUT) + ".json"), OUT.with_suffix(".sheet.jpg")):      # a render that fails must not leave the film of the last one for the checks
+    old.unlink(missing_ok=True)
 STYLE = C.get("style") or "brand"
 if STYLE not in ("brand", "light", "glass", "headline"):
     sys.exit(f"unknown style {STYLE!r}: brand, light, glass or headline")
@@ -437,7 +453,7 @@ def fit_hook(maxw, sizes, rows, high, weight=None, lead=1.14):
 
 
 GROUND = None
-if layout == "shots":                           # around a whole picture: its own blurred copy, dark, or bright in the light style
+if layout == "shots" or PAGES:                           # around a whole picture: its own blurred copy, dark, or bright in the light style
     GROUND = (np.array(mix(WHITE, PRIMARY, 0.06)[::-1], np.float32)[None, None, :], 0.42, 0.60) if STYLE == "light" else (np.array(mix(INK, PRIMARY, 0.2)[::-1], np.float32)[None, None, :] * 0.5, 0.50, 0.60)
 if SCREEN:                                      # the ground around the screen: the recording itself, blurred, in the style's colours
     yy = np.linspace(0, 1, H)[:, None, None]; g0, g1 = [np.array(hexrgb(x)[::-1], np.float32) for x in (PAL["gradient"][0], PAL["gradient"][-1])]
@@ -556,8 +572,39 @@ def blurred(frame):
     return soft.astype(np.float32) * keep + tint * cover
 
 
+# A page over the picture: the whole page above, the speaker below in a window that leaves the page out. One window for each camera view.
+PAGE_AT, PAGE_BOX = [None] * N, {}
+if PAGES and layout in ("face", "shots"):
+    PAGES = [{**p, "at": exact(C["source"], p, (SRC_W, SRC_H), FPS)} for p in PAGES]
+    for k, t in enumerate(src_times):
+        i_ = next((i for i, p in enumerate(PAGES) if p["at"][0] - 0.01 <= t < p["at"][1] - 0.01), None)
+        if i_ is None or layout == "shots" and KINDS[SHOT[k]]["kind"] != "one":
+            continue
+        key = (i_, sum(1 for s in shots if t >= s))
+        if key not in PAGE_BOX:
+            lo_, hi_ = max([s for s in shots if s <= t] + [0]), min([s for s in shots if s > t] + [1e9])
+            seen_ = [b for u, b in faces if b and lo_ <= u < hi_ and abs(u - t) < 30 and b[2] * b[3] >= BIG and PAGES[i_]["at"][0] - 8 < u < PAGES[i_]["at"][1] + 8]
+            x_, y_ = [float(np.median([b[j] + b[j + 2] / 2 for b in seen_])) for j in (0, 1)] if seen_ else (path[k][0] + path[k][2] / 2, 0.35 * SRC_H)
+            PAGE_BOX[key] = above_or_beside(PAGES[i_]["box"], x_, y_, W, H - HALF, (SRC_W, SRC_H))
+        if PAGE_BOX[key]:
+            PAGE_AT[k] = key
+    blur = max([blur] + [(H - HALF) / b[3] for b in PAGE_BOX.values() if b])
+    top_ = HOOK_Y + int(np.where(HOOK[1].max(axis=(1, 2)) > 0.05)[0].max()) + 24 if HOOK else 330
+
+
+def with_page(frame, k):
+    # Under the hook first; when the hook is gone it takes the room, in the middle of the upper half.
+    x, y, w, h = PAGES[PAGE_AT[k][0]]["box"]; g_ = min(1.0, max(0.0, (k / FPS - HOOK_S) / 0.4)) if HOOK else 1.0; g_ = g_ * g_ * (3 - 2 * g_)
+    s0, s1 = min(1000 / w, (HALF - 40 - top_) / h), min(1000 / w, 660 / h); s = s0 + (s1 - s0) * g_; w_, h_ = int(w * s), int(h * s); x_, y_ = (W - w_) // 2, int((HALF - 40 - h_) * (1 - g_) + ((HALF - h_) / 2 + 50) * g_)
+    up = blurred(frame)[:HALF]; shade = np.zeros((HALF, W), np.float32); shade[y_:y_ + h_, x_:x_ + w_] = 0.5; up *= 1 - cv2.GaussianBlur(shade, (0, 0), 16)[..., None]
+    up[y_:y_ + h_, x_:x_ + w_] = window(frame, (x, y, w, h), w_, h_) if s > 1 else shrink(frame, (x, y, w, h), w_, h_)
+    return np.concatenate([up, window(frame, PAGE_BOX[PAGE_AT[k]], W, H - HALF).astype(np.float32)])
+
+
 def people_now(frame, k, close=False):
     """The people in the picture at this frame, without a scene. close: nearer to the one who speaks."""
+    if PAGE_AT[k]:
+        return with_page(frame, k)
     if layout == "shots":
         kind = KINDS[SHOT[k]]["kind"]
         if kind == "one":
@@ -658,7 +705,7 @@ for (a, b), (early, late), sp in zip(ranges, stand, cut.speed):
             if beat and beat["show"] == "full":
                 canvas = pic
             elif beat and beat["show"] == "half":
-                canvas = np.concatenate([pic, window(frame, both_box(KINDS[SHOT[k]], (SRC_W, SRC_H)) if layout == "shots" and KINDS[SHOT[k]]["kind"] != "one" else half_box(path[k], (SRC_W, SRC_H)) if layout in ("face", "shots") else person(duo, SIDE[k], W, H - HALF), W, H - HALF).astype(np.float32)])
+                canvas = np.concatenate([pic, window(frame, PAGE_BOX[PAGE_AT[k]] if PAGE_AT[k] else both_box(KINDS[SHOT[k]], (SRC_W, SRC_H)) if layout == "shots" and KINDS[SHOT[k]]["kind"] != "one" else half_box(path[k], (SRC_W, SRC_H)) if layout in ("face", "shots") else person(duo, SIDE[k], W, H - HALF), W, H - HALF).astype(np.float32)])
             else:
                 canvas = people_now(frame, k, bool(beat) and beat["show"] == "close")
                 if pic is not None:
@@ -669,7 +716,7 @@ for (a, b), (early, late), sp in zip(ranges, stand, cut.speed):
         beat = beat_at(t_out)
         if C.get("captions") is not False and not (beat and beat.get("captions") is False):
             under_ = DRAWING.get(SHOT[k]) if layout == "shots" and (not beat or beat["show"] in FACE) and KINDS[SHOT[k]]["kind"] == "whole" else None
-            CAPS.lay(canvas, t_out, max(CAP_Y, sum(under_[1]) + 84) if under_ else {"half": HALF + 20, "full": 1480, "person": CAP_PERSON}.get(beat["show"] if beat else "person" if layout == "person" else "", H // 2 + 20 if layout == "shots" and KINDS[SHOT[k]]["kind"] == "two" else CAP_Y or split[k] + 20))
+            CAPS.lay(canvas, t_out, HALF + 20 if PAGE_AT[k] and (not beat or beat["show"] in FACE) else max(CAP_Y, sum(under_[1]) + 84) if under_ else {"half": HALF + 20, "full": 1480, "person": CAP_PERSON}.get(beat["show"] if beat else "person" if layout == "person" else "", H // 2 + 20 if layout == "shots" and KINDS[SHOT[k]]["kind"] == "two" else CAP_Y or split[k] + 20))
         fz = next((sp_ for t0, t1, sp_ in cut.waits if t0 <= t_out < t1), None)
         if fz:
             rgb, al = CAPS.fast_badge(fz); y = (CAP_PERSON if beat and beat["show"] == "person" else CAP_Y or 1480) - rgb.shape[0] // 2
@@ -692,6 +739,7 @@ os.remove(str(OUT) + ".video.mp4")
 json.dump({"layout": layout, "style": STYLE, "duration": round(DUR, 2), "ranges": [[round(a, 2), round(b, 2)] + ([sp] if sp > 1 else []) for (a, b), sp in zip(ranges, cut.speed)],
            "captions": join([w["w"] for w in CAPS.shown]), "own_captions": OWN, "words": len(inside), "caption_groups": len(CAPS.groups),
            "people": round(people, 2), "enlarged": round(blur, 2), "camera_cuts": camera_cuts, "shots": [{"from": round(s["from"], 2), "to": round(s["to"], 2), "show": s["kind"]} for s in KINDS] if layout == "shots" else [],
+           "pages": [[round(cut.out_time(max(a, p["at"][0])), 1), round(cut.out_time(min(b, p["at"][1])), 1)] for p in PAGES for a, b in ranges if min(b, p["at"][1]) > max(a, p["at"][0])] if any(PAGE_AT) else None,
            "closer_at": [round(t, 1) for t in zooms], "zooms": [{"t": round(t, 1), "view": [int(v) for v in view], "closer": round(area[2] / view[2], 2)} for t, view, _ in keys] if SCREEN else [],
            "fillers_cut": cut.cut_fillers, "fillers_left_in_sound": cut.kept_fillers,
            "speech_without_words": cut.unheard, "hook": hook, "start": C.get("start", FIRST), "end": C.get("end", LAST), "parts": cut.parts, "credits": CREDITS, "music": MUSIC and {k: MUSIC.get(k) for k in ("id", "title", "by", "licence", "credit", "from", "under")},

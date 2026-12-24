@@ -115,7 +115,8 @@ export const SCENES = {
   // A real picture. It fills the frame when little is lost; else it stays whole, on a card over its own soft copy.
   // A: {file, label, from: [x, y, zoom], to: [x, y, zoom]}   x and y: 0 to 1, the place in the picture to look at; zoom 1 fills the frame
   photo(t, A, S) {
-    const k = io(t / Math.max(1.5, S.dur)), show = A.from || A.to || keeps(A, S.W, S.H) >= .6, x1 = S.W - 80, h1 = Math.min(S.H * .72, x1 * A.h / A.w), w1 = h1 * A.w / A.h, cy = S.H * (S.H > 1200 ? .4 : .46);
+    const k = io(t / Math.max(1.5, S.dur)), show = A.from || A.to || keeps(A, S.W, S.H) >= .6, x1 = S.W - 80, tall = S.H > 1200;
+    const top = tall ? 270 : 160, h1 = Math.min(S.H * .72, x1 * A.h / A.w, A.label ? (tall ? 1440 : S.H - 130) - top : 1e9), w1 = h1 * A.w / A.h, cy = Math.max(S.H * (tall ? .4 : .46), A.label ? top + h1 / 2 : 0);      // the label stands over the card, inside the picture
     const f = A.from || [...A.focus, 1], e = A.to || [...A.focus, 1.07], at = f.map((v, i) => v + (e[i] - v) * k);
     return (show ? fill(A, 0, 0, S.W, S.H, at) : fill({ ...A, url: A.soft }, 0, 0, S.W, S.H, [.5, .5, 1.1]) + `<rect width="${S.W}" height="${S.H}" fill="#000" opacity=".3"/><defs><filter id="sh" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#000" flood-opacity=".45"/></filter></defs>` + g(540, cy, pop((t + .2) / .4) * (1 + .03 * k), `<g filter="url(#sh)">${card(A, w1, h1)}</g>`)) +
       (A.label ? label(S, A.label, show ? S.H * (S.H > 1200 ? .17 : .13) : cy - h1 / 2 - 60, on(t, .12)) : '') + credit(S, A.credit);

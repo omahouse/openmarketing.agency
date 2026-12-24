@@ -4,7 +4,8 @@ usage: python -I youtube.py here <url> <out.mp4>            # yt-dlp on this mac
        python -I youtube.py cell <url>                       # prints the code for one COMPOSIO_REMOTE_WORKBENCH call
        python -I youtube.py join <result link> <out.mp4>     # gets what the workbench uploaded, checks it, joins it
 
-here: writes <out.mp4> (at most 1080p) and <out>.info.json (title, date, channel, chapters). YouTube refuses many
+here: writes <out.mp4> (at most 1080p), <out>.info.json (title, date, channel, chapters) and, when YouTube has automatic
+captions in the language of the video, <out>.captions.json for second.py. YouTube refuses many
 cloud machines ("Sign in to confirm you're not a bot"): then it prints REFUSED and exits with 3. Use cell.
 cell: yt-dlp runs in Composio's workbench, which YouTube does not refuse. One call stops after about 150 s: while it
 prints RUNNING, run the same code again. It ends with "DONE <result link>", or "FAILED <reason>".
@@ -16,8 +17,24 @@ from pathlib import Path
 
 KEEP = ("id", "title", "duration", "upload_date", "channel", "channel_id", "uploader_id", "webpage_url", "description", "chapters", "language")
 FORMAT = ["-f", "bv*+ba/b", "-S", "res:1080,vcodec:h264,acodec:m4a"]       # 1080p or less; H.264 and AAC when YouTube has them
+CAPTIONS = ["--skip-download", "--no-playlist", "--write-auto-subs", "--sub-format", "json3"]
 MEDIA = ("mp4", "m4a", "webm", "mkv", "opus", "mp3")
 REFUSED = re.compile(r"confirm you.re not a bot|Sign in to confirm|HTTP Error 429|This content isn.t available", re.I)
+
+
+def captions(folder):
+    """YouTube's automatic captions (json3) as [[time, text], ...]. No captions is not an error."""
+    files = sorted(Path(folder).glob("cap*.json3"), key=lambda f: "-orig" not in f.name)
+    if not files:
+        return None
+    return [[round((e["tStartMs"] + s.get("tOffsetMs", 0)) / 1000, 2), s["utf8"].strip()] for e in json.load(open(files[0])).get("events", []) for s in e.get("segs") or [] if s.get("utf8", "").strip()]
+
+
+def save_captions(words, out):
+    if words:
+        json.dump({"words": words}, open(out.with_suffix(".captions.json"), "w"), ensure_ascii=False); print(f"captions: {len(words)} words from YouTube, for second.py")
+    else:
+        print("captions: YouTube has none for this video")
 
 
 def small_info(info):
@@ -63,6 +80,9 @@ if mode == "here" and len(sys.argv) == 4:
         out.parent.mkdir(parents=True, exist_ok=True)
         join_files(sorted(f for f in tmp.glob("src.*") if f.suffix[1:] in MEDIA), out)
         json.dump(small_info(info), open(out.with_suffix(".info.json"), "w"), indent=1)
+        lang = (info.get("language") or "en").split("-")[0]
+        subprocess.run([sys.executable, "-m", "yt_dlp", "--js-runtimes", "node", *CAPTIONS, "--sub-langs", f"{lang}-orig,{lang}", "-o", str(tmp / "cap.%(ext)s"), url], capture_output=True, text=True)
+        save_captions(captions(tmp), out)
         check_length(out, info)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -90,7 +110,17 @@ elif open(D + "/exit.txt").read().strip() != "0":
 elif os.path.exists(D + "/result.link"):
     print("DONE", open(D + "/result.link").read())
 else:
-    info = json.load(open(D + "/src.info.json")); files = []
+    info = json.load(open(D + "/src.info.json")); files = []; lang = (info.get("language") or "en").split("-")[0]
+    if not os.path.exists(D + "/captions.txt"):
+        if time.time() - t0 > 100:
+            print("RUNNING captions - run this same code again"); raise SystemExit
+        open(D + "/captions.txt", "w").write("asked")
+        try:
+            subprocess.run(["python3", "-m", "yt_dlp", "--js-runtimes", "node", *{CAPTIONS!r}, "--sub-langs", lang + "-orig," + lang, "-o", D + "/cap.%(ext)s", URL], capture_output=True, timeout=60)
+        except subprocess.TimeoutExpired:
+            pass
+    cap = sorted(glob.glob(D + "/cap*.json3"), key=lambda f: "-orig" not in f)
+    cap = [[round((e["tStartMs"] + s.get("tOffsetMs", 0)) / 1000, 2), s["utf8"].strip()] for e in json.load(open(cap[0])).get("events", []) for s in e.get("segs") or [] if s.get("utf8", "").strip()] if cap else None
     up = json.load(open(D + "/up.json")) if os.path.exists(D + "/up.json") else {{}}
     for f in sorted(g for g in glob.glob(D + "/src.*") if g.rsplit(".", 1)[-1] in {MEDIA!r}):
         h = hashlib.sha256()
@@ -111,7 +141,7 @@ else:
             urls.append(up[p])
         files.append({{"file": os.path.basename(f), "size": os.path.getsize(f), "sha256": h.hexdigest(), "parts": urls}})
     json.dump(up, open(D + "/up.json", "w"))
-    json.dump({{"info": {{k: info[k] for k in KEEP if info.get(k) is not None}}, "files": files}}, open(D + "/result.json", "w"))
+    json.dump({{"info": {{k: info[k] for k in KEEP if info.get(k) is not None}}, "files": files, "captions": cap}}, open(D + "/result.json", "w"))
     r, e = upload_local_file(D + "/result.json")
     if e:
         raise SystemExit("FAILED upload: " + str(e)[:200])
@@ -136,6 +166,7 @@ elif mode == "join" and len(sys.argv) == 4:
         out.parent.mkdir(parents=True, exist_ok=True)
         join_files(files, out)
         json.dump(res["info"], open(out.with_suffix(".info.json"), "w"), indent=1)
+        save_captions(res.get("captions"), out)
         check_length(out, res["info"])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
