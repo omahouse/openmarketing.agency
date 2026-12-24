@@ -37,7 +37,7 @@ from ruamel.yaml.scalarstring import LiteralScalarString
 
 from hermes_cli.oma_campaigns import connection_state, error_reports, workspace_tools
 from hermes_cli.oma_campaigns.integrations import canonical_integration_id, composio_integration_ids, connectable, integration_catalog
-from hermes_cli.oma_campaigns.kickoff import play_notice
+from hermes_cli.oma_campaigns.kickoff import play_flow, play_notice
 from tools.mcp_approved_http import DIRECT_MCP_ENV_PREFIX, POLICY_KEY, load_endpoints
 
 from . import DEFAULT_WORKSPACE_PORT
@@ -532,6 +532,7 @@ def project(collection, source, directory, record_id=None, *, home):
             "mode": string(data.get("mode"), "approve"), "lifecycleState": lifecycle,
             **campaign_app_login(home, data),
             "notice": play_notice(home, data),
+            **({"playFlow": flow} if not data.get("flow") and (flow := play_flow(home, data)) else {}),
         }
     jobs = data.get("jobs")
     return {

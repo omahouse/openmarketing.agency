@@ -1831,6 +1831,41 @@ def test_play_notice_is_one_short_line(bundle, run_campaign_script):
         assert valid or "notice must be one line" in result.stdout
 
 
+def test_every_play_has_a_short_plan_that_names_its_whole_team(bundle, run_campaign_script):
+    """The owner sees it while the campaign's own plan is written: who does what, and where they approve."""
+    import hermes_yaml as yaml
+
+    from hermes_cli.oma_campaigns.schema import validate_record
+
+    home, _, _ = bundle
+    root = Path(__file__).resolve().parents[2]
+    folder = root / "oma-bundle/skills/oma/oma-campaigns"
+    plays = {path.parent.name: yaml.safe_load(path.read_text(encoding="utf-8")) for path in folder.glob("plays/*/play.yaml")}
+    assert len(plays) >= 9
+    for play_id, play in plays.items():
+        validate_record("campaign", {"id": "demo", "name": "Demo", "description": "x", "orchestrator": "demo__orchestrator",
+                                     "agents": ["demo__orchestrator", "demo__publisher"], "flow": play["flow"]}, play_id)
+        agents = {step["agent"] for step in play["flow"]["steps"]}
+        assert agents == {"you", *(role["role"] for role in play["roster"])}, play_id
+
+    def run(*args):
+        return run_campaign_script(folder / "scripts/plays.py", *args, "--home", str(home), "--json", PYTHONPATH=str(root))
+
+    created = run("new", "short-plan-play", "--from", "founder-posts")
+    assert created.returncode == 0, created.stdout + created.stderr
+    path = Path(json.loads(created.stdout)["play_yaml"])
+    play = yaml.safe_load(path.read_text(encoding="utf-8"))
+    steps = play["flow"]["steps"]
+    for flow, problem in (({"goal": "x", "steps": []}, "a list of steps"),
+                          ({"goal": "x" * 121, "steps": steps}, "goal must be a non-empty line"),
+                          ({"goal": "x", "steps": [{**steps[0], "agent": "ghost"}, *steps[1:]]}, "'ghost' is not a role"),
+                          ({"goal": "x", "steps": [{**steps[0], "text": "x" * 73}, *steps[1:]]}, "text must be a non-empty line"),
+                          ({"goal": "x", "steps": [step for step in steps if step["agent"] != "designer"]}, "designer has none")):
+        path.write_text(yaml.safe_dump({**play, "flow": flow}, sort_keys=False), encoding="utf-8")
+        result = run("validate", "short-plan-play")
+        assert result.returncode != 0 and problem in result.stdout, result.stdout
+
+
 def test_kickoff_card_titles_are_plain_words(bundle, run_campaign_script):
     """A kickoff card's title is its `title`, else its task's first sentence; people read it on the board."""
     import hermes_yaml as yaml

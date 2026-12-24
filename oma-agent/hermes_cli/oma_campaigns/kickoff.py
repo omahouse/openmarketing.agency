@@ -136,24 +136,34 @@ def campaign_play(home: Path, config: dict) -> str | None:
 
 
 @lru_cache(maxsize=64)
-def _notice(path: Path, _modified: int) -> str:
+def _read_play(path: Path, _modified: int) -> dict:
     from hermes_cli.oma_campaigns.source import read_mapping
 
-    notice = read_mapping(path).get("notice")
-    return " ".join(notice.split()) if isinstance(notice, str) else ""
+    return read_mapping(path)
 
 
-def play_notice(home: Path, config: dict) -> str:
-    """What the owner must know before they start this campaign: its play's ``notice``, or an empty string.
-    A play that can't be read has no notice, so it never hides the campaign itself."""
+def _play(home: Path, config: dict) -> dict:
+    """The play this campaign was made from. One that can't be read is empty, so it never hides the campaign itself."""
     play_id = campaign_play(home, config)
     folder = play_dir(home, play_id) if play_id else None
     if folder is None:
-        return ""
+        return {}
     try:
-        return _notice(folder / "play.yaml", (folder / "play.yaml").stat().st_mtime_ns)
+        return _read_play(folder / "play.yaml", (folder / "play.yaml").stat().st_mtime_ns)
     except (OSError, ValueError):
-        return ""
+        return {}
+
+
+def play_notice(home: Path, config: dict) -> str:
+    """What the owner must know before they start this campaign: its play's ``notice``, or an empty string."""
+    notice = _play(home, config).get("notice")
+    return " ".join(notice.split()) if isinstance(notice, str) else ""
+
+
+def play_flow(home: Path, config: dict) -> dict | None:
+    """The short plan of the campaign's play, which stands in for the campaign's own until its team lead wrote it."""
+    flow = _play(home, config).get("flow")
+    return flow if isinstance(flow, dict) else None
 
 
 def play_kickoff(home: Path, play_id: str) -> list[dict]:

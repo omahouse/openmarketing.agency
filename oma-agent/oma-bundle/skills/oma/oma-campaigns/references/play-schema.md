@@ -25,6 +25,7 @@ A play is a folder with a `play.yaml`, a `rules.md` and an `example.md`. Bundled
 | `limits` | yes | Numeric caps, such as posts per day. An enforcement layer can read them, and agents must respect them. |
 | `slots` | yes | Business-specific inputs to fill before install. |
 | `kickoff` | yes | First tasks, copied into the campaign's `kickoff` field; OMA queues them in order at the campaign's first start so day one has visible work. They follow [how a campaign starts](review-signals.md#how-a-campaign-starts). |
+| `flow` | no | The play's short plan, in the format of a campaign's `flow` ([plan flow](plan-flow.md), without `from`). The Console shows it to the owner while the team lead writes the campaign's own, so write it for any brand: what each role does, and a `you` step where the owner approves. Every role needs a step. Don't copy it into the campaign. |
 | `plan` | yes | 2 to 6 ordered steps. They become the campaign's `plans` once slots are filled. |
 | `rules` | yes | Execution rules file inside the play folder, normally `rules.md`. Must contain `## Definition of done` and `## Non-negotiables`. |
 | `ideas` | no | Catalog numbers from `ideas/catalog.yaml` that this play shows. Each must exist in the catalog. |

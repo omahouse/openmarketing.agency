@@ -142,6 +142,19 @@ kickoff:
   - {owner: producer, task: "Open the product URL off camera, with the saved test account when it needs a sign-in; list the screens, the sign-in steps, any pop-ups to close and the sample data; save it as the product notes."}
   - {owner: orchestrator, task: "Pick the first task (order in rules.md) and queue it as one card for the producer: the first tutorial in the picked formats. The writer adds the words, and all of it is saved for approval."}
 
+flow:
+  goal: "People learn to do what they came for in your product, so more of them sign up and stay."
+  loop: "Next tutorial"
+  steps:
+    - {title: "Tasks", text: "Finds the tasks your users ask how to do.", agent: researcher, glyph: keywords, when: "Weekly", handoff: "Task list"}
+    - {title: "Next tutorial", text: "Picks the one task to teach next.", agent: orchestrator, glyph: priorities, when: "Weekly", handoff: "The task"}
+    - {title: "Recording", text: "Records your real product doing the task, with a voice explaining it.", agent: producer, glyph: screen-recording, when: "Per tutorial", handoff: "The film"}
+    - {title: "Words", text: "Writes the titles, the captions and a written guide.", agent: writer, glyph: article, when: "Per tutorial", handoff: "Drafts"}
+    - {title: "You approve", text: "You watch each tutorial before it goes out.", agent: you, glyph: approve, when: "Per tutorial", handoff: "Approved"}
+    - {title: "Publishing", text: "Puts the film, the short cut and the guide where they belong.", agent: publisher, glyph: publish, when: "On approval", handoff: "Live tutorials"}
+    - {title: "Screen check", text: "Records a tutorial again when your product's screens change.", agent: producer, glyph: re-check, when: "Weekly", handoff: "Changes"}
+    - {title: "Review", text: "Counts watch time and signups, and changes the mix.", agent: orchestrator, glyph: results, when: "Weekly"}
+
 plan:
   - Build the brand look, the task list and the product notes.
   - "One tutorial job in progress at a time: the orchestrator picks the task, the producer records one take and styles each format, the writer adds the words and the guide, and the publisher publishes when the campaign's approval mode allows."
