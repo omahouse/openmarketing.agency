@@ -11,7 +11,10 @@ import runpy
 import shutil
 import subprocess
 import sys
+import threading
+from contextlib import contextmanager
 from datetime import date, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -399,6 +402,86 @@ def test_rendered_cards_and_short_video_use_omas_chromium_and_pass_their_gates(t
                  cards=[{"n": 1, "capture": "s1", "headline": words}])
     run = _run(TOOL, "render", long, tmp_path / "over", env=env)
     assert run.returncode == 2 and "does not fit" in run.stderr
+
+
+@contextmanager
+def _web_site(pages):
+    """A small web site on this machine: each path's page, or the path it sends a visitor on to. Gives its address."""
+    class Site(BaseHTTPRequestHandler):
+        def do_GET(self):
+            page = pages.get(self.path, "")
+            self.send_response(302 if page.startswith("/") else 200)
+            if page.startswith("/"):
+                self.send_header("Location", page)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(page.encode())
+
+        def log_message(self, format, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def _colour(path):
+    """The one colour a picture averages to."""
+    run = subprocess.run([FFMPEG or "ffmpeg", "-v", "error", "-i", str(path), "-vf", "scale=1:1:flags=area", "-pix_fmt", "rgb24",
+                          "-f", "rawvideo", "-"], capture_output=True, check=True, timeout=60)
+    return max(zip(run.stdout, ("red", "green", "blue"), strict=True))[1] if max(run.stdout) > 60 else "black"
+
+
+@needs_ffmpeg
+@pytest.mark.platforms("posix")
+def test_a_capture_shows_the_page_as_a_visitor_sees_it(tmp_path):
+    chromium = _chromium()
+    if not chromium:
+        pytest.skip("OMA's Chromium is not installed")
+    page = "<body style='margin:0;background:#1030d0;color:#fff'>"
+    # A late red banner over the whole page, as consent tools show it: "Accept all" would leave the page black, and either
+    # way a red "Cookie settings" stays behind.
+    banner = """<script>if (!document.cookie.includes('asked=1')) setTimeout(() => {
+      const over = (words) => Object.assign(document.body.appendChild(document.createElement('div')),
+        { innerHTML: words, style: 'position:fixed;inset:0;background:#e01010' });
+      const b = over('<p>We use cookies to improve your visit.</p><button>Accept all</button> <button>Only necessary</button>');
+      const [all, few] = b.querySelectorAll('button');
+      all.onclick = () => { document.body.style.background = '#000'; b.remove(); };
+      few.onclick = () => { document.cookie = 'asked=1; path=/'; b.remove(); over('<button>Cookie settings</button>'); };
+    }, 900)</script>"""
+    pages = {"/": page + "<ol><li value=3>Tidewell</li></ol><style>@media (prefers-color-scheme: dark) {body {background:#000 !important}}</style>" + banner,
+             "/pricing": page + "<button onclick=\"document.body.style.background='#10c030'\">Yearly</button>" + banner,
+             "/tour": page + "<header style='position:fixed;top:0;width:100%;height:60px'>Tidewell</header>"
+                             "<div style='height:3000px'></div><section style='height:2000px;background:#10c030'>"
+                             "<h2 style='margin:0'>Decided this week</h2></section>" + banner,
+             "/ask": page + "<input placeholder='What was decided?' oninput=\"if (this.value === 'Ship it') "
+                            "document.body.style.background='#10c030'\">" + banner,
+             "/app": "/login", "/login": page + "<h1>Sign in</h1>"}
+    with _web_site(pages) as site:
+        shots = [{"id": "home", "url": f"{site}/", "do": [{"scroll_to": "Tidewell"}]},
+                 {"id": "dark", "url": f"{site}/", "dark": True},
+                 {"id": "pricing", "url": f"{site}/pricing", "do": [{"click": "Yearly"}]},
+                 {"id": "app", "url": f"{site}/app"},
+                 {"id": "weekly", "url": f"{site}/pricing", "do": [{"click": "Weekly"}]},
+                 {"id": "tour", "url": f"{site}/tour", "do": [{"scroll_to": "Decided this week"}]},
+                 {"id": "ask", "url": f"{site}/ask", "do": [{"type": "Ship it", "into": "What was decided?"}, {"wait_ms": 100}]}]
+        spec = tmp_path / "shots.json"
+        spec.write_text(json.dumps({"site": site, "shots": [{"wait_ms": 200, "viewport": [1200, 750], **s} for s in shots]}))
+        run = _run(TOOL, "capture", spec, tmp_path / "captures", env={**os.environ, "CHROME_PATH": chromium})
+    cap = tmp_path / "captures"
+    taken = {s["id"]: s for s in json.loads((cap / "manifest.json").read_text())["shots"]}
+    assert {i: _colour(cap / s["file"]) for i, s in taken.items()} == {
+        "home": "blue", "dark": "black", "pricing": "green", "tour": "green", "ask": "green"}
+    assert all((s["width"], s["height"], s["pii_checked"]) == (2400, 1500, False) for s in taken.values())
+    assert 'closed the cookie banner with "Only necessary"' in run.stdout
+    # The two that can't be taken are named with their reason, and cost no other page its picture.
+    assert run.returncode == 1 and "2 of 7 not taken" in run.stderr
+    assert re.search(r"app: .*needs a sign-in", run.stderr)
+    assert "weekly: nothing on the page says 'Weekly'" in run.stderr
 
 
 def test_render_refuses_without_omas_chromium(tmp_path):

@@ -12,4 +12,4 @@ functions:
   physical-product-video: 3   # also has the check, the licensed music and the pictures of all photos and clips for the other two
   digital-product-video: 1
   service-video: 1
-  product-capture: 1          # real screens for digital-product-video
+  product-capture: 2          # real screens for digital-product-video

@@ -1,6 +1,6 @@
 ---
 name: product-capture
-version: 1
+version: 2
 contract: 7
 description: >-
   Captures real screens and short clips of the brand's live product, at twice the display scale, into a
@@ -10,7 +10,7 @@ description: >-
 humanize: false
 ---
 
-# Product capture (v1)
+# Product capture (v2)
 
 Read `references/contract-7.md` first. It defines the input, the programs and the gates.
 
@@ -21,9 +21,21 @@ The gallery, social cards, short videos and the film may show only what is in it
 ## Two ways to capture
 
 1. **Public pages** (the site, pricing, docs, a public demo): list the shots in a spec and run
-   `python3 -I scripts/launch_assets.py capture SPEC.json captures`. It opens each URL headless in OMA's own Chromium
-   at the viewport you give (default 1280 x 800) and twice the scale, and writes `captures/<id>.png` and
-   `captures/manifest.json`. Only pages on the spec's `site` (and its subdomains) are allowed.
+   `python3 -I scripts/launch_assets.py capture SPEC.json captures`. It opens each URL in OMA's own Chromium, without a
+   window, at the viewport you give (default 1280 x 800) and twice the scale, closes the cookie banner, and writes
+   `captures/<id>.png` and `captures/manifest.json`. Only pages on the spec's `site` (and its subdomains) are allowed.
+   When the best view is further down or a click away, give the shot `do`, a visitor's steps in order:
+
+   | Step | Does |
+   |---|---|
+   | `{"scroll_to": "Decided this week"}` | Brings the part that says this to the top; a number is a place in pixels |
+   | `{"click": "Yearly"}` | Presses the button, tab or link that says this |
+   | `{"type": "Ship it Tuesday", "into": "What was decided?"}` | Types into the field with this label or placeholder |
+   | `{"wait_ms": 4000}` | Waits: for a result, or for an animation to end |
+
+   `css=…` names a target that has no words, and `"dark": true` on a shot asks the page for its dark look. Never sign up,
+   buy or send anything this way. A page that can't be taken (it wants a sign-in, or a step finds nothing) is named at
+   the end with its reason; the other captures are kept, so run again with only that shot.
 2. **Screens behind a sign-in** (the app itself): open the app in your Camofox browser with the brand's demo account,
    set the screen up (sample data, no banners, no notifications), take the screenshot with the browser tool, save it
    in `captures/`, and add it to the manifest yourself with `"source": "camofox"`. Short clips of a flow (2 to 10
@@ -50,10 +62,10 @@ The gallery, social cards, short videos and the film may show only what is in it
 ## Spec sample
 
 ```json
-{"function": "product-capture", "version": 1, "contract": 7, "status": "ok", "needs": [],
+{"function": "product-capture", "version": 2, "contract": 7, "status": "ok", "needs": [],
  "site": "https://tidewell.example", "captures": "captures/manifest.json",
  "shots": [{"id": "s1", "url": "https://tidewell.example/demo/decisions", "viewport": [1280, 800], "wait_ms": 3000,
-            "what": "today's decisions with their Linear issues"},
+            "do": [{"scroll_to": "Decided this week"}], "what": "today's decisions with their Linear issues"},
            {"id": "s2", "url": "https://tidewell.example/pricing", "viewport": [1280, 800], "what": "pricing"}]}
 ```
 
