@@ -1,4 +1,4 @@
-/* Settings → Backups: one card with the list, each backup's confirmation, and what the host is doing. */
+/* Settings → Updates & backups, the backups: one card with the list, each backup's confirmation, and what the host is doing. */
 .bkp-card { max-width: 52rem; }
 .bkp-card code { font-size: 12.5px; overflow-wrap: anywhere; }
 .bkp-problem { margin: 0; color: #b3261e; font-size: 13.5px; line-height: 1.45; }

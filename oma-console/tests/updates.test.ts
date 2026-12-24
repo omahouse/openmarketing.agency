@@ -1,4 +1,4 @@
-/** Settings → Updates: the host bridge behind it and what the page shows in each state. */
+/** Settings → Updates & backups, the update: the host bridge behind it and what the page shows in each state. */
 
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -15,7 +15,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { UpdateSettings } from "../components/update-settings";
 import { readUpdates, updatesResponse } from "../lib/server/apps-http";
 import { updateStarted } from "../lib/server/settings-events";
-import { currentStep, updateStatus, updateSteps, type UpdateStatus } from "../lib/updates";
+import { currentStep, rememberAnnounced, updateAnnounced, updateStatus, updateSteps, type UpdateStatus } from "../lib/updates";
 
 // The sign-in proxy reaches `server-only` modules, which load only on the server under Next.js.
 const require = createRequire(import.meta.url);
@@ -96,6 +96,19 @@ test("the page shows the offer, the running update, its failure and a host that 
   const failed = page({ ...ready, operation: { ...operation, state: "failed", message: "It went back." } });
   assert.match(failed, /role="alert">It went back\.[\s\S]*Update to 1\.2\.4/);
   assert.match(page(null), /isn’t answering/);
+});
+
+test("each version is announced once, and a newer one again", (t) => {
+  const store = new Map<string, string>();
+  const localStorage = { getItem: (name: string) => store.get(name) ?? null, setItem: (name: string, value: string) => void store.set(name, value) };
+  Object.assign(globalThis, { window: { localStorage } });
+  t.after(() => { Reflect.deleteProperty(globalThis, "window"); });
+  assert.equal(updateAnnounced("1.2.4"), false);
+  rememberAnnounced("1.2.4");
+  assert.equal(updateAnnounced("1.2.4"), true);
+  assert.equal(updateAnnounced("1.2.5"), false);
+  Object.assign(globalThis, { window: {} });
+  assert.equal(updateAnnounced("1.2.5"), true, "a browser that can't remember is never asked");
 });
 
 test("every stage the host reports belongs to one step", () => {

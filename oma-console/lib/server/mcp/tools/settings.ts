@@ -533,7 +533,7 @@ const setProductAnalytics = defineTool({
 const readUpdates = defineTool({
   name: "read_updates",
   title: "Read OMA updates",
-  description: "Read the installed OMA version, whether a newer release is out (Settings → Updates), and how a running or the last update went. "
+  description: "Read the installed OMA version, whether a newer release is out (Settings → Updates & backups), and how a running or the last update went. "
     + "Pass check to ask the release server now instead of using the last hourly check.",
   access: "read",
   input: { check: z.boolean().optional().describe("true to look for a newer release now.") },
@@ -560,11 +560,11 @@ const backupInput = { id: z.string().min(1).max(80).describe("A backup's id from
 const readBackups = defineTool({
   name: "read_backups",
   title: "Read OMA backups",
-  description: "List the backups of OMA's own data on its host (Settings → Backups): when each was made, its OMA version and size, and whether OMA can go back to it. "
+  description: "List the backups of OMA's own data on its host (Settings → Updates & backups): when each was made, its OMA version and size, and whether OMA can go back to it. "
     + "Also the free disk space, and how a running or the last backup or rollback went. Hosted apps aren't in these backups.",
   access: "read",
   input: {},
-  covers: ["route:app/api/settings/backups/route.ts#GET", "page:app/(console)/(workspace)/settings/backups/page.tsx"],
+  covers: ["route:app/api/settings/backups/route.ts#GET", "page:app/(console)/(workspace)/settings/updates/page.tsx"],
   run: (_input, context) => callConsoleHandler(backupsResponse, context, { path: backupsPath }),
 });
 
