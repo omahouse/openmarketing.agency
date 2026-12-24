@@ -4,7 +4,7 @@ import { consoleDatabasePath, getDb } from "../lib/db";
 import { checkStandaloneModel, loadAgentWorkspace, saveStandaloneModel } from "../lib/server/agent-workspace";
 import { ApiError, ErrorCode } from "../lib/server/common/api-error";
 import { isPlainObject } from "../lib/server/common/validation";
-import { recordHostKeys } from "../lib/server/host-keys";
+import { hostSuppliesKeys, recordHostKeys } from "../lib/server/host-keys";
 import { parseUserCreate } from "../lib/server/identity/user-input";
 import { registerUser, resetOwnerPassword } from "../lib/server/identity/users";
 import { createMcpApiKey, listMcpApiKeys, McpKeyError, mcpServerEnabled, revokeMcpApiKey, setMcpServerEnabled } from "../lib/server/mcp/keys";
@@ -76,19 +76,23 @@ async function resetPassword(): Promise<Reply> {
 /**
  * Hosted installs: give both built-in agents a model (and the default agent Composio) before the owner's first
  * visit, and skip the setup screen. An owner who already finished setup keeps their own settings. With `hostKeys`,
- * the Console also stops asking the owner for keys.
+ * the Console also stops asking the owner for keys, and the host can run this again to replace the keys it supplied.
  */
 async function configureAgents(): Promise<Reply> {
   const body = await readInput();
   if (!isPlainObject(body)) return "invalid-input";
   const { hostKeys = false, ...input } = body;
   if (typeof hostKeys !== "boolean" || Object.keys(input).some((key) => !agentSettings.has(key))) return "invalid-input";
-  const settings = { reasoningEffort: "", ...input };
+  const settings: Record<string, unknown> = { reasoningEffort: "", ...input };
   if (checkStandaloneModel({ ...settings, revision: "0".repeat(64) }, { requireKey: true }).error) return "invalid-input";
   const owner = getDb().prepare("SELECT id, agent_setup_complete AS done FROM users WHERE slot = 1").get();
   if (!owner) return "no-owner";
-  if (owner.done === 1) return "agents-kept";
-  const revision = (await loadAgentWorkspace()).records?.standaloneModels?.revision;
+  const models = owner.done === 1 && !hostKeys ? undefined : (await loadAgentWorkspace()).records?.standaloneModels;
+  // A finished setup is the host's own when it recorded its keys, or both agents still use the model it names.
+  const hosts = hostKeys && (hostSuppliesKeys() || (models && [models.default, models.maintenance].every((saved) =>
+    saved.provider === settings.provider && saved.modelId === settings.modelId && saved.baseUrl === settings.baseUrl)));
+  if (owner.done === 1 && !hosts) return models || !hostKeys ? "agents-kept" : "agents-failed";
+  const revision = models?.revision;
   if (!revision || (await saveStandaloneModel({ ...settings, revision }, { requireKey: true })).error) return "agents-failed";
   if (hostKeys) recordHostKeys();
   getDb().prepare("UPDATE users SET agent_setup_complete = 1 WHERE id = ?").run(owner.id);

@@ -250,7 +250,25 @@ test("configure-agents records that the host supplies the keys only when asked t
     const db = new DatabaseSync(join(directory, "oma.sqlite"), { readOnly: true });
     try { assert.equal(db.prepare("SELECT COUNT(*) AS rows FROM host_keys").get()?.rows, hostKeys ? 1 : 0); }
     finally { db.close(); }
+    // A host replaces the keys it supplied; without the flag, a finished setup is left alone.
+    workspace.state.calls.length = 0;
+    reply(await runAsync(env, "configure-agents", JSON.stringify(settings)), hostKeys ? "agents-configured" : "agents-kept");
+    assert.equal(workspace.state.calls.length, hostKeys ? 3 : 0);
   }
+});
+
+test("a host takes over a setup that already uses its model, and never one the owner changed", async t => {
+  const directory = dataDirectory(t);
+  const workspace = await workspaceStub(t, directory);
+  const env = { ...consoleEnv(directory), OMA_WORKSPACE_SOCKET: workspace.socketPath };
+  const settings = { ...workspace.selection, modelKey: "sk-fixture-virtual-key" };
+  reply(run(directory, "register", JSON.stringify(login)), "registered");
+  reply(await runAsync(env, "configure-agents", JSON.stringify(settings)), "agents-configured");
+  workspace.state.calls.length = 0;
+  reply(await runAsync(env, "configure-agents", JSON.stringify({ ...settings, baseUrl: "https://other.example.test/v1", hostKeys: true })), "agents-kept");
+  assert.equal(workspace.state.calls.length, 0);
+  reply(await runAsync(env, "configure-agents", JSON.stringify({ ...settings, hostKeys: true })), "agents-configured");
+  assert.equal(workspace.state.calls.length, 3);
 });
 
 test("the host turns the MCP server on and off; it starts off", t => {

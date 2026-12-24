@@ -57,7 +57,7 @@ This enrolls and then queues a detached worker (`oma _hosting-managed-apply`) th
  "hostKeys": true}
 ```
 
-`provider`, `modelId`, `baseUrl` and `modelKey` are required. `baseUrl` must be HTTPS. `composioHeader` is `x-api-key` or `x-consumer-api-key`. `hostKeys` (`true` or `false`) is for a host that supplies the keys itself: the Console then asks the owner for no model or Composio key, and keeps the host's model. Other keys are refused. The input limit is 4,096 bytes.
+`provider`, `modelId`, `baseUrl` and `modelKey` are required. `baseUrl` must be HTTPS. `composioHeader` is `x-api-key` or `x-consumer-api-key`. `hostKeys` (`true` or `false`) is for a host that supplies the keys itself: the Console then asks the owner for no model or Composio key, and keeps the host's model. With it, the host can run the command again to replace the keys it supplied, as long as the agents still use its model. Other keys are refused. The input limit is 4,096 bytes.
 
 | Output | Meaning |
 | --- | --- |
