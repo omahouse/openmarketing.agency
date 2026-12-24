@@ -98,6 +98,3 @@ main:has(.bare) footer {
   margin-inline: auto;
   padding-inline: var(--oma-gutter);
 }
-.shell:has(.bare) {
-  max-width: none;
-}

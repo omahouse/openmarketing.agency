@@ -68,6 +68,10 @@ const { hasSidebar } = Astro.locals.starlightRoute;
     margin-inline: auto;
     padding-top: calc(var(--sl-nav-height) + var(--sl-mobile-toc-height));
   }
+  /* The home and 404 pages run edge to edge, and set their own widths inside. */
+  .shell:has(:global(.bare)) {
+    max-width: none;
+  }
 
   .main-frame {
     min-width: 0;

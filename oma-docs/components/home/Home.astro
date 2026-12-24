@@ -117,7 +117,7 @@ const crew = ['blob', 'clover', 'cloud', 'flower', 'puff', 'stone'];
 <style>
   .wrap {
     width: 100%;
-    max-width: 75rem;
+    max-width: var(--oma-shell);
     margin-inline: auto;
     padding-inline: var(--oma-gutter);
   }
@@ -247,6 +247,11 @@ const crew = ['blob', 'clover', 'cloud', 'flower', 'puff', 'stone'];
     grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
     gap: 1.1rem;
     margin-top: calc(-120 * max(0.76px, 100vw / 1440));
+  }
+  @media (min-width: 64em) {
+    .cards {
+      grid-template-columns: repeat(3, 1fr);
+    }
   }
   .card {
     display: flex;
