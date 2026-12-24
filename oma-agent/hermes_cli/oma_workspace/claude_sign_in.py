@@ -139,6 +139,7 @@ class _Session:
     code_url: str = ""      # works from any browser and ends with a code to paste
     token: str = field(default="", repr=False)
     token_expires: float = 0.0
+    models: list[str] | None = None  # what Anthropic lists for this account, once asked
     codes: SimpleQueue = field(default_factory=SimpleQueue, repr=False)
     cancelled: Event = field(default_factory=Event, repr=False)
 
@@ -367,6 +368,21 @@ def update(_home, request) -> dict:
     if action is None or set(request) != fields:
         raise WorkspaceError(422, "Choose a sign-in action.")
     return action(request).view()
+
+
+def account_models(*, refresh: bool = False) -> list[str]:
+    """Anthropic's own model list for the newest finished sign-in, which the owner may not have saved yet.
+    Empty without one, or when Anthropic doesn't answer."""
+    from hermes_cli.models import _fetch_anthropic_models
+
+    with _lock:
+        ready = [session for session in _sessions.values() if session.token and time.monotonic() <= session.token_expires]
+    if not ready:
+        return []
+    session = ready[-1]
+    if refresh or session.models is None:
+        session.models = _fetch_anthropic_models(api_key=session.token) or session.models or []
+    return session.models
 
 
 def resolve(value):

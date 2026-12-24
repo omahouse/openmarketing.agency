@@ -121,6 +121,25 @@ def _models(slug: str, row: dict, *, fallback: bool) -> list[str]:
     return models[:MAX_MODELS]
 
 
+def _claude_models(row: dict, *, refresh: bool) -> list[str]:
+    """Anthropic lists models only for a credential. A Claude sign-in that isn't saved yet is one; without
+    any, the built-in list is topped up with newer models from the public models.dev catalog."""
+    from agent.models_dev import fetch_models_dev
+    from hermes_cli.chat_catalog import new_claude_models
+    from hermes_cli.models import static_catalog
+
+    from .claude_sign_in import account_models  # imports this module
+
+    known = list(static_catalog("anthropic"))
+    if live := account_models(refresh=refresh):
+        return list(dict.fromkeys([*known, *live]))[:MAX_MODELS]
+    if saved := _models("anthropic", row, fallback=False):
+        return saved
+    public = fetch_models_dev(allow_network=refresh).get("anthropic")
+    models = public.get("models") if isinstance(public, dict) else None
+    return [*new_claude_models(models if isinstance(models, dict) else {}, known), *known]
+
+
 def _speeds(row: dict) -> dict[str, list[str]]:
     """The faster speeds each model supports, from the dashboard's per-model capabilities. A model that
     supports Fast also gets Auto and Cold, which use it part of the time; Ultrafast only where offered."""
@@ -141,13 +160,14 @@ def _custom_row(slug: str, row: dict) -> dict | None:
             "models": _models(slug, row, fallback=False), "baseUrl": base_url.strip(), "speeds": _speeds(row)}
 
 
-def _named_row(slug: str, row: dict, card: dict | None) -> dict:
+def _named_row(slug: str, row: dict, card: dict | None, *, refresh: bool) -> dict:
     auth = _auth(slug, row, card)
+    models = _claude_models(row, refresh=refresh) if slug == "anthropic" else _models(slug, row, fallback=True)
     return {
         "id": slug, "name": str(row.get("name") or slug), "provider": slug, "auth": auth,
         "signedIn": auth == "account" and _logged_in(card),
         "canSignIn": auth == "account" and bool(card) and card.get("flow") == "device_code",
-        "models": _models(slug, row, fallback=True), "needsBaseUrl": False, "baseUrl": "", "speeds": _speeds(row),
+        "models": models, "needsBaseUrl": False, "baseUrl": "", "speeds": _speeds(row),
     }
 
 
@@ -165,5 +185,5 @@ def catalog(home, *, refresh: bool = False) -> dict:
             if entry := _custom_row(slug, row):
                 custom.append(entry)
         else:
-            providers.append(_named_row(slug, row, cards.get(slug)))
+            providers.append(_named_row(slug, row, cards.get(slug), refresh=refresh))
     return {"providers": [*providers, *custom, CUSTOM_ROW]}
