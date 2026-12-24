@@ -32,9 +32,9 @@ plays:
     api_posts_only: []
     path: plays/buying-intent-listening/play.yaml
   - id: clips
-    version: 2
+    version: 3
     name: Clips
-    summary: Take the long recordings that the brand's other campaigns and the owner make (podcasts, interviews, talks, webinars, tutorials, demos), cut the few moments worth retelling or worth seeing, post them as vertical clips that lead back to the full recording, and tell the team that made the recording what viewers watched and asked.
+    summary: Take the long recordings that the brand's other campaigns and the owner make (podcasts, interviews, talks, webinars, tutorials, demos), cut the few moments worth retelling or worth seeing, post them as vertical clips, trailers and recaps that lead back to the full recording, and tell the team that made the recording what viewers watched and asked.
     product_types:
       - saas
       - devtool

@@ -128,10 +128,13 @@ def exact(source, page, size, fps=30):
     return t0, t1
 
 
-def above_or_beside(box, face_x, face_y, w, h, size):
-    """A window of w x h without the page and with the speaker's face near its middle: the largest one that has it there."""
+def above_or_beside(box, face_x, face_y, w, h, size, face_h=0.0):
+    """A window of w x h without the page and with the speaker's face near its middle: the largest one that has it there.
+    face_h: the height of the face. When the page begins higher than the chin, the window goes down to under the chin, so that no mouth
+    is cut; a corner of the page is then in it, a third of its height at most (without_corner takes it out)."""
     W, H = size; m = 0.007 * W; x, y, bw, bh = box[0] - m, box[1] - m, box[2] + 2 * m, box[3] + 2 * m; best = None      # with a small margin: no line of the page stays
-    for x0, y0, x1, y1 in ((0, 0, W, y), (0, y + bh, W, H), (0, 0, x, H), (x + bw, 0, W, H)):
+    chin = face_y + 0.5 * face_h; low = max(y, min(H, chin + 0.22 * face_h)) if face_h else y; low = low if low - y <= 0.33 * low else y
+    for x0, y0, x1, y1 in ((0, 0, W, low), (0, y + bh, W, H), (0, 0, x, H), (x + bw, 0, W, H)):
         if not (x0 <= face_x <= x1 and y0 <= face_y <= y1):
             continue
         hh = min(y1 - y0, (x1 - x0) * h / w, 0.85 * H); ww = hh * w / h
@@ -139,6 +142,24 @@ def above_or_beside(box, face_x, face_y, w, h, size):
         if best is None or (off < 0.15, hh if off < 0.15 else -off) > best[0]:
             best = ((off < 0.15, hh if off < 0.15 else -off), b)
     return best and best[1]
+
+
+def corner(box, view, size):
+    """The part of the page (x, y, w, h) that a window from above_or_beside still shows, or None."""
+    m = 0.007 * size[0]; x0, y0 = max(box[0] - m, view[0]), max(box[1] - m, view[1]); x1, y1 = min(box[0] + box[2] + m, view[0] + view[2]), min(box[1] + box[3] + m, view[1] + view[3])
+    return [int(x0), int(y0), int(np.ceil(x1 - x0)), int(np.ceil(y1 - y0))] if x1 - x0 > 2 and y1 - y0 > 2 else None
+
+
+def without_corner(frame, part):
+    """The frame with that corner of the page gone: the colours that stand around it go on into it, out of focus and a little darker."""
+    x, y, w, h = part; H, W = frame.shape[:2]; k = 12; grow = round(0.012 * H); small = cv2.resize(frame, (W // k, H // k), interpolation=cv2.INTER_AREA)
+    hole = np.zeros(small.shape[:2], np.uint8); hole[max(0, (y - grow) // k):, max(0, (x - grow) // k):(x + w + grow) // k + 1] = 255
+    fill = cv2.GaussianBlur(cv2.inpaint(small, hole, 4, cv2.INPAINT_TELEA), (0, 0), 3)
+    y0, x0, x1 = max(0, y - 3 * grow), max(0, x - 3 * grow), min(W, x + w + 3 * grow); mask = np.zeros((H - y0, x1 - x0), np.float32); mask[max(0, y - grow) - y0:, max(0, x - grow) - x0:min(W, x + w + grow) - x0] = 1
+    mask = cv2.GaussianBlur(mask, (0, 0), grow, borderType=cv2.BORDER_REPLICATE)[..., None]; down = np.clip((np.arange(y0, H) - y) / max(1, h), 0, 1)[:, None, None]
+    soft = cv2.resize(fill, (W, H), interpolation=cv2.INTER_CUBIC)[y0:, x0:x1].astype(np.float32) * (0.80 - 0.30 * down)
+    out = frame.copy(); out[y0:, x0:x1] = (out[y0:, x0:x1] * (1 - mask) + soft * mask).clip(0, 255).astype(np.uint8)
+    return out
 
 
 if __name__ == "__main__":
