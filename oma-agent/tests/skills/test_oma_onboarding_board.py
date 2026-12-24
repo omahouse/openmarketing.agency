@@ -55,7 +55,7 @@ def opt(name, many=False):
 if verb == "create":
     key = opt("--idempotency-key")
     for task in state["tasks"]:
-        if key and task["key"] == key:
+        if key and task["key"] == key and task["status"] != "archived":
             print(json.dumps(task)); sys.exit(0)
     task = {"id": f"t_{len(state['tasks']) + 1}", "title": rest[0], "key": key, "idempotency_key": key, "created_by": opt("--created-by"),
             "status": "todo", "parents": opt("--parent", True), "skills": opt("--skill", True),
@@ -65,7 +65,14 @@ if verb == "create":
     json.dump(state, open(state_path, "w"))
     print(json.dumps(task))
 elif verb == "list":
-    print(json.dumps([{k: v for k, v in t.items() if k not in ("key", "events")} for t in state["tasks"]]))
+    print(json.dumps([{k: v for k, v in t.items() if k not in ("key", "events")} for t in state["tasks"]
+                      if t["status"] != "archived"]))
+elif verb == "archive":
+    next(t for t in state["tasks"] if t["id"] == rest[0])["status"] = "archived"
+    json.dump(state, open(state_path, "w"))
+elif verb == "link":
+    next(t for t in state["tasks"] if t["id"] == rest[1])["parents"].append(rest[0])
+    json.dump(state, open(state_path, "w"))
 elif verb == "show":
     task = next(t for t in state["tasks"] if t["id"] == rest[0])
     print(json.dumps({"task": {k: v for k, v in task.items() if k not in ("key", "events")},
@@ -103,11 +110,11 @@ def board(tmp_path, monkeypatch):
     def tasks():
         return {t["title"]: t for t in json.loads(state.read_text())["tasks"]}
 
-    def finish(*titles):
+    def finish(*titles, status="done"):
         data = json.loads(state.read_text())
         for task in data["tasks"]:
             if task["title"] in titles:
-                task["status"] = "done"
+                task["status"] = status
         state.write_text(json.dumps(data))
 
     def cron():
@@ -119,6 +126,11 @@ def board(tmp_path, monkeypatch):
 
 def _start(run, home, *extra):
     return json.loads(run("start", str(home), "--url", "https://brand.example/", *extra, worker=False))
+
+
+RESEARCH = ("Brand: website, channels, integrations, docs", "Brand: market research", "Brand: search foundation",
+            "Creatives: the brand's own posts and summary", "Strategy: playbook and campaigns")
+LOOK = ("Brand: screenshots and visual assets", "Brand: design system", "Strategy: playbook refresh")
 
 
 def _write(path: Path, data: dict) -> None:
@@ -221,7 +233,7 @@ def workspace_onboarding(tmp_path, monkeypatch):
 
 
 @pytest.mark.platforms("posix")
-def test_start_builds_the_first_stage_and_waits_without_scheduling_anything(board):
+def test_start_builds_the_research_and_prepares_the_first_campaign_without_scheduling_anything(board):
     run, tasks, home = board.run, board.tasks, board.home
     _start(run, home)
     first = tasks()
@@ -229,7 +241,12 @@ def test_start_builds_the_first_stage_and_waits_without_scheduling_anything(boar
     assert tasks().keys() == first.keys(), "a second start returns the same cards"
 
     parents = _parents(first)
-    assert len(first) == 5 and first["Brand: website, channels, integrations, docs"]["parents"] == []
+    assert list(first) == [*RESEARCH, *LOOK, "Campaign 1: agents and plan"], "older cards go first, so research does"
+    assert first["Brand: website, channels, integrations, docs"]["parents"] == []
+    assert parents("Brand: screenshots and visual assets") == {"Brand: website, channels, integrations, docs"}
+    assert parents("Strategy: playbook refresh") == {"Strategy: playbook and campaigns", "Brand: design system"}
+    assert parents("Campaign 1: agents and plan") == {"Strategy: playbook refresh"}
+    assert "slot is empty" in run("brief", str(home), "campaign-1"), "the playbook names it"
     assert "board.py" in first["Strategy: playbook and campaigns"]["body"]
     assert parents("Brand: search foundation") == {"Brand: website, channels, integrations, docs"}
     assert parents("Strategy: playbook and campaigns") == {
@@ -242,9 +259,9 @@ def test_start_builds_the_first_stage_and_waits_without_scheduling_anything(boar
     assert "--defer" in own and "{" not in own
     assert board.cron() == []
 
-    board.finish(*first)
+    board.finish(*RESEARCH)
     status = json.loads(run("status", str(home), worker=False))
-    assert status["stage"] == "first" and status["awaiting_confirmation"] is True
+    assert status["stage"] == "first" and status["awaiting_confirmation"] is True, "the review waits for the research only"
 
 
 @pytest.mark.platforms("posix")
@@ -257,7 +274,7 @@ def test_start_from_a_description_when_there_is_no_link(board):
     brand = tasks()["Brand: website, channels, integrations, docs"]["body"]
     assert "We bake {sourdough} in Patan and sell it on Instagram as @patanloaf." in brand
     assert "Source URL" not in brand and "web_search" in brand and "not_found" in brand
-    assert len(tasks()) == 5
+    assert len(tasks()) == 9
     status = json.loads(run("status", str(home), worker=False))
     assert status["url"] is None and status["description"].startswith("We bake")
 
@@ -266,7 +283,7 @@ def test_start_from_a_description_when_there_is_no_link(board):
     refused = board.cli("start", str(home), "--description-file", str(other), worker=False)
     assert refused.returncode != 0 and "another onboarding" in (refused.stderr + refused.stdout)
     json.loads(run("start", str(home), "--description-file", str(words), worker=False))
-    assert len(tasks()) == 5, "the same description starts the same board again"
+    assert len(tasks()) == 9, "the same description starts the same board again"
 
 
 @pytest.mark.platforms("posix")
@@ -373,8 +390,8 @@ def test_workspace_starts_a_real_board_and_confirms_only_after_research(tmp_path
                                  "agents": ["orchestrator", "publisher"]}]})
     run(*board, "campaigns", home, str(plan))
     subprocess.run(
-        [str(launcher), "kanban", "--board", "oma-onboarding", "complete", *[c["id"] for c in cards.values()],
-         "--result", "Research and plan saved."],
+        [str(launcher), "kanban", "--board", "oma-onboarding", "complete",
+         *[card["id"] for card in cards.values() if card["title"] in RESEARCH], "--result", "Research and plan saved."],
         capture_output=True, check=True,
     )
     assert run(*board, "status", home)["awaiting_confirmation"]
@@ -383,8 +400,11 @@ def test_workspace_starts_a_real_board_and_confirms_only_after_research(tmp_path
     assert request("/changes", {"text": " "}, status=400)["message"]
     assert request("/changes", {"text": "Lead with email.", "author": "x"}, status=422)["message"]
     revised = request("/changes", {"text": "Lead with email."})
-    assert "plan-revision-1" in {card["key"] for card in revised["cards"]}
+    keys = {card["key"] for card in revised["cards"]}
+    assert {"plan-revision-1", "campaign-2"} <= keys and "campaign-1" not in keys, "its plan came before the change"
+    linked = run(str(launcher), "kanban", "--board", "oma-onboarding", "show", cards["playbook-refresh"]["id"], "--json")
     revision = {card["key"]: card["id"] for card in run(*board, "status", home)["cards"]}["plan-revision-1"]
+    assert revision in linked["parents"], "the refresh edits the playbook after the revision, not beside it"
     assert "being revised" in request("/confirm", {}, status=409)["message"]
     subprocess.run(
         [str(launcher), "kanban", "--board", "oma-onboarding", "complete", revision,
@@ -405,17 +425,17 @@ def test_workspace_starts_a_real_board_and_confirms_only_after_research(tmp_path
     confirmed = request("/confirm", {"startCampaigns": False, "leaveOut": ["community"]})
     assert confirmed["confirmed"] and not confirmed["provisioningComplete"]
     assert confirmed["startCampaigns"] is False and confirmed["campaignIds"] == ["search"]
-    assert confirmed["setup"] == [{"campaignId": "search", "card": "campaign-1", "state": "planning"}]
+    assert confirmed["setup"] == [{"campaignId": "search", "card": "campaign-2", "state": "planning"}], "after the revision"
     picked = request("/setup", {"campaignId": "search"})
     assert (picked["setup"], picked["cards"]) == (confirmed["setup"], confirmed["cards"]), "it is being set up already"
     assert not (tmp_path / "oma/campaigns/community").exists()
     assert (tmp_path / "oma/campaigns/search/config.yaml").is_file()
-    assert {"visuals", "design-system", "playbook-refresh", "campaign-1"} <= {
+    assert {"visuals", "design-system", "playbook-refresh", "campaign-2"} <= {
         card["key"] for card in confirmed["cards"]
     }
     saved = run(str(launcher), "kanban", "--board", "oma-onboarding", "list", "--json")
     assert all(task.get("user_summary") and task["user_summary"] != task["body"] for task in saved)
-    assert {task["id"] for task in saved} >= {card["id"] for card in cards.values()}
+    assert {task["id"] for task in saved} >= {card["id"] for key, card in cards.items() if key != "campaign-1"}
     # A retry, with or without the same campaigns left out, confirms the same plan.
     assert request("/confirm", {"startCampaigns": False, "leaveOut": ["community"]}) == confirmed
     assert request("/confirm", {"startCampaigns": False}) == confirmed
@@ -423,7 +443,7 @@ def test_workspace_starts_a_real_board_and_confirms_only_after_research(tmp_path
 
 
 @pytest.mark.platforms("posix")
-def test_confirm_adds_the_deferred_stage_once_and_schedules_provisioning(board):
+def test_confirm_sets_up_the_plan_once_and_schedules_provisioning(board):
     run, tasks, home = board.run, board.tasks, board.home
     _start(run, home, "--synthesis-model", "strong/model")
     plan = home / "plan.yaml"
@@ -450,13 +470,13 @@ def test_confirm_adds_the_deferred_stage_once_and_schedules_provisioning(board):
 
 
 def _plan(board, *ids: str) -> None:
-    """A researched board whose plan proposes these campaigns, in this order."""
+    """A board whose research is done, with a plan that proposes these campaigns in this order."""
     _start(board.run, board.home)
     plan = board.home / "plan.yaml"
     _write(plan, {"campaigns": [{"id": cid, "name": cid.title(), "description": f"What {cid} does.",
                                  "agents": ["orchestrator", "publisher"]} for cid in ids]})
     board.run("campaigns", str(board.home), str(plan))
-    board.finish(*board.tasks())
+    board.finish(*RESEARCH)
 
 
 def _state(board) -> dict:
@@ -472,25 +492,96 @@ def test_the_user_sets_up_one_campaign_and_the_others_stay_in_the_plan(board):
     assert refused.returncode != 0 and "pick one of listings, seo, founder" in refused.stderr
     assert board.tasks().keys() == researched and "confirmed_at" not in _state(board), "a refused pick changes nothing"
 
+    # OMA prepared the plan's first campaign, but the user picked another one.
+    assert "agents and plan for `listings`" in run("brief", str(home), "campaign-1")
     added = [card["title"] for card in json.loads(run("setup", str(home), "seo", worker=False))["cards"]]
-    assert added == ["Brand: screenshots and visual assets", "Brand: design system", "Strategy: playbook refresh",
-                     "Campaign 1: agents and plan"]
-    assert "agents and plan for `seo`" in run("brief", str(home), "campaign-1")
+    assert added == ["Campaign 2: agents and plan"]
+    assert _parents(board.tasks())(added[0]) == {"Strategy: playbook refresh"}
+    assert "agents and plan for `seo`" in run("brief", str(home), "campaign-2")
     assert json.loads(run("setup", str(home), "seo", worker=False))["cards"] == [], "picking it again adds nothing"
     status = json.loads(run("status", str(home), worker=False))
     assert status["stage"] == "confirmed" and status["setup"] == ["seo"]
     assert status["campaigns"] == ["listings", "seo", "founder"], "the ideas not picked stay"
     assert all((home / f"oma/campaigns/{cid}/config.yaml").is_file() for cid in status["campaigns"])
 
-    # Another one later: its own card only, and the brand's look isn't made again.
+    # Another one later: the one OMA prepared needs no new card, and a third one adds only its own.
     board.finish(*added)
     run("provision", str(home), "--when-ready", worker=False)
     assert board.cron()[-1] == ["remove", "job_1"] and _state(board)["provisioned"] == {"seo": "draft"}
     later = json.loads(run("setup", str(home), "listings", worker=False))
-    assert [card["title"] for card in later["cards"]] == ["Campaign 2: agents and plan"]
+    assert later["cards"] == [] and _state(board)["setup"][-1] == {"campaign": "listings", "card": "campaign-1"}
     assert later["provisioning_job"] == "job_1" and board.cron()[-1][0] == "create", "its installation is scheduled again"
-    assert "agents and plan for `listings`" in run("brief", str(home), "campaign-2")
-    assert json.loads(run("status", str(home), worker=False))["setup"] == ["seo", "listings"]
+    third = json.loads(run("setup", str(home), "founder", worker=False))["cards"]
+    assert [card["title"] for card in third] == ["Campaign 3: agents and plan"]
+    assert json.loads(run("status", str(home), worker=False))["setup"] == ["seo", "listings", "founder"]
+
+
+@pytest.mark.platforms("posix")
+def test_changing_the_plan_prepares_the_suggested_campaign_again(board):
+    """The card prepared ahead works from the plan before the changes, so it stops and a new one follows the revision."""
+    run, tasks, home = board.run, board.tasks, board.home
+    _plan(board, "listings", "seo")
+    request = home / "request.json"
+    _write(request, {"author": "Ana", "text": "Start with search."})
+
+    def revise() -> list[str]:
+        cards = json.loads(run("revise", str(home), "--request-file", str(request), worker=False))["cards"]
+        return [card["title"] for card in cards]
+
+    # The screenshots are still being made: the refresh, which edits the playbook too, now follows the revision.
+    board.finish("Brand: screenshots and visual assets", status="running")
+    assert revise() == ["Strategy: revise the plan (1)", "Campaign 2: agents and plan"]
+    parents = _parents(tasks())
+    assert tasks()["Campaign 1: agents and plan"]["status"] == "archived"
+    assert parents("Campaign 2: agents and plan") == {"Strategy: playbook refresh", "Strategy: revise the plan (1)"}
+    assert "Strategy: revise the plan (1)" in parents("Strategy: playbook refresh")
+    assert "agents and plan for `listings`" in run("brief", str(home), "campaign-2"), "until the revision saves the campaigns"
+    _write(home / "plan.yaml", {"campaigns": [{"id": cid, "name": cid.title(), "description": f"What {cid} does.",
+                                               "agents": ["orchestrator", "publisher"]} for cid in ("seo", "listings")]})
+    run("campaigns", str(home), str(home / "plan.yaml"))
+    assert "agents and plan for `seo`" in run("brief", str(home), "campaign-2")
+
+    # The refresh is running: the next revision waits for it. A prepared plan that is done stays, but is out of date.
+    board.finish("Strategy: revise the plan (1)", "Campaign 2: agents and plan")
+    board.finish("Strategy: playbook refresh", status="running")
+    assert revise() == ["Strategy: revise the plan (2)", "Campaign 3: agents and plan"]
+    parents = _parents(tasks())
+    assert parents("Strategy: revise the plan (2)") == {
+        "Strategy: playbook and campaigns", "Strategy: revise the plan (1)", "Strategy: playbook refresh"}
+    assert tasks()["Campaign 2: agents and plan"]["status"] == "done"
+
+    # Picking the suggestion uses the card that followed the last change, and picking the other one adds its own.
+    board.finish("Strategy: revise the plan (2)", "Strategy: playbook refresh")
+    assert json.loads(run("setup", str(home), "seo", worker=False))["cards"] == []
+    assert _state(board)["setup"] == [{"campaign": "seo", "card": "campaign-3"}]
+    assert [card["title"] for card in json.loads(run("setup", str(home), "listings", worker=False))["cards"]] == [
+        "Campaign 4: agents and plan"]
+
+
+@pytest.mark.platforms("posix")
+def test_leaving_the_suggested_campaign_out_stops_its_card(board):
+    run, home = board.run, board.home
+    _plan(board, "listings", "seo")
+    run("confirm", str(home), "--leave-out", "listings", worker=False)
+    assert board.tasks()["Campaign 1: agents and plan"]["status"] == "archived"
+    assert _state(board)["setup"] == [{"campaign": "seo", "card": "campaign-2"}]
+
+
+@pytest.mark.platforms("posix")
+def test_a_board_an_older_oma_started_prepares_nothing_ahead(board):
+    """Its brand's look and campaign cards join with the first pick, as they did when that board was made."""
+    run, home = board.run, board.home
+    _plan(board, "listings", "seo")
+    kanban = Path(board.env["FAKE_KANBAN_STATE"])
+    data = json.loads(kanban.read_text())
+    data["tasks"] = [task for task in data["tasks"] if task["title"] in RESEARCH]
+    kanban.write_text(json.dumps(data))
+    _write(home / "oma/brand/.onboarding.yaml", {key: value for key, value in _state(board).items() if key != "briefs"})
+    _start(run, home)
+    assert list(board.tasks()) == list(RESEARCH), "starting it again adds nothing"
+    added = [card["title"] for card in json.loads(run("setup", str(home), "seo", worker=False))["cards"]]
+    assert added == [*LOOK, "Campaign 1: agents and plan"]
+    assert "agents and plan for `seo`" in run("brief", str(home), "campaign-1")
 
 
 @pytest.mark.platforms("posix")
@@ -655,7 +746,7 @@ def test_the_playbook_saves_named_campaigns_as_drafts_that_the_job_installs_once
     assert record == {"id": "seo", "name": "Search", "description": "Capture search intent.",
                       "orchestrator": "seo__orchestrator", "agents": ["seo__orchestrator", "seo__writer", "seo__publisher"]}
 
-    board.finish(*board.tasks())
+    board.finish(*RESEARCH)
     run("confirm", str(home), worker=False)
     assert "agents and plan for `community`" in run("brief", str(home), "campaign-2")
     assert "slot is empty" in run("brief", str(home), "campaign-3")
@@ -1044,7 +1135,7 @@ def test_change_requests_revise_the_plan_before_confirmation(board):
     run("campaigns", str(home), str(plan))
     board.finish(*tasks())
     added = json.loads(run("revise", str(home), "--request-file", str(request), worker=False))
-    assert [card["key"] for card in added["cards"]] == ["plan-revision-1"]
+    assert [card["key"] for card in added["cards"]] == ["plan-revision-1", "campaign-2"]
     cards = tasks()
     revision = cards["Strategy: revise the plan (1)"]
     assert _parents(cards)("Strategy: revise the plan (1)") == {"Strategy: playbook and campaigns"}

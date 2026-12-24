@@ -17,7 +17,7 @@ Set up OMA from a website, public brand profile, or GitHub repository URL, or fr
 
 ## When to Use
 
-- Start or inspect onboarding, revise its drafts, or continue after the user confirms.
+- Start or inspect onboarding, revise its drafts, or set up a campaign the user picked.
 - Add competitor research or ads to an existing onboarding board only when the user asks for that stage. Missing evidence in a generation task is not a request to extend the board.
 - For standalone brand research, a new campaign in a verified workspace, or an agent record, use `oma-brand`, `oma-campaigns`, or `oma-agents` respectively. Do not restart onboarding.
 
@@ -37,8 +37,8 @@ Choose the action the user requested; an inspection does not authorize a repair 
 | --- | --- |
 | Check progress | Run `status "<home>"`. Report the stage, completed/running/waiting cards, and each blocked card with its `block_reason` (the worker's reason) or `failure` (a dispatch or crash error). Say when `awaiting_confirmation` is true. |
 | Start or repair a partially created first stage | Check `status` first. If `first_stage_created` is true, report progress. Otherwise run `start "<home>" --url "<url>"`, or, when the user has no link, write their description to a file and run `start "<home>" --description-file "<file>"`; add `--file "<path>"` once per file the user gave (up to 10; files alone also start it). On a retry, pass the `url`, `description` and `files` that `status` returns. It reuses existing cards. Add `--synthesis-model <model>` only if the operator requested that override. |
-| Revise the plan before confirmation | When `awaiting_confirmation` is true, use `write_file` to save `{"author": "<who asked>", "text": "<the changes>"}` (text up to 4,000 characters) as `<home>/oma/brand/.onboarding-request.json`, then run `revise "<home>" --request-file "<that file>"`. The helper saves the feedback and queues the revision card. Do not edit the playbook or the campaign drafts yourself. |
-| Set up one campaign | When the user picks a campaign, run `setup "<home>" <campaign-id>` with its ID from `campaigns` in `status`. The first pick needs `awaiting_confirmation` to be true; it confirms the plan and adds the brand's look and that campaign's card. A later pick adds only its own card. Each campaign is installed paused once its card is done, and the ones not picked stay in the plan. If the user confirms the plan without naming a campaign, set up the first one in `campaigns`, say which one it is and name the ideas that wait. |
+| Revise the plan before the first pick | When `awaiting_confirmation` is true, use `write_file` to save `{"author": "<who asked>", "text": "<the changes>"}` (text up to 4,000 characters) as `<home>/oma/brand/.onboarding-request.json`, then run `revise "<home>" --request-file "<that file>"`. The helper saves the feedback, queues the revision card, and plans the suggested campaign again from the changed plan. Do not edit the playbook or the campaign drafts yourself. |
+| Set up one campaign | When the user picks a campaign, run `setup "<home>" <campaign-id>` with its ID from `campaigns` in `status`. The first pick needs `awaiting_confirmation` to be true; it confirms the plan. OMA plans the first campaign in `campaigns` ahead, so picking that one adds no card; any other pick adds its own card. Each campaign is installed paused once its card is done, and the ones not picked stay in the plan. If the user confirms the plan without naming a campaign, set up the first one in `campaigns`, say which one it is and name the ideas that wait. |
 | Set up the whole plan at once | Only when the user asks for every campaign now, run `confirm "<home>"`; add `--leave-out <id>` for a campaign they want deleted from the plan. If it or `setup` failed partway through, the same command can safely be retried on request; it reuses existing cards. |
 | Recover provisioning | If a campaign in `setup` has its card done but its `provisioned` value is not `installed`, report its `provision_errors` entry. Run `provision "<home>"` only when asked to recover setup and after resolving any reported failure. Never reinstall an incomplete campaign over its existing board or profiles. |
 | Add competitor research | Run `competitors "<home>"` on request. It adds research and posts for up to five direct competitors, not ads. |
@@ -53,6 +53,6 @@ On start, ask for a URL or a few sentences about the business only if neither wa
 
 ## Verification
 
-- **Before confirmation:** Report the source, saved brand and playbook, search maturity and coverage gaps, own-posts coverage, and the draft campaigns with roles and prerequisites.
+- **Before the first pick:** Report the source, saved brand and playbook, search maturity and coverage gaps, own-posts coverage, and the draft campaigns with roles and prerequisites.
 - **After a campaign is set up:** Report the design system, refreshed strategy, and each verified installation's team, board, and lifecycle, and name the ideas still in the plan. `provisioned` alone is not lifecycle evidence: any value other than `installed`, `paused` included, is a failure that `provision_errors` explains. Check `oma-campaigns` status for each new campaign. Report `installed` and `paused` separately, and list any blockers or missing connections.
 - **Optional stages:** Report competitors actually profiled and their posts coverage by source, or ads coverage by library and target. Name the reasons for blocked or limited coverage.
