@@ -99,6 +99,10 @@
 .rail-item[aria-current] .rail-label { font-weight: 600; }
 .workbench[data-sidebar-open] > .rail .rail-item[aria-current], .rail.rail-open .rail-item[aria-current] { background: #f4f2ee; }
 
+/* A newer OMA is out, or its update runs. */
+.rail-update { color: #1f5fa8; }
+.rail-update:hover { color: #174a85; }
+
 .rail-account { position: relative; }
 .rail-avatar {
   display: flex;

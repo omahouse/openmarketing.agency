@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { z } from "zod";
 
 import { appConfig, appConfigChange, appDomainChange, appDomains, appId, appInventory, appOperation, appResourceId, campaignId, CAMOFOX_MANAGEMENT_GUIDANCE, CAMOFOX_MANAGEMENT_UNSUPPORTED, camofoxStatus, hostPlanRequest, wordpressBrandApplied, wordpressBrandApply, wordpressBrandPreview } from "../apps";
+import { updateChange, updateStatus, type UpdateStatus } from "../updates";
 import { workspaceRequest, WorkspaceRequestError } from "./agent-workspace";
 import { ApiError } from "./common/api-error";
 import { json, keepAliveJson, readJson, sameOriginPost } from "./http";
@@ -24,6 +25,14 @@ const analyticsStatus = z.object({ enabled: z.boolean(), installId: z.uuid() });
 const ANALYTICS_ERRORS: Record<number, string> = {
   400: "The host rejected this change to product analytics.",
   404: "This host doesn’t support switching product analytics here. Update the OMA host runtime or run oma analytics enable|disable on the host.",
+};
+const UPDATE_PATH = "/update";
+const UPDATE_ERRORS: Record<number, string> = {
+  400: "The host rejected this update request.",
+  403: "The host operator turned off updates from the Console. Run oma upgrade on the host.",
+  404: "This host can’t update from the Console yet. Run oma cli upgrade, then oma upgrade on the host once.",
+  409: "Another OMA operation is in progress, or this version is no longer on offer. Wait a moment, then check for updates again.",
+  503: "OMA couldn’t reach the host or its release server. Check the host’s connection and try again.",
 };
 const hostingInputMode = z.enum(["local", "direct", "external", "tunnel", "managed-tunnel"]);
 const hostingMode = z.enum([...hostingInputMode.options, "public-http"]);
@@ -360,6 +369,34 @@ export async function analyticsResponse(request: Request, session: () => Promise
   } catch (error) {
     if (error instanceof ApiError && error.status !== 503) return json({ error: error.detail }, error.status);
     return json({ error: "Product analytics settings are unavailable. Check that the OMA host app manager is running." }, 503);
+  }
+}
+
+/** What the host knows about OMA updates; null when it can’t say (an older host, or one that is restarting). */
+export async function readUpdates(): Promise<UpdateStatus | null> {
+  try { return await managerRequest(await appManager(), UPDATE_PATH, updateStatus, undefined, { errors: UPDATE_ERRORS, timeoutMs: 5_000 }); }
+  catch { return null; }
+}
+
+/** Settings → Updates: reads the update state, checks for a newer release, or starts the update on the host. */
+export async function updatesResponse(request: Request, session: () => Promise<{ id: string } | null>) {
+  try {
+    if (!await session()) return json({ error: "Sign in to manage OMA updates." }, 401);
+    if (new URL(request.url).search) return json({ error: "This endpoint doesn’t take query parameters." }, 422);
+    if (request.method === "POST") {
+      if (!sameOriginPost(request)) return json({ error: "Update OMA from Settings." }, 403);
+      if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+        return json({ error: "Send an application/json request." }, 415);
+      }
+      const input = updateChange.safeParse(await readJson(request, 256));
+      if (!input.success) return json({ error: "Choose a version to update to." }, 422);
+      return json(await managerRequest(await appManager(), UPDATE_PATH, updateStatus, input.data, { errors: UPDATE_ERRORS }));
+    }
+    if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "Method not allowed." }, 405);
+    return json(await managerRequest(await appManager(), UPDATE_PATH, updateStatus, undefined, { errors: UPDATE_ERRORS, timeoutMs: 5_000 }));
+  } catch (error) {
+    if (error instanceof ApiError && error.status !== 503) return json({ error: error.detail }, error.status);
+    return json({ error: UPDATE_ERRORS[503] }, 503);
   }
 }
 

@@ -19,6 +19,9 @@ export function hostingChanged({ action, mode }: Body): Counted {
   return applied ? ["hosting_changed", { action: applied, mode: word(hostingModes, mode) }] : null;
 }
 
+/** An OMA update started from the Console; looking for one isn't counted. */
+export const updateStarted = ({ action }: Body): Counted => action === "apply" ? ["oma_update_started"] : null;
+
 export const consoleUrlChanged = (): Counted => ["console_url_changed"];
 
 export const maintenanceSwitched = ({ enabled }: Body): Counted => ["maintenance_switched", { enabled: enabled === true }];
