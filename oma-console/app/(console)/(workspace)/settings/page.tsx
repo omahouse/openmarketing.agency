@@ -8,6 +8,7 @@ import { StandaloneModelSettings } from "@/components/standalone-model-settings"
 import { requireUser } from "@/lib/dal";
 import { loadAgentWorkspace } from "@/lib/server/agent-workspace";
 import { readMaintenance } from "@/lib/server/apps-http";
+import { hostSuppliesKeys } from "@/lib/server/host-keys";
 
 import "@/components/settings-shell.css";
 import "@/components/agent-settings.css";
@@ -24,7 +25,7 @@ async function AgentSettings() {
       {error ?? "Start the full Open Marketing Agency stack to configure the default and maintenance agents."}
     </p>;
   }
-  return <StandaloneModelSettings models={records.standaloneModels} maintenance={maintenance?.enabled ?? null} />;
+  return <StandaloneModelSettings models={records.standaloneModels} maintenance={maintenance?.enabled ?? null} hostKeys={hostSuppliesKeys()} />;
 }
 
 export default function AgentSettingsPage() {

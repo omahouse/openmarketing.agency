@@ -238,6 +238,21 @@ test("configure-agents gives both agents a model once, then skips agent setup fo
   assert.equal(workspace.state.calls.length, 3);
 });
 
+test("configure-agents records that the host supplies the keys only when asked to", async t => {
+  for (const hostKeys of [undefined, true]) {
+    const directory = dataDirectory(t);
+    const workspace = await workspaceStub(t, directory);
+    const env = { ...consoleEnv(directory), OMA_WORKSPACE_SOCKET: workspace.socketPath };
+    const settings = { ...workspace.selection, modelKey: "sk-fixture-virtual-key", hostKeys };
+    reply(run(directory, "register", JSON.stringify(login)), "registered");
+    reply(await runAsync(env, "configure-agents", JSON.stringify({ ...settings, hostKeys: "yes" })), "invalid-input");
+    reply(await runAsync(env, "configure-agents", JSON.stringify(settings)), "agents-configured");
+    const db = new DatabaseSync(join(directory, "oma.sqlite"), { readOnly: true });
+    try { assert.equal(db.prepare("SELECT COUNT(*) AS rows FROM host_keys").get()?.rows, hostKeys ? 1 : 0); }
+    finally { db.close(); }
+  }
+});
+
 test("the host turns the MCP server on and off; it starts off", t => {
   const directory = dataDirectory(t);
   reply(run(directory, "mcp-status"), "mcp-off");

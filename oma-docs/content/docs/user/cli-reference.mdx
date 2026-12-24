@@ -188,10 +188,11 @@ Gives both built-in agents a model before the owner's first visit, so the Consol
 
 ```json
 {"provider": "...", "modelId": "...", "baseUrl": "https://...", "modelKey": "...",
- "reasoningEffort": "...", "composioUrl": "...", "composioKey": "...", "composioHeader": "x-api-key"}
+ "reasoningEffort": "...", "composioUrl": "...", "composioKey": "...", "composioHeader": "x-api-key",
+ "hostKeys": true}
 ```
 
-`reasoningEffort`, `composioUrl`, `composioKey` and `composioHeader` are optional. `composioHeader` is `x-api-key` or `x-consumer-api-key`. If the owner already set up the agents, their settings are kept.
+`reasoningEffort`, `composioUrl`, `composioKey`, `composioHeader` and `hostKeys` are optional. `composioHeader` is `x-api-key` or `x-consumer-api-key`. `hostKeys` (`true` or `false`) is for a host that supplies the keys itself: the Console then asks the owner for no model or Composio key, and keeps the host's model. If the owner already set up the agents, their settings are kept.
 
 ## Hosting
 
