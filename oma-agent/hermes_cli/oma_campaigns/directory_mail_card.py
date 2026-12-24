@@ -33,7 +33,7 @@ _STOP = ("The owner does not want OMA to use {name}. Don't sign in there again. 
          "{directory} --reason not_a_fit --detail \"The owner stopped it\"`, say so on its listing card, and complete "
          "this card.")
 _ORDER = {FAKE: ("stop", "confirmed"), NO_LINK: ("confirmed", "stop")}
-_WORDS = {FAKE: "This mail looks fake. OMA did not open it.",
+_WORDS = {FAKE: "This mail looks fake. OMA did not open it. If you look at it, don't click anything in it.",
           NO_LINK: "OMA found no safe link in this mail. Open the mail and confirm the account yourself."}
 
 
@@ -49,6 +49,13 @@ def _when(home: Path, at: int) -> str:
 
     local = datetime.fromtimestamp(at, ZoneInfo(saved_timezone(home) or "UTC"))
     return f"{local.day} {local:%B, %H:%M}"
+
+
+def _find(mail: dict) -> str:
+    """How the owner gets to the mail to look at it; nothing for one OMA kept without its inbox."""
+    if link := mail.get("link"):
+        return f"\n\n[See this mail in Gmail]({link})"
+    return f"\n\nLook for it in {mail['inbox']}. Look in Spam too." if mail.get("inbox") else ""
 
 
 def ask_about_mail(conn: sqlite3.Connection, task_id: str, value: object) -> dict:
@@ -73,7 +80,7 @@ def ask_about_mail(conn: sqlite3.Connection, task_id: str, value: object) -> dic
     labels = {"open": "Yes, open it", "stop": f"No, skip {name}", "confirmed": "I confirmed it myself"}
     title = f"Please confirm your {name} account." if mail["why"] == NO_LINK else f"Is this mail really from {name}?"
     words = _WORDS.get(mail["why"], "OMA is not sure who sent it, so OMA did not open it.")
-    return {"reason": f"{title}\n\n{words}\n\nFrom {mail['from']}, {_when(home, mail['received_at'])}",
+    return {"reason": f"{title}\n\n{words}\n\nFrom {mail['from']}, {_when(home, mail['received_at'])}{_find(mail)}",
             "options": [labels[answer] for answer in answers],
             "mail": {**mail, "directory": directory, "email": email, "name": name, "answers": list(answers)}}
 
@@ -89,6 +96,6 @@ def settle_mail(mail: dict, option: int) -> str:
     answer = mail["answers"][option]
     if answer == "stop":
         return _STOP.format(name=mail["name"], directory=mail["directory"])
-    question = {key: mail[key] for key in ("from", "received_at", "why")}
+    question = {key: mail[key] for key in ("from", "received_at", "why", "inbox", "link") if key in mail}
     answer_mail(get_default_hermes_root().resolve(), mail["directory"], mail["email"], question, answer)
     return MAIL_ANSWERS[answer].format(sender=mail["from"])

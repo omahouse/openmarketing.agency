@@ -6,22 +6,34 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, MailCheck, RotateCcw, X } from "lucide-react";
+import { ArrowUpRight, Check, MailCheck, RotateCcw, X } from "lucide-react";
 
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { wasDueAt } from "@/lib/campaign-overview";
-import { mailAnswers, mailWords, type MailAnswer } from "@/lib/directory-mail";
+import { mailAnswers, mailPlace, mailWords, type MailAnswer } from "@/lib/directory-mail";
 import { blockedFields, type BlockedFacts } from "./blocked-delivery";
 
 const icons = { open: Check, confirmed: MailCheck, again: RotateCcw, stop: X };
 const tones = { open: "mint", confirmed: "sand", again: "lemon", stop: "lemon" } as const;
 
-/** What OMA says about the mail, and who sent it and when, so the owner can find it. */
-export function MailFacts({ blocked }: { blocked: BlockedFacts }) {
+/** The way to the mail itself, so the owner can look before they answer. `inbox` is the listing's own mailbox, for a card
+ * that doesn't say which mail it was. */
+export function MailLink({ blocked: { mail }, inbox }: { blocked: BlockedFacts; inbox?: string | null }) {
+  const place = mail?.inbox ?? inbox;
+  if (mail?.link) {
+    return <p className="q-p"><a className="mail-link" href={mail.link} target="_blank" rel="noopener noreferrer">
+      See this mail in Gmail<ArrowUpRight size={14} strokeWidth={2.4} aria-hidden="true" /></a></p>;
+  }
+  return place ? <p className="q-p">{mailPlace(place)}</p> : null;
+}
+
+/** What OMA says about the mail, who sent it and when, and how to get to it. */
+export function MailFacts({ blocked, inbox }: { blocked: BlockedFacts; inbox?: string | null }) {
   const { mail } = blocked;
   return <>
     <p className="q-p">{mailWords(blocked)}</p>
     {mail && <p className="q-p">From <b>{mail.from}</b>, <span suppressHydrationWarning>{wasDueAt(new Date(mail.receivedAt))}</span></p>}
+    <MailLink blocked={blocked} inbox={inbox} />
   </>;
 }
 

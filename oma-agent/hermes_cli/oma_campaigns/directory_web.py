@@ -18,7 +18,7 @@ import secrets
 import stat
 import string
 from time import time
-from urllib.parse import urlsplit
+from urllib.parse import quote, quote_plus, urlsplit
 
 from .directory_catalog import excluded, get_directory, load_catalog
 from .directory_imap import ImapMailbox, check_settings
@@ -42,6 +42,8 @@ _CODE_BEFORE = re.compile(r"(?<![0-9A-Za-z])([0-9]{4,8})(?![0-9A-Za-z])[^0-9A-Za
                           re.IGNORECASE)
 _LINK_STEP = re.compile(r"(?:confirm|verif|activat|magic|login|sign[-_]?in|auth|callback|token|validate)", re.IGNORECASE)
 _LINK_CONFIRM = re.compile(r"(?:confirm|verif|activat|validat)", re.IGNORECASE)
+_MESSAGE_ID = re.compile(r"<([\w.!#$%&'*+/=?^~|-]{1,200}@[\w.:\[\]-]{1,200})>", re.ASCII)
+_GMAIL_HOSTS = {"gmail.com", "googlemail.com"}
 _LINK_SKIP = re.compile(r"(?:unsubscribe|preferences|privacy|terms|/legal|support|help|twitter\.|facebook\.|linkedin\.)",
                         re.IGNORECASE)
 
@@ -540,7 +542,8 @@ def read_venue_mail(home: Path, directory_id: str, entry: dict, email: str, sinc
                 return {**result, "owner_approved": True}
         if approved and not old_code:
             asked = {"from": real["from"], "received_at": real["received_at"], "why": NO_LINK}
-            _keep_question(home, key, asked)
+            first = min(approved, key=lambda message: _message_time(message, _headers(message)))
+            _keep_question(home, key, {**asked, **_where(first, email)})
             return {"directory": directory_id, "found": False, "checked": len(messages), "mismatch": [asked],
                     "hint": "The owner says this mail is real, but it has no link OMA may open and no code. Follow the "
                             "task's rule for a sender mismatch, or on a card that delivers no listing call "
@@ -554,10 +557,11 @@ def read_venue_mail(home: Path, directory_id: str, entry: dict, email: str, sinc
         # The sender search above never returns mail from another domain, so look for mail naming the venue.
         names = " ".join(sorted({f'"{entry["name"].replace(chr(34), "")}"'} | domains))
         named = gmail.fetch_messages(account_id, email, f'{{{names}}} to:"{email}" after:{since}', limit=_MISMATCH_LIMIT)
-    mismatch = [mail for mail in _mismatches(named, email, entry, domains, since, policy)
-                if not old_code or (mail["from"], mail["received_at"]) != (real["from"], real["received_at"])]
-    if mismatch:
-        _keep_question(home, key, mismatch[0])
+    closed = [(mail, message) for mail, message in _mismatches(named, email, entry, domains, since, policy)
+              if not old_code or (mail["from"], mail["received_at"]) != (real["from"], real["received_at"])]
+    if closed:
+        mismatch = [mail for mail, _message in closed]
+        _keep_question(home, key, {**mismatch[0], **_where(closed[0][1], email)})
         return {"directory": directory_id, "found": False, "checked": len(messages), "mismatch": mismatch,
                 "hint": f"Mail that names {entry['name']} came from a sender OMA can't trust. Don't open it or use "
                         "its links or code: the owner decides. On a card that delivers this listing or launch, follow "
@@ -590,9 +594,21 @@ def _keep_question(home: Path, key: str, mail: dict) -> None:
         accounts[_MAIL + key] = {**(accounts.get(_MAIL + key) or {}), "asked": mail}
 
 
+def _where(message: dict, email: str) -> dict:
+    """Where the owner finds this mail to look at it: its ``inbox`` and, on Gmail, a ``link`` that opens this one mail,
+    in Spam too. The link holds the mail's Message-ID, which its sender wrote, so only a plain one is used."""
+    imap = message.get("_imap")
+    found = _MESSAGE_ID.fullmatch(_headers(message).get("message-id", "").strip())
+    if not found or (imap and _registrable(imap["host"]) not in _GMAIL_HOSTS):
+        return {"inbox": email}
+    account = quote(imap["username"] if imap else email, safe="")
+    return {"inbox": email, "link": f"https://mail.google.com/mail/?authuser={account}"
+                                    f"#search/{quote_plus(f'in:anywhere rfc822msgid:{found.group(1)}')}"}
+
+
 def mail_question(home: Path, directory_id: str, email: str) -> dict | None:
-    """The mail OMA left closed for this directory: who sent it, when it came and why OMA didn't open it. Never its
-    words, links or code."""
+    """The mail OMA left closed for this directory: who sent it, when it came, why OMA didn't open it and where the
+    owner finds it. Never its words, links or code."""
     with _locked_accounts(home) as accounts:
         asked = (accounts.get(f"{_MAIL}{directory_id}:{email.strip().lower()}") or {}).get("asked")
     return dict(asked) if asked else None
@@ -613,9 +629,10 @@ def answer_mail(home: Path, directory_id: str, email: str, mail: dict, answer: s
             accounts[key]["confirmed_at"] = int(time())
 
 
-def _mismatches(messages: list, email: str, entry: dict, domains: set[str], since: int, policy) -> list[dict]:
-    """Who sent mail that names the venue but isn't trusted (another domain, or a failed sender check), when, and why.
-    Never its links, code or words: the owner finds the mail by its sender and time, and decides."""
+def _mismatches(messages: list, email: str, entry: dict, domains: set[str], since: int,
+                policy) -> list[tuple[dict, dict]]:
+    """Who sent mail that names the venue but isn't trusted (another domain, or a failed sender check), when, and why,
+    each with its message. The publisher never gets the message's links, code or words: the owner looks and decides."""
     found = {}
     for message in messages:
         if not isinstance(message, dict) or _trusted(message, email, entry, domains, since):
@@ -629,5 +646,5 @@ def _mismatches(messages: list, email: str, entry: dict, domains: set[str], sinc
             if int(at) > found.get(sender.group(0), (0, None))[0]:
                 found[sender.group(0)] = (int(at), message)
     newest = sorted(found.items(), key=lambda item: item[1][0], reverse=True)[:_MISMATCH_LIMIT]
-    return [{"from": sender, "received_at": at, "why": _why_closed(message, domains, policy)}
+    return [({"from": sender, "received_at": at, "why": _why_closed(message, domains, policy)}, message)
             for sender, (at, message) in newest]

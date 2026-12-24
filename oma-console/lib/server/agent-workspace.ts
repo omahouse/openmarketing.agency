@@ -39,9 +39,10 @@ const targetStats = z.object({ score: targetCount, comments: targetCount, shares
 export const deliveryStates = ["queued", "held", "going_out", "blocked"] as const;
 /** Where a directory listing that went out stands: sent (the directory may still review it) or live. */
 export const listingState = z.enum(["sent", "live"]);
-/** A directory's mail OMA didn't open: who sent it, when, and why it stayed closed. */
-export const directoryMail = z.object({ from: z.string(), received_at: z.number().int().positive(), why: z.string() })
-  .transform(({ from, received_at, why }): DirectoryMail => ({ from, receivedAt: new Date(received_at * 1000).toISOString(), why }));
+/** A directory's mail OMA didn't open: who sent it, when, why it stayed closed, and where the owner finds it. */
+export const directoryMail = z.object({ from: z.string(), received_at: z.number().int().positive(), why: z.string(),
+  inbox: z.string().optional(), link: z.url({ protocol: /^https$/ }).optional().catch(undefined) })
+  .transform(({ received_at, ...mail }): DirectoryMail => ({ ...mail, receivedAt: new Date(received_at * 1000).toISOString() }));
 export const nativeCampaignPublication = z.object({
   id: publicationId, revision: publicationRevision,
   status: z.enum(["pending_approval", "approved", "publishing", "published", "failed"]),

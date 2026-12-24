@@ -1059,10 +1059,17 @@ export const publicationWidget: WidgetSource = {
   // A directory's mail OMA didn't open (lib/directory-mail.ts): the owner says whether it is real, in Console.
   function mailWords(blocked) {
     var why = O.isObject(blocked.mail) ? str(blocked.mail.why) : "";
-    var words = why === "fake" ? "This mail looks fake. OMA did not open it."
+    var words = why === "fake" ? "This mail looks fake. OMA did not open it. If you look at it, don’t click anything in it."
       : why === "no_link" ? "OMA found no safe link in this mail. Open the mail and confirm the account yourself."
         : "OMA is not sure who sent it, so OMA did not open it.";
     return words + (why ? " From " + str(blocked.mail.from) + "." : "");
+  }
+  function mailLink(pub) {
+    var mail = O.isObject(pub.blocked.mail) ? pub.blocked.mail : {};
+    var inbox = str(mail.inbox) || str(account(pub).id);
+    return mail.link ? h("p", { class: "q-p" }, [h("a", { href: "#", onClick: function (event) { event.preventDefault(); O.openLink(mail.link); } },
+      ["See this mail in Gmail ", icon("arrowUpRight", 13, 2)])])
+      : inbox ? h("p", { class: "q-p", text: "Look for it in " + inbox + ". Look in Spam too." }) : null;
   }
   function held(pub) {
     if (pub.skipped || pub.alreadyListed) return false;
@@ -1100,7 +1107,8 @@ export const publicationWidget: WidgetSource = {
     return h("section", { class: "ap-d rb-review", "data-type": "issue", "aria-label": "Needs you" }, [
       detailHead(mark(pub.platform, 22), isSubmission(pub) ? directory : place(pub), "Needs you", str(pub.campaignName)),
       h("h2", { class: "q-h", text: issueTitle(pub) }),
-      explain ? h("div", { class: "ap-waiting" }, [h("b", { text: "WAITING ON YOU" }), h("p", { class: "q-p", text: explain })]) : null,
+      explain ? h("div", { class: "ap-waiting" }, [h("b", { text: "WAITING ON YOU" }), h("p", { class: "q-p", text: explain }),
+        blocked && blocked.nextStep === "sender_mismatch" ? mailLink(pub) : null]) : null,
       issue && !isSubmission(pub) && !blocked ? preview(pub, { key: key, text: str(content(pub).text), cut: shortened(pub), edit: null }) : null,
       timing(pub, key, now),
       formOf(key).mode === "skip" && pub.status === "pending_approval" ? skipPanel(pub, key) : null,
