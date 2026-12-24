@@ -35,7 +35,7 @@ const sideChat: CampaignChat = {
 /** The sidebar's icons, drawn as in the design: 22px line glyphs, the current page's in ink. */
 const drawn: Record<RailId, OmaIconName> = {
   home: "railChat", campaigns: "railCampaigns", approvals: "railApprovals", calendar: "railCalendar", brand: "railBrand",
-  channels: "railMention", settings: "railSettings",
+  channels: "railMention", "api-keys": "railKey", settings: "railSettings",
 };
 
 function RailGlyph({ id, waiting }: { id: RailId; waiting?: boolean }) {

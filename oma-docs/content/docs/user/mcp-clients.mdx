@@ -64,8 +64,8 @@ Only the Console owner can create and revoke keys: in the Console, or with `oma 
 
 In the Console:
 
-1. Open **Settings → AI clients**.
-2. Under **API keys**, enter a **Client name**, for example `Claude Code on my laptop`.
+1. Open **API keys** in the sidebar.
+2. Enter a **Client name**, for example `Claude Code on my laptop`.
 3. Choose when it **Expires**: after 7, 30 or 90 days (the default), after 1 year, or **No expiry**.
 4. Choose the access. Leave **Read only** clear to give full access, or tick it for a key that can only read.
 5. Select **Create key**.
@@ -92,7 +92,7 @@ You can have up to 50 working keys. Expired and revoked keys don't count.
 
 ### Revoke a key
 
-In **Settings → AI clients**, select **Revoke** next to the key, or run `oma mcp key revoke ID` (`oma mcp key list` shows the ids). The next request with that key gets `401 Unauthorized`. Revoke a key straight away if it may have leaked, and when you stop using the client.
+In **API keys**, select **Revoke** next to the key, or run `oma mcp key revoke ID` (`oma mcp key list` shows the ids). The next request with that key gets `401 Unauthorized`. Revoke a key straight away if it may have leaked, and when you stop using the client.
 
 ### Expiry and rotation
 
@@ -202,7 +202,7 @@ Web apps such as Claude.ai and ChatGPT connect from their own servers, so they n
 ## Security
 
 - **A full-access key acts as you.** It can do anything the Console owner can, including approve and publish posts. Treat it like your password. Use a read-only key when the client only needs to look.
-- **Revoke leaked keys.** If a key may have leaked, for example into a shared file or a repository, revoke it in **Settings → AI clients** and create a new one.
+- **Revoke leaked keys.** If a key may have leaked, for example into a shared file or a repository, revoke it in **API keys** and create a new one.
 - **A connected app acts as you too.** Disconnect the ones you stop using.
 - **A new password revokes every key and disconnects every app.** When the owner's password is changed or reset, all of them stop working. Create new keys and connect your apps again.
 - **Keep keys out of shared files.** Prefer environment variables or a client's secret store over config files you share or commit.
