@@ -39,7 +39,7 @@ export function StandaloneModelSettings({ models, setup = false, maintenance = n
   const form = useAgentModelForm(models, setup);
   if (!setup) return <AgentSettings form={form} maintenance={maintenance} />;
   const { result, action, pending, refreshing, camofoxBusy, setCamofoxBusy, reloadModels, current, selection, setSelection,
-    modelCatalog: { catalog, failed, reload, refreshing: refreshingModels }, takesKey, reasoningEffort, setReasoningEffort,
+    modelCatalog: { catalog, failed, reload, refreshing: refreshingModels }, takesKey, claudeKey, setClaudeKey, reasoningEffort, setReasoningEffort,
     setSpeed, speedOptions, shownSpeed, composioUrl, setComposioUrl, composioKeyRequired } = form;
   return (
     <form action={action} className="ds-group settings-agents" aria-label="Agent settings">
@@ -50,15 +50,15 @@ export function StandaloneModelSettings({ models, setup = false, maintenance = n
         <p className="ds-lead">Agents use this provider, model and key.</p>
         <div className="ds-two">
           <ModelPicker idPrefix="standalone" catalog={catalog} failed={failed} reload={reload} refreshing={refreshingModels}
-            value={selection} onChange={setSelection} Field={Field} />
+            value={selection} onChange={setSelection} Field={Field} claudeKey={claudeKey} onClaudeKey={setClaudeKey} />
         </div>
         <div className="ds-two">
-          {takesKey ? (
+          {takesKey && !claudeKey ? (
             <Field id="standalone-model-key" label={keyFieldLabel(catalog, selection, "Provider API key")}>
               <input className="ds-input" id="standalone-model-key" name="modelKey" type="password" autoComplete="new-password"
                 maxLength={4096} required />
             </Field>
-          ) : <input type="hidden" name="modelKey" value="" />}
+          ) : <input type="hidden" name="modelKey" value={claudeKey} />}
           <Field id="standalone-reasoning" label="Reasoning effort">
             <select className="ds-input" id="standalone-reasoning" name="reasoningEffort"
               value={reasoningEffort} onChange={(event) => setReasoningEffort(event.target.value)}>

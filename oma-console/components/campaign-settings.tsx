@@ -6,7 +6,7 @@ import { useActionState, useRef, useState, type ReactNode } from "react";
 import { deployCampaignAction, saveCampaignSettingsAction } from "@/app/actions/workspace";
 import { PauseCircle } from "lucide-react";
 import type { CampaignConfiguration } from "@/lib/server/agent-workspace";
-import { keyFieldLabel, ModelPicker, pickerTakesKey, useModelCatalog } from "@/components/model-picker";
+import { keyFieldLabel, ModelPicker, pickerTakesKey, useClaudeKey, useModelCatalog } from "@/components/model-picker";
 
 function CampaignField({ id, label, hint, wide = false, children }: {
   id: string; label: string; hint?: string; wide?: boolean; children: ReactNode;
@@ -38,6 +38,13 @@ export function CampaignSettings({
   const { catalog, failed, reload, refreshing } = useModelCatalog();
   const takesKey = pickerTakesKey(catalog, selection);
   const [result, action, pending] = useActionState((firstStart ? deployCampaignAction : saveCampaignSettingsAction).bind(null, campaignId), {});
+  const { claudeKey, setClaudeKey } = useClaudeKey(catalog, selection);
+  // A save used the sign-in, so the next one keeps the saved key.
+  const [settled, setSettled] = useState(result);
+  if (result !== settled) {
+    setSettled(result);
+    if (result.synced || result.state === "resumed") setClaudeKey("");
+  }
   const saved = configuration;
   const modelMatches = provider.trim() === saved.provider
     && modelId === saved.modelId && baseUrl === saved.baseUrl;
@@ -71,15 +78,16 @@ export function CampaignSettings({
             <button type="button" className="set-quiet" onClick={useWorkspaceModel}>Use the workspace model</button></p>}
           <div className="set-fields campaign-model-fields">
             <ModelPicker idPrefix="campaign-model" catalog={catalog} failed={failed} reload={reload} refreshing={refreshing}
-              value={selection} onChange={setSelection} Field={CampaignField} optional />
+              value={selection} onChange={setSelection} Field={CampaignField} optional
+              claudeKey={claudeKey} onClaudeKey={setClaudeKey} />
           </div>
-          {takesKey ? <div className="campaign-model-field" data-wide="">
+          {takesKey && !claudeKey ? <div className="campaign-model-field" data-wide="">
             <label htmlFor="campaign-model-key">{keyFieldLabel(catalog, selection, "Model API key")}</label>
             <input id="campaign-model-key" className="ds-input" name="modelKey" type="password" ref={modelKey} autoComplete="new-password"
               maxLength={4096} placeholder="Paste a key" aria-describedby="model-api-key-hint" />
             <p id="model-api-key-hint">{saved.hasModelKey ? "Leave blank to keep the saved key for this model."
               : "Only needed if this model asks for one."}</p>
-          </div> : <input type="hidden" name="modelKey" value="" />}
+          </div> : <input type="hidden" name="modelKey" value={claudeKey} />}
         </fieldset>
         {result.error && <p className="cmp-problem" role="alert">{result.error}</p>}
         {(result.state === "resumed" || (result.synced && modelMatches)) &&
