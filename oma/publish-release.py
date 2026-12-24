@@ -17,6 +17,8 @@ from urllib.request import Request, urlopen
 PREFIX = {"stack": "versions", "cli": "oma-cli/versions"}
 PLATFORMS = tuple(f"{system}/{arch}" for system in ("linux", "darwin") for arch in ("amd64", "arm64"))
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+# A separate release line has its own folder and index, so nobody on the stable line is offered its versions.
+LINE = re.compile(r"[a-z][a-z0-9-]{0,31}")
 CONFLICT = re.compile(r"\((?:PreconditionFailed|ConditionalRequestConflict|OperationAborted|409|412)\)")
 # Large assets upload as parallel parts; a single PUT stream ran at about 10 MB/s.
 # R2 evaluates If-None-Match on CompleteMultipartUpload atomically, so the write stays immutable:
@@ -192,8 +194,10 @@ def require_public(base, key, size):
             raise ValueError(f"R2 public endpoint did not serve the expected object: {key}")
 
 
-def publish(channel, version, folder, bucket, endpoint, public_base, *, platform=None):
-    prefix = PREFIX[channel]
+def publish(channel, version, folder, bucket, endpoint, public_base, *, platform=None, line=None):
+    if line is not None and not LINE.fullmatch(line):
+        raise ValueError("Use a lowercase name for a separate release line.")
+    prefix = f"{line}/{PREFIX[channel]}" if line else PREFIX[channel]
     if not VERSION.fullmatch(version):
         raise ValueError("Use a bare X.Y.Z version.")
     stack = channel == "stack"
@@ -227,6 +231,7 @@ def main():
     parser.add_argument("version")
     parser.add_argument("assets", type=Path)
     parser.add_argument("--platform", choices=PLATFORMS, help="Publish only this platform's archive and checksum.")
+    parser.add_argument("--line", help="Publish to a separate release line (its own folder and index), not the stable one.")
     args = parser.parse_args()
     for name in ("R2_BUCKET", "R2_ACCOUNT_ID", "R2_PUBLIC_URL", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
         if not os.environ.get(name):
@@ -240,7 +245,8 @@ def main():
         parser.error("R2_ACCOUNT_ID is not a Cloudflare account ID.")
     endpoint = f"https://{account}.r2.cloudflarestorage.com"
     try:
-        publish(args.channel, args.version, args.assets, os.environ["R2_BUCKET"], endpoint, base, platform=args.platform)
+        publish(args.channel, args.version, args.assets, os.environ["R2_BUCKET"], endpoint, base,
+                platform=args.platform, line=args.line)
     except (OSError, ValueError) as exc:
         raise SystemExit(f"OMA R2 release: {exc}") from exc
 

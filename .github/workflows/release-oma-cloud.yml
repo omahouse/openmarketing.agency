@@ -1,0 +1,230 @@
+name: Release experimental OMA for OMA Cloud
+
+# A separate release line for OMA Cloud's own instances, Linux amd64 only. A `cloud-vX.Y.Z` tag builds the CLI and the
+# stack bundle, installs and starts them once, then publishes both under `cloud/` in R2 with their own indexes. The CLI
+# built here reads only that folder. The stable indexes, npm, PyPI and the latest GitHub Release stay as they are, so
+# self-hosted installs are never offered these versions.
+
+on:
+  push:
+    tags: ['cloud-v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: oma-cloud-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ARCH: amd64
+
+jobs:
+  cli:
+    if: github.repository == 'useoma/openmarketing.agency' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.4'
+      - name: Verify and package the CLI
+        working-directory: oma-cli
+        env:
+          R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL || secrets.R2_PUBLIC_URL }}
+        run: |
+          version=${GITHUB_REF_NAME#cloud-v}
+          test "$(bun -p 'require("./package.json").version')" = "$version"
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun test
+          OMA_R2_PUBLIC_URL="${R2_PUBLIC_URL%/}/cloud" bun run build
+          mkdir -p "$RUNNER_TEMP/stage" "$RUNNER_TEMP/cli"
+          install -m 0755 dist/oma "$RUNNER_TEMP/stage/oma"
+          cp LICENSE LICENSE.omactl "$RUNNER_TEMP/stage/"
+          test "$("$RUNNER_TEMP/stage/oma" --version)" = "$version"
+          cd "$RUNNER_TEMP/cli"
+          tar -czf "oma-cli-v$version-linux-$ARCH.tar.gz" -C "$RUNNER_TEMP/stage" oma LICENSE LICENSE.omactl
+          sha256sum "oma-cli-v$version-linux-$ARCH.tar.gz" > SHA256SUMS
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: oma-cloud-cli
+          path: ${{ runner.temp }}/cli/
+          if-no-files-found: error
+          compression-level: 0
+
+  build:
+    if: github.repository == 'useoma/openmarketing.agency' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.4'
+      - name: Set up Docker for native packaging
+        run: bash tests/runtime/setup-native-docker.sh
+      - name: Build and verify the Linux Agent and the Console image
+        run: |
+          version=${GITHUB_REF_NAME#cloud-v}
+          bash oma/build.sh check "v$version"
+          out="$RUNNER_TEMP/linux-build"
+          agents="$out/native-agents"
+          asset="oma-agent-v$version-linux-$ARCH.tar.gz"
+          console=$(VERSION="$version" bun -p 'require("./oma-cli/src/release").bundledConsoleRef(process.env.VERSION)')
+          # The Console image does not depend on the native Agent, so build both at once.
+          console_log="$RUNNER_TEMP/console-build.log"
+          OMA_CONSOLE_IMAGE="$console" OMA_BUILD_PLATFORM="linux/$ARCH" bash oma/build.sh console > "$console_log" 2>&1 &
+          console_build=$!
+          bash oma/build-native-agent.sh "$version" "$agents"
+          (cd "$agents" && sha256sum --check --strict "$asset.sha256")
+          bash tests/runtime/native-artifact.sh "$agents/$asset"
+          console_status=0
+          wait "$console_build" || console_status=$?
+          echo '::group::Console image build'
+          cat "$console_log"
+          echo '::endgroup::'
+          if (( console_status != 0 )); then
+            printf 'Console image build failed (exit %s)\n' "$console_status" >&2
+            exit "$console_status"
+          fi
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$console")" = "$GITHUB_SHA"
+          docker save --platform "linux/$ARCH" -o "$out/console-image.tar" "$console"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: oma-cloud-linux-build
+          path: ${{ runner.temp }}/linux-build/
+          if-no-files-found: error
+          compression-level: 0
+
+  bundle:
+    needs: [cli, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.4'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: oma-cloud-linux-build
+          path: ${{ runner.temp }}/linux-build
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: oma-cloud-cli
+          path: ${{ runner.temp }}/cli
+      - name: Set up Docker for native packaging
+        run: |
+          bash tests/runtime/setup-native-docker.sh
+          sudo apt-get install -y --no-install-recommends pigz
+      - name: Package the stack bundle, then install and start it with the packaged CLI
+        run: |
+          version=${GITHUB_REF_NAME#cloud-v}
+          agents="$RUNNER_TEMP/linux-build/native-agents"
+          bundles="$RUNNER_TEMP/bundles"
+          console=$(VERSION="$version" bun -p 'require("./oma-cli/src/release").bundledConsoleRef(process.env.VERSION)')
+          docker load -i "$RUNNER_TEMP/linux-build/console-image.tar"
+          rm -- "$RUNNER_TEMP/linux-build/console-image.tar"
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$console")" = "$GITHUB_SHA"
+          bun oma/package.ts bundle-local "$version" "$bundles" --agent-dir "$agents" --platform "linux/$ARCH"
+          rm -r -- "$agents"
+          # The smoke install must load the archive's Console, not find the built copy.
+          docker image rm "$console"
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/cli/oma-cli-v$version-linux-$ARCH.tar.gz" -C "$RUNNER_TEMP/bin" oma
+          sudo bash tests/runtime/smoke-native.sh "$RUNNER_TEMP/bin/oma" "$bundles/oma-v$version-linux-$ARCH.tar.gz"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: oma-cloud-bundle
+          path: ${{ runner.temp }}/bundles/
+          if-no-files-found: error
+          compression-level: 0
+
+  # OMA Cloud upgrades workspaces in place, so prove the upgrade from the newest stable release before publishing.
+  upgrade:
+    needs: bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.4'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: oma-cloud-cli
+          path: ${{ runner.temp }}/cli
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: oma-cloud-bundle
+          path: ${{ runner.temp }}/bundles
+      - name: Set up Docker for native packaging
+        run: bash tests/runtime/setup-native-docker.sh
+      - name: Upgrade the newest stable release to this one
+        env:
+          R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL || secrets.R2_PUBLIC_URL }}
+        run: |
+          version=${GITHUB_REF_NAME#cloud-v}
+          public=${R2_PUBLIC_URL%/}
+          stable=$(curl -fsS "$public/versions/releases.json" | jq -er '.bundles[0]')
+          asset="oma-v$stable-linux-$ARCH.tar.gz"
+          mkdir -p "$RUNNER_TEMP/stable" "$RUNNER_TEMP/bin"
+          cd "$RUNNER_TEMP/stable"
+          curl -fsS --retry 3 --remote-name-all "$public/versions/$stable/$asset"{,.sha256}
+          sha256sum --check --strict "$asset.sha256"
+          cd "$GITHUB_WORKSPACE"
+          tar -xzf "$RUNNER_TEMP/cli/oma-cli-v$version-linux-$ARCH.tar.gz" -C "$RUNNER_TEMP/bin" oma
+          sudo bash tests/runtime/smoke-native.sh "$RUNNER_TEMP/bin/oma" "$RUNNER_TEMP/stable/$asset" \
+            "$RUNNER_TEMP/bundles/oma-v$version-linux-$ARCH.tar.gz"
+
+  publish:
+    needs: [bundle, upgrade]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: oma-cloud-cli
+          path: ${{ runner.temp }}/cli
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: oma-cloud-bundle
+          path: ${{ runner.temp }}/bundles
+      - name: Publish both to OMA Cloud's own release line
+        env:
+          R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL || secrets.R2_PUBLIC_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          version=${GITHUB_REF_NAME#cloud-v}
+          python3 oma/publish-release.py stack "$version" "$RUNNER_TEMP/bundles" --platform "linux/$ARCH" --line cloud
+          python3 oma/publish-release.py cli "$version" "$RUNNER_TEMP/cli" --platform "linux/$ARCH" --line cloud
+      - name: Record it as a GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --latest=false \
+            --title "OMA Cloud experimental ${GITHUB_REF_NAME#cloud-}" \
+            --notes "Experimental build for OMA Cloud's own instances, from commit $GITHUB_SHA. Self-hosted installs are not offered it; use the latest stable release instead."
