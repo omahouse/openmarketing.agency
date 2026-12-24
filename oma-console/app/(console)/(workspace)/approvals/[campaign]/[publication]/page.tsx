@@ -15,15 +15,16 @@ import { ApprovalsSkeleton } from "@/components/page-skeletons";
 import "../../approvals.css";
 
 export const metadata = { title: "Approval" };
-type Props = { params: Promise<{ campaign: string; publication: string }> };
+type Props = { params: Promise<{ campaign: string; publication: string }>; searchParams: Promise<{ chat?: string | string[] }> };
 
-async function Approval({ params }: Props) {
+async function Approval({ params, searchParams }: Props) {
   await requireUser();
   const { campaign, publication } = await params;
+  const { chat } = await searchParams;
   const { groups, blocked, marks, error } = await loadApprovalQueue({ campaign, publication });
   return <BrandMarks marks={marks}>
     <ApprovalQueue groups={groups} campaign={campaign} error={error} blocked={blocked}
-      initial={{ campaignId: campaign, publicationId: publication }} />
+      initial={{ campaignId: campaign, publicationId: publication, page: true }} chat={typeof chat === "string"} />
   </BrandMarks>;
 }
 

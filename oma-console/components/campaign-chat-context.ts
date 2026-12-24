@@ -7,6 +7,8 @@
 
 import { createContext } from "react";
 
+import type { ChatEditing } from "./ask-oma";
+
 export type ChatAbout = {
   /** What the chip names, such as "Reply in r/selfhosted". */
   label: string;
@@ -68,7 +70,7 @@ export type CampaignChat = {
    * on Instagram") and a chip over the box ("Caption") that stays after each message, its words sent ahead of the
    * person's own.
    */
-  editing?: { line: string; label: string; prefix: string };
+  editing?: ChatEditing;
 };
 
 export const CampaignChatContext = createContext<CampaignChat | null>(null);

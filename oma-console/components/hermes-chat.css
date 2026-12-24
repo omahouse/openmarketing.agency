@@ -284,6 +284,7 @@
 .runtime-message-files { margin-top: 8px; }
 /* The draft or asset a message is about, over the person's words, in place of the words the Console sent ahead. */
 .runtime-message-about {
+  white-space: nowrap;
   display: inline-flex;
   align-items: baseline;
   gap: 5px;

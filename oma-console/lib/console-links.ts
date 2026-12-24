@@ -14,6 +14,9 @@ export const approvalPath = (campaignId: string, publicationId: string) => `/app
 /** A campaign's approvals queue, or every campaign's. */
 export const approvalsPath = (campaignId?: string) => campaignId ? "/approvals?" + new URLSearchParams({ campaign: campaignId }) : "/approvals";
 /** One Kanban card, open in the task board. */
+/** One approval, open on the board's own page. With a chat beside it, the page then stays as it is while the chat works. */
+export const boardApprovalPath = (campaignId: string, publicationId: string) =>
+  "/approvals?" + new URLSearchParams({ publication: `${campaignId}/${publicationId}` });
 /** One blocked Kanban card, open in Approvals where a person answers it. */
 export const blockedTaskPath = (board: string, taskId: string) => "/approvals?" + new URLSearchParams({ task: `${board}/${taskId}` });
 /** An asset's page with a new chat beside it, started with that asset to edit. */
