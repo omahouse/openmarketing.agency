@@ -12,18 +12,18 @@ The board owns card creation and dependencies. Workers load the stage skills nam
 | Own posts, labels, and summary; ad libraries recorded as deferred | Brand core |
 | Playbook: search program tier and draft campaigns with named roles | Brand core, market, search foundation, own posts |
 
-## After Confirmation (`confirm`)
+## After the User Picks a Campaign (`setup`)
 
-The user can untick draft campaigns on the plan screen. Nothing changes until they confirm: `confirm --leave-out <id>` then takes each unticked campaign out of the plan and deletes its draft before the stage below is added, so no card is created for it.
+`setup <id>` sets up one campaign. The first pick confirms the plan and adds every card below; a later one adds only its own campaign card. The campaigns not picked stay in the plan as drafts, and nothing deletes them. `confirm` does the same for the whole plan at once; its `--leave-out <id>` takes a campaign out of the plan and deletes its draft.
 
 | Card | Waits for |
 | --- | --- |
 | Screenshots and visual assets | Brand core |
 | Design system | Visual assets, own posts |
 | Playbook refresh | Playbook, design system |
-| Agents and plan per draft campaign: configs, personas, goals, plans, and declared schedules | Playbook refresh |
+| Agents and plan of each picked campaign: configs, personas, goals, plans, and declared schedules | Playbook refresh |
 
-There are five campaign slots by default, or up to seven for a comprehensive search program. `confirm` registers a script-only job that checks every ten minutes. Once the campaign cards finish, it promotes the enriched drafts and installs new campaigns **paused**. It removes itself after a provisioning attempt; it does not start campaign work or turn declared role schedules into active work.
+`setup` in `.onboarding.yaml` lists the picked campaigns with the card that writes each one. Setting up a campaign registers a script-only job that checks every ten minutes. Once a campaign's own card is done, it promotes the enriched draft and installs the campaign **paused**; a campaign still being planned holds up no other. The job tries each campaign once and removes itself after the last; picking a failed campaign again tries it again. It does not start campaign work or turn declared role schedules into active work.
 
 ## Competitors (`competitors`, on request)
 

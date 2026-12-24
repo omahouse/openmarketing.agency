@@ -29,6 +29,7 @@ BOARD = "oma-onboarding"
 KEY = re.compile(r"onboarding:([a-z0-9][a-z0-9-]{0,63})")
 CAMPAIGN_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 RESEARCH = ("brand-core", "market", "search-foundation", "creatives-own", "playbook")
+LOOK = ("visuals", "design-system", "playbook-refresh")  # each campaign card waits for these
 REVISION = re.compile(r"plan-revision-[1-9][0-9]{0,2}")
 REQUEST_LIMIT = 4000
 DESCRIPTION_LIMIT = 2000  # board.py's limit on a description given instead of a link
@@ -88,16 +89,42 @@ def _cards() -> tuple[bool, list[dict]]:
         raise WorkspaceError(503, "Could not read the onboarding board.") from None
 
 
+def _setups(state: dict, ids: list[str], cards: list[dict]) -> list[dict]:
+    """Each campaign the user picked, in that order, and how far OMA is: ``planning`` while its card writes the plan,
+    ``blocked`` when that card or one it waits for stopped, ``installing``, then ``installed`` or ``failed``."""
+    saved = state.get("setup")
+    if saved is None and state.get("confirmed_at"):  # an older OMA set up the whole plan, a card per campaign in its order
+        saved = [{"campaign": cid, "card": f"campaign-{n}"} for n, cid in enumerate(ids, 1)]
+    statuses = {card["key"]: card["status"] for card in cards}
+    held = any(statuses.get(key) == "blocked" for key in LOOK)
+    reported = state.get("provisioned") if isinstance(state.get("provisioned"), dict) else {}
+    setups = []
+    for entry in saved if isinstance(saved, list) else []:
+        cid, card = (entry.get("campaign"), entry.get("card")) if isinstance(entry, dict) else (None, None)
+        if cid not in ids or not isinstance(card, str):
+            continue
+        status = statuses.get(card)
+        if cid in reported:
+            progress = "installed" if reported[cid] == "installed" else "failed"
+        elif status == "done":
+            progress = "installing"
+        else:
+            progress = "blocked" if status == "blocked" or held else "planning"
+        setups.append({"campaignId": cid, "card": card, "state": progress})
+    return setups
+
+
 def onboarding_progress(home: Path) -> dict:
     exists, cards = _cards()
     state = _state(home) if exists else {}
     plan = state.get("campaigns")
     ids = [cid for cid in plan if isinstance(cid, str) and len(cid) <= 64 and CAMPAIGN_ID.fullmatch(cid)] if isinstance(plan, list) else []
-    reported = state.get("provisioned")
-    complete = isinstance(reported, dict) and bool(ids) and all(reported.get(cid) == "installed" for cid in ids)
-    return {"state": "ready" if exists else "missing", "cards": cards, "campaignIds": ids,
-            "confirmed": bool(state.get("provisioning_job")) or isinstance(reported, dict),
-            "provisioningComplete": complete, "provisioningFailed": isinstance(reported, dict) and not complete}
+    setups = _setups(state, ids, cards)
+    return {"state": "ready" if exists else "missing", "cards": cards, "campaignIds": ids, "setup": setups,
+            "confirmed": bool(state.get("provisioning_job")) or isinstance(state.get("provisioned"), dict),
+            # Of the campaigns the user picked: the ideas they left for later are not being set up.
+            "provisioningComplete": bool(setups) and all(entry["state"] == "installed" for entry in setups),
+            "provisioningFailed": any(entry["state"] == "failed" for entry in setups)}
 
 
 def _run(home: Path, action: str, *args: str) -> dict:
@@ -231,6 +258,30 @@ def confirm_onboarding(home: Path, leave_out: object = ()) -> dict:
     args = [arg for cid in leave_out for arg in ("--leave-out", cid)]
     # An older copy of board.py must not interpret confirmation as permission to start.
     return {**_run(home, "confirm", "--keep-paused", *args), "startCampaigns": False}
+
+
+def setup_campaign(home: Path, campaign_id: object) -> dict:
+    """The user picked one campaign of the plan: set it up, paused. The first pick confirms the plan, and the campaigns
+    not picked stay in it."""
+    progress = _plan_cards(home)
+    if not isinstance(campaign_id, str) or campaign_id not in progress["campaignIds"]:
+        raise WorkspaceError(422, "Pick a campaign that is in the plan.")
+    return _run(home, "setup", campaign_id)
+
+
+def setup_suggested_campaign(home: Path) -> str:
+    """Confirm the plan where there is no list to pick from, such as a chat: set up the campaign OMA put first. Returns
+    its name."""
+    plan = _plan_cards(home)["campaignIds"]
+    if not plan:
+        raise WorkspaceError(409, "The plan has no campaigns yet. Open OMA to see it.")
+    setup_campaign(home, plan[0])
+    try:
+        with open_directory(managed_path(home, "oma", "campaigns", plan[0])) as campaign:
+            saved = safe_load(read_file(campaign)[0])
+    except (OSError, ValueError, YAMLError, RecursionError, WorkspaceError):
+        saved = None
+    return (_text(saved.get("name"), 100) if isinstance(saved, dict) else "") or plan[0]
 
 
 # Live activity: what the research workers are doing, as short public lines.

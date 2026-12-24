@@ -58,7 +58,7 @@ from .model_catalog import MODEL_KEY
 from .monitoring_plan import MonitoringPlanWorker, plan_in_background, read_campaign_plan
 from .onboarding import (
     confirm_onboarding, onboarding_activity, onboarding_post_media, onboarding_posts, onboarding_progress,
-    onboarding_search, request_plan_changes, start_onboarding, steer_plan_revision,
+    onboarding_search, request_plan_changes, setup_campaign, start_onboarding, steer_plan_revision,
 )
 from . import document_design
 from .paths import MAX_FILE_SIZE, managed_path, open_directory, open_relative_file, read_file, relative_path, replace_file
@@ -3019,6 +3019,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             "/workspace/documents/layout": self.post_document_layout,
             "/workspace/onboarding/start": self.post_onboarding,
             "/workspace/onboarding/confirm": self.post_onboarding,
+            "/workspace/onboarding/setup": self.post_onboarding,
             "/workspace/onboarding/changes": self.post_onboarding,
             "/workspace/onboarding/steer": self.post_onboarding,
             "/workspace/channels/whatsapp": self.post_whatsapp_link,
@@ -3167,6 +3168,10 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                 if not isinstance(text, str) or set(request) != {"text"}:
                     raise WorkspaceError(422, "Describe how the revision should change.")
                 result = steer_plan_revision("the console user", text)
+            elif self.path.endswith("/setup"):
+                if not isinstance(request, dict) or set(request) != {"campaignId"}:
+                    raise WorkspaceError(422, "Pick a campaign that is in the plan.")
+                result = setup_campaign(home, request["campaignId"])
             else:
                 if (not isinstance(request, dict) or request.keys() - {"startCampaigns", "leaveOut"}
                         or request.get("startCampaigns", False) is not False):

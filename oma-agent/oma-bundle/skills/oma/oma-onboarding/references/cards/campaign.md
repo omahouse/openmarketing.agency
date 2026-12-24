@@ -27,7 +27,7 @@ For the product social campaign, follow the `product-social` rules: copy the pla
 
 Write each agent’s `config.yaml` and brand-specific `SOUL.md` with the needed toolsets and exact bundled `oma_skills` and honor the role’s `skills.enabled` policy. Give the review role a bounded job that reads the saved campaign `plans`, existing evidence and the board. It should queue the next missing deliverable and avoid duplicating open work. Use the existing job fields and spread checks across different times from other campaigns' jobs. Schedule the orchestrator's `campaign-review` from the plan's pace, not the play's cadence: at least once a day, and `2n` times a day when the plan ships `n` items a day ([how often the team lead reviews](../../../oma-campaigns/references/review-signals.md#how-often-the-team-lead-reviews)). Take other jobs' cadences from the play the campaign follows; no job runs more often than hourly unless the play says so, since every run costs a model turn and platform rate limits. Declare the jobs only; OMA controls scheduling.
 
-Do not edit the draft or provision: once every campaign card is done, the board replaces each draft with its staged definition and installs it paused.
+Do not edit the draft or provision: once this card is done, the board replaces the draft with your staged definition and installs the campaign paused.
 
 **Check**
 
