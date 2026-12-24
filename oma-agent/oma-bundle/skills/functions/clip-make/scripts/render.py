@@ -79,6 +79,8 @@ from sound import choose_bed, write_sound  # noqa: E402
 
 C = json.load(open(sys.argv[1])); PLAN = "--plan" in sys.argv          # --plan: only say what will be shown, and check it
 OUT = Path(C["out"]); OUT.parent.mkdir(parents=True, exist_ok=True)
+for old in () if PLAN else (OUT, Path(str(OUT) + ".json"), OUT.with_suffix(".sheet.jpg")):      # a render that fails must not leave the film of the last one for the checks
+    old.unlink(missing_ok=True)
 L = json.load(open(C["layout"])); T = json.load(open(C["words"]))
 BRAND = Brand(C["look"]); PAL, INK, PRIMARY, ACCENT = BRAND.palette, BRAND.ink, BRAND.primary, BRAND.accent
 FPS = 30
@@ -291,8 +293,6 @@ for x in problems:
 if PLAN or any(x.startswith("FAIL") for x in problems):
     print("PLAN FAIL" if any(x.startswith("FAIL") for x in problems) else "PLAN OK"); sys.exit(1 if any(x.startswith("FAIL") for x in problems) else 0)
 
-for old in (OUT, Path(str(OUT) + ".json"), OUT.with_suffix(".sheet.jpg")):      # a render that fails must not leave the film of the last one for the checks
-    old.unlink(missing_ok=True)
 STYLE = C.get("style") or "brand"
 if STYLE not in ("brand", "light", "glass", "headline"):
     sys.exit(f"unknown style {STYLE!r}: brand, light, glass or headline")

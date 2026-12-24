@@ -57,12 +57,12 @@ def corner_page(g):
 
 
 def place(source, size, duration):
-    """Where this show lays its pages: [x, y, w, h], or None. Looks at key frames only, one in 2 seconds at most, so three hours take seconds.
+    """Where this show lays its pages: [x, y, w, h], or None. Looks at one picture in 2 seconds; in a recording over 15 minutes only at key frames, so three hours take seconds.
     A show has one place for them. A page that is there most of the time is a part of the room or of the frame."""
     h = round(size[1] * PW / size[0] / 2) * 2; part = max(60.0, duration / 6)
 
     def look(a):
-        raw = subprocess.run(["ffmpeg", "-v", "fatal", "-skip_frame", "nokey", "-ss", f"{a:.2f}", "-t", f"{part:.2f}", "-i", source, "-vf", f"select='isnan(prev_selected_t)+gte(t-prev_selected_t,2)',scale={PW}:{h}:flags=area,format=gray", "-fps_mode", "passthrough", "-f", "rawvideo", "-"], capture_output=True).stdout
+        raw = subprocess.run(["ffmpeg", "-v", "fatal", "-skip_frame", "nokey" if duration > 900 else "default", "-ss", f"{a:.2f}", "-t", f"{part:.2f}", "-i", source, "-vf", f"select='isnan(prev_selected_t)+gte(t-prev_selected_t,2)',scale={PW}:{h}:flags=area,format=gray", "-fps_mode", "passthrough", "-f", "rawvideo", "-"], capture_output=True).stdout
         out = []
         for g in np.frombuffer(raw, np.uint8)[:len(raw) // (PW * h) * PW * h].reshape(-1, h, PW):
             g = cv2.GaussianBlur(g, (3, 3), 0); b = corner_page(g)
