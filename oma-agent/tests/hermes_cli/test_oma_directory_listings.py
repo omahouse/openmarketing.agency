@@ -1577,6 +1577,72 @@ def test_a_sign_up_card_hands_only_the_captcha_to_a_person_and_carries_on_after_
         campaign_browser_step(home / "oma", "demo", "../t_0")
 
 
+def test_the_page_behind_a_blocked_card_stays_open_until_the_person_comes(directory_campaign, monkeypatch):
+    """The card's run ended when it asked, so only the dispatcher's tick uses the page and keeps it from closing as idle."""
+    import requests
+
+    from gateway.kanban_watchers_dispatcher import _KanbanDispatcher
+    from hermes_cli.config import atomic_config_replace
+
+    home, _ = directory_campaign
+    profile = home / "profiles" / PUBLISHER
+    atomic_config_replace(profile / "config.yaml", {**read_mapping(profile / "config.yaml"),
+                                                    "browser": {"camofox": {"user_id": "oma-demo__publisher"}}})
+    with (profile / ".env").open("a", encoding="utf-8") as env:
+        env.write("CAMOFOX_URL=http://127.0.0.1:9377\nCAMOFOX_API_KEY=fixture-camofox-key\n")
+    used = []
+
+    class Reply:
+        status_code, ok = 200, True
+
+        def json(self):
+            return {"tabs": [{"tabId": "t-1", "url": "https://alternativeto.net/account/signup"}]}
+
+    def fake(method, url, **_):
+        if method == "POST":
+            used.append(url.removeprefix("http://127.0.0.1:9377"))
+        return Reply()
+
+    monkeypatch.setattr(requests, "request", fake)
+    keep_open = _KanbanDispatcher._keep_asked_pages_open
+    with connect_closing(board="campaign-demo") as conn:
+        for card in kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER):
+            assert kanban_db.complete_task(conn, card.id, summary="Done.", expected_run_id=card.current_run_id)
+        card_id = kanban_db.create_task(conn, title="Read AlternativeTo's add-app form", assignee=PUBLISHER,
+                                        created_by="directory-listings__orchestrator")
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
+        asked = publications.ask_browser_step(home, "demo", PUBLISHER, card_id,
+                                              "https://alternativeto.net/account/signup", "Tick the Cloudflare box")
+        keep_open()
+        assert not used  # the card still runs: its own run uses the page
+        run_id = kanban_db.get_task(conn, card_id).current_run_id
+        assert kanban_db.block_task(conn, card_id, reason=asked["block_card"]["reason"], expected_run_id=run_id)
+        keep_open()
+        assert used == ["/tabs/t-1/evaluate"]
+        # Once the person answered, the page is the publisher's again.
+        assert kanban_db.unblock_task(conn, card_id)
+        keep_open()
+        assert len(used) == 1
+
+
+def test_a_page_nobody_came_to_for_a_day_is_let_go(directory_campaign):
+    from datetime import UTC, datetime, timedelta
+
+    home, _ = directory_campaign
+    with connect_closing(board="campaign-demo") as conn:
+        for card in kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER):
+            assert kanban_db.complete_task(conn, card.id, summary="Done.", expected_run_id=card.current_run_id)
+        card_id = kanban_db.create_task(conn, title="Read AlternativeTo's add-app form", assignee=PUBLISHER,
+                                        created_by="directory-listings__orchestrator")
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
+        asked = publications.ask_browser_step(home, "demo", PUBLISHER, card_id, "https://alternativeto.net/", "Tick it")
+        run_id = kanban_db.get_task(conn, card_id).current_run_id
+        assert kanban_db.block_task(conn, card_id, reason=asked["block_card"]["reason"], expected_run_id=run_id)
+    now = datetime.now(UTC)
+    assert len(publications.waiting_browser_steps(home, "demo", now - timedelta(days=1))) == 1
+    assert publications.waiting_browser_steps(home, "demo", now + timedelta(seconds=1)) == []
+
+
 def test_the_campaign_publisher_browses_with_its_own_camofox_profile_by_default(tmp_path):
     from hermes_cli.oma_campaigns.install import _configure_camofox
 

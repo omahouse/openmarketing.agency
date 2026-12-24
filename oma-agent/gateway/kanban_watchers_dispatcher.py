@@ -325,7 +325,19 @@ class _KanbanDispatcher:
 
     def tick_once(self) -> list[tuple[str, Optional[object]]]:
         """Run one dispatch_once per board. Returns (slug, result) pairs."""
-        return [(slug, self.tick_once_for_board(slug)) for slug in self._board_slugs()]
+        results = [(slug, self.tick_once_for_board(slug)) for slug in self._board_slugs()]
+        self._keep_asked_pages_open()
+        return results
+
+    @staticmethod
+    def _keep_asked_pages_open() -> None:
+        """Keep the browser pages open that cards wait for a person on. After dispatch: a slow browser never holds it up."""
+        from hermes_cli.oma_campaigns.directory_live import keep_asked_pages_open
+        from hermes_constants import get_default_hermes_root
+        try:
+            keep_asked_pages_open(get_default_hermes_root().resolve())
+        except Exception:
+            logger.warning("kanban dispatcher: could not keep the pages open that wait for a person", exc_info=True)
 
     def ready_nonempty(self) -> bool:
         """Is there a ready+assigned+unclaimed task on ANY board the dispatcher would spawn for?

@@ -15,6 +15,9 @@ import { Bone, Busy } from "@/components/skeleton-parts";
 const REFRESH_MS = 1500;
 // How often an open real screen checks that the asked tab is still there.
 const SCREEN_CHECK_MS = 5000;
+// While OMA opens a closed page again: how often its card is looked for, and when that takes longer than it should.
+const REOPEN_CHECK_MS = 10_000;
+const REOPEN_SLOW_MS = 15 * 60_000;
 // The publisher's tab closed (OMA's browser restarted, or it sat idle too long).
 const GONE = 410;
 // Screen pixels a press must travel before it counts as a drag rather than a click.
@@ -23,7 +26,32 @@ const DRAG_MIN_PX = 8;
 /** A blocked publisher card the step belongs to (no listing yet): Done answers its question so its next run carries on. */
 export type LiveBrowserTask = { board: string; id: string; event: number };
 
-export function LiveBrowser({ campaignId, publicationId, revision, reason, url, task }: {
+/** Stands in an open card's window while OMA opens its closed page again, and looks for the card until it is back. */
+export function PageReopening({ title }: { title: string }) {
+  const router = useRouter();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (slow) return;
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      if (Date.now() - started > REOPEN_SLOW_MS) setSlow(true);
+      else if (!document.hidden) router.refresh();
+    }, REOPEN_CHECK_MS);
+    return () => window.clearInterval(timer);
+  }, [router, slow]);
+  return <>
+    <h2 className="q-h">{title}</h2>
+    <div className="ap-waiting" role="status">
+      <b>{slow ? "STILL WORKING" : "PLEASE WAIT"}</b>
+      <p className="q-p">{slow ? "This takes longer than it should. You can close this. The card comes back to your list if OMA needs you."
+        : "The page was closed. OMA is opening it again. It shows here in a few minutes."}</p>
+      {!slow && <p className="q-details">You can also close this. The card comes back to your list.</p>}
+    </div>
+    {!slow && <Busy as="span" label="Opening the page…" className="sk-section-bare"><Bone h={320} r={12} /></Busy>}
+  </>;
+}
+
+export function LiveBrowser({ campaignId, publicationId, revision, reason, url, task, onReopening }: {
   campaignId: string;
   /** The listing the step belongs to; unused when `task` is given. */
   publicationId: string;
@@ -31,6 +59,8 @@ export function LiveBrowser({ campaignId, publicationId, revision, reason, url, 
   reason: string;
   url: string;
   task?: LiveBrowserTask;
+  /** The page had closed and OMA opens it again: the card leaves the list until OMA asks again. */
+  onReopening?: () => void;
 }) {
   const key = task ? task.id : publicationId;
   const path = `/api/campaigns/${campaignId}/${task ? "tasks" : "publications"}/${key}/browser`;
@@ -57,7 +87,10 @@ export function LiveBrowser({ campaignId, publicationId, revision, reason, url, 
     const answered: TaskActionResult = await answerBlockedTask(task.board, task.id, task.event, { body: "The tab closed "
       + "before I got to it. Open the page again, fill it up to the check, and ask me again with browser-step." })
       .catch((): TaskActionResult => ({ error: "Couldn’t reach OMA. Try again." }));
-    if (answered.message) router.refresh();
+    if (answered.message) {
+      onReopening?.();
+      router.refresh();
+    }
     return answered.message ? { message: "OMA opens the page again and asks you here in a minute or two." } : { error: answered.error };
   }, {});
   const textId = useId();
