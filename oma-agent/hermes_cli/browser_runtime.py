@@ -126,14 +126,17 @@ def child_browser_script(executable: str | None) -> str:
 # Resolving pm's Chromium reads its facts (~100 ms), too slow for every terminal command, and the script
 # only changes when Chromium is installed or upgraded: both are remembered per home for a few minutes.
 _CHILD_BROWSER_TTL_S = 300.0
-_child_browser_cache: dict[str, tuple[float, str]] = {}  # home -> (resolved at, launcher path to export)
+# "Not installed" is remembered for seconds only: whoever reads that refusal installs Chromium and tries again at once.
+_CHILD_BROWSER_MISSING_TTL_S = 5.0
+_child_browser_cache: dict[str, tuple[float, str]] = {}  # home -> (good until, launcher path to export)
 # What a child launcher runs when no script can be written and no Chromium is installed: a refusal.
 _REFUSE = "/usr/bin/false"
 
 
-def _child_browser_target(home: str) -> str:
+def _child_browser_target(home: str) -> tuple[str, bool]:
     """Write the launcher script for *home* and return its path, or, when the script can't be written,
-    Hermes's Chromium itself (no keychain flags, but still never the user's browser) or a refusal."""
+    Hermes's Chromium itself (no keychain flags, but still never the user's browser) or a refusal.
+    The second value says whether a Chromium is installed."""
     try:
         executable = chromium_executable(allow_override=False)
     except Exception:  # unreadable pm facts must not break every terminal command; refuse instead
@@ -148,8 +151,8 @@ def _child_browser_target(home: str) -> str:
             staged.chmod(0o755)
             os.replace(staged, script)
     except OSError:  # a read-only or missing home: export the binary directly rather than fail the spawn
-        return executable or _REFUSE
-    return str(script)
+        return executable or _REFUSE, executable is not None
+    return str(script), executable is not None
 
 
 def pin_child_browser(env: dict[str, str]) -> None:
@@ -167,8 +170,9 @@ def pin_child_browser(env: dict[str, str]) -> None:
 
     now = time.monotonic()
     cached = _child_browser_cache.get(home)
-    if cached is None or now - cached[0] > _CHILD_BROWSER_TTL_S:
-        cached = (now, _child_browser_target(home))
+    if cached is None or now >= cached[0]:
+        target, installed = _child_browser_target(home)
+        cached = (now + (_CHILD_BROWSER_TTL_S if installed else _CHILD_BROWSER_MISSING_TTL_S), target)
         _child_browser_cache[home] = cached
     for name in CHILD_BROWSER_ENV:
         env[name] = cached[1]

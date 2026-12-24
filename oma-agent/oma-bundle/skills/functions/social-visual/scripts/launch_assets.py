@@ -123,6 +123,13 @@ def run_chrome(args, timeout=120):
                               capture_output=True, text=True, timeout=timeout, env=chrome_env())
 
 
+def said(run):
+    """The browser's own last words, to end a failure with: on a machine without OMA's Chromium they name the command
+    that installs it."""
+    lines = [line.strip() for line in run.stderr.splitlines() if line.strip()]
+    return f". The browser said: {lines[-1][:400]}" if lines else ""
+
+
 def run_ffmpeg(args, timeout=600):
     r = subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y"] + args,
                        capture_output=True, text=True, timeout=timeout)
@@ -239,10 +246,10 @@ def cmd_capture(spec_path, outdir):
             fail(f"{shot.get('id')}: {shot.get('url')} is not on {site}; capture only the brand's own pages.")
         w, h = shot.get("viewport") or (1280, 800)
         out = os.path.abspath(os.path.join(outdir, f"{shot['id']}.png"))
-        run_chrome([f"--window-size={w},{h}", "--force-device-scale-factor=2", f"--screenshot={out}",
-                    f"--virtual-time-budget={int(shot.get('wait_ms') or 3000)}", shot["url"]])
+        run = run_chrome([f"--window-size={w},{h}", "--force-device-scale-factor=2", f"--screenshot={out}",
+                          f"--virtual-time-budget={int(shot.get('wait_ms') or 3000)}", shot["url"]])
         if not os.path.exists(out):
-            fail(f"{shot['id']}: Chromium wrote no screenshot of {shot['url']}")
+            fail(f"{shot['id']}: Chromium wrote no screenshot of {shot['url']}{said(run)}")
         kind, size = image_size(out)
         known[shot["id"]] = {"id": shot["id"], "url": shot["url"], "file": f"{shot['id']}.png", "kind": "screen",
                              "width": size[0] if size else None, "height": size[1] if size else None,
@@ -410,9 +417,9 @@ def shoot(doc, w, h, out, transparent=False):
         args = [f"--window-size={w},{h}", f"--screenshot={os.path.abspath(out)}", "--virtual-time-budget=2000"]
         if transparent:
             args.append("--default-background-color=00000000")
-        run_chrome(args + [uri(src)])
+        run = run_chrome(args + [uri(src)])
     if not os.path.exists(out):
-        fail(f"Chromium wrote no image for {out}")
+        fail(f"Chromium wrote no image for {out}{said(run)}")
     if marked(out):
         os.remove(out)
         return False
