@@ -25,7 +25,7 @@ import type { CalendarPublication } from "@/lib/server/agent-publications";
 import { remadeLine } from "@/lib/skip-reasons";
 import { personPosts, youPostApproved, youPostNote, youPostStatus } from "@/lib/you-post";
 import { blockedFields } from "../approvals/blocked-delivery";
-import { MailQuestion } from "../approvals/mail-question";
+import { MailLink, MailQuestion } from "../approvals/mail-question";
 import { canDelete, DeletePublication } from "../approvals/delete-publication";
 import { canUnapprove, plainWords } from "../approvals/queue";
 import { UndoApproval } from "../approvals/undo-approval";
@@ -190,6 +190,7 @@ export function PublicationDetails({ item, look, zone, formats, titleId, onClose
         <strong>{aboutMail ? mailTitle(item.platform, aboutMail) : plainWords(reason)}</strong>
         {(aboutMail || detail) && <p>{aboutMail ? mailWords(aboutMail) : detail}</p>}
         {aboutMail?.mail && <p>From {aboutMail.mail.from}, {knownWhen(new Date(aboutMail.mail.receivedAt), formats)}</p>}
+        {aboutMail && <MailLink blocked={aboutMail} inbox={item.account} />}
       </div>}
       {aboutMail && <MailQuestion compact campaignId={item.campaignId} id={item.id} revision={item.revision} blocked={aboutMail} onDone={done} />}
       {ask && <form className="cal-pop-ask" onSubmit={(event) => {

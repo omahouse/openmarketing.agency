@@ -207,7 +207,7 @@ export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head
     <h2 className="q-h">{issueTitle(publication)}</h2>
     {/* A blocked card's words are its agent's own, in Markdown: they read as such, not as raw syntax. */}
     {explain && <div className="ap-waiting"><b>WAITING ON YOU</b>
-      {!blocked ? <p className="q-p">{explain}</p> : aboutMail ? <MailFacts blocked={blocked} />
+      {!blocked ? <p className="q-p">{explain}</p> : aboutMail ? <MailFacts blocked={blocked} inbox={publication.account.id} />
         : <MarkdownContent className="q-p" text={explain} />}</div>}
     {personStep && <LiveBrowser key={personStep.askedAt} campaignId={campaignId} publicationId={id} revision={revision}
       reason={personStep.reason} url={personStep.url} />}

@@ -408,6 +408,7 @@
 .q-latest .doc-prose.doc-compact { gap: 6px; margin-top: 4px; font-size: inherit; line-height: inherit; }
 :is(.q-p, .q-details, .q-latest) p { white-space: pre-line; }
 :is(.q-p, .q-details, .q-latest).doc-prose a, .q-latest a { color: var(--ds-link); }
+.q-p .mail-link { display: inline-flex; align-items: center; gap: 4px; color: var(--ds-link); font-weight: 600; }
 .q-c { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .q-o { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px; border: 0; border-radius: 18px; background: #fff; color: inherit;
   font: inherit; text-align: left; cursor: pointer;

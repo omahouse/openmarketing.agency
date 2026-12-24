@@ -186,7 +186,7 @@ def test_only_the_mail_the_owner_says_is_real_is_opened(tmp_path):
     read = lambda since, *mails: web.directory_inbox(tmp_path, "saasaitools-com", EMAIL, since, gmail=Gmail(mails))
     assert read(at - 60, asked)["mismatch"]
     question = web.mail_question(tmp_path, "saasaitools-com", EMAIL)
-    assert question == {"from": "hello@saasgems.com", "received_at": at, "why": web.OTHER_SENDER}
+    assert question == {"from": "hello@saasgems.com", "received_at": at, "why": web.OTHER_SENDER, "inbox": EMAIL}
     web.answer_mail(tmp_path, "saasaitools-com", EMAIL, question, "open")
     # The next run started after that mail came, and still gets it, but no other mail.
     result = read(at + 300, other, asked)
@@ -203,6 +203,29 @@ def test_only_the_mail_the_owner_says_is_real_is_opened(tmp_path):
     with web._locked_accounts(tmp_path) as accounts:
         assert accounts[f"saasaitools-com:{EMAIL}"]["confirmed_at"]
     assert web.mail_question(tmp_path, "saasaitools-com", EMAIL) is None
+
+
+def test_the_owner_gets_a_link_to_the_mail_only_when_gmail_can_open_that_one_mail(tmp_path):
+    at = int(time()) - 60
+    settings = {"host": "imap.gmail.com", "port": 993, "username": "owner@demo.example"}
+    link = lambda account: (f"https://mail.google.com/mail/?authuser={account}%40demo.example"
+                            "#search/in%3Aanywhere+rfc822msgid%3Aa%2Bb%2F1%3D%40mail.saasgems.com")
+
+    def kept(message_id, **extra):
+        mail = {**_message("Confirm your account at SaaS AI Tools", sender="Sam <hello@saasgems.com>",
+                           dmarc="saasgems.com", received=at), **extra}
+        mail["payload"]["headers"].append({"name": "Message-ID", "value": message_id})
+        result = web.directory_inbox(tmp_path, "saasaitools-com", EMAIL, at - 60, gmail=Gmail([mail]))
+        assert "mail.google.com" not in str(result) and "inbox" not in result["mismatch"][0], "for the owner only"
+        question = web.mail_question(tmp_path, "saasaitools-com", EMAIL)
+        assert question["inbox"] == EMAIL
+        return question.get("link")
+
+    assert kept("<a+b/1=@mail.saasgems.com>") == link("listings")
+    assert kept("<a+b/1=@mail.saasgems.com>", _imap=settings) == link("owner"), "Gmail read over IMAP"
+    # Another mail host has no such link, and a Message-ID that could widen the search is not used.
+    assert kept("<a+b/1=@mail.saasgems.com>", _imap={**settings, "host": "imap.demo.example"}) is None
+    assert kept("<a@b.example> OR from:bank.example") is None and kept("") is None
 
 
 def test_the_mail_policy_is_read_from_the_directorys_dns():

@@ -465,9 +465,9 @@ test("asks for what a held publication needs: answers, a browser step, a passwor
 
   // A mail OMA didn't open: one short question with the owner's answers as buttons. What the agent wrote stays in the
   // technical details, and a mail that looks fake can't be opened from here.
-  const aboutMail = (why?: string) => open({ ...listing, status: "approved", platform: "toolhub", blocked: { digest: "d1",
+  const aboutMail = (why?: string, where: { inbox?: string; link?: string } = {}) => open({ ...listing, status: "approved", platform: "toolhub", blocked: { digest: "d1",
     nextStep: "sender_mismatch", error: "**Toolhub**: DMARC failed for hello@mailbrand.io.",
-    ...(why && { mail: { from: "hello@mailbrand.io", receivedAt: "2035-01-01T08:20:00.000Z", why } }) } });
+    ...(why && { mail: { from: "hello@mailbrand.io", receivedAt: "2035-01-01T08:20:00.000Z", why, ...where } }) } });
   const answers = (html: string) => [...html.matchAll(/class="q-o"[^]*?<strong>([^<]*)<\/strong>/g)].map(([, label]) => label);
   const mismatch = aboutMail("other_sender");
   assert.match(mismatch, /Is this mail really from Toolhub\?<\/h2>/);
@@ -479,6 +479,13 @@ test("asks for what a held publication needs: answers, a browser step, a passwor
   assert.match(aboutMail("no_link"), /Please confirm your Toolhub account<\/h2>/);
   assert.deepEqual(answers(aboutMail("no_link")), ["I confirmed it myself", "Stop this listing"]);
   assert.deepEqual(answers(aboutMail()), ["Look again", "No, stop this listing", "I confirmed it myself"], "an older card");
+  // The owner can look at the mail first: one link on Gmail, else the mailbox to look in, also on an older card.
+  const gmail = "https://mail.google.com/mail/?authuser=maker%40gmail.com#search/in%3Aanywhere+rfc822msgid%3Aa%40mailbrand.io";
+  const linked = aboutMail("other_sender", { inbox: "maker@gmail.com", link: gmail });
+  assert.ok(linked.includes(`href="${gmail}" target="_blank" rel="noopener noreferrer">See this mail in Gmail<svg`));
+  assert.doesNotMatch(linked, /Look for it in/);
+  assert.match(aboutMail("other_sender", { inbox: "listings@demo.example" }), /Look for it in listings@demo\.example\. Look in Spam too\./);
+  assert.match(aboutMail(), /Look for it in listings@product\.example\. Look in Spam too\./);
 
   // Agents write Markdown: a blocked delivery shows it as such.
   assert.match(open({ ...listing, status: "approved", platform: "toolhub", blocked: { digest: "d1", nextStep: "manual",

@@ -42,7 +42,7 @@ def _code_mail(code, at, *, dmarc="pass"):
     """A sign-in code for SaaS AI Tools that comes from another company's address."""
     return {"messageId": f"m{at}", "internalDate": str(at * 1000), "payload": {"mimeType": "text/plain", "headers": [
         {"name": "From", "value": "Sam <sam@maker.example>"}, {"name": "To", "value": EMAIL},
-        {"name": "Subject", "value": "Your SaaS AI Tools sign-in"},
+        {"name": "Subject", "value": "Your SaaS AI Tools sign-in"}, {"name": "Message-ID", "value": f"<m{at}@maker.example>"},
         {"name": "Authentication-Results", "value": f"mx.google.com; dmarc={dmarc} header.from=maker.example"},
     ], "body": {"data": urlsafe_b64encode(f"Your sign-in code is {code}".encode()).decode().rstrip("=")}}}
 
@@ -100,6 +100,9 @@ def test_the_owners_yes_on_a_form_read_lets_oma_sign_in_with_a_new_code(card):
     assert shown["block"]["options"] == ANSWERS
     question = shown["blockReason"]
     assert question.startswith("Is this mail really from SaaS AI Tools?") and "sam@maker.example" in question
+    # The owner can look at the mail before they answer.
+    assert question.endswith(f"\n\n[See this mail in Gmail](https://mail.google.com/mail/?authuser=listings%40demo.example"
+                             f"#search/in%3Aanywhere+rfc822msgid%3Am{asked_at}%40maker.example)")
     assert "try once more" not in question and comments[-1].user_summary == question, "OMA's words, not the agent's"
     with connect_closing(board=BOARD) as conn:
         assert not [task for task in kb.list_tasks(conn) if task.created_by == TRIAGE_AUTHOR], "it is the owner's to say"
