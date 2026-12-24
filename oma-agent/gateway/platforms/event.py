@@ -196,6 +196,9 @@ class MessageEvent:
     # A turn the gateway already accepted (queued, or produced by a slash command): ``/mute`` never
     # re-judges it on replay, so a ``/queue`` sent while muted still runs.
     _mute_exempt: bool = field(default=False, kw_only=True, repr=False, compare=False)
+    # A person wrote this turn's input although it runs ``internal``: a marked Console run, set from its
+    # committed admission (``session_ingress``). An init field, so a plugin's rewritten copy keeps it.
+    _person_wrote: bool = field(default=False, kw_only=True, repr=False, compare=False)
     # The runner's private-reply verdict on the turn a synthetic or chain-opening event stands for
     # (``base_delivery_ledger.reply_is_private``); None asks the adapter. An init field, so a copy
     # (``dataclasses.replace``) keeps it.
