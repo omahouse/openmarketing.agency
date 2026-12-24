@@ -18,10 +18,13 @@ from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.oma_campaigns import site_issues
 from hermes_cli.oma_campaigns.connection_state import saved_bindings
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _status
+from hermes_cli.oma_campaigns.plan_hold import open_review
 from hermes_cli.oma_campaigns.source import _member, campaign_role_id, read_mapping
 from utils import atomic_write_text
 
 PLAN_FILE = "monitoring-plan.json"
+# On a saved plan: check it against the campaign again once the team lead's plan review is finished.
+AFTER_REVIEW = "after_review"
 CLI = "hermes --run-module hermes_cli.oma_campaigns"
 PUBLICATIONS = "oma-publications"
 UNITS = ("count", "ratio", "percent", "currency", "seconds")
@@ -419,10 +422,22 @@ def _measure_lines(plan: dict) -> list[str]:
     return lines
 
 
+def plan_again_after_review(home: Path, campaign_id: str) -> None:
+    """The saved plan measures a plan the team lead is updating now: Workspace checks it again after that review."""
+    try:
+        plan = read_plan(home, campaign_id)
+    except MonitoringError:
+        return
+    if plan:
+        directory, _ = _campaign(home, campaign_id)
+        record = {**{key: value for key, value in plan.items() if key != "task_id"}, AFTER_REVIEW: True}
+        atomic_write_text(_member(directory, PLAN_FILE), json.dumps(record, ensure_ascii=False, indent=2) + "\n")
+
+
 def mark_queued(home: Path, campaign_id: str, plan: dict, task_id: str) -> dict:
     """Record the analyst's cards on the plan, so a later start doesn't queue them twice."""
     directory, _ = _campaign(home, campaign_id)
-    record = {**plan, "task_id": task_id}
+    record = {**{key: value for key, value in plan.items() if key != AFTER_REVIEW}, "task_id": task_id}
     atomic_write_text(_member(directory, PLAN_FILE), json.dumps(record, ensure_ascii=False, indent=2) + "\n")
     return record
 
@@ -538,8 +553,10 @@ def queue_task(home: Path, campaign_id: str, plan: dict) -> str:
                                 ensure_ascii=False).encode()).hexdigest()[:12]
     key = f"oma-monitoring:{campaign_id}:{plan['context']}:{plan['created_at']}:{content}"
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
+        review = open_review(conn, campaign_role_id(campaign_id, "orchestrator"))
         write = kanban_db.create_task(
             conn, board=board, assignee=analyst, created_by="oma-monitoring",
+            parents=(review,) if review else (), inherit_parent_notifications=False,
             title="Write the campaign's data collectors",
             body=_task_body(plan, campaign_id, issues=keeps_issue_list(home, campaign_id)),
             user_summary="Set up automatic data collection for the campaign's planned metrics.", idempotency_key=key)

@@ -636,3 +636,33 @@ def test_the_analyst_does_not_write_a_plays_own_numbers(home, monkeypatch):
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps([_row()])))
     with pytest.raises(ValueError, match="play-numbers-save"):
         _save_analytics(home, "news")
+
+
+def test_a_plan_review_comes_before_the_monitoring_plan(home, monkeypatch):
+    """The old plan's measures are checked again once the team lead's review for changed tools is finished."""
+    from hermes_cli.oma_campaigns import plan_hold
+
+    started, review = [], [True]
+    monkeypatch.setattr(monitoring_plan, "_TRIED", {})
+    monkeypatch.setattr(monitoring_plan, "_ERRORS", {})
+    monkeypatch.setattr(monitoring_plan, "plan_in_background",
+                        lambda root, campaign_id, complete: started.append(campaign_id))
+    monkeypatch.setattr(plan_hold, "review_open", lambda home, config: review[0])
+    record, root = home / "oma/campaigns/news/config.yaml", home / "oma"
+    record.write_text(safe_dump({**CONFIG, "installation_state": "installed", "lifecycle_state": "resumed"}))
+    digest = monitoring.context_digest(monitoring.context(home, "news"))
+    monitoring.mark_queued(home, "news", monitoring.save_plan(home, "news", PLAN, digest), "t_old")
+    monitoring.plan_again_after_review(home, "news")
+
+    def never(system, message):
+        raise AssertionError("The planner ran before the review finished.")
+
+    assert monitoring_plan._plan(root, "news", never, replace=False)["task_id"] is None
+    assert monitoring_plan.plan_missing(root, lambda root: None) == [] and started == []
+    review[0] = False
+    assert monitoring_plan.plan_missing(root, lambda root: None) == ["news"]
+    # A plan that still fits is kept, and its cards are queued again, once.
+    queued = []
+    monkeypatch.setattr(monitoring, "queue_task", lambda *args: queued.append(args) or "t_new")
+    assert monitoring_plan._plan(root, "news", never, replace=False)["task_id"] == "t_new"
+    assert monitoring_plan.plan_missing(root, lambda root: None) == [] and len(queued) == 1
