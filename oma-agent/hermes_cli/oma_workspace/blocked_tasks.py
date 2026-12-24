@@ -21,8 +21,8 @@ _ANSWER_ACTIONS = {"choose": "option", "answer": "body"}
 
 
 def blocker(task: dict, result: dict) -> dict:
-    """``blockReason`` and ``block`` (the open blocker's event, when it started, the offered answers, its form and
-    the campaign tools it waits for) for a dashboard task read."""
+    """``blockReason`` and ``block`` (the open blocker's event, when it started, the offered answers, its form, the
+    campaign tools it waits for and whether it waits for the product's test account) for a dashboard task read."""
     if task.get("status") != "blocked":
         return {"blockReason": "", "block": None}
     event_id, options, at = result.get("block_event_id"), result.get("block_options"), result.get("block_at")
@@ -30,7 +30,8 @@ def blocker(task: dict, result: dict) -> dict:
              "options": [progress_content(item, 80) for item in options if isinstance(item, str)]
              if isinstance(options, list) else [],
              "questions": _questions(result.get("block_questions")),
-             "tools": _tools(result.get("block_tools"))} if type(event_id) is int else None
+             "tools": _tools(result.get("block_tools")),
+             "appLogin": result.get("block_app_login") is True} if type(event_id) is int else None
     return {"blockReason": task_block_reason(task, result), "block": block}
 
 

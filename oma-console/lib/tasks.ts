@@ -32,6 +32,8 @@ export const taskDetail = z.object({
     at: timestamp.optional(),
     /** The campaign tools it waits for the person to connect; OMA resumes it once they are. Older agents leave it out. */
     tools: z.array(z.object({ id: z.string().min(1).max(64), name: z.string().min(1).max(120) })).max(8).optional(),
+    /** It waits for the test account of the campaign's product; OMA resumes it once one is saved. Older agents leave it out. */
+    appLogin: z.boolean().optional(),
   }).nullish(),
   /** Why OMA stopped retrying the task, in plain words; only while it holds the task after failed runs. */
   stopSummary: z.string().nullish(),

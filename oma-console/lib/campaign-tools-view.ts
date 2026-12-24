@@ -173,6 +173,22 @@ export function appLoginProblem(login: { noSignIn: boolean; saved: { state: stri
   return needsAppLogin(login) ? "missing" as const : login?.saved?.state === "failed" ? "failed" as const : undefined;
 }
 
+/** The product's address as a person says it. */
+export function appHost(url: string) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+/** What a task that waits for the product's test account asks, in OMA's words. */
+export function appLoginAsk(login: { url: string; saved: { note?: string } | null }) {
+  const host = appHost(login.url);
+  return login.saved ? `OMA couldn’t sign in to ${host}. ${login.saved.note ?? ""}`.trim() + "\n\nSave another test account."
+    : `OMA needs a test account for ${host}.\n\nUse one with sample data, not your own.`;
+}
+
 /** How a tool can be connected: through Composio, or on the user's own server. */
 export type ToolWay = "connect" | "self";
 

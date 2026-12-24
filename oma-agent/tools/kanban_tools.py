@@ -550,6 +550,19 @@ def _block_mail(conn: Any, tid: str, value: Any, args: dict) -> dict | None:
     return ask_about_mail(conn, tid, value)
 
 
+def _block_app_login(conn: Any, tid: str, value: Any, args: dict) -> dict | None:
+    """The question for the product's test account a ``needs_input`` block asks the owner, in OMA's own words
+    (``oma_campaigns.app_login_waits``)."""
+    if value is None or value is False:
+        return None
+    _check(value is True, "app_login is true, or left out")
+    _check(args.get("kind") == "needs_input", "app_login is only for kind='needs_input'; omit it for other blockers")
+    _check(all(args.get(name) is None for name in ("options", "questions", "tools", "mail")),
+           "with app_login, OMA writes the question and shows the form: leave out options, questions, tools and mail")
+    from hermes_cli.oma_campaigns.app_login_waits import ask_for_account
+    return ask_for_account(conn, tid)
+
+
 def _merge_artifacts(metadata: Any, artifacts: list[str]) -> dict:
     """Fold ``artifacts`` into ``metadata["artifacts"]`` (merged with, never overwriting, a
     list the worker passed manually). Artifacts ride inside metadata so the completed-event
@@ -1034,9 +1047,17 @@ def _handle_block(args: dict, **kw) -> str:
         if asked:
             reason = user_summary = asked["reason"]
             options = asked["options"]
+        account = _block_app_login(conn, tid, args.get("app_login"), args)
+        if account:
+            reason = user_summary = account["reason"]
+            if account["behind"]:
+                kind = "dependency"
+                kb.link_tasks(conn, account["behind"], tid, expected_child_run_id=_worker_run_id(tid),
+                              inherit_notifications=False)
         ok = kb.block_task(conn, tid, reason=reason, kind=kind, expected_run_id=_worker_run_id(tid),
                            comment_author=_persisted_identity(), user_summary=user_summary, options=options,
-                           questions=questions, tools=tools, mail=asked["mail"] if asked else None)
+                           questions=questions, tools=tools, mail=asked["mail"] if asked else None,
+                           app_login=bool(account))
         _check(ok, f"could not block {tid} (unknown id or not in running/ready)")
         landed_kind = kb.get_task(conn, tid).block_kind
         extra: dict = {"block_kind": landed_kind}
