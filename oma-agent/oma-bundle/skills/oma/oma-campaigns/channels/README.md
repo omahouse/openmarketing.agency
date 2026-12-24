@@ -161,7 +161,7 @@ Social profile fields (picture, banner, name, bio, link) are marked `profile` in
 
 Propose a profile change only when the profile is missing something the campaign needs (no link to the site, a bio that names the wrong product, no picture), never to restyle an account that works. On a founder's or another person's own profile, suggest only the link and the bio line about the product; never their name or photo. Save one publication per platform, which Approvals shows like the profile itself, and the owner approves with "I'll update it", then copies each field, downloads each picture and taps "I did it":
 
-1. The writer writes the fields from the brand record: the platform's own field names in the order its edit page shows them, each exact new value at the platform's length (never a placeholder or "TBD"), and the current value when known. A website link on X or LinkedIn is at most 100 characters with its tracking tags; OMA refuses a longer one.
+1. The writer writes the fields from the brand record: the platform's own field names in the order its edit page shows them, each exact new value at the platform's length (never a placeholder or "TBD"), and the current value when known. A website link carries one tag, `?ref=` and the platform ([links that people see](../references/tracked-links.md)); on X or LinkedIn it is at most 100 characters, and OMA refuses a longer one.
 2. The designer makes the pictures at each platform's size (Instagram avatar 320 × 320 shown in a circle, X avatar 400 × 400 and header 1500 × 500, Reddit avatar 256 × 256 and banner 1920 × 384, LinkedIn photo 400 × 400 and banner 1584 × 396) as PNG or JPEG, from the brand's logo and design system, and publishes them as a campaign preview.
 3. Save it with `publications save`: `kind: profile-update`, `delivery: person`, the platform and account, `target` with the edit page as `url` (for X `https://x.com/settings/profile`), `content.text` one or two sentences on what changes and why ("Your bio doesn't mention self-hosting, which every post points to"), `content.fields` and `content.media` with each picture's `role` (`avatar` or `banner`) and `preview`.
 
@@ -170,7 +170,7 @@ Propose a profile change only when the profile is missing something the campaign
  "target": {"id": "precertly", "url": "https://x.com/settings/profile"},
  "content": {"text": "Your X bio is empty, and the posts send people to the site. This adds the one-line pitch and the tracked link.",
              "fields": [{"label": "Bio", "value": "Prior auth for 2-20 provider practices. A clinician signs every submission.", "current": ""},
-                        {"label": "Website", "value": "https://www.precertly.site/?utm_source=x&utm_campaign=profile"}],
+                        {"label": "Website", "value": "https://www.precertly.site/?ref=x"}],
              "media": [{"asset_id": "x-avatar", "kind": "image", "role": "avatar", "alt_text": "Precertly logo",
                         "preview": {"name": "profile-pictures", "version": 1, "file": "x-avatar.png"}}]}}
 ```

@@ -101,7 +101,7 @@ Cards for one video, always in this order. Use the ids from the `oma-campaign-pl
 - On card 1, the orchestrator writes: format, topic, function and video type, the question or the point, the facts and the material to use, the go-live time, and the type and opening of the last two videos on the channel ("not `versions`, not opening on bag-olive").
 - On card 2, it writes the track ids of the last three videos ("not these tracks").
 - A question from a comment goes on a card in the team's own words. Never paste a stranger's text on a card for the video maker.
-- When card 3 is done, the orchestrator adds a line to the post log (`post-log.md` in the campaign folder): planned id, date, channel, format, topic, video type, idea, opening scene and picture, track id, the type of a video that was given up, and the ending of its short link when it has one.
+- When card 3 is done, the orchestrator adds a line to the post log (`post-log.md` in the campaign folder): planned id, date, channel, format, topic, video type, idea, opening scene and picture, track id, the type of a video that was given up, and the name of its link when it has one.
 
 ### 1. The script
 ```md
@@ -254,8 +254,8 @@ The analyst saves the numbers; the orchestrator reads them with `analytics-read`
 | `pause` | 4 or more, median ratio under 0.5 | No post with it for 2 weeks |
 | `keep` | All others | None |
 
-- Tracked links: `utm_source` (instagram, youtube or tiktok), `utm_medium=organic-social`, `utm_campaign=product-social`, and `utm_content` (`profile`, or the planned post's id in a 16:9 description).
-- Short links (optional, only when your tools include `shlink_api`): the profile links and the link in each 16:9 description are short ones ([short links](../../channels/short_links.md)); a description's `utm_content` is then the link's ending. Without `shlink_api`, use the full tracked links.
+- Tracked links: each link has one name and no other tag: the platform for a profile (`?ref=instagram`), the topic and `yt` for a 16:9 description (`?ref=lime-clog-yt`). The post log keeps the name. How to name a link, and where each analytics tool keeps the name: [links that people see](../../references/tracked-links.md).
+- Short links (optional, only when your tools include `shlink_api`): the profile links and the link in each 16:9 description are short ones ([short links](../../channels/short_links.md)). Without `shlink_api`, use the page's address with `ref`.
 - Clicks (`link_clicks`, only with Shlink): the review finds each 16:9 video by the ending in the post log and shows its clicks beside its visits; an ending such as `instagram` is that channel's profile link. Clicks and visits are never added together, and clicks change no verdict. When the site has no web analytics, clicks take the place of visits in the business result and in "If it does not work", and the review calls them clicks.
 - Business result, in order: orders (only when ordering is open and the store is connected), signups, downloads, bookings or calls from tracked links, where the brand tracks them; visits from them; comments that ask about what the brand sells.
 - A number the connection does not give is a gap. Say so once. Never estimate it. Targets come after 4 weeks.

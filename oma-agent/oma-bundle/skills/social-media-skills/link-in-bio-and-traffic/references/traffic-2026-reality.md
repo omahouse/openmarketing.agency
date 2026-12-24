@@ -39,7 +39,7 @@ specific destination** that reads like a punchy post; they bounce at any whiff o
 "work with me" / lead capture.
 
 ## Track + iterate
-Use **branded short links + UTM parameters + GA4** to see which post/video converts ("not tracking =
+Use **branded short links with one name each + GA4** to see which post/video converts ("not tracking =
 flying blind"). The bio link is your **best A/B-testing sandbox** (most consistent traffic) — always run
 one test (headline/offer/layout). Treat it as a **living document:** rotate by what you're promoting this
 week, **audit monthly** (kill obsolete CTAs, add new offers, check links work — a dead link kills trust).

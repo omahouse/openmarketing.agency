@@ -140,6 +140,11 @@ A thread on X or Threads, or a post whose link belongs in the first reply, is on
 
 On LinkedIn the same line separates a post from its one first comment, where a link goes. The owner sees and approves both, and the publisher adds the comment under the live post ([steps](../channels/linkedin.md#first-comment)). On other platforms the line has no meaning and would go out as text.
 
+Two rules hold for a link in any campaign:
+
+- **It carries one short name** and no tracking tags, because readers see the link itself ([links that people see](tracked-links.md)).
+- **When it is in the first comment or the first reply, the post says so.** The post tells what the link gives and where it is, because a reader can miss a comment. The comment gives one more useful fact with the link, never only a label such as "The guide:".
+
 ## When the platform says no
 
 Every refusal is one of five kinds:

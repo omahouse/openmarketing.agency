@@ -205,9 +205,10 @@ it to the brand's channel itself, whatever other campaigns the brand runs there:
 2. **The upload (writer, the day the film passes its gates and claim check):** the orchestrator queues it at once.
    Save a `post` publication for `youtube`, due now and without `--planned`, so the owner is asked at once and not in
    the daily approval round, like this [example](../../references/product-launches.md#product-hunt-launch-film): the
-   title is the page's name and tagline, the description the page's own description, the product's link, and the
-   credits the licences in `CREDITS.md` ask for, and the media are `film.mp4` and `cover.jpg` from the newest
-   `launch-film` preview. OMA refuses it without the cover or those credits, and says what to add.
+   title is the page's name and tagline, the description the page's own description, the product's link with
+   the name `?ref=launch-film-yt` ([links that people see](../../references/tracked-links.md)), and the credits the
+   licences in `CREDITS.md` ask for, and the media are `film.mp4` and `cover.jpg` from the newest `launch-film`
+   preview. OMA refuses it without the cover or those credits, and says what to add.
 3. **Approval:** the owner plays the film in Approvals and approves it there, under the campaign's mode. When YouTube
    isn't connected, save the draft all the same, with the brand's channel or name as `account`: its Approve button
    leads the owner to connect YouTube. Open no card for it, and nothing else waits meanwhile.

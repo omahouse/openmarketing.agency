@@ -65,7 +65,7 @@ A feed shows one clip after the other, so a brand whose clips all look the same 
 - Name the recording, and the speaker when the owner or the recording itself gives the name: the owner's message, the shelf's people, the recording's title or description, or the speaker's own words. Never take a name from an account, a file or a guess: without a name, write "from our team". The report says where each name came from.
 - A post on the speaker's own account speaks as them ("I show…"), never about them.
 - Write the text for the channel it goes to. YouTube: a title of 70 characters at most. LinkedIn: the point in the first line, then who says it. Instagram, Facebook and TikTok: one line and the question the clip answers.
-- Link to the full recording. A link to the brand's own site carries a UTM with the clip's id; a link to YouTube carries none, because YouTube ignores it. An address that has a `?` already takes `&` for more. Open every link once before the clip goes on a card. On a channel where links do not work, name the recording so people can search it.
+- Link to the full recording. A link to the brand's own site carries one name for this clip on this channel, such as `?ref=pricing-talk-li` ([links that people see](../../references/tracked-links.md)); a link to YouTube carries none, because YouTube ignores it. Open every link once before the clip goes on a card. On a channel where links do not work, name the recording so people can search it.
 - When `credits` in the clip's file names picture makers or music, the text ends with them: "Pictures: <maker> (<licence>)" and the music's credit line as the licence gives it.
 - Fonts from the brand's type set, music from the clip tools' list or the brand's own. The brand's own fonts only when the owner asked for them.
 - The claim check passes on the hook, the title, the scenes and the text before the clip goes on a card.
@@ -77,7 +77,7 @@ A feed shows one clip after the other, so a brand whose clips all look the same 
 - After publishing, record the URL on the publication and on the shelf (`use … --url`).
 
 ## Measuring
-- Save for each clip: views, average view duration, share that stayed, comments, visits to the full recording and signups from its UTM.
+- Save for each clip: views, average view duration, share that stayed, comments, visits to the full recording and signups from its link.
 - Compare a clip with the median of the account's last 20 videos after 7 days. Before that, say nothing about it.
 - Judge a recording kind, a style or an opening after 5 clips of it, not after one.
 - Verdicts change the plan: which recordings, which moments (a story, a claim, an argument, an answer), which styles, which openings.

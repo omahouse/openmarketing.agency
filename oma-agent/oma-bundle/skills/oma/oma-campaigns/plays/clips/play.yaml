@@ -1,5 +1,5 @@
 id: clips
-version: 1
+version: 2
 name: Clips
 summary: Take the long recordings that the brand's other campaigns and the owner make (podcasts, interviews, talks, webinars, tutorials, demos), cut the few moments worth retelling or worth seeing, post them as vertical clips that lead back to the full recording, and tell the team that made the recording what viewers watched and asked.
 ideas: [6, 88]
@@ -27,7 +27,7 @@ requires:
   - {channel: facebook, mode: write, fallback: assisted, optional: true}
   - {channel: tiktok, mode: write, fallback: assisted, optional: true}
   - {channel: x, mode: write, fallback: assisted, optional: true}
-  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups from clip links (UTM per clip). When the brand's site was checked and has no analytics, list OMA's own app `umami` in the integrations, connected or not (references/umami.md)."}
+  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups from clip links (one name for each clip and channel, references/tracked-links.md). When the brand's site was checked and has no analytics, list OMA's own app `umami` in the integrations, connected or not (references/umami.md)."}
 
 tools: [video_render]
 

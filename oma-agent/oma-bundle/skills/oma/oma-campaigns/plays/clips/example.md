@@ -22,7 +22,7 @@ goals:
 plans:
   - "Sources: the webinars campaign's recordings on the shelf, and 11 podcast episodes the owner shared; 9 of 11 guests agreed to clips."
   - "Pace: one recording at a time, up to 5 clips a week, at most one video a day on an account with the tutorials campaign counted in."
-  - "Every clip leads to its full recording with its own UTM."
+  - "Every clip leads to its full recording with a link name of its own."
   - "Hand back to the webinars and tutorials teams what viewers watched and asked."
 ```
 

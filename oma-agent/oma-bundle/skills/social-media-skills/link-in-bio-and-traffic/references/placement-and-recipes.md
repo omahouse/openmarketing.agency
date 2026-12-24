@@ -23,17 +23,17 @@ Primary CTA = the **lead magnet**, not the product. Value crystal clear on scree
 (newsletter, top product, best content). No graveyard. Mobile-first, high-contrast buttons, current
 offers only. Rotate the primary weekly.
 
-## UTM scheme (so you can see what converts)
-`utm_source=instagram` · `utm_medium=bio` (or `story`, `comment`, `description`) ·
-`utm_campaign=<offer>` · `utm_content=<post-or-video-id>`. Use a **branded short link**; read results in
-**GA4** + the link tool. (A/B test the highest-traffic hub — ties `experimentation-and-ab-testing`.)
+## Link names (so you can see what converts)
+People see the link, so it carries one short name: the topic and the place, such as `tax-checklist-ig`. Use a
+**branded short link** that ends with the name, or `?ref=<name>` on the page's address; never a row of `utm_` tags.
+Read results in **GA4** (landing page with its query) + the link tool. (A/B test the highest-traffic hub — ties `experimentation-and-ab-testing`.)
 
 ## Worked example 1 — IG lead-magnet capture (blunt indie-founder voice)
 ```
 GOAL: grow the email list (owned).   PLATFORM: Instagram.
 POST CTA: "Free 1-page freelance tax checklist. Link in bio." (verbal + caption)
 BIO LINK: a single landing page -> one promise + email field -> deliver the checklist.
-TRACK: branded short link, utm_campaign=tax-checklist. Rotate to next magnet in 2 weeks. -> email-and-newsletter
+TRACK: branded short link that ends with `tax-checklist-ig`. Rotate to next magnet in 2 weeks. -> email-and-newsletter
 ```
 
 ## Worked example 2 — X single-destination (warm studio voice, link in first comment)
@@ -42,9 +42,9 @@ GOAL: newsletter sign-ups.   PLATFORM: X (links suppressed in-post).
 POST: a punchy, genuinely useful take (native, no link). 
 FIRST COMMENT: "The full calm-bookkeeping checklist + monthly note -> [branded short link]"
 DESTINATION: a one-promise newsletter page (no multi-step funnel — X bounces on funnels).
-TRACK: utm_source=x, utm_medium=comment. -> social-strategy / experimentation
+TRACK: the short link ends with `checklist-x`. -> social-strategy / experimentation
 ```
 
 Both: owned-audience goal; one clear action; capture before sell; correct placement; branded short link
-+ UTM; conversions read from GA4/the link tool (never fabricated). OMA publishes the driving
+with one name; conversions read from GA4/the link tool (never fabricated). OMA publishes the driving
 posts; the hub/landing/email tools are external.

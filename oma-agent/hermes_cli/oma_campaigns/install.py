@@ -712,6 +712,8 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         "section hidden in the code, a feature turned off, a note such as \"intentionally hidden\". When a fix needs "
         "that, ask the owner first with a question card. When they said yes, start the change's title with that "
         "choice (\"Shows the hidden Starter plan again: ...\"), so the approval names what it decides.\n\n"
+        "A link that people see, in a post, a comment, a video description or a profile, carries one short name and no "
+        "tracking tags. Read `references/tracked-links.md` in `oma-campaigns` before you write one.\n\n"
         "If your tools include `oma-shlink`, a post, a video description and a profile link carry a short link to the "
         f"brand's own site, tagged `{campaign_id}`, so the campaign can count its clicks. Read "
         "`channels/short_links.md` in `oma-campaigns` before you make one: it says which content keeps the full link "

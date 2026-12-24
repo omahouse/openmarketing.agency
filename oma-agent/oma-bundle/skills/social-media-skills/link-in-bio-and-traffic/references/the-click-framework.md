@@ -26,7 +26,7 @@ tools are external.
 - (Mechanics: `x-growth`, `facebook-strategy`, `linkedin-growth`, `pinterest-growth`, `story-writer`.)
 
 ## K — Keep it tracked + fresh
-- **Branded short link + UTM + GA4** for attribution (which post/video converts). **A/B test** the
+- **Branded short link with one name + GA4** for attribution (which post/video converts). **A/B test** the
   highest-traffic hub. **Rotate weekly, audit monthly** (dead links kill trust). **Never fabricate** a
   click or conversion.
 
@@ -36,6 +36,6 @@ OWNED GOAL: the list/outcome to grow (email/SMS/community), tied to a KPI
 PRIMARY ACTION: the ONE next step + the lead magnet (capture before sell)
 DESTINATION: intent-matched page per platform (not the homepage)
 PLACEMENT: per platform (first comment vs bio vs link-out vs description)
-TRACKING: branded short link + UTM scheme + GA4; one A/B test running
+TRACKING: branded short link with one name + GA4; one A/B test running
 FRESHNESS: weekly rotation + monthly audit; conversions read from the link tool/GA4 (never fabricated)
 ```

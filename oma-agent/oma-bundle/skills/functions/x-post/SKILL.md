@@ -1,6 +1,6 @@
 ---
 name: x-post
-version: 5
+version: 6
 contract: 2
 description: >-
   Makes one X post for a software company or its founder, from named inputs: brand, account,
@@ -9,7 +9,7 @@ description: >-
 humanize: false
 ---
 
-# X post (v5)
+# X post (v6)
 
 Read `references/contract-2.md` first. It defines the input, the output, the Truth rule, the jobs, the angles and the gates.
 Extra output field: `first_comment` (optional). It holds the link when `brief.link_allowed` is true, and goes out as the first reply to the post.
@@ -44,7 +44,7 @@ Extra output field: `first_comment` (optional). It holds the link when `brief.li
 - **Truth.** Follow the Truth section of the contract. Every fact and every opinion is held by a named item or by `brand`. No word stronger than the item.
 - **The fact carries the post.** A neat form does not save a general claim. A small account wins with proof from its own work: a price, a count, a date, a screenshot.
 - **Exact numbers.** Write each number as the material writes it. A number you compute goes into `derived` with its source and the sum.
-- **No hashtags. No @mentions** (X limits mentions in posts sent by API). **No link in the post.** When `brief.link_allowed` is true, the link goes in `first_comment`: one short line that says what the reader finds there, then the link ("The setup guide: https://…"). When it is false, there is no link and no `first_comment`.
+- **No hashtags. No @mentions** (X limits mentions in posts sent by API). **No link in the post.** When `brief.link_allowed` is true, the link goes in `first_comment`: one short line that says what the reader finds there, then `brief.link` as it is ("The setup guide: https://rotafox.example/setup?ref=setup-x"). When it is false, there is no link and no `first_comment`.
 - **End when the point is made.** At most one ask: "try it", or a question that the post has partly answered. Never ask for likes, reposts, follows, bookmarks or a comment keyword.
 - **The founder's voice.** Copy the samples: sentence length, capitals, emoji, punctuation. No em dashes unless the samples use them. No words the samples do not use, such as "game-changer", "excited to announce", "unlock", "delve", "level up".
 - **Correct English.** Read each sentence aloud before you keep it: a full sentence, with each product word used as the product uses it ("a generation", never "a generate"). A list joins its last item with one "and": "Firecrawl, TinyFish, Keenable and WebRouter".
@@ -105,7 +105,7 @@ Why it fails: "over 100" and "hours" round the material; "trust" and "save hours
 
 ```json
 {
-  "function": "x-post", "version": 5, "contract": 2, "status": "ok", "needs": [],
+  "function": "x-post", "version": 6, "contract": 2, "status": "ok", "needs": [],
   "drafts": [
     {"label": "A", "text": "112 cafés now build their weekly rota in Rotafox.\n\nMedian time: 4 minutes.\nOn paper it took them 2 hours.\n\nThe till already knows when the rush comes. We just read it.",
      "uses": ["m2", "m5"],
