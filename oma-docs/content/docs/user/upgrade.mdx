@@ -22,7 +22,19 @@ Upgrading one does not upgrade the other.
 | `oma cli versions` | Stable CLI releases for this platform. |
 | `oma cli updates` | Whether a newer CLI release is available. |
 
-## Upgrade the stack
+## Update from the Console
+
+When a newer OMA is out, **Update OMA** appears in the sidebar. Open it, or go to **Settings → Updates**, and choose **Update to X.Y.Z**. OMA checks for a new release about once an hour while the Console is open; **Check for updates** checks now.
+
+The page shows each step and reconnects by itself. You can close it; the update goes on. If the update fails, OMA goes back to the version you had and the page says so. The details are in `.oma/logs/oma-update.log` on the host.
+
+OMA also updates the CLI first if you installed it with `oma cli install`. If a package manager installed it, the page shows the command that updates it.
+
+To allow updates only from the host, run `oma console set settings.updates false`. A source checkout can't update from the Console.
+
+The first version with this page needs one update from the host: `oma cli upgrade`, or your package manager, then `oma upgrade`.
+
+## Upgrade the stack from the host
 
 From the project folder, as the account that owns the installation:
 
@@ -35,14 +47,13 @@ oma upgrade
 
 During the upgrade, OMA:
 
-1. Downloads and checks the new release.
-2. Stops the running core services: the Agent, the Console and Camofox.
-3. Takes a snapshot of the Agent and Console state in `.oma/backups/`.
-4. Configures the new release.
-5. Starts the services that were running before, and checks that they are ready.
-6. Switches the installation to the new version.
+1. Downloads and checks the new release, prepares its Python packages, and copies the Agent's data to `.oma/backups/`. OMA keeps working.
+2. Stops the Agent, and copies only what changed since. The Console stays up.
+3. Configures the new release, starts its Agent, and checks that it is ready.
+4. Replaces the Console, after a copy of its data. This is the only time the Console is away.
+5. Switches the installation to the new version.
 
-If a step after the snapshot fails, OMA stops the new release, restores the snapshot, and starts the old release again. The command still exits with the original error.
+If a step after the Agent stops fails, OMA stops the new release, restores the snapshot, and starts the old release again. The command still exits with the original error.
 
 Ctrl+C is safe during an upgrade. OMA stops a download, or finishes any other step it is on, then goes back to the old release in the same way. Wait for the command to return.
 
@@ -50,7 +61,9 @@ If the rollback itself fails, the error includes `rollback failed` and the snaps
 
 What else to expect:
 
-- The Console, the Agent and app management may be unavailable for a short time.
+- Agents, chat and app management pause from step 2 until the new Agent is ready. Work an agent has in progress stops.
+- Console pages stay open while the Agent switches, but can't load agent data until it is back.
+- Camofox keeps running, unless the new release changes it.
 - A stack that was stopped stays stopped. Run `oma start` afterwards.
 - Catalog apps, their data, Traefik and existing tunnels keep running. A rollback does not touch them either.
 - The upgrade keeps your applied hosting settings. Apply pending hosting changes separately.

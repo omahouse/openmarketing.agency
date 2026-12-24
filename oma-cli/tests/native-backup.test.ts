@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { run } from '../src/docker';
-import { pruneNativeSnapshots, restoreNativeState, snapshotNativeState } from '../src/native-backup';
+import { addToSnapshot, discardLiveCopy, finishLiveCopy, pruneNativeSnapshots, restoreNativeState, snapshotNativeState, startLiveCopy } from '../src/native-backup';
 
 function fixture(use: (home: string) => void) {
   const home = mkdtempSync(join(tmpdir(), 'oma-native-backup-'));
@@ -109,4 +109,69 @@ test('a cache left parked by an interrupted snapshot goes back before the next o
   expect(readFileSync(join(home, 'agent/cache/uv/wheel'), 'utf8')).toBe('stranded cache');
   expect(existsSync(join(snapshot, 'agent/cache/uv'))).toBe(false);
   expect(existsSync(join(home, 'backups/.parked-agent-cache-uv'))).toBe(false);
+}));
+
+/** Every path under a folder with its kind, mode, time and content, leaving out the uv cache. */
+function tree(root: string, path = ''): Record<string, unknown> {
+  return Object.fromEntries(readdirSync(join(root, path)).sort().flatMap(name => {
+    const key = join(path, name), info = lstatSync(join(root, key));
+    if (key === 'cache/uv') return [];
+    if (info.isSymbolicLink()) return [[key, readlinkSync(join(root, key))]];
+    const own = [key, { mode: info.mode, at: Math.floor(info.mtimeMs), ...(info.isFile() ? { data: readFileSync(join(root, key), 'utf8') } : {}) }];
+    return info.isDirectory() ? [own, ...Object.entries(tree(root, key))] : [own];
+  }));
+}
+
+test('a live copy brought up to date matches the stopped Agent exactly', () => fixture(home => {
+  const agent = join(home, 'agent'), put = (path: string, data: string) => writeFileSync(join(agent, path), data);
+  for (const dir of ['same', 'gone', 'cache/uv', 'cache/other', 'becomes-file', 'locked']) mkdirSync(join(agent, dir), { recursive: true });
+  for (const path of ['same/kept', 'same/edited', 'same/same-size', 'gone/file', 'cache/uv/wheel', 'cache/other/asset', 'becomes-file/x', 'becomes-dir', 'removed', 'moded', 'locked/file']) put(path, 'before');
+  symlinkSync('same/kept', join(agent, 'link'));
+  chmodSync(join(agent, 'locked'), 0o500);
+  mkdirSync(join(home, 'console'));
+  writeFileSync(join(home, 'console/oma.sqlite'), 'rows');
+  const past = new Date('2026-01-02T03:04:05Z');
+  utimesSync(join(agent, 'same/same-size'), past, past);
+
+  const copy = startLiveCopy(home, '1.0.0');
+  expect(readdirSync(join(home, 'backups')).every(name => name.startsWith('.staging-'))).toBe(true);
+  put('same/edited', 'after, and longer');
+  // Same size and the same old modification time: only the change time tells.
+  put('same/same-size', 'AFTER!');
+  utimesSync(join(agent, 'same/same-size'), past, past);
+  put('same/added', 'new');
+  mkdirSync(join(agent, 'new/deep'), { recursive: true });
+  put('new/deep/file', 'new');
+  rmSync(join(agent, 'gone'), { recursive: true });
+  rmSync(join(agent, 'removed'));
+  rmSync(join(agent, 'becomes-file'), { recursive: true });
+  put('becomes-file', 'file now');
+  rmSync(join(agent, 'becomes-dir'));
+  mkdirSync(join(agent, 'becomes-dir'));
+  chmodSync(join(agent, 'moded'), 0o600);
+  rmSync(join(agent, 'link'));
+  symlinkSync('same/edited', join(agent, 'link'));
+
+  const snapshot = finishLiveCopy(home, copy, ['console']);
+  expect(tree(join(snapshot, 'agent'))).toEqual(tree(agent));
+  expect(existsSync(join(snapshot, 'agent/cache/uv'))).toBe(false);
+  expect(existsSync(join(snapshot, 'console'))).toBe(false);
+  addToSnapshot(home, snapshot, 'console');
+  expect(readFileSync(join(snapshot, 'console/oma.sqlite'), 'utf8')).toBe('rows');
+  expect(readdirSync(join(home, 'backups'))).toEqual([basename(snapshot)]);
+}));
+
+test('a rollback leaves untouched state alone, and an abandoned live copy leaves nothing', () => fixture(home => {
+  for (const dir of ['agent', 'console']) mkdirSync(join(home, dir));
+  writeFileSync(join(home, 'agent/data'), 'old');
+  writeFileSync(join(home, 'console/data'), 'old');
+  const snapshot = snapshotNativeState(home, '1.0.0', ['console']);
+  writeFileSync(join(home, 'agent/data'), 'candidate');
+  writeFileSync(join(home, 'console/data'), 'written during the switch');
+  restoreNativeState(home, snapshot, ['console']);
+  expect(readFileSync(join(home, 'agent/data'), 'utf8')).toBe('old');
+  expect(readFileSync(join(home, 'console/data'), 'utf8')).toBe('written during the switch');
+  const before = readdirSync(join(home, 'backups'));
+  discardLiveCopy(startLiveCopy(home, '1.0.0'));
+  expect(readdirSync(join(home, 'backups'))).toEqual(before);
 }));

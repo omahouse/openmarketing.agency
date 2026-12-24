@@ -9,7 +9,7 @@ import { channelUpdate, whatsappLinkReceipt, whatsappLinkRequest, whatsappLinkSt
 import { getDb } from "../../../db";
 import { takesApiKey } from "../../../model-catalog";
 import { loadAgentWorkspace, prepareStandaloneModel, saveStandaloneModel, workspaceRequest, WorkspaceRequestError } from "../../agent-workspace";
-import { analyticsResponse, appsResponse, consoleDomainResponse, hostingResponse } from "../../apps-http";
+import { analyticsResponse, appsResponse, consoleDomainResponse, hostingResponse, updatesResponse } from "../../apps-http";
 import { channelSettingsError, loadChannelSettings } from "../../channels";
 import { ApiError } from "../../common/api-error";
 import { userRead } from "../../common/serialize";
@@ -528,6 +528,30 @@ const setProductAnalytics = defineTool({
     refreshConsole("/settings/privacy");
     return result;
   },
+});
+
+const readUpdates = defineTool({
+  name: "read_updates",
+  title: "Read OMA updates",
+  description: "Read the installed OMA version, whether a newer release is out (Settings → Updates), and how a running or the last update went. "
+    + "Pass check to ask the release server now instead of using the last hourly check.",
+  access: "read",
+  input: { check: z.boolean().optional().describe("true to look for a newer release now.") },
+  covers: ["route:app/api/settings/updates/route.ts#GET", "page:app/(console)/(workspace)/settings/updates/page.tsx"],
+  run: (input, context) => callConsoleHandler(updatesResponse, context, { path: "/api/settings/updates", ...(input.check && { body: { action: "check" } }) }),
+});
+
+const updateOma = defineTool({
+  name: "update_oma",
+  title: "Update OMA",
+  description: "Update this OMA installation to the newer release read_updates reports. Ask the owner first: agents and chat pause during the switch, "
+    + "work in progress stops, and this connection drops while the Console restarts. OMA goes back to the old version if the update fails. "
+    + "Returns at once; follow it with read_updates.",
+  access: "write",
+  destructive: true,
+  input: { version: z.string().regex(/^\d+\.\d+\.\d+$/).describe("latest from read_updates.") },
+  covers: ["route:app/api/settings/updates/route.ts#POST"],
+  run: (input, context) => callConsoleHandler(updatesResponse, context, { path: "/api/settings/updates", body: { action: "apply", version: input.version } }),
 });
 
 const readHosting = defineTool({
@@ -1113,6 +1137,7 @@ export const area: ToolArea = {
     startProviderSignIn, checkProviderSignIn, cancelProviderSignIn, disconnectProvider,
     readChannels, setChannelEnabled, saveChannelConnection, setChatRoute, startWhatsappLink, readWhatsappLink, finishWhatsappLink,
     readConsoleUrl, setConsoleUrl, readHosting, changeHosting, readProductAnalytics, setProductAnalytics,
+    readUpdates, updateOma,
     readDefaultAgentTools, setDefaultAgentTool,
     listExternalMcps, registerExternalMcp, testExternalMcp, revokeExternalMcp, startExternalMcpOauth, checkExternalMcpOauth,
     listApps, readAppSettings, saveAppSettings, readAppDomains, changeAppDomain, planAppChange, confirmAppChange, readAppOperation,

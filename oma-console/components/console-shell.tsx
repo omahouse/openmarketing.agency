@@ -5,7 +5,7 @@
 import { createContext, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { CircleAlert, LogOut, Menu, MessageSquare, PanelLeft, X } from "lucide-react";
+import { CircleAlert, CircleArrowUp, LogOut, Menu, MessageSquare, PanelLeft, X } from "lucide-react";
 
 import { logoutAction } from "@/app/actions/auth";
 import { PreviewModal } from "@/components/preview-modal";
@@ -16,6 +16,7 @@ import { Cushion, objects, Sea } from "@/components/design-system";
 import { OmaIcon, type OmaIconName } from "@/components/oma-icons";
 import { OmaLogo } from "@/components/oma-logo";
 import { useApprovalsWaiting } from "@/components/use-approvals-waiting";
+import { useOmaUpdate } from "@/components/use-oma-update";
 import { chatMinimizedCookieValue, chatPageHref, chatPagePath } from "@/lib/chat-panel";
 import { helpIssueUrl, isDraftEditorPath } from "@/lib/console-links";
 import { greetingName } from "@/lib/greeting-name";
@@ -158,6 +159,7 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
   }
   const active = railDestinationOf(pathname);
   const approvalsWaiting = useApprovalsWaiting(pathname);
+  const update = useOmaUpdate();
   // Beside a page the chat is a panel that greets the person on that page and goes to its own page or folds away; on
   // its own page it takes the screen.
   const expandHref = chatPage || editor ? undefined : chatPageHref(pathname, search, selectedChat ?? null);
@@ -221,6 +223,12 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
         <div className="rail-group rail-foot">
           <p className="rail-title">{setup.title}</p>
           {setup.items.map(item)}
+          {/* Only while a newer OMA is out, or its update runs. */}
+          {update && <Link className="rail-item rail-update" href="/settings/updates" onNavigate={close && (() => close("/settings/updates"))}
+            title={update.updating ? `Updating to OMA ${update.to}` : `OMA ${update.to} is available`}>
+            <span className="rail-icon"><CircleArrowUp size={22} strokeWidth={1.6} aria-hidden="true" /></span>
+            <span className="rail-label">{update.updating ? "Updating OMA…" : "Update OMA"}</span>
+          </Link>}
           {/* Need help? opens a new issue on OMA's GitHub repository, in a new tab. */}
           <a className="rail-item" href={helpIssueUrl} target="_blank" rel="noreferrer" title="Need help? Open a GitHub issue">
             <span className="rail-icon"><OmaIcon name="railHelp" /></span><span className="rail-label">Need help?</span>

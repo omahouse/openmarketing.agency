@@ -34,7 +34,7 @@ Each file in `src/` owns one area. The main groups:
 | --- | --- |
 | Stack lifecycle | `stack.ts` (install, upgrade, start, stop, status, logs), `native-stack.ts` (the installed stack and its paths), `native-supervisor.ts` and `foreground-supervisor.ts` (the supervisor process), `native-agent.ts` (starts and checks the Agent's Gateway, Kanban and Workspace services), `native-compose.ts` (Compose files and default ports), `container-logs.ts` (container log limits), `native-transition.ts`, `stack-operation.ts` |
 | Docker | `docker.ts`, `native-docker.ts` (finds a usable Docker Engine and explains an unsupported one) |
-| Releases and updates | `release.ts` (release index, bundle checks), `self-update.ts` (`oma cli install`, `upgrade`, `uninstall`), `native-backup.ts` (snapshots before an upgrade), `old-releases.ts` (removes releases nothing uses) |
+| Releases and updates | `release.ts` (release index, bundle checks), `self-update.ts` (`oma cli install`, `upgrade`, `uninstall`), `native-backup.ts` (snapshots before an upgrade), `old-releases.ts` (removes releases nothing uses), `stack-update.ts` (updates started from the Console) |
 | Local development | `local-dev.ts` (`make dev-install`), `checkout-runtime.ts` (detects and checks a source checkout), `dev-install-lock.ts`, `console-watch.ts` (Compose Watch for Console source) |
 | Hosting and ingress | `hosting-*.ts`, `ingress-command.ts`, `managed-tunnel*.ts`, `tunnel-health.ts`, `public-access-check.ts`, `public-access-verifier.ts`, `console-domain.ts`, `native-console-origin.ts`, `console-relay.ts`, `console-edit-policy.ts` |
 | Catalog apps | `host-app-manager.ts`, `native-app-manager.ts`, `native-app-operations.ts`, `catalog-runtime.ts`, `catalog-health.ts` |

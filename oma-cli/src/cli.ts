@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { runApps } from './app-manager/cli';
 import { cliVersions, compare, nativeVersions, versionArg, type Channel } from './release';
 import { cliHostPlatform, installCli, managedCliForUpgrade, uninstallCli, upgradeCli } from './self-update';
-import { applyQueuedHosting, applyStack, browserStatus, cleanDevStack, devStack, hasRuntime, installed, lifecycle, logs, reconfigureDev, setBrowser, stackStatus, startForeground, superviseInstalledAgent, uninstallStack } from './stack';
+import { applyQueuedHosting, applyQueuedUpdate, applyStack, browserStatus, cleanDevStack, devStack, hasRuntime, installed, lifecycle, logs, reconfigureDev, setBrowser, stackStatus, startForeground, superviseInstalledAgent, uninstallStack } from './stack';
 import { withGracefulInterrupt } from './graceful-interrupt';
 import { installedCatalogDocker, nativeHostPlatform } from './native-stack';
 import { isCheckout, checkoutVersion, validateCheckout } from './checkout-runtime';
@@ -45,7 +45,7 @@ const help = `OMA CLI
   oma dev-setup                       Build and prepare a local dev stack from the checkout
   oma dev-start                       Start only a local checkout's dev stack in the background
   oma console domain show|set [URL]    Read or stage the Console origin
-  oma console set KEY true|false       Set Console edit access (settings.hosting or apps.domains)
+  oma console set KEY true|false       Set Console edit access (settings.hosting, settings.updates or apps.domains)
   oma console provision                Publish the enrolled installation's fixed Console URL
   oma mcp [url|status|enable|disable]  Show, turn on or turn off the MCP server for AI clients
   oma mcp key create|list|revoke       Create, list or revoke MCP keys for AI clients
@@ -306,7 +306,7 @@ export async function main([command, ...args]: string[], { hasNativeStack, proje
     case 'console': {
       const [noun, verb, value] = positional;
       if (noun === 'set') {
-        const usage = 'Usage: oma console set settings.hosting|apps.domains true|false [--output text|json]';
+        const usage = 'Usage: oma console set settings.hosting|settings.updates|apps.domains true|false [--output text|json]';
         if (positional.length === 2 && ['--help', '-h'].includes(verb)) return console.log(usage);
         const { consoleEditKey, setConsoleEditPolicy } = await import('./console-edit-policy');
         const parsed = consoleEditKey.safeParse(verb);
@@ -389,6 +389,18 @@ export async function main([command, ...args]: string[], { hasNativeStack, proje
     case '_hosting-apply':
       if (output || positional.length) return invalid();
       return applyQueuedHosting();
+    case '_update-apply':
+      if (output || positional.length) return invalid();
+      return applyQueuedUpdate();
+    case '_console-relay': {
+      if (output || positional.length !== 3 || !positional.every(value => /^\d{1,10}$/.test(value))) return invalid();
+      const [port, uid, gid] = positional.map(Number);
+      const ended = new AbortController();
+      for (const event of ['end', 'close', 'error'] as const) process.stdin.once(event, () => ended.abort());
+      process.stdin.resume();
+      const { holdConsoleRelay } = await import('./console-relay');
+      return holdConsoleRelay(join(process.cwd(), '.oma'), port, uid, gid, ended.signal);
+    }
     case '_hosting-managed-apply':
       if (output || positional.length) return invalid();
       return (await import('./hosting-managed-setup')).runManagedSetupWorker(process.cwd());

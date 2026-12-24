@@ -43,6 +43,11 @@ export async function queryAgentSupervisor(path: string, command: 'status' | 'st
       if (data.length > 2048) client.destroy(new Error('Invalid OMA agent supervisor reply.'));
     });
     client.once('end', () => {
+      // A supervisor that is closing drops a waiting request without an answer, which can arrive as a plain end.
+      if (!data) {
+        reject(Object.assign(new Error('The OMA agent supervisor closed the connection.'), { code: 'ECONNRESET' }));
+        return;
+      }
       try {
         const reply = JSON.parse(data) as AgentSupervisorStatus & { error?: unknown };
         if (command.startsWith('watch-') && reply.error === 'watch') {

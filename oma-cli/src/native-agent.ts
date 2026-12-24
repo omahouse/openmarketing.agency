@@ -17,6 +17,8 @@ import { operationLockDescriptors } from './file-lock';
 import { warning } from './progress';
 // @ts-ignore Bun embeds the Python source; TypeScript only knows the YAML text declaration.
 import bootstrapSource from '../runtime/bootstrap.py' with { type: 'text' };
+// @ts-ignore As above.
+import warmBytecodeSource from '../runtime/warm_bytecode.py' with { type: 'text' };
 
 export interface NativeAgentIdentity { uid: number; gid: number }
 interface CommandBudget { timeout?: number; signal?: AbortSignal }
@@ -579,7 +581,7 @@ export function nativeAgent(options: NativeAgentOptions, dependencies: NativeAge
         '--project-root', release.repoDir, '--json'], { env: env(release), timeout: 30 * 60_000, signal });
       try {
         const outcome = JSON.parse(result.stdout.trim().split('\n').at(-1) ?? '');
-        if (result.code === 0 && outcome?.ok === true) return;
+        if (result.code === 0 && outcome?.ok === true) return true;
         if (typeof outcome?.detail === 'string') detail = outcome.detail.slice(0, 500);
       } catch { detail = `exit ${result.code}`; }
     } catch (error) {
@@ -588,13 +590,29 @@ export function nativeAgent(options: NativeAgentOptions, dependencies: NativeAge
     }
     warning(`Could not install the Python packages of the enabled plugins (${detail}). ` +
       'The agent starts without them; run `hermes pm install` as the agent user to retry.');
+    return false;
   }
 
-  async function setup({ provisionMissing = false, signal }: { provisionMissing?: boolean; signal?: AbortSignal } = {}) {
+  async function setup({ provisionMissing = false, dependenciesReady = false, signal }: {
+    provisionMissing?: boolean; dependenciesReady?: boolean; signal?: AbortSignal } = {}) {
     const release = runtime();
     const { credentialsChanged } = await prepare(release, provisionMissing, signal);
-    await syncReleaseDependencies(release, signal);
+    if (!dependenciesReady) await syncReleaseDependencies(release, signal);
     return { credentialsChanged };
+  }
+
+  /**
+   * The slow part of a new release's first start, done while the previous release still works: its Python packages, and
+   * the bytecode of the modules the previous release used. Returns whether the packages are ready.
+   */
+  async function prepareDependencies(previousReleaseDir: string, signal?: AbortSignal) {
+    const release = runtime(), settings = env(release);
+    const ready = await syncReleaseDependencies(release, signal);
+    try {
+      await asAgent([release.storePython, '-I', '-c', warmBytecodeSource, settings.PYTHONPYCACHEPREFIX, previousReleaseDir, releaseDir],
+        { env: settings, timeout: 5 * 60_000, signal });
+    } catch { signal?.throwIfAborted(); } // Python compiles what is missing at the first start.
+    return ready;
   }
 
   async function credentialDiagnostics(): Promise<NativeCredentialDiagnostics> {
@@ -827,6 +845,6 @@ export function nativeAgent(options: NativeAgentOptions, dependencies: NativeAge
     return z.record(z.string(), z.string()).parse(JSON.parse(result.stdout));
   }
 
-  return { setup, start, status, readiness, logPath, credentialDiagnostics, configureCamofox, appManagerCredentials, maintenance, authorizeRecovery,
+  return { setup, prepareDependencies, start, status, readiness, logPath, credentialDiagnostics, configureCamofox, appManagerCredentials, maintenance, authorizeRecovery,
     releasesInUse };
 }
