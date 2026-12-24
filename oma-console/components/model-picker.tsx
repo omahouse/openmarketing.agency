@@ -64,6 +64,13 @@ export function acceptsClaudeToken(row: ModelCatalogProvider | undefined, baseUr
   }
 }
 
+/** A Claude sign-in's key, kept only while the form still points at Anthropic's own endpoint. */
+export function useClaudeKey(catalog: ModelCatalog | undefined, value: SavedModel) {
+  const [reference, setClaudeKey] = useState("");
+  const accepted = acceptsClaudeToken(catalog && catalogRowFor(catalog, value), value.baseUrl);
+  return { claudeKey: accepted ? reference : "", setClaudeKey };
+}
+
 /** The key field's label: Anthropic names the Claude token it also accepts. */
 export function keyFieldLabel(catalog: ModelCatalog | undefined, value: SavedModel, apiKeyLabel: string) {
   return acceptsClaudeToken(catalog && catalogRowFor(catalog, value), value.baseUrl) ? "API key or Claude token" : apiKeyLabel;
@@ -73,7 +80,7 @@ const SAVED = "__saved";
 const OTHER = "__other";
 
 export function ModelPicker({ idPrefix, catalog, failed, reload, refreshing = false, value, onChange, Field, optional = false,
-  modelLabel = "Model ID", claudeGuide = true }: {
+  modelLabel = "Model ID", claudeKey = "", onClaudeKey }: {
   idPrefix: string;
   catalog?: ModelCatalog;
   failed?: boolean;
@@ -86,8 +93,9 @@ export function ModelPicker({ idPrefix, catalog, failed, reload, refreshing = fa
   /** Campaign overrides may leave every field blank to inherit the default agent's model. */
   optional?: boolean;
   modelLabel?: string;
-  /** `false` when the form offers the Claude subscription guide itself (Settings' "Already pay for Claude?"). */
-  claudeGuide?: boolean;
+  /** The key a Claude sign-in left for the form to save. Without `onClaudeKey` the form offers the Claude guide itself. */
+  claudeKey?: string;
+  onClaudeKey?: (reference: string) => void;
 }) {
   const row = catalog ? catalogRowFor(catalog, value) : undefined;
   // Every listed model shows in a select; a saved ID the list lacks, or "Other", keeps free text.
@@ -193,9 +201,9 @@ export function ModelPicker({ idPrefix, catalog, failed, reload, refreshing = fa
           <ProviderSignIn id={`${idPrefix}-sign-in`} row={row} onChanged={reload} />
         </Field>
       )}
-      {claudeGuide && acceptsClaudeToken(row, value.baseUrl) && (
+      {onClaudeKey && acceptsClaudeToken(row, value.baseUrl) && (
         <Field id={`${idPrefix}-claude`} label="Claude subscription (optional)" wide>
-          <ClaudeSubscriptionGuide id={`${idPrefix}-claude`} />
+          <ClaudeSubscriptionGuide id={`${idPrefix}-claude`} claudeKey={claudeKey} onClaudeKey={onClaudeKey} />
         </Field>
       )}
     </>
