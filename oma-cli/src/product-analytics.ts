@@ -176,6 +176,7 @@ const counted: Record<string, readonly string[]> = {
   'dev-setup': [], 'dev-start': [], dev: [], 'dev-clean': [], service: ['enable', 'disable'], maintenance: ['enable', 'disable'],
   camofox: ['enable', 'disable'], hosting: ['setup', 'enroll'], tunnel: ['start'], ingress: ['setup'], console: ['provision', 'set', 'domain'],
   mcp: ['enable', 'disable', 'key'], apps: ['install', 'remove', 'update', 'init'], updates: [], versions: [],
+  backup: ['list', 'create', 'rollback', 'delete'],
 };
 
 /** How a command ended: `stopped` is Ctrl+C or a signal. */

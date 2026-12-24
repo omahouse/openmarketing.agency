@@ -107,6 +107,10 @@ const errors = {
   updatesReadOnly: [403, 'The host operator has disabled updates from the Console.'],
   updateStale: [409, 'This version is no longer on offer. Check for updates again.'],
   updateCheck: [503, 'OMA could not reach its release server. Check the connection of this host and try again.'],
+  backupsReadOnly: [403, 'The host operator has disabled backup changes from the Console.'],
+  backupMissing: [404, 'This backup no longer exists.'],
+  backupIncomplete: [422, 'This backup has no complete OMA data to go back to.'],
+  backupSpace: [507, 'The host does not have enough free disk space for another copy of the OMA data.'],
   consoleDomainInvalid: [422, 'Check the Console URL and host ingress settings.'],
   consoleDomainClaimed: [422, 'This hostname is already assigned to a public route on this ingress.'],
   failed: [500, 'The app operation failed. Check the host app-manager history.'],
@@ -205,7 +209,7 @@ const opaqueId = () => randomBytes(16).toString('hex');
 
 /** Capabilities are process-local and belong to this listener's single configured backend. */
 export function serveHostAppManager({ port, operatorKey, inventoryKey, provisionKey, adapter, camofox, consoleDomain, hosting, maintenance,
-  analytics, updates, consolePolicy, incidentReader, incidentRecovery, afterInstall, appChanged, now = () => performance.now() }: {
+  analytics, updates, backups, consolePolicy, incidentReader, incidentRecovery, afterInstall, appChanged, now = () => performance.now() }: {
   port: number; operatorKey: string; inventoryKey: string; provisionKey?: string; adapter: AppManagerBackend; now?: () => number;
   /** Runs after each install, before the operation reports success: it gives the app its public address. Never fails the install. */
   afterInstall?: (appId: string) => Promise<unknown>;
@@ -218,6 +222,7 @@ export function serveHostAppManager({ port, operatorKey, inventoryKey, provision
   /** Product analytics for this installation: on or off, and the installation's anonymous ID. */
   analytics?: import('./product-analytics').AnalyticsControl;
   updates?: import('./stack-update').UpdateControl;
+  backups?: import('./stack-backups').BackupControl;
   consolePolicy?: () => ConsoleEditPolicy;
   incidentReader?: { key: string; journal: IncidentReader };
   incidentRecovery?: { key: string; recover(id: string, ticket: string): Promise<CatalogRecoveryStatus> };
@@ -579,6 +584,22 @@ export function serveHostAppManager({ port, operatorKey, inventoryKey, provision
           if (active || queue.length || updating) throw new AppBridgeError('busy');
           updating = true;
           try { return reply(await updates.apply(input.data.version), 202); } finally { updating = false; }
+        }
+        throw new AppBridgeError('missing');
+      }
+      if (pathname === '/backups' && backups && canWrite) {
+        if (request.method === 'GET') return reply(await bounded(async () => withEditPolicy(await backups.status(), 'settings.backups')));
+        if (request.method === 'POST') {
+          const { backupChange } = await import('./stack-backups');
+          const input = backupChange.safeParse(await parseJson(request, 256));
+          if (!input.success) throw new AppBridgeError('invalid');
+          if (closing) throw new AppBridgeError('unavailable');
+          if (readOnly('settings.backups')) throw new AppBridgeError('backupsReadOnly');
+          if (active || queue.length || updating) throw new AppBridgeError('busy');
+          server.timeout(request, 60); // Measuring the data first can take a while.
+          updating = true;
+          try { return reply(withEditPolicy(await backups.change(input.data), 'settings.backups'), input.data.action === 'delete' ? 200 : 202); }
+          finally { updating = false; }
         }
         throw new AppBridgeError('missing');
       }
