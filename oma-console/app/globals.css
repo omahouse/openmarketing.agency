@@ -2139,7 +2139,7 @@ ol.workspace-copy-list {
   border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 20px 48px #141a1f2e;
   color: var(--text); font-size: 0.875rem;
 }
-.claude-dialog[open] { display: grid; gap: 16px; }
+.claude-dialog[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .claude-dialog::backdrop { background: #14232e4d; }
 .claude-dialog h2 { margin: 0; font-size: 1.0625rem; font-weight: 700; line-height: 1.3; }
 .claude-dialog p { margin: 0; }
@@ -2150,7 +2150,10 @@ ol.workspace-copy-list {
   flex: none; width: 20px; height: 20px; margin-top: 1px; border: 2px solid var(--border); border-top-color: var(--accent);
   border-radius: 50%; animation: spin 1s linear infinite;
 }
-.claude-guide-code { display: grid; gap: 6px; }
+.claude-guide-link, .claude-guide-code { display: grid; gap: 6px; }
+.claude-guide-link { grid-template-columns: minmax(0, 1fr); }
+/* One click selects the whole link. */
+.claude-guide-link code { user-select: all; }
 .claude-guide-code > div { display: flex; align-items: center; gap: 8px; }
 .claude-guide summary { width: fit-content; color: var(--muted); font-size: 0.8125rem; cursor: pointer; }
 .claude-guide details ol { margin-top: 10px; }
