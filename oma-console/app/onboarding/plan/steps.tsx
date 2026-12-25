@@ -49,7 +49,7 @@ function useDraftsBy() {
   return useSyncExternalStore(never, () => new Date().getHours() < 18, () => true) ? "today" : "by tomorrow";
 }
 
-/** The plan's campaigns: OMA suggests one, and the ones not picked stay for later. */
+/** The plan's campaigns: OMA suggests the first one to pick, and the ones not picked stay for later. */
 export function PickStep({ ideas, pick, chosen, done, later, revising, onChoose, onCustom }: {
   ideas: Idea[];
   /** OMA's own pick. */
@@ -57,7 +57,7 @@ export function PickStep({ ideas, pick, chosen, done, later, revising, onChoose,
   chosen?: string;
   /** One was picked in this chat already, so this message only shows which. */
   done: boolean;
-  /** Another campaign was picked before this one. */
+  /** Another campaign was picked before this one, so the owner knows what they came for and OMA suggests none. */
   later: boolean;
   revising: boolean;
   onChoose: (id: string) => void;
@@ -75,10 +75,10 @@ export function PickStep({ ideas, pick, chosen, done, later, revising, onChoose,
   }
   return (
     <>
-      <p>Which one do you want {later ? "next" : "first"}? My pick is {pick.name}. You’ll see the first drafts {draftsBy}.</p>
+      <p>Which one do you want {later ? "next?" : `first? My pick is ${pick.name}.`} You’ll see the first drafts {draftsBy}.</p>
       <fieldset className="fc-ideas" disabled={done || revising}>
         <legend className="sr-only">Your campaigns</legend>
-        {shown.map((idea) => <IdeaCard key={idea.id} idea={idea} name={name} mine={idea.id === pick.id}
+        {shown.map((idea) => <IdeaCard key={idea.id} idea={idea} name={name} mine={!later && idea.id === pick.id}
           chosen={idea.id === chosen} onChoose={() => onChoose(idea.id)} />)}
       </fieldset>
       {notice && !done && <Notice>{notice}</Notice>}
