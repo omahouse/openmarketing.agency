@@ -61,6 +61,21 @@ def test_an_account_is_named_by_what_its_app_says(info, name):
     assert [account["name"] for account in signed_in({"accounts": [_sign_in("app_one", info)]})] == [name]
 
 
+@pytest.mark.parametrize(("info", "title", "picture"), [
+    ({"username": "acme.studio", "name": "Acme", "profile_picture_url": "https://cdn.test/a.jpg"}, "Acme", "https://cdn.test/a.jpg"),
+    ({"data": {"username": "acmehq", "name": "Acme", "profile_image_url": "https://cdn.test/a.jpg"}}, "Acme", "https://cdn.test/a.jpg"),
+    ({"items": [{"snippet": {"title": "Acme", "customUrl": "@acme", "thumbnails": {
+        "default": {"url": "https://cdn.test/88.jpg"}, "medium": {"url": "https://cdn.test/240.jpg"}}}}]}, "Acme", "https://cdn.test/240.jpg"),
+    ({"id": "7", "name": "Acme", "picture": {"data": {"url": "https://cdn.test/a.jpg"}}}, None, "https://cdn.test/a.jpg"),
+    # The same name twice says nothing new, and only a safe link is a picture.
+    ({"login": "acme", "name": "acme", "avatar_url": "http://cdn.test/a.jpg"}, None, None),
+    ({"email": "hi@acme.test", "picture": {"data": {}}, "avatar": 7}, None, None), (None, None, None),
+])
+def test_an_account_has_the_name_and_picture_its_app_shows(info, title, picture):
+    [account] = signed_in({"accounts": [_sign_in("app_one", info)]})
+    assert (account["title"], account["picture"]) == (title, picture)
+
+
 def test_the_owners_own_label_names_an_account_and_only_working_ones_count():
     row = {"accounts": [_sign_in("gmail_a", {"email": "hi@acme.test"}, alias="work"), _sign_in("gmail_b", {}, status="EXPIRED"),
                         {"status": "ACTIVE"}, "odd"]}
