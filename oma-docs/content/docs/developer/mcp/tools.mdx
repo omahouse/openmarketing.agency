@@ -185,9 +185,9 @@ Agents and their model, providers, channels, external MCP servers, apps, hosting
 | `change_hosting` | Write, destructive, open world | Preview (plan), apply or resume a hosting change, or confirm public access, as Settings → Hosting does. Inputs: `action`, `mode`, `console_url?`, `acme_email?`, `bind_address?`, `http_port?`, `trusted_proxy_ips?`, `provisioning_url?`, `installation_id?`. |
 | `read_product_analytics` | Read | Whether this installation sends OMA anonymous product analytics (Settings → Privacy), and its anonymous installation ID. No inputs. |
 | `set_product_analytics` | Write | Turn this installation's anonymous product analytics on or off for the Console, the CLI and the agents. Applies at once. Inputs: `enabled`. |
-| `read_updates` | Read | Read the installed OMA version, whether a newer release is out (Settings → Updates), and how a running or the last update went. Inputs: `check` (optional). |
+| `read_updates` | Read | Read the installed OMA version, whether a newer release is out (Settings → Updates & backups), and how a running or the last update went. Inputs: `check` (optional). |
 | `update_oma` | Write, destructive | Update this OMA installation to the newer release `read_updates` reports. Agents and chat pause during the switch, and the connection drops while the Console restarts. Inputs: `version`. |
-| `read_backups` | Read | List the backups of OMA's own data on its host (Settings → Backups), the free disk space, and how a running or the last backup or rollback went. No inputs. |
+| `read_backups` | Read | List the backups of OMA's own data on its host (Settings → Updates & backups), the free disk space, and how a running or the last backup or rollback went. No inputs. |
 | `create_backup` | Write | Make a backup of OMA's data on its host. Agents and the Console pause for a moment, and the connection may drop. No inputs. |
 | `roll_back_oma` | Write, destructive | Put OMA back to a backup: its data and its OMA version. Settings, keys and the owner's password go back too, and running campaigns come back paused. Inputs: `id`. |
 | `delete_backup` | Write, destructive | Delete one backup from OMA's host for good. Inputs: `id`. |

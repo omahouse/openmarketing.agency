@@ -1,4 +1,4 @@
-/** The owner's OMA MCP API keys and OAuth connections for Settings → AI clients. Never served to MCP clients. */
+/** The owner's OMA MCP API keys and OAuth connections, for the API keys page and Settings → AI clients. Never served to MCP clients. */
 
 import { ApiError } from "../common/api-error";
 import { json, readJson, sameOriginPost } from "../http";

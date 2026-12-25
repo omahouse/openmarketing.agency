@@ -26,11 +26,11 @@ Upgrading one does not upgrade the other.
 
 <Callout type="info">
 
-OMA 0.3.1 and older don't have **Settings → Updates**. On those versions, [upgrade from the host](#upgrade-the-stack-from-the-host).
+OMA 0.3.1 and older don't have **Settings → Updates & backups**. On those versions, [upgrade from the host](#upgrade-the-stack-from-the-host).
 
 </Callout>
 
-When a newer OMA is out, **Update OMA** appears in the sidebar. Open it, or go to **Settings → Updates**, and choose **Update to X.Y.Z**. OMA checks for a new release about once an hour while the Console is open; **Check for updates** checks now.
+When a newer OMA is out, **Update OMA** appears in the sidebar, and a pop-up tells you about it once for each version. Open **Update OMA**, or go to **Settings → Updates & backups**, and choose **Update to X.Y.Z**. OMA checks for a new release about once an hour while the Console is open; **Check for updates** checks now.
 
 The page shows each step and reconnects by itself. You can close it; the update goes on. If the update fails, OMA goes back to the version you had and the page says so. The details are in `.oma/logs/oma-update.log` on the host.
 
@@ -84,7 +84,7 @@ If a rollback runs, the state of the failed release is kept in `.oma/backups/fai
 
 After each install or upgrade, OMA keeps the two newest `pre-` snapshots and the newest `failed-` folder, and deletes older ones. Snapshots hold a full copy of the Agent's data, so check free disk space before you upgrade.
 
-To go back after an upgrade that worked, roll back to its snapshot in **Settings → Backups** or with `oma backup rollback`. See [Roll back](/docs/user/data-and-backups#roll-back). Copying a snapshot back by hand is not supported.
+To go back after an upgrade that worked, roll back to its snapshot in **Settings → Updates & backups** or with `oma backup rollback`. See [Roll back](/docs/user/data-and-backups#roll-back). Copying a snapshot back by hand is not supported.
 
 Snapshots live on the same disk as the installation, so keep a copy somewhere else too. See [Data and backups](/docs/user/data-and-backups).
 

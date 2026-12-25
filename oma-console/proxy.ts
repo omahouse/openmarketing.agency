@@ -109,6 +109,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     response = NextResponse.redirect(loginUrl);
   } else if (pathname === "/settings/console") {
     response = NextResponse.redirect(new URL("/settings/hosting", request.url));
+  } else if (pathname === "/settings/backups") {
+    // Backups joined Updates on one page.
+    response = NextResponse.redirect(new URL(`/settings/updates${request.nextUrl.search}`, request.url));
   } else if (pathname === "/settings/channels") {
     // Channels left Settings for its own place in the rail; old links (and agent messages) still land there.
     response = NextResponse.redirect(new URL(`/channels${request.nextUrl.search}`, request.url));

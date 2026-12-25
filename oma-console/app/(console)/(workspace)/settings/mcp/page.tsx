@@ -1,8 +1,8 @@
-/** Settings → AI clients: connect MCP clients to every Console feature with an owner-managed API key. */
+/** Settings → AI clients: connect MCP clients to every Console feature. Their API keys have their own page, /api-keys. */
 
 import type { Metadata } from "next";
 
-import { McpKeySettings } from "@/components/mcp-key-settings";
+import { AiClientSettings } from "@/components/mcp-key-settings";
 import { SettingsPage } from "@/components/settings-navigation";
 import { requireUser } from "@/lib/dal";
 
@@ -16,7 +16,7 @@ export default async function McpSettingsPage() {
   await requireUser();
   return (
     <SettingsPage current="mcp">
-      <McpKeySettings />
+      <AiClientSettings />
     </SettingsPage>
   );
 }
