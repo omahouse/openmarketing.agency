@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Context, type DockerOptions } from './app-manager/core/context';
 import { inventory, migrateDeployments, type DeploymentTarget } from './app-manager/workspace-apps';
 import { AppBridgeError, defineCredentialAdapter, serveHostAppManager, wordpressCredentialSchema, type AppManagerBackend, type CamofoxControl, type ConsoleDomainControl, type MaintenanceControl } from './host-app-manager';
+import { readHostingEnrollment } from './hosting-enrollment';
 import { loopbackRequest } from './native-agent';
 import { checkManagerHome, createAppOperations } from './native-app-operations';
 import { catalogMetadata } from './app-manager/catalog';
@@ -190,8 +191,11 @@ export function startNativeAppManager({ oma, ports, credentials, camofox, consol
   const { operatorKey, inventoryKey, workspaceKey, provisionKey, incidentKey, recoveryKey } = credentials;
   if (provisionKey === workspaceKey || recoveryKey === workspaceKey) throw new Error('App-manager credential audiences must use different keys.');
   const adapter = createNativeAppBackend(join(oma, 'catalog-apps'), workspaceRemovalGuard(ports.workspace, workspaceKey), docker);
-  // With a kept Cloudflare token and an OMA tunnel, each new app gets its own name and goes public.
-  const afterInstall = async (appId: string) => (await import('./managed-tunnel')).publishInstalledApp(dirname(oma), appId);
+  // Each new app gets its own name and goes public: from the hosting controller on an enrolled installation,
+  // otherwise with a kept Cloudflare token and an OMA tunnel.
+  const afterInstall = async (appId: string) => readHostingEnrollment(oma)
+    ? (await import('./hosted-app-addresses')).addressHostedApps(oma, { docker, only: appId })
+    : (await import('./managed-tunnel')).publishInstalledApp(dirname(oma), appId);
   try { return serveHostAppManager({ port: ports.appManager, operatorKey, inventoryKey, provisionKey, adapter, camofox, consoleDomain, hosting, maintenance, analytics, updates, backups, afterInstall, appChanged,
     consolePolicy: () => readConsoleEditPolicy(oma),
     incidentReader: incidents && incidentKey ? { key: incidentKey, journal: incidents } : undefined,

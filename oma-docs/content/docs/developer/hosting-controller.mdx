@@ -81,11 +81,14 @@ The CLI sends every request to the enrolled provisioning origin. The client rule
 | `/v1/installations/{id}/enroll` | Enrollment token | `{"installationId":"<id>"}`, plus an `Idempotency-Key` UUIDv4 header | `200` with exactly `installationId`, `installationToken`, `connectorToken` |
 | `/v1/installations/{id}/console/prepare` | Installation token | `{}` | `{"consoleUrl":"https://<host>"}` |
 | `/v1/installations/{id}/console/activate` | Installation token | `consoleUrl` and `origin` | `consoleUrl` and `status` (`pending` or `live`) |
+| `/v1/installations/{id}/apps/prepare` | Installation token | `{"apps":["<app>"]}` | `{"status":"pending"}`, then `{"status":"ready","apps":[{"app","hostname"}]}` once the names are published |
 | `/v1/installations/{id}/apps/activate` | Installation token | `consoleUrl`, `origin` and `hostnames` | `hostnames` and `status` (`pending` or `live`) |
 
 The `origin` the VM sends is always `http://oma-tunnel-origin:8093` (`isolatedTunnelOrigin` in [`managed-tunnel-peer.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/managed-tunnel-peer.ts)). The controller must use its own constant, not fetch or trust the value sent.
 
 The reserved `consoleUrl` must be a standard-port `https://` origin on a public DNS name, at most 512 characters, and the same on every retry. The CLI refuses a different hostname once one is pinned. App publication supports up to 128 hostnames.
+
+With `apps/prepare` the controller gives each app a public hostname of its own. OMA asks after an install, and in the background for running apps that still have none. A controller without it leaves apps on their private address.
 
 ### Enrollment retries
 
@@ -99,7 +102,8 @@ All paths are under the installation's `.oma` directory. Token files are owner-o
 | --- | --- |
 | `cloud/enrollment.json` | `installationId` and `provisioningUrl`. Written last, after both tokens. |
 | `cloud/enrollment-pending.json` | The in-flight attempt and its key. Removed after commit. |
-| `cloud/installation-token` | Bearer for `console/*` and `apps/activate`. |
+| `cloud/installation-token` | Bearer for `console/*` and `apps/*`. |
+| `cloud/app-addresses.json` | Which apps already got a hostname, so one the owner removed isn't added again. |
 | `managed-tunnel/connector-token` | The Cloudflare connector token for this tunnel only. |
 | `cloud/managed-setup.json` | Progress of the interactive setup worker. |
 
@@ -109,7 +113,8 @@ The CLI has no command to re-enroll or rotate tokens.
 
 | File | What it does |
 | --- | --- |
-| `oma-cli/src/hosting-enrollment.ts` | Enrollment, token storage, and the HTTP client for all four endpoints. |
+| `oma-cli/src/hosting-enrollment.ts` | Enrollment, token storage, and the HTTP client for all five endpoints. |
+| `oma-cli/src/hosted-app-addresses.ts` | Asks for apps' public hostnames and saves them as aliases. |
 | `oma-cli/src/hosting-command.ts` | `hosting enroll`, `tunnel start`, `register`, `configure-agents` and `console provision`. |
 | `oma-cli/src/hosting-console.ts` | Local checks and the prepare, activate and app activation sequence. |
 | `oma-cli/src/hosting-managed-setup.ts` | The interactive managed setup and its detached worker. |
@@ -117,7 +122,7 @@ The CLI has no command to re-enroll or rotate tokens.
 | `oma-cli/src/managed-tunnel-peer.ts` | Tunnel origin host, port `8093` and peer checks. |
 | `oma-cli/src/managed-tunnel.ts`, `managed-tunnel-cloudflare.ts` | The older operator-managed flow (`oma tunnel setup`) that calls the Cloudflare API directly. It is not the controller and uses a `:80` origin. |
 
-Tests are in `oma-cli/tests/`, for example `hosting-enrollment.test.ts`, `hosting-console.test.ts` and `hosting-managed-setup.test.ts`. See [CLI development](/docs/developer/cli-development) to run them.
+Tests are in `oma-cli/tests/`, for example `hosting-enrollment.test.ts`, `hosting-console.test.ts`, `hosted-app-addresses.test.ts` and `hosting-managed-setup.test.ts`. See [CLI development](/docs/developer/cli-development) to run them.
 
 ## Test a controller
 

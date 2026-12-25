@@ -233,7 +233,7 @@ export async function pickZone(zones: CloudflareZone[], domain: string | undefin
 const publicRoute = (app: InstalledApp) => app.manifest.routes.find(route => !route.private);
 
 /** Running apps with a public route and no alias yet: setup and new installs give each a name of its own. */
-async function unnamedApps(ctx: Context) {
+export async function unnamedApps(ctx: Context) {
   return (await ctx.apps()).filter(app => app.id !== 'traefik' && app.desired_state === 'running' && publicRoute(app)
     && !Object.values(app.domains).some(hosts => hosts.length));
 }
@@ -254,7 +254,7 @@ async function claimedHosts(ctx: Context, consoleUrl: string) {
 }
 
 /** Give each named app its alias, after clearing any Quick Tunnel that would otherwise keep its temporary URL. */
-async function nameApps(ctx: Context, names: Record<string, string>) {
+export async function nameApps(ctx: Context, names: Record<string, string>) {
   for (const [id, host] of Object.entries(names)) {
     const app = await ctx.app(id);
     if (app.tunnel) await clearQuickTunnel(ctx, id);
