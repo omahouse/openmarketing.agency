@@ -168,7 +168,8 @@ export function layoutPlanGraph({ cards, loop }: { cards: PlanCard[]; loop?: str
     });
     if (loop && nodes.length > columns) {
       edges.push(loopBack(nodes.at(-1)!, nodes[0]));
-      pills.push({ x: 4, y: nodes[0].y + GRAPH.cardH + GRAPH.rowGap / 2, text: loop, tone: "loop" });
+      const rowEnd = Math.max(...nodes.slice(0, columns).map(({ y, h }) => y + h));
+      pills.push({ x: 4, y: rowEnd + GRAPH.rowGap / 2, text: loop, tone: "loop" });
     }
   }
   return { ...placed, edges, pills };
