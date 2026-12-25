@@ -333,6 +333,8 @@ URL = re.compile(r"https?://[^\s'\"\\<>()`|;]+")
 PRIVATE_HOST = re.compile(
     r"^(localhost|.*\.local|.*\.internal|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+"
     r"|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|\[?[0-9a-f:]+\]?|0\.0\.0\.0)$", re.IGNORECASE)
+# A shell variable or template in a command's address, such as "$slug", "{id}" or "%s". The page it stands for isn't known.
+UNFILLED = re.compile(r"[${}*]|%[sd]\b")
 SAVED_FILE = re.compile(r"[\w.-]{1,80}\.md")
 # Machine endpoints read the same data as a page, but don't read as one.
 API_URL = re.compile(r"(^|\.)api\.|/(xrpc|api|graphql|wp-json)(/|$)|\.(json|xml|js|css|png|jpe?g|webp|gif|svg|ico)$", re.IGNORECASE)
@@ -360,6 +362,18 @@ def _short_url(value: object) -> str:
         return ""
     text = host + path
     return text if len(text) <= 56 else text[:55] + "…"
+
+
+def _command_url(url: str) -> str:
+    """A command's page address up to its first unfilled part: `https://a.example/blog/$slug` → `a.example/blog`."""
+    address = re.split(r"[?#]", url, maxsplit=1)[0]
+    unfilled = UNFILLED.search(address)
+    if unfilled:
+        address = address[:unfilled.start()]
+        if "/" not in address.partition("://")[2]:
+            return ""  # The site itself is a variable.
+        address = address.rsplit("/", 1)[0]
+    return _short_url(address)
 
 
 def _quoted(value: object, limit: int = 60) -> str:
@@ -417,7 +431,7 @@ def _describe(name: str, arguments: dict) -> list[tuple[str, str]]:
         if " labels apply " in f" {command} ":
             return [("step", "Saving labels for your posts")]
         seen = []
-        for url in map(_short_url, URL.findall(command)):
+        for url in map(_command_url, URL.findall(command)):
             if url and url not in seen:
                 seen.append(url)
         return [("page", f"Checked {url}") for url in seen[:3]]

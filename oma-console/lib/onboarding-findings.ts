@@ -72,10 +72,14 @@ export function platformName(label: string) {
   return platformNames[key] ?? platformNames[key.replace(/ /g, "")] ?? key.replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+// Marks that point into the report's own source list, such as "[S1]", "[S1, S4]", "[^2]" or "[3]". A card has no such list.
+const sourceMarks = /\s*\[(?:S\d+(?:\s*[,;–-]\s*S?\d+)*|\^[^\]\s]+)\](?:\([^)]*\))?|\s*\[\d{1,2}(?:\s*[,;–-]\s*\d{1,2})*\](?!\()/g;
+
 /** Markdown inline syntax removed: emphasis, code, links, and footnote-style references. */
 export function plainText(markdown: string) {
   return markdown
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(sourceMarks, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/(\*\*|__)(.+?)\1/g, "$2")
@@ -183,7 +187,7 @@ export function marketFinding(markdown: string): Finding | null {
   const means = [...new Set(meaning.flatMap(({ body }) => rawBullets(body).map(highlight)))].filter(Boolean).slice(0, 3);
   const takeaway = all.flatMap(({ body }) => paragraphs(body))
     .find((text) => /^(read|takeaway|so what|bottom line|summary|key takeaway)\s*[:—–-]/i.test(text));
-  const summary = takeaway?.replace(/^[^:—–-]+[:—–-]\s*/, "") ?? labelled(usable) ?? "";
+  const summary = capitalized(takeaway?.replace(/^[^:—–-]+[:—–-]\s*/, "") ?? labelled(usable) ?? "");
   const groups = [
     { label: "Key facts", items: facts },
     { label: "What it means for you", items: means },
@@ -194,14 +198,19 @@ export function marketFinding(markdown: string): Finding | null {
   return { step: "market", title: "Your market", summary: clip(summary, maxSummary), tags: [], groups, stats, report: true };
 }
 
+const capitalized = (text: string) => text && text[0].toUpperCase() + text.slice(1);
+
 /**
- * Without a takeaway, the first point the report makes under a label such as "**Who to reach:**", in one sentence.
+ * Without a takeaway, the first point the report makes under a label such as "**Who to reach:**", in one sentence. The
+ * label stays when the text only continues it, as in "**Top worries:** privacy 47%, accuracy 46%".
  * Labels written as statements ("**Checked December 15.**") are notes about the research, not findings.
  */
 function labelled(usable: Section[]) {
   for (const { body } of usable) {
     const raw = body.find((line) => /^\*\*[^*]{2,40}:\*\*\s+\S/.test(line.trim()));
-    if (raw) return firstSentence(plainText(raw.trim().replace(/^\*\*[^*]+\*\*\s+/, "")));
+    if (!raw) continue;
+    const point = plainText(raw.trim().replace(/^\*\*[^*]+\*\*\s+/, ""));
+    return firstSentence(/^\p{Ll}/u.test(point) ? plainText(raw) : point);
   }
   return undefined;
 }

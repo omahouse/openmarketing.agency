@@ -59,7 +59,7 @@ test("market highlights are the report's finding headlines and its first takeawa
     "The clog category is small but fast-growing",
     "2026 demand is flat and price-led",
   ] }]);
-  assert.equal(finding.summary, "a slow-growth, price-led market. Unit volumes are flat.");
+  assert.equal(finding.summary, "A slow-growth, price-led market. Unit volumes are flat.");
 });
 
 test("bold leads become key facts, and the implications section becomes what it means", () => {
@@ -119,6 +119,26 @@ test("without a takeaway or size table, the lead is the first labelled point and
     { value: "40%", label: "fully electronic", note: "" },
   ]);
   assert.deepEqual(finding.groups, [{ label: "Key facts", items: ["A new procedure review or a recurring resubmission."] }]);
+});
+
+test("a labelled point keeps its label when the text only continues it, and source marks stay in the report", () => {
+  const finding = marketFinding(`# Acme market research
+
+## Demand
+
+**Top worries about AI slides:** privacy 47%, accuracy 46%, output that is hard to edit 23% [S1]. Asked of 900 people.
+
+## What it means for Acme
+
+- **Privacy is the top worry, just ahead of accuracy [S1, S3].** Say where files go.
+`)!;
+  assert.equal(finding.summary, "Top worries about AI slides: privacy 47%, accuracy 46%, output that is hard to edit 23%.");
+  assert.deepEqual(finding.groups, [{ label: "What it means for you", items: ["Privacy is the top worry, just ahead of accuracy."] }]);
+});
+
+test("source marks go from plain text, and other brackets stay", () => {
+  assert.equal(plainText("Sales grew 4% [S2](https://a.example) and fell [^1], then rose [3]."), "Sales grew 4% and fell, then rose.");
+  assert.equal(plainText("Use [your name] in the [2026](https://a.example) form [beta]."), "Use [your name] in the 2026 form [beta].");
 });
 
 test("social highlights count posts, list platforms with posts, and lead with notes for strategy", () => {
