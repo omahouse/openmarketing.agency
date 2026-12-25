@@ -28,7 +28,7 @@ from agent.runtime_scope import bind_profile_scope
 from hermes_cli import kanban_db
 from hermes_cli.active_sessions import _FileLock
 from hermes_cli.kanban_db_connect import connect_closing
-from hermes_cli.oma_campaigns.collectors import CollectorError, _child_pythonpath, _servers, check_code
+from hermes_cli.oma_campaigns.collectors import CollectorError, _accounts, _child_pythonpath, _servers, check_code
 from hermes_cli.oma_campaigns.connection_state import effective_sources, saved_bindings
 from hermes_cli.oma_campaigns.integrations import integration_catalog
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _status as _install_status
@@ -309,7 +309,7 @@ def _execute(profile: Path, campaign_id: str, code: str, checkpoint, since: date
              *, rename_fields: bool = False) -> dict:
     payload = json.dumps({"code": code, "campaign_id": campaign_id, "checkpoint": checkpoint,
                           "since": _stamp(since) if since else None, "servers": _servers(profile),
-                          "rename_fields": rename_fields})
+                          "accounts": _accounts(profile), "rename_fields": rename_fields})
     with TemporaryDirectory(prefix="oma-watcher-") as scratch:
         env = {"PATH": os.environ.get("PATH", ""), "HOME": scratch, "TMPDIR": scratch, "PYTHONDONTWRITEBYTECODE": "1",
                "PYTHONPATH": _child_pythonpath()}

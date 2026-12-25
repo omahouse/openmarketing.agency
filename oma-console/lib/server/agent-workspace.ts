@@ -738,7 +738,8 @@ const connectionId = z.string().min(1).max(128).regex(/^[A-Za-z0-9][A-Za-z0-9_-]
 const localIdentity = z.object({ instance_id: connectionId, app_id: workspaceId, deployment_id: connectionId });
 const integrationBinding = z.discriminatedUnion("source", [
   localIdentity.extend({ source: z.literal("oma-managed") }),
-  z.object({ source: z.literal("composio") }),
+  // `account`: the one the owner chose of several signed in to the app. Without it, the agents pick.
+  z.object({ source: z.literal("composio"), account: connectionId.optional() }),
   z.object({ source: z.literal("external-mcp"), endpoint_id: connectionId }),
 ]);
 export type IntegrationBinding = z.infer<typeof integrationBinding>;
@@ -758,6 +759,10 @@ const toolIntegration = z.object({
   composio_status: z.string().optional(),
   // Instant toolkits run on the Composio balance; they don't need a connected account.
   composio_instant: z.boolean().optional(),
+  // The accounts signed in to the app through Composio, one for each person. Older agents send none.
+  accounts: z.array(z.object({ id: connectionId, name: z.string().max(200).nullable() })).max(64).optional().catch(undefined),
+  // The account chosen for the campaign isn't signed in any more, though others may be.
+  account_missing: z.boolean().optional(),
   // False when Composio has no managed sign-in for the toolkit and OMA no local app: it needs the person's own credentials.
   connectable: z.boolean().optional(),
 }).transform((row) => row.id === "wordpress" && row.name.toLowerCase() === "wordpress" ? { ...row, name: "WordPress" } : row);
@@ -801,14 +806,15 @@ export async function readCampaignToolConnections(id: string): Promise<CampaignT
 
 /**
  * A link where the person signs in to one of the campaign's tools, made with OMA's own Composio key (it expires in about
- * 10 minutes). The agent refuses one for a tool already signed in, with the code `signed_in`.
+ * 10 minutes). The agent refuses one for a tool already signed in, with the code `signed_in`, unless it is for
+ * `another` account of it.
  */
-export async function requestComposioSignIn(id: string, integrationId: string): Promise<string> {
+export async function requestComposioSignIn(id: string, integrationId: string, another = false): Promise<string> {
   if (!workspaceId.safeParse(id).success || !workspaceId.safeParse(integrationId).success) {
     throw new WorkspaceRequestError(422, "Choose one of the campaign's tools to sign in to.");
   }
   const answer = z.object({ url: z.string().max(2048) }).safeParse(
-    await workspaceRequest(`/workspace/campaigns/${id}/tool-sign-in`, { integration_id: integrationId }, "POST"));
+    await workspaceRequest(`/workspace/campaigns/${id}/tool-sign-in`, { integration_id: integrationId, ...(another ? { another } : {}) }, "POST"));
   if (!answer.success || !composioSignInLink(answer.data.url)) throw new WorkspaceRequestError(502, "OMA got no sign-in link from Composio.");
   return answer.data.url;
 }
@@ -859,12 +865,15 @@ async function campaignToolReadiness(campaign: SavedCampaign, start: boolean): P
   }
   const selected = tools?.integrations;
   if (!selected || !tools) return { error: "Couldn’t verify the campaign’s tool connections. Open the campaign and try again." };
-  for (const { name, binding, deployments, local_status, composio, composio_instant, external_endpoints } of selected) {
+  for (const { name, binding, deployments, local_status, composio, composio_instant, account_missing, external_endpoints } of selected) {
     if (binding?.source === "oma-managed" && !deployments.some((deployment) =>
       deployment.instance_id === binding.instance_id && deployment.app_id === binding.app_id
       && deployment.deployment_id === binding.deployment_id && deployment.state === "running" && deployment.url
       && (!local_status || ["ready", "running", "connected"].includes(local_status)))) {
       return { error: `${name}: Start or reconnect the saved local deployment in Tools before starting the campaign.` };
+    }
+    if (binding?.source === "composio" && account_missing) {
+      return { error: `${name}: The account this campaign uses isn’t signed in any more. Choose another one in Tools before starting the campaign.` };
     }
     if (binding?.source === "composio" && (!composio || !tools.configured
       || (tools.connections[composio] !== true && !composio_instant))) {

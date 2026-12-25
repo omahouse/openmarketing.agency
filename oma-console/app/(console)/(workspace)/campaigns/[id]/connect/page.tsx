@@ -19,6 +19,7 @@ import {
 import "@/components/app-login.css";
 import "@/components/badge-choice.css";
 import "@/components/composio-wallet-note.css";
+import "@/components/tool-account.css";
 import { ConnectSkeleton } from "@/components/page-skeletons";
 import "./connect.css";
 

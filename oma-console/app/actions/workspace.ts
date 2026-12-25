@@ -98,12 +98,12 @@ export async function reuseCampaignToolAction(
   }));
 }
 
-/** A link where the person signs in to one of the campaign's tools, made with OMA's own Composio key. */
-export async function composioSignInAction(id: string, integrationId: string): Promise<ComposioSignIn> {
+/** A link where the person signs in to one of the campaign's tools, or to `another` account of it, made with OMA's own Composio key. */
+export async function composioSignInAction(id: string, integrationId: string, another = false): Promise<ComposioSignIn> {
   const user = await requireUser();
   requireAgentSetup(user.id);
   try {
-    return { url: await requestComposioSignIn(id, integrationId) };
+    return { url: await requestComposioSignIn(id, integrationId, another === true) };
   } catch (error) {
     if (error instanceof WorkspaceRequestError) return { error: error.message, signedIn: error.code === "signed_in" };
     return { error: "OMA couldn’t get a sign-in link from Composio." };

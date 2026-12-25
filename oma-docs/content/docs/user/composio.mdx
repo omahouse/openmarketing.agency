@@ -9,7 +9,7 @@ An app can run through Composio in two ways:
 
 | Way | What you do | Who pays | The tool shows |
 | --- | --- | --- | --- |
-| Your own account | Sign in to the app, for example your LinkedIn account, through Composio. | Calls don't spend your Composio wallet. | **Connected through Composio** |
+| Your own account | Sign in to the app, for example your LinkedIn account, through Composio. | Calls don't spend your Composio wallet. | The account's name, for example **acme.studio · through Composio** |
 | Composio Instant | Nothing in the app. Composio runs it without a sign-in. | Each call is charged to your Composio wallet. | **Runs on Composio Instant · paid from your Composio wallet** |
 
 Instant works only for some apps, mostly data and search tools such as Semrush, Ahrefs, Firecrawl, SerpApi, Apollo and Hunter. Apps that post or send as you, such as Gmail, LinkedIn, Reddit and YouTube, need your own account.
@@ -36,9 +36,20 @@ You sign in to each app from the campaign that needs it, on its **Setup → Conn
 
 OMA makes the sign-in link with its own Composio key, so the account is saved where OMA looks for it, whichever Composio account your browser has open. If OMA can't get a link, Composio's Apps page opens instead. Choose the app there.
 
-Composio keeps one account per app. If you sign in to the same app twice, campaigns keep using the first account.
-
 Once an account is signed in, other campaigns can reuse it. OMA offers it as a choice, and you confirm. See [Connect a campaign's tools](/docs/user/models-and-tools#connect-a-campaigns-tools).
+
+### Switch between accounts
+
+You can sign in to several accounts of one app, for example two Instagram accounts. Each campaign works on one of them.
+
+1. To add an account, open the menu on the app's row in **Setup → Connections** and select **Connect another account**.
+2. Choose the campaign's account in the **Account** list on the app's row.
+
+Agents then use only that account for the campaign, for posts, replies and results. Other campaigns keep their own choice. With **Agents pick**, the agents choose the account that fits the work.
+
+After a switch, the agents set up their check for new comments and messages in that app again. You see a task for it in the campaign.
+
+If the app doesn't tell OMA the account's name, the list shows Composio's own name for it, for example **Account · blue-fox**. If the chosen account is signed out later, the tool shows **Needs attention** until you choose another one or sign in again.
 
 ## Use Composio Instant
 

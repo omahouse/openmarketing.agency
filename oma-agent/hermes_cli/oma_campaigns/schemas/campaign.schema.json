@@ -312,6 +312,18 @@
                 "$ref": "#/properties/id",
                 "maxLength": 64
               }
+            },
+            "accounts": {
+              "type": "object",
+              "description": "The account the owner chose in an app with several signed in, by integration. Without one, the agents pick.",
+              "minProperties": 1,
+              "propertyNames": {
+                "$ref": "#/properties/id",
+                "maxLength": 64
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/composio_account"
+              }
             }
           }
         }
@@ -334,6 +346,9 @@
           "properties": {
             "source": {
               "const": "composio"
+            },
+            "account": {
+              "$ref": "#/$defs/composio_account"
             }
           }
         },
@@ -413,6 +428,10 @@
           }
         }
       ]
+    },
+    "composio_account": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}(?![\\s\\S])"
     },
     "text": {
       "type": "string",

@@ -1098,6 +1098,29 @@ def test_product_hunt_launches_from_the_approved_account_when_several_are_signed
     assert "is @founder, not @demoapp" in str(raised.value)
 
 
+@pytest.mark.parametrize(("accounts", "handle", "options"), [
+    ({}, None, {}),
+    ({}, "@DemoApp", {"handle": "demoapp"}),
+    ({"product-hunt-mcp": "product_hunt_mcp_b"}, None, {"account_id": "product_hunt_mcp_b"}),
+    ({"product-hunt-mcp": "product_hunt_mcp_b"}, "@DemoApp", {"handle": "demoapp", "account_id": "product_hunt_mcp_b"}),
+])
+def test_a_product_hunt_launch_uses_the_account_the_owner_chose(launch_campaign, accounts, handle, options):
+    home, path = launch_campaign
+    binding = {"source": "composio", "integrations": ["gmail", "product-hunt-mcp"], **({"accounts": accounts} if accounts else {})}
+    config = {**read_mapping(path), "integrations": binding["integrations"], "integration_connections": {"composio": binding}}
+    atomic_config_write(path, {**config, connection_state.APPLIED: connection_state.route_digest(config)})
+    publication_id, _ = _approve(home, _launch("product-hunt", {**HUNT, **({"maker_handle": handle} if handle else {})}))
+    asked = []
+
+    class Provider(LaunchBoard):
+        def mailbox(self, address, account_id=None, *, handle=None):
+            asked.append({**({"handle": handle} if handle else {}), **({"account_id": account_id} if account_id else {})})
+            return account_id
+
+    directory_listings.start_submission(home, "demo", PUBLISHER, publication_id, 1, provider=Provider(), now=100)
+    assert asked == [options]
+
+
 def test_a_product_hunt_launch_may_name_the_account_that_launches_it():
     from hermes_cli.oma_campaigns.launch_producthunt import maker_handle
 

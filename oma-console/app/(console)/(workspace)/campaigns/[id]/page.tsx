@@ -40,6 +40,7 @@ import "@/components/badge-choice.css";
 import "@/components/campaign-pages.css";
 import "@/components/campaign-tool-picker.css";
 import "@/components/composio-wallet-note.css";
+import "@/components/tool-account.css";
 import "@/components/publication-editor.css";
 import "@/components/native-preview.css";
 import "../../previews/previews.css";

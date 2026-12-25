@@ -1426,15 +1426,20 @@ def _dispatch_pre_tool_call_hooks(
 ) -> tuple[Optional[str], Optional[dict[str, Any]]]:
     """Invoke ``pre_tool_call`` hooks once; return ``(block_message, modified_args)`` — the resolved
     block/approve message (``None`` to proceed) and merged ``modify`` args (``None`` if none).
-    OMA's own rule that only the person merges comes first, so no hook can let a merge through."""
+    OMA's own rules come first, so no hook can let through what they refuse: only the person merges, and a campaign
+    uses the account the owner chose in an app."""
     from hermes_cli.oma_campaigns.merge_guard import refusal
+    from hermes_cli.oma_campaigns.tool_accounts import route
 
     if refused := refusal(tool_name, args):
         return (refused, None)
-    details = _get_pre_tool_call_directive_details(tool_name, args, **hook_kwargs)
+    refused, routed = route(tool_name, args)
+    if refused:
+        return (refused, None)
+    details = _get_pre_tool_call_directive_details(tool_name, args if routed is None else routed, **hook_kwargs)
     block_msg = _resolve_block_from_details(
         details, tool_name, **{k: hook_kwargs.get(k, "") for k in ("turn_id", "tool_call_id", "session_id")})
-    return (block_msg, details.modified_args)
+    return (block_msg, routed if details.modified_args is None else details.modified_args)
 
 
 def get_pre_verify_continue_message(

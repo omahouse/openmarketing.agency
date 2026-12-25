@@ -1,8 +1,8 @@
 """Run one campaign collector in its own process and print its rows as one JSON line.
 
-Reads {code, measure, campaign_id, servers, publications, issues} on stdin. The collector's only way out is ctx.tool,
-which calls one of the analyst profile's MCP routes; publications is the campaign's own record, without content, and
-issues its site-health problem list.
+Reads {code, measure, campaign_id, servers, accounts, publications, issues} on stdin. The collector's only way out is
+ctx.tool, which calls one of the analyst profile's MCP routes, on the accounts the owner chose; publications is the
+campaign's own record, without content, and issues its site-health problem list.
 Restricted builtins back up the parent's code check.
 """
 
@@ -17,6 +17,7 @@ import anyio
 from anyio.from_thread import start_blocking_portal
 
 from hermes_cli.oma_campaigns.collectors import ALLOWED_IMPORTS, BLOCKED_NAMES
+from hermes_cli.oma_campaigns.tool_accounts import with_accounts
 from tools.mcp.models import mcp_field
 
 TOOL_TIMEOUT = 60
@@ -57,8 +58,9 @@ async def _call(session, name: str, arguments: dict):
 class Tools:
     """One MCP session per server for the whole run: connecting costs more than most calls."""
 
-    def __init__(self, servers: dict):
+    def __init__(self, servers: dict, accounts: dict | None = None):
         self.names = sorted(servers)
+        self._accounts = accounts or {}  # The account the owner chose in each app, by toolkit.
         self._servers, self._open, self._runner, self._portal = servers, {}, None, None
 
     def call(self, server: str, name: str, arguments: dict):
@@ -66,6 +68,7 @@ class Tools:
             raise ValueError(f"No MCP route named {server!r}; this profile has {sorted(self._servers) or 'none'}.")
         if not isinstance(name, str) or not isinstance(arguments, dict):
             raise ValueError("Call ctx.tool(server, tool_name, {arguments}).")
+        arguments = with_accounts(arguments, self._accounts) if self._accounts else arguments
         if self._portal is None:
             self._runner = start_blocking_portal()
             self._portal = self._runner.__enter__()
@@ -108,7 +111,7 @@ def main() -> int:
     request = json.loads(sys.stdin.read())
     safe = {key: value for key, value in vars(builtins).items() if key not in BLOCKED_NAMES}
     namespace = {"__builtins__": {**safe, "__import__": _import}, "__name__": "collector"}
-    tools = Tools(request.pop("servers"))
+    tools = Tools(request.pop("servers"), request.pop("accounts", None))
     ctx = Context(request["campaign_id"], request["measure"], tools, request.get("publications"), request.get("issues"))
     try:
         exec(compile(request["code"], "collector.py", "exec"), namespace)  # Checked code, restricted builtins.

@@ -14,10 +14,11 @@ import { ComposioWalletNote } from "@/components/composio-wallet-note";
 import { Cushion } from "@/components/design-system";
 import { InstallConfirm } from "@/components/install-confirm";
 import { MoreMenu } from "@/components/more-menu";
+import { ToolAccountPicker } from "@/components/tool-account";
 import { ToolLogo } from "@/components/tool-logo";
 import type { LocalApp } from "@/lib/apps";
 import { appsClient, appsError } from "@/lib/apps-client";
-import { anotherAccount, campaignAppMissing, campaignInstallCandidate, composioConnectUrl, connectionForSource, externalMcpChoices, localAppPreview, localReadiness, reuseChoices, signInFallback, spendsOwnWallet, toolSourceLabels, toolSourceOptions, toolState, toolStep, toolVia, toolWay, type ToolSourceSelection } from "@/lib/campaign-tools-view";
+import { anotherAccount, campaignAppMissing, campaignInstallCandidate, choosesAccount, composioConnectUrl, connectionForSource, externalMcpChoices, localAppPreview, localReadiness, reuseChoices, signInFallback, spendsOwnWallet, toolSourceLabels, toolSourceOptions, toolState, toolStep, toolVia, toolWay, type ToolSourceSelection } from "@/lib/campaign-tools-view";
 import { openComposioSignIn } from "@/lib/open-composio-sign-in";
 import { appProgressTitle, useAppOperation } from "@/lib/use-app-operation";
 import type { CampaignToolConnections, IntegrationBinding, ToolIntegration } from "@/lib/server/agent-workspace";
@@ -83,7 +84,10 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
   // The same tool connected in another campaign or by OMA: the person can reuse it here, or connect another account.
   const choices = step ? reuseChoices(status, row.id, current) : [];
   const another = anotherAccount(step, choices);
-  const [signedOut, setSignedOut] = useState(false);
+  // How many accounts were signed in when the person went to Composio: the row offers to check again until that changes.
+  const [askedWith, setAskedWith] = useState<number>();
+  const signedIn = row.accounts?.length ?? 0;
+  const awaiting = askedWith !== undefined && (step ? step.composio : askedWith === signedIn);
   const detail = state === "off" ? "Set to no connection."
     : choices.length ? choices[0].note
       : step ? (current?.source === "external-mcp" && externalState ? `${externalState}.` : step.note)
@@ -93,21 +97,25 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
   async function act() {
     if (!step) return;
     if (step.check) return refresh(true);
-    if (step.composio) {
-      // Opens its tab inside this click, before any wait, so no pop-up blocker stops it.
-      void openComposioSignIn(() => composioSignInAction(campaignId, row.id), status.hostKeys).then((result) => {
-        if (result.signedIn) refresh(true);
-        else if (!result.url) setError(signInFallback(result, row.name, status.hostKeys));
-      });
-      expectSignIn?.();
-      setSignedOut(true);
-    }
+    if (step.composio) signIn();
     if (step.binding) await save(step.binding);
   }
 
-  /** Saves a source the person chose with one click: the step's own, or a connection reused from elsewhere. */
+  /** Opens Composio to sign in to the tool, or to another account beside the ones signed in. */
+  function signIn(another = false) {
+    setError(undefined);
+    // Opens its tab inside this click, before any wait, so no pop-up blocker stops it.
+    void openComposioSignIn(() => composioSignInAction(campaignId, row.id, another), status.hostKeys).then((result) => {
+      if (result.signedIn) refresh(true);
+      else if (!result.url) setError(signInFallback(result, row.name, status.hostKeys));
+    });
+    expectSignIn?.();
+    setAskedWith(signedIn);
+  }
+
+  /** Saves what the person chose with one click: the step's source, a connection reused from elsewhere, or an account. */
   async function save(binding: IntegrationBinding) {
-    if (!canEdit || !revision || saving.current) return;
+    if (!canEdit || !revision || saving.current) return false;
     saving.current = true;
     setPending(true);
     setError(undefined);
@@ -115,8 +123,10 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
       const result = await saveCampaignIntegrationConnectionAction(campaignId, row.id, binding, revision);
       if (result.staged) refresh();
       else setError(result.error ?? "Couldn’t save the connection. Try again.");
+      return result.staged === true;
     } catch {
       setError("Couldn’t save the connection. Try again.");
+      return false;
     } finally {
       saving.current = false;
       setPending(false);
@@ -207,14 +217,16 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
         <span className="set-text">
           <span className="set-name"><strong>{row.name}</strong>
             <span className="set-status" data-state={state}><i aria-hidden="true" />{stateLabels[state]}</span></span>
-          <span>{detail}{another && <> {another.href
+          {/* A connected tool with several accounts names its account in the picker, so the line would say it twice. */}
+          {!(state === "connected" && choosesAccount(row)) && <span>{detail}{another && <> {another.href
             ? <Link className="set-quiet set-other" href={another.href} prefetch={false} title={another.label}>Connect another account</Link>
             : <button type="button" className="set-quiet set-other" disabled={!canEdit} title={another.label}
               onClick={() => void act()}>Connect another account</button>}</>}
           {step && <> <button type="button" className="set-quiet set-other" disabled={!canEdit} aria-expanded={editing}
             onClick={() => { setSelection({ source: "" }); setError(undefined); setEditing(!editing); }}>
             {editing ? "Close" : "Other ways to connect"}
-          </button></>}</span>
+          </button></>}</span>}
+          <ToolAccountPicker row={row} disabled={!canEdit} onChoose={save} />
         </span>
         <span className="set-actions">
           {choices.map((choice) => (
@@ -234,6 +246,8 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
           ))}
           {/* Managing the connection is in the row's menu, as the design draws it. */}
           {!step && <MoreMenu label={`More for ${row.name}`} disabled={!canEdit} items={[
+            ...(current?.source === "composio" && signedIn && row.connectable !== false
+              ? [{ label: "Connect another account", onSelect: () => signIn(true) }] : []),
             { label: editing ? "Close" : "Manage", onSelect: () => { setSelection({ source: "" }); setError(undefined); setEditing(!editing); } },
           ]} />}
           {/* Always in view: a tool the person doesn't want is removed, and the campaign can start without it. */}
@@ -244,7 +258,7 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
           </button>
         </span>
       </div>
-      {signedOut && step?.composio && !editing && (
+      {awaiting && !editing && (
         <button type="button" className="set-again" disabled={disabled} onClick={() => refresh(true)}>I’ve signed in · Check again</button>
       )}
       {/* An Instant tool runs on the Composio wallet whether or not it's saved yet: without Instant and credits it does nothing. */}

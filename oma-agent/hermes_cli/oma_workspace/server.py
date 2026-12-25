@@ -47,6 +47,7 @@ from .blocked_tasks import answer_blocked_task, blocker, task_block_reason
 from .channels import (
     ChannelSettingsError, apply_channels_now, read_channel_settings, reserve_whatsapp_bridge_port, update_channel_settings,
 )
+from .composio_accounts import different
 from .custom_mcp import CHECK_KEY, MCPCheckError, check_tools, toolkit_sign_in_link
 from . import integration_bindings as bindings
 from . import claude_sign_in, composio_status, external_mcp, host_keys, managed_mcp, model_catalog, provider_auth
@@ -2068,12 +2069,19 @@ def _campaign_tool_connections(root, campaign_id, *, probe=None, fresh=False):
                    | set(workspace_tools.composio_slugs(elsewhere)))
     configured, connections, error = query_campaign_composio(root, slugs, fresh=fresh) if probe is None else probe
     instant = composio_instant(slugs) if configured else {}
+    signed_in = composio_accounts(root, slugs) if configured else {}
     rows = []
     for key, selected in effective.items():
         item = catalog.get(key, {})
         binding, slug = saved.get(key), item.get("composio")
         local_status, deployments = bindings.local_status(root.parent, key, item, binding, inventory)
-        status = _composio_status(slug, selected, configured, connections, error, instant)
+        chosen = (binding or {}).get("account")
+        accounts = different(signed_in.get(slug, []), chosen)
+        # The owner chose an account that isn't signed in any more. Others may be, so the toolkit can still count as
+        # connected; without an answer from Composio, or a list of its accounts, nothing is said.
+        missing = bool(chosen and (accounts or connections.get(slug) is False)
+                       and all(account["id"] != chosen for account in accounts))
+        status = "needs-setup" if missing else _composio_status(slug, selected, configured, connections, error, instant)
         if binding and selected == "external-mcp" and "url" in binding:
             try:
                 approved = connection_state.inline_mcp_server(binding)[POLICY_KEY]
@@ -2083,11 +2091,12 @@ def _campaign_tool_connections(root, campaign_id, *, probe=None, fresh=False):
         rows.append({"id": key, "name": item.get("name", key), "composio": slug, "local": bool(item.get("local")),
                      "binding": binding, "explicit": key in saved, "effective_source": selected,
                      "composio_status": status, "composio_instant": bool(slug and instant.get(slug)),
+                     "accounts": [{"id": account["id"], "name": account["name"]} for account in accounts],
+                     **({"account_missing": True} if missing else {}),
                      "connectable": connectable(item),
                      "deployments": deployments, "local_status": local_status,
                      "applied": applied, "external_endpoints": external_endpoints})
-    shared = workspace_tools.describe(elsewhere, saved, composio=(configured, connections, error),
-                                      labels=composio_labels(root, slugs) if configured else {},
+    shared = workspace_tools.describe(elsewhere, saved, composio=(configured, connections, error), accounts=signed_in,
                                       endpoints=endpoints, inventory=inventory)
     return {"revision": sha256(source).hexdigest(), "configured": configured, "connections": connections,
             "instant": instant, "integrations": rows, "elsewhere": shared, **({"early": True} if early else {})}
@@ -2198,17 +2207,18 @@ def composio_problem(root, error):
     return str(error).replace(CHECK_KEY, " Try again in a moment.") if host_keys.supplied(root) else str(error)
 
 
-def composio_labels(root, slugs):
-    """The account name of each toolkit a Composio check found connected, from the kept answers; never asks Composio."""
+def composio_accounts(root, slugs):
+    """The accounts a Composio check found signed in to each toolkit, from the kept answers; never asks Composio."""
     composio, key = composio_credentials(root)
-    return composio_status.account_labels(composio["url"], {composio["header"]: key}, slugs) if key else {}
+    return composio_status.accounts(composio["url"], {composio["header"]: key}, slugs) if key else {}
 
 
 def campaign_tool_sign_in(root, campaign_id, request):
     """A link where the person signs in to one of the campaign's tools, made with OMA's own Composio key: the account
-    lands where OMA checks, whichever Composio account their browser has open. Only while the tool isn't signed in:
-    every link adds an account, and the campaign would keep using the first one."""
-    if (not isinstance(request, dict) or request.keys() != {"integration_id"}
+    lands where OMA checks, whichever Composio account their browser has open. Every link adds an account, so only while
+    the tool isn't signed in, the account chosen for the campaign isn't any more, or the owner asks for ``another``."""
+    if (not isinstance(request, dict) or request.keys() not in ({"integration_id"}, {"integration_id", "another"})
+            or request.get("another", True) is not True
             or not connection_state.matches(INTEGRATION_ID, request["integration_id"])):
         raise WorkspaceError(422, "Choose one of the campaign's tools to sign in to.")
     key = canonical_integration_id(request["integration_id"])
@@ -2223,7 +2233,8 @@ def campaign_tool_sign_in(root, campaign_id, request):
     if not status["configured"] or not secret:
         raise WorkspaceError(409, f"{name} can’t be connected yet: your hosting service hasn’t turned on app sign-ins."
                              if host_keys.supplied(root) else f"Add your Composio key in Settings to connect {name}.")
-    if status["connections"].get(slug):
+    wanted = row.get("account_missing") or (request.get("another") and row["accounts"])
+    if status["connections"].get(slug) and not wanted:
         raise WorkspaceError(409, f"Your {name} account is already signed in. Use it for this campaign.", code="signed_in")
     if not row["connectable"]:
         raise WorkspaceError(409, f"{name} can’t be connected here yet." if host_keys.supplied(root)
@@ -2267,19 +2278,25 @@ def preflight_integration_binding(root, campaign, key, binding, check_current):
                 raise ValueError("Ask the host administrator to configure the managed MCP endpoint for this app deployment.")
             return preflight(root.parent, binding, check_current)
         if source == "composio":
-            slug = catalog.get("composio")
+            slug, account = catalog.get("composio"), binding.get("account")
             if not slug:
                 raise ValueError("This integration does not have a Composio toolkit.")
+
+            def signed_in():
+                return not account or any(item["id"] == account for item in composio_accounts(root, [slug]).get(slug, []))
+
             configured, statuses, error = query_campaign_composio(root, [slug])
-            if configured and statuses.get(slug) is not True:
-                if composio_instant([slug]).get(slug):
+            if configured and not (statuses.get(slug) is True and signed_in()):
+                if composio_instant([slug]).get(slug) and not account:
                     # Instant toolkits run on the Composio balance without a connected account.
                     return None, None
                 if not error:
-                    # Choosing Composio usually follows signing in, which a cached answer predates.
+                    # Choosing Composio or an account usually follows signing in, which a cached answer predates.
                     configured, statuses, error = query_campaign_composio(root, [slug], fresh=True)
             if not configured or error or statuses.get(slug) is not True:
                 raise ValueError(error or "Connect the selected toolkit in Composio before choosing it here.")
+            if not signed_in():
+                raise ValueError(f"That {catalog.get('name', key)} account isn’t signed in any more. Check again and choose another one.")
         if source == "external-mcp":
             ident = binding["endpoint_id"]
             if connection_state.WORKSPACE_ENDPOINT.fullmatch(ident):

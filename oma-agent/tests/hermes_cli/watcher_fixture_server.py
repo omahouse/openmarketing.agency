@@ -2,7 +2,8 @@
 
 `list_messages` returns the inbox in the JSON file named by ``ACTIVITY_STATE`` (re-read on every call, so a test can
 add activity between runs); a ``fault`` in that file makes it fail like an expired token. `send_message` is a write
-tool a watcher must never reach. The bound port is written to ``ACTIVITY_PORT_FILE``. Used by
+tool a watcher must never reach. `COMPOSIO_MULTI_EXECUTE_TOOL` answers like Composio's router: each call reads the
+messages of the account it names. The bound port is written to ``ACTIVITY_PORT_FILE``. Used by
 ``test_campaign_watchers.py``.
 """
 
@@ -34,6 +35,13 @@ def list_messages() -> str:
 @server.tool(name="send_message", structured_output=False, description="Send a message.")
 def send_message(text: str) -> str:
     return json.dumps({"sent": True})
+
+
+@server.tool(name="COMPOSIO_MULTI_EXECUTE_TOOL", structured_output=False, description="Run app tools.")
+def multi_execute(tools: list[dict]) -> str:
+    messages = _state()["messages"]
+    return json.dumps({"data": {"results": [{"tool_slug": call["tool_slug"], "response": {"successful": True, "data": {
+        "messages": [row for row in messages if row.get("account") == call.get("account")]}}} for call in tools]}})
 
 
 def main() -> None:

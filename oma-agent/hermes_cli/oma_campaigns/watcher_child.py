@@ -1,6 +1,6 @@
 """Run one campaign activity watcher in its own process and print its result as one JSON line.
 
-Reads {code, campaign_id, checkpoint, since, servers, rename_fields} on stdin and calls the watcher's `check(ctx)`.
+Reads {code, campaign_id, checkpoint, since, servers, accounts, rename_fields} on stdin and calls the watcher's `check(ctx)`.
 It shares the collector sandbox (restricted builtins, allow-listed imports, the profile's MCP routes as the only way
 out) and adds the watcher limits: a cap on `ctx.tool` calls and on provider calls (each tool inside
 COMPOSIO_MULTI_EXECUTE_TOOL counts), and a refusal of tools whose verb writes. `rename_fields` simulates a provider
@@ -88,7 +88,7 @@ def main() -> int:
     request = json.loads(sys.stdin.read())
     safe = {key: value for key, value in vars(builtins).items() if key not in BLOCKED_NAMES}
     namespace = {"__builtins__": {**safe, "__import__": _import}, "__name__": "watcher"}
-    tools = Tools(request.pop("servers"))
+    tools = Tools(request.pop("servers"), request.pop("accounts", None))
     ctx = Context(request, tools)
     try:
         exec(compile(request["code"], "watcher.py", "exec"), namespace)  # Checked code, restricted builtins.

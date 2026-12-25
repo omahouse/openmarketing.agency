@@ -58,7 +58,7 @@ test("connect another account is the row's own way, unless it only saves the sam
   const signIn = toolStep(wordpress, status, "demo", "connect");
   assert.equal(signIn.composio, true);
   assert.equal(anotherAccount(signIn, choices), signIn);
-  // GitHub is signed in to Composio: Composio keeps one account per app, so its step is the reuse choice itself.
+  // GitHub is signed in to Composio: reusing it brings the choice among its accounts, so its step is the reuse choice itself.
   const github: ToolIntegration = { ...wordpress, id: "github", name: "GitHub", local: false, composio: "github" };
   const signedIn = toolStep(github, status, "demo", "connect");
   assert.deepEqual(signedIn.binding, { source: "composio" });

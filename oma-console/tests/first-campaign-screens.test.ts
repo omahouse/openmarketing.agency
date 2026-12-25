@@ -114,6 +114,23 @@ test("connecting everything only makes the campaign ready: the owner starts it",
   assert.doesNotMatch(ready, /Starting|starts on its own|flow-spinner/);
 });
 
+test("a connected tile names its account, and lets the owner switch between several", () => {
+  const accounts = [{ id: "gmail_blue-fox", name: "hi@acme.test" }, { id: "gmail_red-owl", name: "ines@acme.test" }];
+  const gmail = (more: Partial<ToolIntegration>) => connect("installed", tools([row("gmail", "Gmail", { binding: { source: "composio" }, ...more })], { gmail: true }));
+  const one = gmail({ accounts: accounts.slice(0, 1) });
+  assert.match(one, /<span class="fc-tool-note" title="hi@acme\.test · through Composio">/);
+  assert.doesNotMatch(one, /<select/);
+  const several = gmail({ accounts, binding: { source: "composio", account: "gmail_red-owl" } });
+  assert.match(several, /<select aria-label="Gmail account">.*<option value="gmail_red-owl" selected="">ines@acme\.test<\/option>/);
+  assert.doesNotMatch(several, /through Composio/);
+  assert.match(text(several), /Everything is connected\./);
+  // The chosen account signed out: the campaign waits, and the tile offers the other account.
+  const gone = gmail({ accounts: accounts.slice(0, 1), binding: { source: "composio", account: "gmail_red-owl" }, account_missing: true });
+  assert.match(text(gone), /Once Gmail is connected, you can start the campaign\./);
+  assert.match(text(gone), /The chosen account is signed out\. Choose another or sign in again\. Account Choose one hi@acme\.test/);
+  assert.match(gone, /aria-label="Connect: Gmail"/);
+});
+
 test("on a hosted install, connecting never sends the owner to Composio's key, credentials or wallet", () => {
   // X has no one-click sign-in, and Gemini runs on Composio Instant.
   const rows = [row("x", "X", { composio: "twitter", connectable: false }), row("gemini", "Gemini", { composio_instant: true }), row("reddit", "Reddit")];

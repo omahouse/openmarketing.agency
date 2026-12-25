@@ -38,7 +38,7 @@ def picked(bundle, monkeypatch):
     monkeypatch.setattr(server, "query_campaign_composio",
                         lambda _root, slugs, **_: (True, {slug: connected.get(slug, False) for slug in slugs}, None))
     monkeypatch.setattr(server, "composio_credentials", lambda _root: ({"url": "https://composio.test", "header": "x-api-key"}, "key"))
-    monkeypatch.setattr(server, "composio_labels", lambda _root, _slugs: {})
+    monkeypatch.setattr(server, "composio_accounts", lambda _root, _slugs: {})
     return home, path, setup, connected, main
 
 

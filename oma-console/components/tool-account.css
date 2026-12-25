@@ -1,0 +1,15 @@
+/* The account a tool works on, to switch between several: a small select in the place of the line that names it. */
+
+.tool-account { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; color: #6b7680; font-size: 12.5px; line-height: 16px; }
+.tool-account-name { flex: none; }
+.tool-account-select { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 260px; }
+/* As wide as the account it shows, not as the longest one in the list. */
+.tool-account select {
+  field-sizing: content; box-sizing: border-box; max-width: 100%; min-width: 0; height: 28px; padding: 0 28px 0 10px; overflow: hidden; border: 0; border-radius: 8px;
+  appearance: none; background: #f4f2ee; color: #14232e; font: inherit; font-size: 13px; font-weight: 500; text-overflow: ellipsis;
+  white-space: nowrap; cursor: pointer;
+}
+.tool-account select:hover:not(:disabled) { background: #ebe7e0; }
+.tool-account select:focus-visible { outline: 2px solid #0a6e7e; outline-offset: 2px; }
+.tool-account select:disabled { cursor: default; opacity: 0.6; }
+.tool-account svg { position: absolute; right: 9px; color: #6b7680; pointer-events: none; }
