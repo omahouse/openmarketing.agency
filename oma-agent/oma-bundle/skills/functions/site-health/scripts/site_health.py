@@ -54,7 +54,7 @@ PLATFORM = ("vercel.app", "netlify.app", "pages.dev", "workers.dev", "hostingers
 SUBDOMAINS = ("www", "blog", "docs", "help", "staging", "stage", "dev", "demo", "preview", "beta", "test", "old", "new", "next", "classic", "legacy", "v1", "v2")
 PRIORITY = {"P0": 100, "P1": 10, "digest": 1}
 MAX_BODY, MAX_SITEMAP, MAX_HOPS = 2_000_000, 52_000_000, 6  # Google reads 2 MB of a page and 50 MB of a sitemap
-MAX_SITEMAPS = 60  # files
+MAX_SITEMAPS = 200  # files
 FEW_CHARACTERS = 200  # a main part with less text than this, no form and no media is empty until a script fills it
 SENTENCE = 80  # characters in one piece of text
 MANY_VISITS = 0.05    # pages with this share of the visits from search are urgent when search engines lose them
@@ -376,7 +376,7 @@ class Robots:
 
 
 def sitemap_urls(web, start, limit=MAX_SITEMAPS):
-    """Every page address in the sitemaps, with its sitemap, and the sitemaps that could not be read."""
+    """Every page address in the sitemaps, with its sitemap; the sitemaps that could not be read; the ones that were tried; whether more were left."""
     queue, seen, pages, bad = list(dict.fromkeys(start)), set(), {}, []
     while queue and len(seen) < limit:
         address = queue.pop(0)
@@ -403,7 +403,7 @@ def sitemap_urls(web, start, limit=MAX_SITEMAPS):
                 queue.append(loc.strip())
             else:
                 pages.setdefault(normal(loc), address)
-    return pages, bad, sorted(seen)
+    return pages, bad, sorted(seen), bool(set(queue) - seen)
 
 
 def template(url):
@@ -415,6 +415,11 @@ def template(url):
 def kind_of(url):
     """`template`, with the pages at the top of a host as one kind: many blogs keep their posts there."""
     return template(url) if template(url).endswith("/*") else f"{host_of(url)}/"
+
+
+def twin_of(url):
+    """The same address with, or without, the last slash."""
+    return url[:-1] if url.endswith("/") else url + "/"
 
 
 def slashless(url):
@@ -467,7 +472,7 @@ def discover(site, web):
     start = [*site.get("sitemaps", [])]
     for host in serving:
         start += [*Robots(web.follow(f"https://{host}/robots.txt")[1].text).sitemaps, f"https://{host}/sitemap.xml"]
-    pages, _, files = sitemap_urls(web, start)
+    pages, _, files, _ = sitemap_urls(web, start)
     groups = defaultdict(list)
     for url in pages:
         groups[template(url)].append(url)
@@ -532,6 +537,8 @@ class Findings:
         if len(item["examples"]) < 5 or (kinds[kind] == 1 and len(item["examples"]) < 8):
             item["examples"].append(example)
         item["urls"].append(example["url"])
+        if example.get("linked_from") or example.get("pages"):  # the address alone does not show these
+            item.setdefault("seen_on", {})[example["url"]] = (example.get("linked_from") or example["pages"])[:4]
         if (check, scope) in self.accepted or (check, "*") in self.accepted:
             item["accepted"] = True
 
@@ -566,22 +573,26 @@ def answered(reply):
     return 0 < reply.status < 500 and reply.status != 429
 
 
-def needed(issue, example):
-    """The pages to read again for one example of an issue."""
-    if issue["check"] in LINKS:
-        return example.get("linked_from", [])
-    if issue["check"] in NOT_BY_PAGE:
+def recorded(issue):
+    """Every page on which an issue was seen: the examples first."""
+    return list(dict.fromkeys([*(example["url"] for example in issue["examples"]), *issue["urls"]]))
+
+
+def needed(issue, url):
+    """The pages to read again to see whether an issue is still on one of its addresses."""
+    if issue["check"] in NOT_BY_PAGE and issue["check"] not in LINKS:
         return []
-    return example.get("pages", [example["url"]])
+    example = next((example for example in issue["examples"] if example["url"] == url), {})
+    kept = example.get("linked_from") or example.get("pages") or issue.get("seen_on", {}).get(url)
+    return kept or ([] if issue["check"] in LINKS else [url])
 
 
-def again(issues):
+def again(issues, most=200):
     """The pages that say whether each open issue is still there. A crawl reads a sample, so without them an issue whose
     pages are not in the sample looks fixed."""
-    rows = [[*(url for example in issue["examples"] for url in needed(issue, example)), *(issue["urls"] if issue["check"] not in NOT_BY_PAGE else [])]
-            for issue in sorted(issues, key=lambda issue: -issue.get("rank", 0))]
+    rows = [[page for url in recorded(issue) for page in needed(issue, url)] for issue in sorted(issues, key=lambda issue: -issue.get("rank", 0))]
     # one page of each issue first, so a long list of one issue does not push out the others
-    return list(dict.fromkeys(url for turn in zip_longest(*rows) for url in turn if url))[:200]
+    return list(dict.fromkeys(url for turn in zip_longest(*rows) for url in turn if url))[:most]
 
 
 def crawl(site, web, mode, search=None, inspect=None, only=None, deep=(), issues=None):
@@ -623,13 +634,14 @@ def crawl(site, web, mode, search=None, inspect=None, only=None, deep=(), issues
     start = [normal(url) for url in site.get("sitemaps", [])]
     for host in serving:
         start += [normal(url) for url in robots[host].sitemaps] or [f"https://{host}/sitemap.xml"]
-    listed, bad, files = sitemap_urls(web, start)
+    listed, bad, files, more = sitemap_urls(web, start)
     # a usual address that robots.txt does not name may simply not exist; a named one that does not open hides its pages
     by_name = {normal(url) for url in site.get("sitemaps", [])} | {normal(url) for host in serving for url in robots[host].sitemaps}
     usual = {f"https://{host}/sitemap.xml" for host in serving} - by_name
     unread = [item["sitemap"] for item in bad if item["status"] not in (404, 410)
               and (item["sitemap"] not in usual or not isinstance(item["status"], int) or item["status"] == 429 or item["status"] >= 500)]
-    whole = not unread and len(files) < MAX_SITEMAPS and all(robots_answered(host, {"facts": facts}) for host in serving)
+    opened = not unread and all(robots_answered(host, {"facts": facts}) for host in serving)
+    whole = opened and not more
     facts["sitemaps"] = {"files": files, "urls": len(listed), "unread": sorted(unread)}
     for item in bad:
         if item["sitemap"] in {normal(url) for host in serving for url in robots[host].sitemaps}:
@@ -648,7 +660,7 @@ def crawl(site, web, mode, search=None, inspect=None, only=None, deep=(), issues
     had = {example["url"]: max(example.get("clicks") or 0, example.get("clicks_before") or 0) for issue in before if issue["check"] in VISITED for example in issue["examples"]}
     for url in earlier(*VISITED):
         visited.setdefault(url, all_rows.get(url, 0))
-    known = [url for url in again(before) if host_of(url) in serving or url in listed]
+    known = [url for url in again(before, 200 if mode == "watch" else 600) if host_of(url) in serving or url in listed]
     if only is not None:
         chosen = list(dict.fromkeys(normal(url) for url in only))
     elif mode == "watch":
@@ -732,19 +744,19 @@ def crawl(site, web, mode, search=None, inspect=None, only=None, deep=(), issues
                       {"url": url, "sitemap": listed[url]}, route="cms-or-code")
         elif len(chain) > 1:
             found.add("sitemap-redirects", "P1", scope, "The sitemap lists addresses that redirect",
-                      {"url": url, "ends_at": chain[-1][0], "hops": len(chain) - 1, "status": chain[0][1]}, checked=from_map[scope], route="cms-or-code")
+                      {"url": url, "sitemap": listed[url], "ends_at": chain[-1][0], "hops": len(chain) - 1, "status": chain[0][1]}, checked=from_map[scope], route="cms-or-code")
         elif reply.status != 200:
             found.add("sitemap-broken", "P1", scope, "The sitemap lists addresses that do not open",
-                      {"url": url, "status": reply.status or reply.error}, checked=from_map[scope], route="cms-or-code")
+                      {"url": url, "sitemap": listed[url], "status": reply.status or reply.error}, checked=from_map[scope], route="cms-or-code")
         else:
             page = pages.get(url, (None, None))[0]
             if page and noindex(page, reply.headers):
                 # docs platforms keep a hidden old version in the sitemap, and nobody can take it out there
                 if not OLD_VERSION.search(urlsplit(url).path):
-                    found.add("sitemap-noindex", "P1", scope, "The sitemap lists pages that say noindex", {"url": url}, checked=from_map[scope], route="cms-or-code")
+                    found.add("sitemap-noindex", "P1", scope, "The sitemap lists pages that say noindex", {"url": url, "sitemap": listed[url]}, checked=from_map[scope], route="cms-or-code")
             elif page and page.canonical and slashless(page.canonical) != slashless(url):
                 found.add("sitemap-not-canonical", "P1", scope, "The sitemap lists pages that name another page as the main one",
-                          {"url": url, "canonical": page.canonical}, checked=from_map[scope], route="cms-or-code")
+                          {"url": url, "sitemap": listed[url], "canonical": page.canonical}, checked=from_map[scope], route="cms-or-code")
 
     # pages that people reach from search now
     in_map, missing, hidden = {slashless(url) for url in listed}, Counter(), defaultdict(dict)
@@ -843,8 +855,8 @@ def crawl(site, web, mode, search=None, inspect=None, only=None, deep=(), issues
         for scope in per_template:
             end = next((url for url in [*known, *pages] if url in pages and template(url) == scope and urlsplit(url).path != "/"), None)
             if end:
-                twins[end + "/" if not end.endswith("/") else end[:-1]] = end
-        twins |= {example["also"]: example["url"] for issue in before if issue["check"] == "two-addresses" for example in issue["examples"] if example["url"] in pages}
+                twins[twin_of(end)] = end
+        twins |= {twin_of(url): url for url in earlier("two-addresses") if url in pages}
         for twin, reply in web.many(twins).items():
             page = pages[twins[twin]][0]
             if reply.status == 200 and not page.canonical:
@@ -874,7 +886,7 @@ def crawl(site, web, mode, search=None, inspect=None, only=None, deep=(), issues
                 found.add("temporary-redirect", "digest", host_of(url), "A moved page uses a temporary redirect", {"url": url, "to": reply.location, "status": reply.status, "linked_from": sorted(links[url])[:10]}, route="code")
 
     # what a crawler gets in the raw HTML
-    tested_before = [url for url in earlier(*BOT_TEST) if url in pages][:20]
+    tested_before = [url for url in earlier(*BOT_TEST) if url in pages][:20 if mode == "watch" else 60]
     sample = list(dict.fromkeys([url for url in ((ends.get(key) or web.follow(key))[0][-1][0] for key in keys) if url in pages]
                                 + [url for scope in per_template for url in pick([u for u in pages if template(u) == scope], 1)]))[:40 if mode == "full" else 15]
     sample = list(dict.fromkeys([*tested_before, *sample]))
@@ -910,27 +922,33 @@ def crawl(site, web, mode, search=None, inspect=None, only=None, deep=(), issues
         if page.empty and not noindex(page, reply.headers) and (end in key_ends or meant_for_search(end)):
             empty[template(end)].append(end)
     if site.get("bot_test", True):  # some sites send crawlers a finished page and visitors an empty one
-        firsts, reads = {urls[0]: scope for scope, urls in list(empty.items())[:12]}, defaultdict(dict)
+        asked = {url: scope for scope, urls in list(empty.items())[:12] for url in pick(urls, 3)}
+        asked |= {url: scope for scope, urls in empty.items() for url in urls if url in key_ends or url in was_empty}
+        reads, silent_for = defaultdict(dict), set()
         for bot in AI_BOTS:
-            for url, reply in web.many(firsts, BOTS[bot]).items():
+            for url, reply in web.many(asked, BOTS[bot]).items():
                 if reply.status == 200:
                     reads[url][bot] = not Page(reply.text, url).empty
                 elif not answered(reply):
-                    unsure |= set(empty[firsts[url]])
-        for url, scope in firsts.items():
-            if reads[url] and all(reads[url].values()):
-                empty.pop(scope)
-            elif any(reads[url].values()):
-                empty_for[scope] = [bot for bot, text in reads[url].items() if not text]
+                    silent_for.add(url)
+        for scope in dict.fromkeys(asked.values()):
+            tested_pages = [url for url in empty[scope] if url in asked]
+            good = {url for url in tested_pages if reads[url] and all(reads[url].values())}
+            if len(good) == len(tested_pages):  # each page that was asked for has its text, so the others of this kind have it too
+                unsure |= set(empty[scope]) if silent_for & good else set()
+                good = set(empty[scope])
+            unsure |= silent_for & good
+            empty[scope] = [url for url in empty[scope] if url not in good]
+            empty_for |= {url: [bot for bot, text in reads[url].items() if not text] for url in tested_pages if url not in good and any(reads[url].values())}
     waiting = defaultdict(list)
     for scope, urls in empty.items():
         # one short page of a kind can simply be short; a key page, most pages of a kind or a page with not even a heading is a fault
-        most = only is not None or key_ends & set(urls) or (len(urls) > 1 and len(urls) * 2 >= per_template[scope])
+        most = urls and only is not None or key_ends & set(urls) or (len(urls) > 1 and len(urls) * 2 >= per_template[scope])
         for end in urls:
             page = pages[end][0]
             if most or end in was_empty or not page.h1 and page.characters < 30 and slashless(end) in in_map:
                 shut = next(((source, rule) for source in page.sources if host_of(source) in robots and (rule := robots[host_of(source)].blocking_rule("Googlebot", source))), None)
-                waiting[host_of(end)].append({"url": end, "characters": page.characters, **({"empty_for": empty_for[scope]} if scope in empty_for else {}), **({"google_cannot_load": shut[0], "rule": shut[1]} if shut else {})})
+                waiting[host_of(end)].append({"url": end, "characters": page.characters, **({"empty_for": empty_for[end]} if end in empty_for else {}), **({"google_cannot_load": shut[0], "rule": shut[1]} if shut else {})})
     for host, examples in waiting.items():
         dark = [example for example in examples if "rule" in example]
         for example in [*dark, *(example for example in examples if "rule" not in example)]:
@@ -983,20 +1001,24 @@ def crawl(site, web, mode, search=None, inspect=None, only=None, deep=(), issues
                 found.add("schema-broken", "digest", template(end), "Structured data on the page is not valid JSON", {"url": end, "blocks": page.bad_schema}, route="cms-or-code")
 
     # copies of the site on other hosts
-    copies, copy_silent = [item for item in hosts.values() if item.get("role") == "copy"], set()
+    copies, copy_silent = [item for item in hosts.values() if item.get("role") == "copy"], defaultdict(set)
+    # a copy that was open stays in the test when SITE.json does not call it a copy any more. Only the site itself is no copy
+    copies += [hosts.get(host, {"host": host}) for host in dict.fromkeys(issue["scope"] for issue in before if issue["check"] == "open-copy")
+               if host != main and hosts.get(host, {}).get("role") != "copy"]
     by_group = [urls[0] for urls in sorted(groups.values(), key=len, reverse=True)]
     for item in copies:
         paths = [normal(url) for url in item.get("paths", [])] or by_group[:12]
         # the pages that were open before too, next to the same page of the real site. An older list names only the address on the copy
         shown_before = [example for issue in before if issue["check"] == "open-copy" and issue["scope"] == item["host"] for example in issue["examples"]]
         paths = list(dict.fromkeys([*paths, *(example["page"] for example in shown_before if "page" in example),
-                                    *(urlunsplit(("https", host, *urlsplit(example["url"])[2:])) for example in shown_before if "page" not in example for host in serving)]))
+                                    *(urlunsplit(("https", host, *urlsplit(example["url"])[2:])) for example in shown_before if "page" not in example for host in serving if host != item["host"])]))
+        paths = [url for url in paths if host_of(url) != item["host"]]
         tries = [{**entry, "page": url} for url, entry in ((url, same_page(web, url, item["host"])) for url in paths) if entry["answer"] != "nothing"]
         tries = list({entry.get("url") or entry["page"]: entry for entry in sorted(tries, key=lambda entry: entry["answer"] == "same page")}.values())
         for url in paths:
             on_copy = web.follow(urlunsplit(("https", item["host"], *urlsplit(url)[2:])))[1]
             if not (answered(on_copy) or on_copy.error == "no such host") or not answered(web.follow(url)[1]):
-                copy_silent.add(item["host"])
+                copy_silent[item["host"]].add(url)
         rules = Robots(web.follow(f"https://{item['host']}/robots.txt")[1].text)
         open_pages = [entry for entry in tries if entry["answer"] in ("same page", "other page") and not entry.get("noindex") and entry["status"] == 200]
         facts["copies"].append({"host": item["host"], "tried": len(tries), "open": len(open_pages),
@@ -1034,57 +1056,71 @@ def crawl(site, web, mode, search=None, inspect=None, only=None, deep=(), issues
                 found.add("pages-not-indexed", "P1", scope, "Google leaves most of these pages out of its index, so nobody finds them there",
                           {"url": url, "state": row["coverageState"], "last_crawl": row.get("lastCrawlTime")}, checked=len(rows), route="cause")
 
-    def settled(issue):
-        """Whether this crawl tested an open issue again and got the answers. If not, "not found now" proves nothing."""
-        check, scope, urls, examples = issue["check"], issue["scope"], issue["urls"], issue["examples"]
+    def unproven(issue):
+        """The recorded pages of an open issue for which this crawl got no full answer. For these, "not found now" proves nothing."""
+        check, scope, urls = issue["check"], issue["scope"], recorded(issue)
+        examples = {example["url"]: example for example in issue["examples"]}
 
-        def read(some):
-            return all(url in ends and answered(ends[url][1]) for url in some)
+        def silent(url):
+            return url not in ends or not answered(ends[url][1])
 
-        def robots_known(some):
-            return all(robots_answered(host_of(url), {"facts": facts}) for url in some)
-        all_recorded = len(urls) >= issue.get("count", 0)
-        # a watch reads few other pages, so it must read each page of the issue; a full crawl also reads a wide sample
-        its_pages = [url for example in examples for url in needed(issue, example)] + (urls if mode == "watch" and check not in NOT_BY_PAGE else [])
-        if check in FULL_ONLY and not wants(check) or mode == "watch" and check not in NOT_BY_PAGE and not all_recorded:
-            return False
-        if check in GOOGLE:
-            return False  # only new rows from Google show that these are solved
+        def robots_silent(url):
+            return not robots_answered(host_of(url), {"facts": facts})
+        all_named = len(issue["urls"]) >= issue.get("count", 0)
+        if check in GOOGLE:  # only new rows from Google show that these are solved
+            return [url for url in examples if url not in {normal(row["url"]) for row in inspect or []}]
+        if check in FULL_ONLY and not wants(check):
+            return urls
+        if mode == "watch" and check not in NOT_BY_PAGE and not all_named:  # a watch reads few pages that the issue does not name
+            return urls
         if check in ("robots-unavailable", "sitemap-unreadable"):
-            return all(robots_answered(host, {"facts": facts}) for host in serving)
+            return [] if all(robots_answered(host, {"facts": facts}) for host in serving) else urls
         if check == "key-page-blocked":
-            return robots_known(urls) and read(urls)
+            return [url for url in urls if robots_silent(url) or silent(url)]
         if check in ROBOTS:
-            return robots_known(urls) and (whole or all_recorded)
+            return [url for url in urls if robots_silent(url) or not (opened or all_named)]
         if check in VISITED:
-            return read(urls) and (check != "sitemap-missing" or whole or {slashless(url) for url in urls} <= in_map)
+            return [url for url in urls if silent(url) or check == "sitemap-missing" and not whole and slashless(url) not in in_map]
         if check == "soft-404":
-            return all(answered(web.follow(url)[1]) for url in urls)
-        if check == "open-copy":
-            return scope not in copy_silent
+            return [url for url in urls if not answered(web.follow(url)[1])]
+        if check == "open-copy":  # the page of the site that it was compared with, or the same path
+            paths = {urlsplit(url).path for url in copy_silent[scope]}
+            return [url for url in urls if paths and (url not in examples or {urlsplit(url).path, urlsplit(examples[url].get("page", url)).path} & paths)]
         if check in BOT_TEST:
-            def bot_read(bot, url):
-                status = bot_got.get((bot, url), 0)
-                return answered(web.get(url)) and web.get(url).status in (404, 410) or 0 < status < 500 and (check == "bot-refused" or status not in (401, 403, 429))
-            return all(bot_read(example["bot"], example["url"]) for example in examples) and (mode != "watch" or set(urls) <= {url for _, url in bot_got})
+            def bot_silent(url):
+                plain = web.get(url)
+                if plain.status in (404, 410):
+                    return False
+                named = [example["bot"] for example in issue["examples"] if example["url"] == url and "bot" in example]
+                for bot in named or ([scope.split(" ")[-1]] if " " in scope else BOTS):
+                    status = bot_got.get((bot, url), 0)
+                    if not 0 < status < 500 or check != "bot-refused" and status in (401, 403, 429):
+                        return True
+                return False
+            return [url for url in urls if bot_silent(url)]
         if check == "templated-set":
-            return whole
+            return [] if opened else urls
         if check.startswith("sitemap"):  # an address that is in no sitemap any more is solved, when all sitemaps opened
-            return all(read([url]) if url in listed else whole for url in its_pages)
+            return [url for url in urls if (silent(url) if url in listed else not opened or more and examples.get(url, {}).get("sitemap", files[0]) not in files)]
         if check in LINKS:
-            for example in examples:
-                if not example.get("linked_from"):  # an older list does not say which pages link: then the address itself must be good
-                    if web.get(example["url"]).status not in (200, 301, 308):
-                        return False
-            return read(its_pages) and all(answered(reply) for url, reply in tested.items() if url in urls)
+            def link_silent(url):
+                pages_with_it = needed(issue, url)
+                if not pages_with_it:  # an older list does not say which pages link: then the address itself must be good
+                    return url in examples and web.get(url).status not in (200, 301, 308)
+                return any(map(silent, pages_with_it)) or url in tested and not answered(tested[url])
+            return [url for url in urls if link_silent(url)]
         if check == "text-not-in-html":  # a watch reads too few pages of each kind, but it can see that the owner accepted each page
-            return read(its_pages) and not unsure & set(urls) and (mode != "watch" or issue["id"] in found.set_aside)
+            return [url for url in urls if silent(url) or url in unsure or mode == "watch" and issue["id"] not in found.set_aside]
         if check == "two-addresses":
-            return read(its_pages) and all(answered(web.get(example["also"])) for example in examples)
+            return [url for url in urls if silent(url) or not answered(web.get(twin_of(url)))]
         if check == "canonical-redirects":
-            shown = [pages[end][0].canonical for end in (ends[url][0][-1][0] for url in its_pages if url in ends) if end in pages]
-            return read(its_pages) and all(answered(replies[url]) for url in shown if url in replies)
-        return read(its_pages)
+            def target_silent(url):
+                end = ends[url][0][-1][0]
+                target = pages[end][0].canonical if end in pages else None
+                return target in replies and not answered(replies[target])
+            return [url for url in urls if silent(url) or target_silent(url)]
+        return [url for url in urls if any(map(silent, needed(issue, url)))]
+    no_proof = {issue["id"]: unproven(issue) for issue in before}
 
     # rank: priority x page value x how many pages
     by_kind, by_page = defaultdict(lambda: [0, 0]), defaultdict(lambda: [0, 0])
@@ -1114,12 +1150,15 @@ def crawl(site, web, mode, search=None, inspect=None, only=None, deep=(), issues
         if search:
             item["search_28d"] = {"clicks": seen[0], "impressions": seen[1]}
         item["urls"] = item["urls"][:200]
+        if "seen_on" in item:
+            item["seen_on"] = {url: item["seen_on"][url] for url in item["urls"]}
         items.append(item)
     items.sort(key=lambda item: (-item["rank"], item["id"]))
     return {"main": main, "mode": mode if only is None else "check", "at": now(), "requests": web.count, "pages_read": len(pages), "search_rows": len(search or []),
             "asked": len(chosen), "unanswered": sum(reply.status == 0 or reply.status >= 500 for _, reply in ends.values()),
             "scopes": sorted(per_template), "hosts_read": sorted(per_host), "facts": facts, "findings": items,
-            "settled": None if issues is None else sorted(issue["id"] for issue in before if settled(issue)),
+            "settled": None if issues is None else sorted(issue["id"] for issue in before if not no_proof[issue["id"]] and issue["check"] not in GOOGLE),
+            "unproven": {name: urls for name, urls in no_proof.items() if urls},
             "set_aside": sorted(found.set_aside - set(found.items))}
 
 
@@ -1194,12 +1233,26 @@ def robots_answered(host, snapshot):
     return isinstance(status, int) and 0 < status < 500 and status != 429
 
 
+FIELDS = ("check", "priority", "scope", "what", "count", "checked", "kinds", "route", "examples", "rank", "search_28d", "urls", "seen_on")
+
+
+def pages_of(issue, urls):
+    """The part of an issue that is about these pages."""
+    shown = [example for example in issue["examples"] if example["url"] in urls][:8]
+    seen_on = {url: pages for url, pages in issue.get("seen_on", {}).items() if url in urls}
+    if not shown:
+        shown = [{"url": url, **({"linked_from" if issue["check"] in LINKS else "pages": seen_on[url]} if url in seen_on else {})} for url in urls[:5]]
+    return {"urls": list(urls), "count": len(urls), "kinds": dict(Counter(map(template, urls))), "examples": shown, **({"seen_on": seen_on} if seen_on else {})}
+
+
 def merge(snapshot, issues):
-    """New, back, gone and still open. An issue is gone when the crawl tested it again (`settled`) and did not find it."""
+    """New, back, gone and still open. An issue is gone when the crawl tested it again (`settled`) and did not find it.
+    A page without an answer (`unproven`) stays on its issue until a crawl has an answer about it."""
+    no_proof = snapshot.get("unproven") or {}
     known = {issue["id"]: issue for issue in issues["issues"]}
     out = {"new": [], "back": [], "gone": [], "open": 0}
     for item in snapshot["findings"]:
-        fields = {key: item[key] for key in ("check", "priority", "scope", "what", "count", "checked", "kinds", "route", "examples", "rank", "search_28d", "urls") if key in item}
+        fields = {key: item[key] for key in FIELDS if key in item}
         issue = known.get(item["id"])
         if issue is None:
             issue = {"id": item["id"], **fields, "first_seen": snapshot["at"], "times_back": 0, "history": []}
@@ -1209,6 +1262,13 @@ def merge(snapshot, issues):
                 out["new"].append(item["id"])
         else:
             if snapshot["mode"] == "full" or item["count"] >= issue.get("count", 0):
+                left = [url for url in no_proof.get(item["id"], []) if url not in item["urls"]]
+                if left and issue["state"] in OPEN:
+                    old = pages_of(issue, left)
+                    fields |= {"urls": [*left, *item["urls"]][:200], "count": item["count"] + len(left), "examples": [*item["examples"], *old["examples"]],
+                               "kinds": dict(Counter(item["kinds"]) + Counter(old["kinds"])), "seen_on": {**item.get("seen_on", {}), **old.get("seen_on", {})}}
+                    fields["checked"] = item["checked"] and max(item["checked"], fields["count"])
+                issue.pop("seen_on", None)
                 issue.update(fields)
             # else: a watch reads a sample of the pages, so it keeps the wider read's pages, counts and rank
             if issue["state"] in ("live", "confirmed"):
@@ -1221,7 +1281,12 @@ def merge(snapshot, issues):
         issue["last_seen"] = snapshot["at"]
     seen = {item["id"] for item in snapshot["findings"]}
     for issue in issues["issues"]:
-        if issue["id"] in seen or issue["state"] not in OPEN or issue["id"] not in (snapshot.get("settled") or []):
+        if issue["id"] in seen or issue["state"] not in OPEN:
+            continue
+        if issue["id"] not in (snapshot.get("settled") or []):
+            left = no_proof.get(issue["id"], [])
+            if left and issue["check"] not in GOOGLE and len(left) < len(recorded(issue)):  # the other pages are fixed
+                issue.update(pages_of(issue, left))
             continue
         if issue["id"] in snapshot.get("set_aside", []):
             step(issue, "accepted", PAGES_ACCEPTED)
@@ -1265,21 +1330,19 @@ def check_one(site, web, issue, inspect=None):
     """The issue's pass test: read the issue's own pages again. It passes when none shows the issue and the site answered.
     `inspect`: new URL Inspection rows, for the issues that only Google's own answer shows."""
     kind, targets, search = issue["check"], set(), None
-    urls = list(dict.fromkeys([*(example["url"] for example in issue["examples"]), *issue["urls"][:25]]))
+    # a long list is read as an even part of it, and the crawl must prove that part
+    urls = recorded(issue)
+    urls = urls if kind in VISITED else list(dict.fromkeys([*urls[:8], *pick(urls, 100 if AGAIN.get(kind) == "pages" else 60)]))
+    part = {} if kind in ROBOTS or kind == "open-copy" else pages_of(issue, urls)
     if kind == "open-copy":
-        site = {**site, "hosts": [item for item in site["hosts"] if item["host"] == issue["scope"] or item.get("role") != "copy"]}
+        site = {**site, "hosts": [item for item in site.get("hosts", []) if item["host"] == issue["scope"] or item.get("role") != "copy"]}
         urls = []
-    elif AGAIN.get(kind) == "pages":
-        urls = issue["urls"][:100] or [example["url"] for example in issue["examples"]]
-    elif AGAIN.get(kind) == "set":
-        urls = list(dict.fromkeys(url for example in issue["examples"] for url in example.get("pages", [example["url"]])))
-    elif AGAIN.get(kind) == "linking":
-        targets = set(issue["urls"]) | {example["url"] for example in issue["examples"]}
-        urls = list(dict.fromkeys(url for example in issue["examples"] for url in example.get("linked_from", [])))
-    elif kind in FULL_ONLY:
+    elif AGAIN.get(kind) in ("set", "linking"):
+        targets = set(recorded(issue)) if AGAIN[kind] == "linking" else set()
+        urls = list(dict.fromkeys(page for url in urls for page in needed(issue, url)))
+    elif kind in FULL_ONLY and kind not in AGAIN:
         raise SystemExit("This issue needs a full crawl: run crawl --mode full, then merge.")
     elif kind in VISITED:
-        urls = issue["urls"] or urls
         clicks = {example["url"]: example.get("clicks") for example in issue["examples"]}
         search = [{"page": url, "clicks": clicks.get(url) or 1} for url in urls]
     elif kind in GOOGLE:
@@ -1289,7 +1352,7 @@ def check_one(site, web, issue, inspect=None):
         if asked - {normal(row["url"]) for row in inspect}:
             return {"id": issue["id"], "pass": False, "at": now(), "pages": 0, "left": issue.get("count", len(asked)), "examples": issue["examples"][:3],
                     "note": "Only Google shows this issue, so reading the pages proves nothing. Inspect the pages in `examples` in Search Console again and pass the rows: check ... --inspect ROWS.json."}
-    again = crawl(site, web, "check", search, inspect if kind in GOOGLE else None, only=urls or [f"https://{site['main']}/"], deep=(kind,) if kind in AGAIN else (), issues={"issues": [{**issue, "state": "found"}]})
+    again = crawl(site, web, "check", search, inspect if kind in GOOGLE else None, only=urls or [f"https://{site['main']}/"], deep=(kind,) if kind in AGAIN else (), issues={"issues": [{**issue, "state": "found", **part}]})
     left = [item for item in again["findings"] if item["check"] == kind and (item["scope"] == issue["scope"] or kind.startswith(("canonical", "sitemap")))
             and (not targets or targets & set(item["urls"]))]
     silent = again["unanswered"] * 2 > again["asked"]
@@ -1380,6 +1443,7 @@ def main(argv=None):
             item = next((item for item in items if item["id"] == args.id), None)
             if item is None:
                 raise SystemExit(f"No issue {args.id}. Here: " + ", ".join(item["id"] for item in items))
+            item = {key: value for key, value in item.items() if key != "seen_on"}
             print(json.dumps({**item, "urls": item["urls"][:10], "more_urls": max(0, len(item["urls"]) - 10)}, ensure_ascii=False, indent=1))
         else:
             facts = data.get("facts", {})
@@ -1407,6 +1471,7 @@ def main(argv=None):
         issues = load(args.issues)
         ranked = sorted((item for item in issues["issues"] if item["state"] in OPEN), key=lambda item: (-item.get("rank", 0), item["id"]))
         if args.json:
+            ranked = [{key: value for key, value in item.items() if key != "seen_on"} for item in ranked]
             print(json.dumps({"counts": counts(issues), "open": ranked}, ensure_ascii=False, indent=1))
         else:
             print(json.dumps(counts(issues)))

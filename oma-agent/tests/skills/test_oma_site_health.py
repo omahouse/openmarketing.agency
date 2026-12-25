@@ -551,8 +551,8 @@ class AnOpenIssueNeedsProof(unittest.TestCase):
         sh.merge(sh.crawl(site, Web(pages), "full", rows), issues)
         return issues
 
-    def gone(self, pages, issues, mode="full", rows=None, site=SITE):
-        issues = copy.deepcopy(issues)
+    def gone(self, pages, issues, mode="full", rows=None, site=SITE, keep=False):
+        issues = issues if keep else copy.deepcopy(issues)
         return sh.merge(sh.crawl(site, Web(pages), mode, rows, issues=issues), issues)["gone"]
 
     def names(self, issues):
@@ -633,6 +633,7 @@ class AnOpenIssueNeedsProof(unittest.TestCase):
         post, old = f"{BLOG}3", f"{self.base}/old"
         issues = self.start(healthy() | {post: html("A long enough post title 3", post, links=[old])})
         issues["issues"][0]["examples"][0].pop("linked_from")
+        issues["issues"][0].pop("seen_on")
         self.assertEqual(self.gone(healthy(), issues), [])
         self.assertEqual(self.gone(healthy() | {old: (301, {"location": post}, "")}, issues), [f"broken-link:{MAIN}"])
 
@@ -654,6 +655,80 @@ class AnOpenIssueNeedsProof(unittest.TestCase):
         self.assertEqual(self.names(issues), [name])
         url = issues["issues"][0]["examples"][0]["url"]
         self.assertEqual(self.gone(out_of_sitemap(healthy(), url) | {url: (404, {}, "")}, issues), [name])
+
+    def test_a_page_without_an_answer_stays_on_the_list_while_another_page_still_shows_the_fault(self):
+        a, b = f"{BLOG}1", f"{BLOG}2"
+        hide = {url: html(f"A long enough post title {url[-1]}", url, extra=HIDDEN) for url in (a, b)}
+        rows = [{"page": a, "clicks": 50}, {"page": b, "clicks": 40}]
+        issues, name = self.start(healthy() | hide, rows), f"visited-page-noindex:{MAIN}/blog/*"
+        shown_no_more = out_of_sitemap(healthy(), b)
+        first = self.gone(shown_no_more | hide | {b: (0, {}, "")}, issues, rows=rows[:1], keep=True)
+        self.assertEqual(first, [])
+        self.assertNotIn(name, self.gone(shown_no_more | {b: hide[b]}, issues, rows=rows[:1], keep=True))  # only a is fixed
+        issue = next(issue for issue in issues["issues"] if issue["id"] == name)
+        self.assertEqual((issue["urls"], issue["count"]), ([b], 1))
+        self.assertIn(name, self.gone(shown_no_more, issues, rows=rows[:1]))
+
+    def test_a_copy_that_left_the_site_record_is_still_tested(self):
+        copies = SITE | {"hosts": [{"host": COPY, "role": "copy"}]}
+        shown = {f"https://{COPY}/pricing": html("Rotafox pricing", f"https://{COPY}/pricing")}
+        issues = self.start(healthy() | shown, site=copies)
+        for hosts in ([], *([{"host": COPY, "role": role}] for role in ("other", "redirect", "closed", "docs"))):
+            site = SITE | {"hosts": hosts}
+            with self.subTest(hosts=hosts):
+                self.assertNotIn(f"open-copy:{COPY}", self.gone(healthy() | shown, issues, site=site))
+                self.assertFalse(sh.check_one(site, Web(healthy() | shown), issues["issues"][0])["pass"])
+                self.assertIn(f"open-copy:{COPY}", self.gone(healthy() | {f"https://{COPY}/pricing": (301, {"location": f"{self.base}/pricing"}, "")}, issues, site=site))
+
+    def test_one_page_that_bots_can_read_says_nothing_about_the_other_empty_pages(self):
+        a, b = f"{BLOG}1", f"{BLOG}2"
+        empty = {url: shell(url, "<h1>Post</h1><script src=/static/main.js></script>") for url in [f"{BLOG}{number}" for number in range(8)]}
+        issues, name = self.start(healthy() | empty), f"text-not-in-html:{MAIN}"
+        self.assertIn(name, self.names(issues))
+        issue = next(issue for issue in issues["issues"] if issue["id"] == name)
+        text = "Every plan has the same rota tools. " * 10
+
+        def ready(*urls):
+            return {(url, sh.BOTS[bot]): html("Post", url) + text for url in urls for bot in sh.AI_BOTS}
+        self.assertEqual(self.gone(healthy() | empty | ready(f"{BLOG}0"), issues), [])
+        self.assertFalse(sh.check_one(SITE, Web(healthy() | empty | ready(f"{BLOG}0")), issue)["pass"])
+        rest = [url for url in empty if url != b]
+        self.assertEqual(self.gone(healthy() | empty | ready(*rest), issues), [])
+        self.assertIn(name, self.gone(healthy() | empty | ready(*empty), issues))
+        found = ids(healthy() | {a: empty[a], b: empty[b]} | ready(a), SITE | {"key_pages": [a, b]})[name]
+        self.assertEqual([example["url"] for example in found["examples"]], [b])
+
+    def test_a_site_with_as_many_sitemaps_as_the_limit_is_read_in_full(self):
+        def site(children, wrong=()):
+            index = "".join(f"<sitemap><loc>{self.base}/s{number}.xml</loc></sitemap>" for number in range(children))
+            files = {f"{self.base}/s{number}.xml": sitemap(*wrong) if number == 0 else sitemap(f"{BLOG}{number % 8}") for number in range(children)}
+            return healthy() | files | {f"{self.base}/sitemap.xml": (200, {}, f"<sitemapindex>{index}</sitemapindex>")}
+        dead = f"{BLOG}99"
+        issues = self.start(site(sh.MAX_SITEMAPS - 1, [dead]))
+        self.assertEqual(self.names(issues), [f"sitemap-broken:{MAIN}"])
+        self.assertEqual(self.gone(site(sh.MAX_SITEMAPS - 1), issues), [f"sitemap-broken:{MAIN}"])
+        # more files than the limit: the file that named the page was read, and does not name it any more
+        self.assertEqual(self.gone(site(sh.MAX_SITEMAPS + 5), self.start(site(sh.MAX_SITEMAPS + 5, [dead]))), [f"sitemap-broken:{MAIN}"])
+
+    def test_a_dead_link_that_is_no_example_is_followed_from_the_page_that_has_it(self):
+        def site(numbers):
+            return healthy() | {f"{BLOG}{number % 8}": html(f"A long enough post title {number % 8}", f"{BLOG}{number % 8}", links=[f"{self.base}/dead/{item}" for item in numbers if item % 8 == number % 8]) for number in range(8)}
+        issues = self.start(site(range(24)))
+        shown = {int(example["url"].rsplit("/", 1)[1]) for example in issues["issues"][0]["examples"]}
+        last = next(number for number in range(24) if number not in shown)
+        page = f"{BLOG}{last % 8}"
+        self.assertEqual(self.gone(site([]) | {page: (0, {}, "")}, issues), [])
+        self.assertEqual(self.gone(site([]), issues), [f"broken-link:{MAIN}"])
+
+    def test_long_lists_close_after_a_few_crawls(self):
+        checks = ("canonical-conflict", "canonical-broken", "sitemap-broken", "schema-broken", "redirect-chain")
+        urls = {check: [f"{self.base}/{check}/{number}" for number in range(200)] for check in checks}
+        issues = {"issues": [{"id": f"{check}:{MAIN}", "check": check, "scope": MAIN, "priority": "P1", "state": "applied", "count": 200, "rank": 5, "times_back": 0,
+                              "history": [], "examples": [{"url": url} for url in urls[check][:5]], "urls": urls[check]} for check in checks]}
+        pages = healthy() | {url: html(f"The page {url[-30:]}", url) for group in urls.values() for url in group}
+        for _ in range(3):
+            sh.merge(sh.crawl(SITE, Web(pages), "full", issues=issues), issues)
+        self.assertEqual({issue["state"] for issue in issues["issues"]}, {"live"})
 
     def test_a_known_broken_link_with_a_query_is_tested_before_the_limit_for_one_address(self):
         post = f"{BLOG}3"
