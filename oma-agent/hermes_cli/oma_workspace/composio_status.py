@@ -20,8 +20,8 @@ CONNECTED_TTL = 300.0
 UNCONNECTED_TTL = 30.0
 _PROBE = Lock()
 _ANSWERS: dict[tuple[str, str], dict[str, tuple[bool, float]]] = {}
-# The name of the account each connected toolkit uses, from the same answers; never a key or token.
-_LABELS: dict[tuple[str, str], dict[str, str]] = {}
+# The accounts signed in to each toolkit, from the same answers; never a key or token.
+_ACCOUNTS: dict[tuple[str, str], dict[str, list[dict]]] = {}
 
 
 def _account(url, headers):
@@ -59,18 +59,13 @@ def lookup(url, headers, slugs, *, fresh=False):
         if not fresh and (hit := _cached(account, slugs)) is not None:
             return hit, None
         names = {item["composio"].lower(): item.get("name") for item in integration_catalog().values() if item.get("composio")}
-        labels = {}
-        found = toolkit_connections(url, headers, [slug.lower() for slug in slugs], names=names, labels=labels)
+        signed_in = {}
+        found = toolkit_connections(url, headers, [slug.lower() for slug in slugs], names=names, accounts=signed_in)
         # A toolkit Composio didn't report on has no active connection.
         connections = {slug: found.get(slug.lower(), False) for slug in slugs}
         now = monotonic()
         _ANSWERS.setdefault(account, {}).update({slug: (connected, now) for slug, connected in connections.items()})
-        known = _LABELS.setdefault(account, {})
-        for slug in slugs:
-            if labels.get(slug.lower()):
-                known[slug] = labels[slug.lower()]
-            else:
-                known.pop(slug, None)
+        _ACCOUNTS.setdefault(account, {}).update({slug: signed_in.get(slug.lower(), []) for slug in slugs})
         return connections, None
     except MCPCheckError as error:
         return {}, str(error)
@@ -78,8 +73,8 @@ def lookup(url, headers, slugs, *, fresh=False):
         _PROBE.release()
 
 
-def account_labels(url, headers, slugs):
-    """``{slug: account name}`` for the toolkits a check found connected, from the answers already kept; it never asks
-    Composio, so a toolkit no check has answered yet has no name."""
-    known = _LABELS.get(_account(url, headers), {})
-    return {slug: known[slug] for slug in slugs if slug in known}
+def accounts(url, headers, slugs):
+    """``{slug: accounts}`` signed in to each toolkit, from the answers already kept; it never asks Composio, so a
+    toolkit no check has answered yet has none."""
+    known = _ACCOUNTS.get(_account(url, headers), {})
+    return {slug: known[slug] for slug in slugs if known.get(slug)}

@@ -30,6 +30,7 @@ from tempfile import TemporaryDirectory
 
 from hermes_cli._startup_fast import project_root_str
 from hermes_cli.oma_campaigns.analytics import AnalyticsError, _prepare, campaign_dir, save_observations
+from hermes_cli.oma_campaigns.connection_state import COMPOSIO_ACCOUNTS
 from hermes_cli.oma_campaigns.monitoring import collected_by_oma, read_plan
 from hermes_cli.oma_campaigns.publications import metric_records
 from hermes_cli.oma_campaigns.site_issues import records as issue_records
@@ -174,6 +175,12 @@ def _servers(profile: Path) -> dict:
     return servers
 
 
+def _accounts(profile: Path) -> dict:
+    """The account the owner chose in each app, by toolkit, as the campaign's last sync gave it to the profile."""
+    accounts = read_mapping(_member(profile, "config.yaml")).get(COMPOSIO_ACCOUNTS)
+    return accounts if isinstance(accounts, dict) else {}
+
+
 def _child_pythonpath() -> str:
     """The repo plus the runtime's extra site-packages, so the child can import mcp/anyio.
 
@@ -194,7 +201,8 @@ def _execute(home: Path, profile: Path, campaign_id: str, measure: dict, code: s
     # measure uses their provider IDs to tell the campaign's posts from the rest of the brand account.
     directory = campaign_dir(home, campaign_id)
     payload = json.dumps({"code": code, "measure": measure, "campaign_id": campaign_id, "servers": _servers(profile),
-                          "publications": metric_records(directory), "issues": issue_records(directory)})
+                          "accounts": _accounts(profile), "publications": metric_records(directory),
+                          "issues": issue_records(directory)})
     with TemporaryDirectory(prefix="oma-collector-") as scratch:
         env = {"PATH": os.environ.get("PATH", ""), "HOME": scratch, "TMPDIR": scratch, "PYTHONDONTWRITEBYTECODE": "1",
                "PYTHONPATH": _child_pythonpath()}

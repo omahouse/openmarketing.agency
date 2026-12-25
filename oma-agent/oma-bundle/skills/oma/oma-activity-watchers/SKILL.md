@@ -96,7 +96,8 @@ the code, save it and test it.
 - `ctx.tool(server, tool_name, arguments)` calls one of your MCP routes and returns the decoded JSON. `ctx.servers`
   lists the routes. It is the only way out of the sandbox: no files and no network. Call Composio tools through
   `COMPOSIO_MULTI_EXECUTE_TOOL` with `{"tools": [{"tool_slug": ..., "arguments": {...}}]}`, as you did while
-  exploring. Each tool's data comes back at `["data"]["results"][i]["response"]["data"]`.
+  exploring. Each tool's data comes back at `["data"]["results"][i]["response"]["data"]`. OMA adds the account the
+  owner chose for the app in Campaign → Tools, so leave `account` out.
 - Imports allowed: json, math, statistics, re, datetime, collections, itertools, functools, decimal, urllib.parse,
   zoneinfo.
 - `ctx.checkpoint` is what your last run returned, or None. When it is None, report activity newer than `ctx.since`

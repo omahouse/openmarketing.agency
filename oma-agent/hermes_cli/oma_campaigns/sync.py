@@ -19,7 +19,7 @@ from hermes_cli.config import (
 from hermes_cli.config_backend import config_version, require_file_tooling
 from hermes_cli.oma_campaigns.bundle import HUMANIZER_SKILL, seed_lead_skills
 from hermes_cli.oma_campaigns.connection_state import (
-    APPLIED, CONNECTIONS, MANAGED_MCP, pack_bindings, role_routing, route_digest, routing_applied, saved_bindings,
+    APPLIED, COMPOSIO_ACCOUNTS, CONNECTIONS, MANAGED_MCP, pack_bindings, role_routing, route_digest, routing_applied, saved_bindings,
 )
 from hermes_cli.oma_campaigns.credentials import (
     COMPOSIO_KEY, apply_credential_updates, key_status, plan_credential_updates,
@@ -308,7 +308,7 @@ def _plan_inheritance(home: Path, agent_id: str, campaign: _Campaign) -> _AgentU
     retired = {COMPOSIO_KEY} if _retired_composio_key(native, required, stored) else set()
     names, available = key_status(required, {key: value for key, value in {**stored, **credentials}.items() if key not in retired})
     next_record = {**record, "all-keys": sorted(names), "available-keys": sorted(available)}
-    updated = tuple(key for key in ("model", "mcp_servers", MANAGED_MCP, "agent", "timezone")
+    updated = tuple(key for key in ("model", "mcp_servers", MANAGED_MCP, COMPOSIO_ACCOUNTS, "agent", "timezone")
                     if native.get(key) != next_native.get(key))
     return _AgentUpdate(
         agent_id, record_path, digest, native_path, before, next_record if next_record != record else None,

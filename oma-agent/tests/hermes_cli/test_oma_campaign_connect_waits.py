@@ -192,7 +192,8 @@ def test_a_tool_nothing_connects_is_still_no_blocker(bundle, campaign, monkeypat
 def test_a_campaign_agent_reads_the_workspace_tools_of_its_own_campaign_only(bundle, campaign, capsys, monkeypatch):
     home, source, main = bundle
     _other_campaign(source, ["notion"], {"composio": {"source": "composio", "integrations": ["notion"]}})
-    monkeypatch.setattr(server, "composio_labels", lambda _root, slugs: {"notion": "Acme workspace"})
+    monkeypatch.setattr(server, "composio_accounts", lambda _root, slugs: {"notion": [
+        {"id": "notion_blue-fox", "name": "Acme workspace", "default": True, "person": "acme"}]})
     monkeypatch.setenv("HERMES_HOME", str(home / "profiles" / PUBLISHER))
     assert main(["workspace-tools"]) == 0
     result = json.loads(capsys.readouterr().out)

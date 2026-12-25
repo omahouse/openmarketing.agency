@@ -99,7 +99,7 @@ def composio_slugs(entries: list[dict]) -> list[str]:
                    if entry["binding"]["source"] == COMPOSIO and catalog.get(entry["tool"], {}).get("composio")})
 
 
-def _working(entry: dict, composio: tuple[bool, dict, str | None], endpoints: dict, inventory: dict | None,
+def _working(entry: dict, composio: tuple[bool, dict, str | None], accounts: dict, endpoints: dict, inventory: dict | None,
              registry: bool = True):
     """Whether the connection works now: True, False, or None when OMA couldn't check.
 
@@ -112,6 +112,8 @@ def _working(entry: dict, composio: tuple[bool, dict, str | None], endpoints: di
         slug = integration_catalog().get(entry["tool"], {}).get("composio")
         if not configured:
             return False
+        if connections.get(slug) is True and (chosen := binding.get("account")):
+            return any(account["id"] == chosen for account in accounts.get(slug, []))
         return True if connections.get(slug) is True else None if error else False
     if binding["source"] == "external-mcp":
         ident = binding.get("endpoint_id")
@@ -128,28 +130,31 @@ def _working(entry: dict, composio: tuple[bool, dict, str | None], endpoints: di
                 and all(row[field] == binding[field] for field in ("instance_id", "app_id", "deployment_id")))
 
 
-def describe(entries: list[dict], own: dict, *, composio: tuple[bool, dict, str | None], labels: dict,
+def describe(entries: list[dict], own: dict, *, composio: tuple[bool, dict, str | None], accounts: dict,
              endpoints: dict, inventory: dict | None, registry: bool = True) -> list[dict]:
     """The connections elsewhere, by tool, each with the account's name and whether it works now.
 
-    *own* is this campaign's saved bindings: a connection it already uses the same way is left out. *labels* names
-    Composio accounts by toolkit; an External MCP is named as it was registered.
+    *own* is this campaign's saved bindings: a connection it already uses the same way is left out, and so is every
+    Composio one of a tool it runs through Composio itself, which chooses among the same accounts on its own row.
+    *accounts* are those signed in through Composio, by toolkit; an External MCP is named as it was registered.
     """
+    from hermes_cli.oma_workspace.composio_accounts import in_use
+
     catalog = integration_catalog()
     tools: dict[str, dict] = {}
     for entry in entries:
         tool, binding = entry["tool"], entry["binding"]
-        if own.get(tool) == binding:
+        if own.get(tool) == binding or binding["source"] == COMPOSIO == (own.get(tool) or {}).get("source"):
             continue
         item = catalog.get(tool, {})
-        account = (labels.get(item.get("composio")) if binding["source"] == COMPOSIO
+        account = (in_use(accounts.get(item.get("composio"), []), binding.get("account")) if binding["source"] == COMPOSIO
                    else getattr(endpoints.get(binding.get("endpoint_id")), "name", None)
                    if binding["source"] == "external-mcp" else None)
         row = tools.setdefault(tool, {"id": tool, "name": item.get("name", tool), "composio": item.get("composio"),
                                       "connections": []})
         row["connections"].append({"source": binding["source"], "binding": binding, "account": account,
                                    "used_in": entry["used_in"],
-                                   "working": _working(entry, composio, endpoints, inventory, registry)})
+                                   "working": _working(entry, composio, accounts, endpoints, inventory, registry)})
     return list(tools.values())
 
 
@@ -195,7 +200,7 @@ def view(home: Path, campaign_id: str, tools: list[str] | None = None) -> dict:
     composio = server.query_campaign_composio(home / "oma", slugs) if slugs else (True, {}, None)
     endpoints = server._external_endpoint_choices(home)
     described = {row["id"]: row for row in describe(
-        entries, own, composio=composio, labels=server.composio_labels(home / "oma", slugs) if slugs else {},
+        entries, own, composio=composio, accounts=server.composio_accounts(home / "oma", slugs) if slugs else {},
         endpoints=endpoints, inventory=_inventory(entries), registry=external_mcp.available(home))}
     catalog = integration_catalog()
     listed = requested or [tool for tool in described if not own.get(tool)]

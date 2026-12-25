@@ -27,6 +27,10 @@ def _campaign(home: Path, campaign_id: str, name: str, tools: list[str], connect
     return directory / "config.yaml"
 
 
+def _account(ident: str, name: str | None) -> dict:
+    return {"id": ident, "name": name, "default": False, "person": name}
+
+
 @pytest.fixture
 def workspace(tmp_path, monkeypatch):
     """Directory Listings has GitHub without a source; Search Content and Technical SEO connect GitHub and WordPress,
@@ -48,12 +52,13 @@ def workspace(tmp_path, monkeypatch):
         return True, {"github": True}, None
 
     monkeypatch.setattr(server, "query_campaign_composio", composio)
-    monkeypatch.setattr(server, "composio_labels", lambda _root, slugs: {"github": "surajbeston"} if "github" in slugs else {})
+    signed_in = {"github": [_account("github_blue-fox", "surajbeston")]}
+    monkeypatch.setattr(server, "composio_accounts", lambda _root, slugs: {slug: signed_in[slug] for slug in slugs if slug in signed_in})
     monkeypatch.setattr(server, "_external_endpoint_choices", lambda _home: {ENDPOINT: SimpleNamespace(
         name="Acme blog", url="https://blog.example.test/mcp?token=abc", headers={"Authorization": "Bearer sk-secret"})})
     monkeypatch.setattr(integration_bindings, "load_inventory", lambda: {"initialized": True, "instance_id": INSTANCE, "apps": [
         {"app_id": "wordpress", "deployment": {"deployment_id": DEPLOYMENT, "state": "running", "url": "https://wp.example.test"}}]})
-    return SimpleNamespace(home=home, probes=probes)
+    return SimpleNamespace(home=home, probes=probes, signed_in=signed_in)
 
 
 def test_the_view_names_each_connection_elsewhere_and_where_it_is_used(workspace):

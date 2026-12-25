@@ -19,7 +19,7 @@ def _ready(row: dict, result: dict) -> bool:
     if not binding:
         return False
     if binding["source"] == "composio":
-        return bool(row["composio"] and result["configured"]
+        return bool(row["composio"] and result["configured"] and not row.get("account_missing")
                     and (result["connections"].get(row["composio"]) is True or row["composio_instant"]))
     if binding["source"] == "external-mcp":
         return any(endpoint["id"] == binding.get("endpoint_id") for endpoint in row["external_endpoints"])

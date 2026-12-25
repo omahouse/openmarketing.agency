@@ -18,11 +18,12 @@ from cron.scheduler_oma import managed_job_result
 from hermes_cli import kanban_db as kb
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.kanban_db_dispatch import _lane_rows
-from hermes_cli.oma_campaigns import watchers, watchers_cron
+from hermes_cli.oma_campaigns import collectors, watchers, watchers_cron
+from hermes_cli.oma_campaigns.connection_state import COMPOSIO_ACCOUNTS
 from hermes_cli.oma_workspace import host_keys
-from hermes_yaml import safe_dump
+from hermes_yaml import safe_dump, safe_load
 
-from tests.hermes_cli.test_campaign_monitoring import CONFIG
+from tests.hermes_cli.test_campaign_monitoring import CONFIG, PLAN
 from tests.waiting import wait_until
 
 BOARD = "campaign-news"
@@ -141,6 +142,34 @@ def test_a_passing_watcher_starts_where_its_test_stopped_and_wakes_the_orchestra
     [(card, comments)] = _tasks(home)  # The burst joined the card the orchestrator hasn't started.
     reported = {line.split("`")[1] for comment in comments for line in comment.body.splitlines() if "`" in line}
     assert reported == {item["id"] for item in burst}
+
+
+def test_watchers_and_collectors_read_the_account_the_owner_chose(home, inbox):
+    _, state = inbox
+    _inbox(state, [{**_message("m1", timedelta(0)), "account": "instagram_blue-fox"},
+                   {**_message("m2", timedelta(0)), "account": "instagram_red-owl"}])
+    profile = home / "profiles/news__orchestrator"
+    config = safe_load((profile / "config.yaml").read_text(encoding="utf-8"))
+    read = ('ctx.tool("inbox", "COMPOSIO_MULTI_EXECUTE_TOOL", {"tools": [{"tool_slug": "INSTAGRAM_LIST_ALL_MESSAGES", '
+            '"arguments": {}%s}]})["data"]["results"][0]["response"]["data"]["messages"]')
+    watch = ('def check(ctx):\n    rows = ' + read + '\n    return {"checkpoint": {}, "items": [{"id": row["id"], '
+             '"kind": "message", "summary": row["text"]} for row in rows]}\n')
+    collect = ('from datetime import timedelta\n\ndef collect(ctx):\n    day = ctx.now.date()\n    return [{"source": "listmonk", '
+               '"account": ctx.campaign_id, "metric": "open_rate", "unit": "ratio", "dimensions": {"message": row["id"]}, "value": 1, '
+               '"period_start": (day - timedelta(days=1)).isoformat(), "period_end": day.isoformat()} for row in ' + read + ']\n')
+
+    def run(named=""):
+        items = watchers._execute(profile, "news", watch % named, None, datetime.now(UTC))["items"]
+        rows = collectors._execute(home, profile, "news", PLAN["measures"][0], collect % named)
+        assert [item["id"] for item in items] == [row["dimensions"]["message"] for row in rows]
+        return [item["id"] for item in items]
+
+    assert run() == []  # No choice: the call goes out as the code wrote it.
+    for account, message in (("instagram_blue-fox", "m1"), ("instagram_red-owl", "m2")):
+        (profile / "config.yaml").write_text(safe_dump({**config, COMPOSIO_ACCOUNTS: {"instagram": account}}), encoding="utf-8")
+        assert run() == [message]
+    with pytest.raises(watchers.WatcherError, match="Campaign → Tools"):
+        run(', "account": "instagram_blue-fox"')
 
 
 def test_an_unposted_message_outlives_new_watcher_code(home, inbox, monkeypatch):

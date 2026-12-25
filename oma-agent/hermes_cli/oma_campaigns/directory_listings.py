@@ -195,9 +195,14 @@ def start_submission(home: Path, campaign_id: str, agent_id: str, publication_id
     _check_brand(home, host)
     _check_tools(home, config, agent_id, platform)
     provider = _provider(home, platform) if provider is None else provider
-    # A Product Hunt launch names the account that launches it; with several sign-ins, only that one is used.
-    handle = maker_handle(draft["content"]["text"]) if platform == "product-hunt" else None
-    connected = provider.mailbox(mailbox, handle=handle) if handle else provider.mailbox(mailbox)
+    # With several Product Hunt sign-ins, a launch uses the one the owner chose for the campaign, else the one whose
+    # username the launch names. A sign-in that isn't the named one never launches it.
+    options = {}
+    if platform == "product-hunt":
+        chosen = connection_state.composio_accounts(connection_state.saved_bindings(config)).get("product_hunt_mcp")
+        named = {"handle": maker_handle(draft["content"]["text"]), "account_id": chosen}
+        options = {key: value for key, value in named.items() if value}
+    connected = provider.mailbox(mailbox, **options)
     claim = publications.claim_publication(home, campaign_id, agent_id, publication_id, revision, directory_listing=True)
     reservation = {"campaign_id": campaign_id, "publication_id": publication_id, "revision": revision, "product_url": url,
                    "product_key": host, "mailbox": mailbox, "claim_token": claim["claim_token"],

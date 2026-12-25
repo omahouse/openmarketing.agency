@@ -20,11 +20,15 @@ DEFAULT_PREFIX = "oma-default-"
 # MCP servers that belong to one profile and are never copied or inherited between profiles.
 PRIVATE_PREFIXES = (EXTERNAL_PREFIX, "oma-custom-", DEFAULT_PREFIX)
 MANAGED_MCP = "_oma_managed_mcp_servers"
+# In a role's native config, {toolkit: account ID}: the account the owner chose in each app (``tool_accounts``).
+COMPOSIO_ACCOUNTS = "_oma_composio_accounts"
 IDENTIFIER = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 WORKSPACE_ENDPOINT = re.compile(r"workspace_[a-f0-9]{32}")
 EXTERNAL_ENDPOINT = re.compile(rf"(?:{IDENTIFIER.pattern}|{WORKSPACE_ENDPOINT.pattern})")
 INSTANCE = re.compile(r"inst_[a-f0-9]{12}")
 DEPLOYMENT = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
+# Composio's ID of one signed-in account, such as gmail_blue-fox or ca_1a2b3c.
+ACCOUNT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
 CONNECTORS = {"wordpress", "listmonk", "ghost", "umami", "openscreen", "shlink"}
 COMPOSIO = "composio"
 _FIELDS = {
@@ -75,6 +79,11 @@ def parse_binding(value: object) -> dict | None:
         if not approved_https_url(url, (url,)):
             raise ValueError("Inline External MCP requires an exact operator-approved HTTPS URL.")
         return {**value, **({"headers": checked_auth_refs(value["headers"])} if "headers" in value else {})}
+    if source == COMPOSIO and set(value) == {"source", "account"}:
+        # One of several signed-in accounts. Without it, the campaign has no choice saved and the agents pick one.
+        if not isinstance(value["account"], str) or not ACCOUNT.fullmatch(value["account"]):
+            raise ValueError("Choose one of the accounts signed in to this app.")
+        return dict(value)
     fields = _FIELDS.get(source) if isinstance(source, str) else None
     if fields is None or set(value) != {"source", *fields} or any(
         not matches(pattern, value[key]) for key, pattern in fields.items()
@@ -111,12 +120,16 @@ def saved_bindings(campaign: Mapping) -> dict:
     bindings = {}
     for key, binding in raw.items():
         if key == COMPOSIO:
-            if (not isinstance(binding, Mapping) or set(binding) != {"source", "integrations"}
+            if (not isinstance(binding, Mapping) or set(binding) - {"accounts"} != {"source", "integrations"}
                     or binding["source"] != COMPOSIO or not isinstance(binding["integrations"], list)
                     or not binding["integrations"]):
                 raise ValueError("The shared Composio connection needs a list of integration IDs.")
+            accounts = binding.get("accounts", {})
+            if not isinstance(accounts, Mapping) or not set(accounts) <= {item for item in binding["integrations"] if isinstance(item, str)}:
+                raise ValueError("Choose accounts only for the integrations the shared Composio connection lists.")
             for member in binding["integrations"]:
-                _add_binding(bindings, member, {"source": COMPOSIO})
+                chosen = {"account": accounts[member]} if isinstance(member, str) and member in accounts else {}
+                _add_binding(bindings, member, {"source": COMPOSIO, **chosen})
             continue
         _add_binding(bindings, key, binding)
     return bindings
@@ -134,15 +147,23 @@ def _add_binding(bindings: dict, key: object, binding: object) -> None:
 def pack_bindings(bindings: Mapping) -> dict:
     """Write one shared Composio route and retain explicit disconnects."""
     result = {}
-    composio = []
+    composio = {}
     for key, binding in bindings.items():
         if binding and binding["source"] == COMPOSIO:
-            composio.append(key)
+            composio[key] = binding.get("account")
         else:
             result[key] = binding
     if composio:
-        result[COMPOSIO] = {"source": COMPOSIO, "integrations": sorted(composio)}
+        accounts = {key: composio[key] for key in sorted(composio) if composio[key]}
+        result[COMPOSIO] = {"source": COMPOSIO, "integrations": sorted(composio), **({"accounts": accounts} if accounts else {})}
     return result
+
+
+def composio_accounts(bindings: Mapping) -> dict[str, str]:
+    """The account chosen in each app that runs through Composio, by toolkit."""
+    catalog = integration_catalog()
+    return {catalog[key]["composio"].lower(): binding["account"] for key, binding in sorted(bindings.items())
+            if binding and binding["source"] == COMPOSIO and binding.get("account") and catalog.get(key, {}).get("composio")}
 
 
 def effective_sources(campaign: Mapping) -> dict[str, str | None]:
@@ -258,7 +279,9 @@ def role_routing(campaign: Mapping | None, defaults: Mapping, record: Mapping, n
                 managed[COMPOSIO] = router
     unmanaged = routed_servers(routes, unmanaged, managed=False)
     servers = {**unmanaged, **managed}
+    accounts = composio_accounts(saved_bindings(routes))
     return {
         **({"mcp_servers": servers} if servers or defaults or "mcp_servers" in native else {}),
         **({MANAGED_MCP: sorted(managed)} if managed or MANAGED_MCP in native else {}),
+        **({COMPOSIO_ACCOUNTS: accounts} if accounts or COMPOSIO_ACCOUNTS in native else {}),
     }
