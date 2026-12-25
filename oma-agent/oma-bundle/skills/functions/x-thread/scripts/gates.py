@@ -11,6 +11,7 @@ The claim check (claim-check.md, a fresh agent) checks what a program cannot: cl
 import argparse
 import json
 import re
+import statistics
 import sys
 
 TEXT_FUNCTIONS = {"x-post", "x-thread", "linkedin-post"}
@@ -128,6 +129,61 @@ def lines_of(text):
 def x_length(text):
     t = URL_RE.sub("x" * 23, text)
     return len(t) + len(EMOJI_RE.findall(t))
+
+
+def is_question(line):
+    """True when the first sentence of *line* asks the reader something. A quoted question that the line reports
+    ('"Does it work offline?" a customer asked.') is not one."""
+    return re.split(r"(?<=[.!?])\s+", line.strip(), maxsplit=1)[0].rstrip("\"'”’)").endswith("?")
+
+
+# How a person writes, in numbers: (name, unit, margin). A draft outside the range of the person's own posts, by more
+# than the margin or 15%, is marked. On 309 LinkedIn posts by 28 founders, two or more marks met 6% of a founder's own
+# posts and 23% of other people's: a reason to read the draft again, never a reason to refuse it.
+VOICE = [("words in a sentence", "", 1.5), ("sentences of 6 words or fewer", "%", 8), ("words in a paragraph", "", 3),
+         ("sentences that are questions", "%", 6), ("I, me and my", " in 100 words", 1),
+         ("short forms such as don't", " in 100 words", 0.6)]
+# Whatever the samples do, no draft has to have longer sentences or paragraphs than this (about two lines) to pass.
+LONG_ENOUGH = {"words in a sentence": 25, "words in a paragraph": 25}
+VOICE_SAMPLES, VOICE_MARKS = 5, 2
+VOICE_WORDS, SAMPLE_WORDS = 60, 40  # a shorter text shows no rhythm
+WORD_RE = re.compile(r"\w[\w'’\-]*")
+LIST_RE = re.compile(r"^\s*(?:[-•*→]|\d{1,2}[.)])\s+")
+ME = {"i", "i'm", "i've", "i'd", "i'll", "my", "me"}
+
+
+def voice_prose(text):
+    """*text* without its links and list lines: a list has a rhythm of its own, and its writer should keep it a list."""
+    lines = re.sub(r"https?://\S+", " ", text).replace("’", "'").splitlines()
+    return "\n".join(line for line in lines if not LIST_RE.match(line))
+
+
+def voice_numbers(text):
+    sentences = [s for line in text.splitlines() for s in re.split(r"(?<=[.!?…])\s+", line.strip()) if WORD_RE.search(s)]
+    lengths = [len(WORD_RE.findall(s)) for s in sentences]
+    words = [w.lower() for w in WORD_RE.findall(text)]
+    if not words:
+        return None
+    paragraphs = [len(WORD_RE.findall(p)) for p in re.split(r"\n\s*\n", text) if WORD_RE.search(p)]
+    return [statistics.fmean(lengths), 100 * sum(n <= 6 for n in lengths) / len(lengths), statistics.fmean(paragraphs),
+            100 * sum(s.rstrip().endswith("?") for s in sentences) / len(sentences),
+            100 * sum(w in ME for w in words) / len(words),
+            100 * sum("'" in w and not w.endswith("'s") for w in words) / len(words)]
+
+
+def voice_marks(samples, text):
+    """What sets *text* apart from the person's *samples*, in plain words. Empty when there is too little to compare."""
+    samples, text = [voice_prose(s) for s in samples], voice_prose(text)
+    samples = [voice_numbers(s) for s in samples if len(WORD_RE.findall(s)) >= SAMPLE_WORDS]
+    if len(samples) < VOICE_SAMPLES or len(WORD_RE.findall(text)) < VOICE_WORDS:
+        return []
+    marks = []
+    for value, seen, (name, unit, margin) in zip(voice_numbers(text), zip(*samples), VOICE):
+        low, high = min(seen), max(seen)
+        room = max(margin, 0.15 * high) + 0.15 * (high - low)
+        if not min(low, LONG_ENOUGH.get(name, low)) - room <= value <= high + room:
+            marks.append(f"{name}: {value:.3g}{unit}, in the samples {low:.3g} to {high:.3g}{unit}")
+    return marks
 
 
 def draft_texts(fn, d):
@@ -276,6 +332,17 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
         for name in (inp.get("limits") or {}).get("names_need_approval") or []:
             if name and re.search(rf"\b{re.escape(name)}\b", joined, re.I):
                 F("honest", lab, f"names {name!r}, which needs the founder's approval")
+        for topic in (inp.get("limits") or {}).get("no_topics") or []:
+            if topic and re.search(rf"\b{re.escape(topic)}\b", joined, re.I):
+                F("honest", lab, f"writes about {topic!r}, which the founder keeps out of public posts")
+        # Voice: the person's own samples. A page has no voice of its own to compare with.
+        samples = [s for s in (inp.get("voice") or {}).get("samples") or [] if isinstance(s, str) and s.strip()]
+        if acct.get("kind") == "person" and len(samples) >= VOICE_SAMPLES:
+            for what, found in (("an emoji", EMOJI_RE.search), ("an em dash", re.compile("—").search)):
+                if found(joined) and not any(found(s) for s in samples):
+                    F("voice", lab, f"{what}: {found(joined).group(0)!r}; none of the {len(samples)} samples has one")
+            if fn == "linkedin-post" and len(marks := voice_marks(samples, d.get("text") or "")) >= VOICE_MARKS:
+                W("voice", lab, f"unlike the samples ({'; '.join(marks)}): read it once next to them and change only the sentences that do not sound like the person")
         # True: numbers. Each number is in brand, brief or account, or in a named item that 'uses' lists.
         derived = {str(x.get("value")).strip() for x in d.get("derived") or []}
         for where, t in texts:
@@ -370,6 +437,8 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
             first = t.strip().split("\n", 1)[0]
             if len(first) > 210:
                 F("place", lab, f"line 1 has {len(first)} characters; it must fit above the cut (210)")
+            if is_question(first):
+                F("place", lab, f"line 1 is a question: {first[:80]!r}; open with the event, the claim or the number")
             in_post = brief.get("link_place") == "post"
             if link_in(t) and not link_ok:
                 F("place", lab, "a link in the post, and the brief does not allow links")
@@ -419,6 +488,8 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
             for c in d.get("claims") or []:
                 if c.get("n") not in seen:
                     W("true", f"{lab} claim {c.get('n')}", "the claim check did not judge this claim")
+            for o in v.get("off_limits") or []:
+                F("honest", lab, f"claim check: writes about {o.get('topic')!r}, which the founder keeps out of public posts: {o.get('text')!r}")
             for u in v.get("unlisted") or []:
                 if u.get("held") is True:
                     W("complete", lab, f"claim check: a true fact that no claim lists: {u.get('text')!r}")

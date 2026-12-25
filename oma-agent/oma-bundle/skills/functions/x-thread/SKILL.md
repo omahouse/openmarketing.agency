@@ -1,6 +1,6 @@
 ---
 name: x-thread
-version: 3
+version: 4
 contract: 2
 description: >-
   Makes one X thread for a software company or its founder, from named inputs: brand, account,
@@ -9,7 +9,7 @@ description: >-
 humanize: false
 ---
 
-# X thread (v3)
+# X thread (v4)
 
 Read `references/contract-2.md` first. It defines the input, the output, the Truth rule, the jobs, the angles and the gates.
 Output field: each draft has `posts` (a list of strings, in order) in place of `text`.
@@ -114,7 +114,7 @@ Why it fails: post 1 promises and says nothing; posts 2 and 3 have no fact; the 
 
 ```json
 {
-  "function": "x-thread", "version": 3, "contract": 2, "status": "ok", "needs": [],
+  "function": "x-thread", "version": 4, "contract": 2, "status": "ok", "needs": [],
   "drafts": [
     {"label": "A", "posts": ["Set up a café rota that follows your till, in 18 minutes (median). 5 steps ↓", "1/ Connect the till. Square and SumUp work today.", "…"],
      "uses": ["m11"],

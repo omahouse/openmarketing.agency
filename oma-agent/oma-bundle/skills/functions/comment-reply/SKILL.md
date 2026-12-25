@@ -1,6 +1,6 @@
 ---
 name: comment-reply
-version: 2
+version: 3
 contract: 2
 description: >-
   Reads one comment or reply on the founder's own post and returns a short reply in the founder's
@@ -9,7 +9,7 @@ description: >-
 humanize: false
 ---
 
-# Comment reply (v2)
+# Comment reply (v3)
 
 Read `references/contract-2.md` first. It defines `brand`, `account`, `voice`, `material`, `limits`, the Truth rule, `claims` and the gates.
 This function adds two input fields and changes the output.
@@ -34,7 +34,7 @@ This function adds two input fields and changes the output.
 
 ```json
 {
-  "function": "comment-reply", "version": 2, "contract": 2,
+  "function": "comment-reply", "version": 3, "contract": 2,
   "status": "ok" | "skip" | "needs_founder",
   "kind": "question" | "lead" | "price" | "complaint" | "praise" | "objection" | "correction" | "hostile" | "spam" | "other",
   "flag_founder": true | false,

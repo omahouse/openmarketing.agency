@@ -1,5 +1,5 @@
 id: founder-posts
-version: 32
+version: 33
 name: Founder Posts on LinkedIn and X
 summary: Turn the founder's weekly material (what shipped, a number, a story, an opinion) into posts in the founder's own voice on LinkedIn and X, approved under the campaign's OMA approval mode and published through OMA. Answer the comments in the first hours, bring leads to the founder, and count signups each week.
 ideas: [43, 51, 52]
@@ -100,7 +100,7 @@ jobs:
       - "Saved results since last week (analytics-read): post_result, post_visits, post_signups, post_clicks, form_answers_posts"
       - Leads from the comment desk log, and the ones that still wait for the founder
       - Each post's result as a ratio to the account median, by platform and job, from review.py
-      - The founder's edits this week, saved as voice notes for the next drafts
+      - "The founder's edits since the last review (`publications edits --since`), sorted into voice.md, corrected material and limits (rules, The founder's voice)"
     max_items: 40
 
 kpis:
@@ -132,12 +132,13 @@ slots:
   - {id: platforms, required: true, source: integration, ask: "The connected accounts: LinkedIn, and X when the brand has its own X app."}
   - {id: conversion, required: true, source: playbook, ask: "What a reader should do next, such as start a trial."}
   - {id: voice_samples, required: true, source: user, ask: "5 to 10 posts or messages that the founder wrote."}
+  - {id: off_limits, required: false, source: user, ask: "Topics the posts must never touch (such as funding, politics or a legal case), and people, customers or companies they must never name."}
   - {id: test_account, required: false, source: user, ask: "A test account for the product with sample data, so the designer can show the real screen a post is about. Set the campaign's app_login to the product URL, and OMA asks the owner for it before the first start. Not needed when the product works without a login, or when it is open source and the team can run its own copy."}
   - {id: signup_tracking, required: false, source: user, ask: "Where signups are counted (analytics or the product database), and does the signup form ask 'How did you hear about us?'"}
 
 kickoff:
-  - {owner: orchestrator, task: "Read the founder's own posts as voice samples, ask the first intake on one founder card (rules: The intake), and plan the first posts without waiting for it."}
-  - {owner: orchestrator, task: "Set up tracked links: make the profile links with the platform as their name (rules.md, Profile links), check that the site keeps `ref` in the address and still opens the page, and save each one as a profile update (channels/README.md, The profile change), one for each platform. Find how the comments and post numbers are read (the connected account, else the paid read API) and record it; never make a card that asks the founder for more access."}
+  - {owner: orchestrator, task: "Learn the founder's voice from their own posts. Save it in voice.md (rules: The founder's voice). Ask the first intake and the first interview, each on its own founder card, at the same time (rules: The intake), and plan the first posts without waiting for them."}
+  - {owner: orchestrator, task: "Set up tracked links: make the profile links with the platform as their name (rules.md, Profile links), check that the site keeps `ref` in the address and still opens the page, and save each one as a profile update (channels/README.md, The profile change), one for each platform. Find how the comments and post numbers are read (the connected account, else the paid read API) and record it; when LinkedIn comments need the paid read API, put the hourly watcher on it (rules: The comment desk); never make a card that asks the founder for more access."}
   - {owner: writer, task: "Write the first planned posts with the pinned functions and save them for approval."}
   - {owner: designer, task: "Make the images or videos that the first plan rows ask for, if any (rules, Images and video)."}
 
@@ -153,10 +154,10 @@ flow:
     - {title: "Comments", text: "Answers comments in the first hours and brings you the leads.", agent: writer, glyph: reply, when: "Daily"}
 
 plan:
-  - Collect 5 to 10 voice samples and the first intake from the founder, then plan the first posts.
+  - Collect 5 to 10 voice samples, the first intake and a one-time interview (stories, and topics and names to avoid) from the founder, then plan the first posts.
   - Publish the first posts after the founder approves them together at their approval time, or under a standing approval.
   - "Each week: the intake. Each day: the next day's posts planned, drafted with gates, approved under the campaign's mode, and posted at their planned times. A post can carry an image or a short video when it makes the post clearer."
-  - "Comments on a post under 72 hours old reach the comment desk from the activity watchers within minutes when the connected account can read them. A daily check reads the rest: comments they missed, and LinkedIn comments that need the paid reader. The desk answers them and brings leads and hard questions to the founder."
+  - "Comments on a post under 72 hours old reach the comment desk from the activity watchers, which run no model: within minutes when the connected account can read them, and within about an hour when LinkedIn needs the paid reader. A daily check reads what they missed. The desk answers them and brings leads and hard questions to the founder."
   - "Each Monday: three lines to the founder (signups, leads, the best post, one change); the plan changes only by the review's verdicts."
 
 rules: rules.md
