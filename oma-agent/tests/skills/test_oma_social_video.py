@@ -6,6 +6,7 @@ Every video is made here with ffmpeg from pictures drawn with numpy, so nothing 
 
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -482,3 +483,86 @@ def test_warnings_are_reported_and_do_not_change_the_verdict(checker, capsys):
     verdict = json.loads(capsys.readouterr().out)
     assert verdict["pass"] and verdict["warns"] and not verdict["fails"]
     assert verdict["gates"]["framing"]["warns"] == [{"at": "0:01.0", "why": "worth a look"}]
+
+
+# ------------------------------------------------------------------------- gaps, holds, one place, pictures to look at
+
+
+@pytest.mark.parametrize("empty, verdict", [(2, None), (4, "warns"), (9, "fails")], ids=["a-cut", "a-flash", "a-gap"])
+def test_an_empty_frame_between_two_scenes_is_named_with_its_time(checker, tmp_path, empty, verdict):
+    """The film is watched eight times a second; a hole of a tenth of a second needs every frame."""
+    frames = list(_moving(6))
+    frames[3 * FPS:3 * FPS + empty] = [np.full((H, W, 3), (30, 120, 235), np.uint8)] * empty
+    out = _write(tmp_path / "gap.mp4", frames)
+    film = checker.watch(str(out), checker.probe(str(out)))
+    for vertical in (True, False):
+        gate = checker.check_framing(film, vertical)
+        named = {kind: [at for at, why in getattr(gate, kind) if "an empty frame" in why] for kind in ("fails", "warns")}
+        assert [kind for kind, times in named.items() if times] == ([verdict] if verdict else []), named
+        assert all(at.startswith("0:03.0-") for times in named.values() for at in times)
+
+
+def test_a_sky_or_a_dim_shot_is_no_gap(checker):
+    y, x = np.mgrid[0:SMALL_H, 0:SMALL_W]
+    sky = np.stack([90 + y * 0.4, 140 + y * 0.3, 220 + 0 * x], -1).astype(np.uint8)
+    assert checker.is_flat(np.full((SMALL_H, SMALL_W, 3), CREAM, np.uint8))
+    assert not any(checker.is_flat(frame) for frame in (sky, _dim_shot(), _scene(**SMALL_CARD)))
+
+
+def _disc(radius, back=(232, 98, 44)):
+    """A large flat shape, drawn with soft edges so that it can grow by less than a pixel."""
+    y, x = np.mgrid[0:SMALL_H, 0:SMALL_W]
+    ink = np.clip(radius - np.hypot(y - SMALL_H / 2, x - SMALL_W / 2) + 0.5, 0, 1)[..., None]
+    return (np.array(back) * (1 - ink) + np.array((53, 51, 46)) * ink).astype(np.uint8)
+
+
+def _watched(checker, frames):
+    film = checker.Watch()
+    for frame in frames:
+        film.see(frame)
+    film.end()
+    return film
+
+
+@pytest.mark.parametrize("swell, warns", [(0.0, True), (0.6, True), (24.0, False)], ids=["still", "creeping", "growing"])
+def test_a_closing_that_only_swells_slowly_is_named(checker, swell, warns):
+    """`swell` is in small pixels a second. The film before it moves."""
+    moving = [_disc(20 + 14 * (i % 4)) for i in range(4 * checker.FPS)]
+    closing = [_disc(40 + swell * i / checker.FPS) for i in range(2 * checker.FPS)]
+    gate = checker.check_motion(_watched(checker, moving + closing))
+    assert any("the closing hardly moves" in why for _, why in gate.warns) is warns, gate.warns
+    assert not gate.fails
+
+
+def _outlined(x, y, ink, back):
+    """A thin-lined square, the way a line icon looks, at one place of the frame."""
+    frame = np.full((SMALL_H, SMALL_W, 3), back, np.uint8)
+    frame[y:y + 70, x:x + 70] = ink
+    frame[y + 5:y + 65, x + 5:x + 65] = back
+    return frame
+
+
+def test_a_subject_that_keeps_its_place_in_other_colours_is_named(checker):
+    colours = [((53, 51, 46), back) for back in ((232, 98, 44), (197, 230, 85), (255, 143, 80))]
+    colours += [((247, 245, 241), back) for back in ((31, 127, 235), (147, 92, 255), (32, 120, 69))]
+    held = [_outlined(36, 90, *c) for c in colours for _ in range(checker.FPS)]
+    places = ((2, 4), (70, 180), (36, 90), (0, 180), (70, 10), (20, 50))
+    moved = [_outlined(*at, *c) for at, c in zip(places, colours) for _ in range(checker.FPS)]
+    named = checker.check_layout(_watched(checker, held), True)
+    assert named.measured["same_place_share"] > 0.9
+    assert any("one subject keeps its place" in why for _, why in named.warns)
+    other = checker.check_layout(_watched(checker, moved), True)
+    assert not any("keeps its place" in why for _, why in other.warns), other.warns
+
+
+def test_looks_writes_every_change_of_scene_and_the_closing_without_a_verdict(film, tmp_path):
+    folder = tmp_path / "looks"
+    run = _run(film, "--looks", folder)
+    assert run.returncode == 0, run.stderr
+    names = sorted(p.name for p in folder.iterdir())
+    assert names[0] == "closing.jpg" and names[1:] == [f"joins-{n}.jpg" for n in range(1, len(names))]  # no rows stay behind
+    rows = [int(m) * 60 + float(s) for line in run.stdout.splitlines() if "joins-" in line
+            for m, s in re.findall(r"(\d+):(\d\d\.\d)", line)]
+    for cut in (2, 4, 6, 8, 10):  # a row shows 0.4 s before its time and a third of a second after it
+        assert any(at - 0.4 <= cut <= at + 0.34 for at in rows), (cut, rows)
+    assert "PASS" not in run.stdout

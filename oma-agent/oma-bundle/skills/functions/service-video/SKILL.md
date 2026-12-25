@@ -1,6 +1,6 @@
 ---
 name: service-video
-version: 1
+version: 2
 description: >-
   Makes a Reel, Short, TikTok or 16:9 video of a service (a barber, a cleaner, a clinic, a studio, an agency) from the
   business's own clips and photos of the real work: watch the job, the steps of a visit, before and after, the team, a
@@ -8,7 +8,7 @@ description: >-
 humanize: false
 ---
 
-# Service video (v1)
+# Service video (v2)
 
 People see the real place, the hands and the work, and learn one true thing before they come, in 10 to 20 seconds. Real footage leads. Nobody is shown who did not say yes.
 
@@ -60,7 +60,7 @@ All are made with `cinetic`. Never the same type twice in a row on a channel. Ta
 2. **Look at the clips and photos:** `social_video.py clips <brand> --out OUT/clips.jpg` and `photos <brand> --out OUT/photos.jpg`, in the scripts of `physical-product-video`. Open both pictures. A step of the script that no picture shows goes back to the writer.
 3. **Make it** by "Making the video types" (`references/video-types.md` in `oma-campaigns`), in the part for the type's source: `assets`, `clips`, `2d` or `3d`. The film is made with `cinetic`; load it and `cinetic-studio`. Fetch the music with `social_video.py music "<mood words>"` in the scripts of `physical-product-video`, or from Cinetic's own list. Nothing is ever silent.
 4. **Check it:** `check_video.py <video> --format reel|short|youtube --credits CREDITS.md --cover cover.jpg`, in the scripts of `physical-product-video`. For a FAIL, change the film and make it again.
-5. **Look at it** next to the original clips and photos: the frame sheets, the cover, and every join between two scenes.
+5. **Look at it** next to the original clips and photos: the frame sheets, the cover, and the `joins` and `closing` pictures, frame by frame ([looking at the joins](../../oma/oma-campaigns/references/video-types.md#looking-at-the-joins)).
 6. **Hand over** `video.mp4`, `cover.jpg`, `CREDITS.md`, the frame sheets and the path of every original file the video shows. This function does not post.
 
 ## Never

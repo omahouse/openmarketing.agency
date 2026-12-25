@@ -2,6 +2,7 @@
 
 Usage:
   python3 -I check_video.py VIDEO.mp4 --format reel|short|youtube [--credits CREDITS.md] [--cover cover.jpg] [--json]
+  python3 -I check_video.py VIDEO.mp4 --looks FOLDER   # no check: pictures of every change of scene and of the closing
 
 Prints one PASS or FAIL block per gate, with the time (m:ss.s) and the measured number of everything to fix.
 Exit 0: every gate passes. 1: a gate fails. 2: wrong usage, a missing tool or an unreadable file.
@@ -11,15 +12,18 @@ Exit 0: every gate passes. 1: a gate fails. 2: wrong usage, a missing tool or an
   motion   how long the picture is still, or one still picture that is only zoomed, panned, turned or faded
   pace     how often something new fills part of the frame, the longest wait for it, and the first 2 seconds
   variety  how many different pictures the film shows, and how much of it one picture takes
-  framing  how long the picture is small in an empty frame, and whether one third of the frame stays empty
+  framing  how long the picture is small in an empty frame, whether one third of the frame stays empty, and whether the
+           frame is empty between two scenes
   opening  the first frame: not blank, not blurred, its picture large
   layout   how much of the film repeats one arrangement of picture and words with other colours or words
 
-A WARN is worth a look and never changes the exit code: a judgement that good films can also trigger, and what framing,
-layout and the size of the opening picture show in a youtube film (their limits are measured on vertical films).
+A WARN is worth a look and never changes the exit code: a judgement that good films can also trigger (a closing or a hold
+that hardly moves, a subject that keeps its place, a flash of empty frame), and what framing, layout and the size of the
+opening picture show in a youtube film (their limits are measured on vertical films).
 
 Flat colour counts as empty even when it is drawn on purpose, so a flat illustration can read as an empty frame.
-It cannot see taste, and lively captions or a sticker over a still count as motion: look at the film as well.
+It cannot see taste or a word that something covers or cuts, and lively captions or a sticker over a still count as motion:
+look at the film as well, with --looks.
 
 How a zoomed still is seen: two moments of one shot are laid on each other with the best single zoom, pan, turn and
 brightness change of the whole frame. What still differs moved on its own. In a zoomed still nothing does.
@@ -78,6 +82,9 @@ STILL_RUN = 3.5
 NEW = 0.06  # this much of the frame differs from the last picture: something new
 CHANGES_A_MINUTE = 15.0
 WAIT = 5.0
+HOLD = 2.0  # seconds in which hardly anything moves before the film: worth a look
+CLOSING_HOLD = 1.0  # the same at the very end, where the film should still be alive
+CREEP = 1.2  # how much an edge may move in half a second and still be standing: a slow swell is no motion
 OPENING = 2.0
 OPENING_CHANGE = 0.03
 PICTURES = 4
@@ -88,6 +95,9 @@ SMALL_RUN = 2.5
 SMALL_SHARE = 0.4
 BARE = 0.03  # a third of the frame, or the first frame, with less picture and words than this has nothing in it
 BARE_SHARE = 0.5
+GAP = 0.08  # seconds: one flat colour for longer than this is a hole between two scenes. Good films have none at all
+LONG_GAP = 0.2  # and from here nobody takes it for a flash on the beat
+FLAT = 12  # grey levels: a cell this close to the ground has nothing in it
 SPARSE = 0.2  # a third of the frame with less than this is close to empty: calm films do it too, so it only warns
 SPARSE_RUN = 4.0
 OPENING_LOOK = 1.5
@@ -95,6 +105,9 @@ SOFT = 0.6  # a frame this much less sharp than the same picture a moment later 
 SAME_LAYOUT = 0.75  # the overlap of two scenes' picture and words, from which they are one arrangement
 LAYOUT_SCENES = 3
 LAYOUT_SHARE = 0.3
+SAME_PLACE = 0.6  # this much of one frame's outlines, beyond chance, is found again at the same spot
+PLACE_SHARE = 0.55  # of the film: varied ones reach 0.37, ones that hold a subject in the middle start at 0.8
+OUTLINE = 10  # grey levels a pixel: the edge of a shape
 ARRANGED = 0.6  # in a frame fuller than this the picture is all around, and most arrangements overlap
 
 FPS = 8  # frames read a second
@@ -439,13 +452,13 @@ def spread_max(a):
     return np.maximum(a, np.maximum(np.roll(a, 1, 1), np.roll(a, -1, 1)))
 
 
-def left_over(one, two, fit):
+def left_over(one, two, fit, loose=0.6):
     """(share of the frame that differs after the fit, share of the frame both pictures cover)."""
     grey = two.levels[0]
     x, y = grid(grey.shape)
     seen, inside = warp(one.rgb, fit, x, y, 1)
     gy, gx = np.gradient(grey)
-    allowed = 12 + 0.6 * spread_max(np.maximum(abs(gx), abs(gy)))  # half a pixel of misfit at an edge is not a change
+    allowed = 12 + loose * spread_max(np.maximum(abs(gx), abs(gy)))  # half a pixel of misfit at an edge is not a change
     differs = (np.abs(two.rgb - (fit[4] * seen + fit[5])).max(-1) > allowed) & inside
     h, w = grey.shape
     blocks = (h // BLOCK, BLOCK, w // BLOCK, BLOCK)
@@ -527,6 +540,22 @@ def detail(rgb, colours):
         ink = np.abs(colours - ground(colours[~busy])).max(-1) > INK
         busy |= without_gaps(ink, 6)  # the lines of a block of big type belong together
     return without_thin(without_gaps(busy, 3), 2)
+
+
+def is_flat(rgb):
+    """True when the frame is one flat colour, with next to nothing on it."""
+    h, w = (n // CELL for n in rgb.shape[:2])
+    colours = rgb.reshape(h, CELL, w, CELL, 3).mean((1, 3)).reshape(-1, 3)
+    return float((np.abs(colours - ground(colours)).max(-1) > FLAT).mean()) < BARE
+
+
+def outline(pic):
+    """Where the shapes of a frame have their edges, at half its size. Their colours do not matter."""
+    down = np.abs(np.diff(pic.rgb, axis=0, append=pic.rgb[-1:])).max(-1)
+    across = np.abs(np.diff(pic.rgb, axis=1, append=pic.rgb[:, -1:])).max(-1)
+    edge = np.maximum(down, across) > OUTLINE
+    h, w = edge.shape
+    return edge.reshape(h // 2, 2, w // 2, 2).any((1, 3))
 
 
 def pieces(m):
@@ -615,6 +644,7 @@ class Moment:
     moved: float  # share of the frame that moved on its own
     travel: float  # how far the whole frame was zoomed, panned or turned in half a second, in short sides
     dissolve: bool = False  # part of a crossfade from one still to the next
+    stands: bool = False  # nothing moves, or an edge creeps so slowly that nobody sees it
 
     @property
     def still(self):
@@ -644,11 +674,14 @@ class Watch:
         self.other = 0  # frames on screen of pictures past KEPT
         self.pictures = 0
         self.looks = []  # the composition of every LOOK-th frame
+        self.outlines = []  # and where its shapes have their edges
+        self.gaps = []  # (start, end) in seconds of every flat, empty stretch
 
     def see(self, rgb):
         i, pic = self.count, Picture(rgb)
         if i % LOOK == 0:
             self.looks.append(look(rgb))
+            self.outlines.append(outline(pic))
         self.ring[i] = pic
         share, _, path = differs(self.ring[i - 1], pic) if i else (0.0, 1.0, np.array(NO_FIT))
         self.steps.append(share)
@@ -687,7 +720,9 @@ class Watch:
         # a fast pan is too far to find from nothing, so the second try starts from the steps in between, added up
         far = sum((p - NO_FIT for p in self.paths[low + 1:high + 1]), np.array(NO_FIT))
         moved, _, fit = differs(self.ring[low], self.ring[high], (NO_FIT, far))
-        self.moments.append(Moment(i / FPS, moved, travel(fit, self.ring[i]) * FPS / 2 / max(1, high - low)))
+        creeps = left_over(self.ring[low], self.ring[high], NO_FIT, CREEP)[0]
+        self.moments.append(Moment(i / FPS, moved, travel(fit, self.ring[i]) * FPS / 2 / max(1, high - low),
+                                   stands=creeps < ALIVE))
         if not self.moments[-1].still:
             if len(self.burst) <= DISSOLVE:
                 self.burst.append(self.ring[i])
@@ -757,6 +792,12 @@ def frames(path, info, pick, times=1, limit=()):
         stop(f"ffmpeg could not read the picture: {said[-300:]}")
 
 
+def find_gaps(path, info):
+    """Every stretch of flat, empty frames. A gap is shorter than the steps of the watch, so this reads every frame."""
+    empty = [is_flat(rgb) for rgb in frames(path, info, "null")]
+    return [(a / info.fps, b / info.fps) for a, b in runs(empty) if (b - a) / info.fps > GAP]
+
+
 def watch(path, info):
     film = Watch()
     for rgb in frames(path, info, f"fps={FPS}"):
@@ -764,6 +805,7 @@ def watch(path, info):
     if film.count < 2:
         stop(f"{path} has fewer than two frames to look at.")
     film.end()
+    film.gaps = find_gaps(path, info)
     return film
 
 
@@ -797,7 +839,23 @@ def check_motion(film):
     for a, b, travelled in long[:12]:
         what = "one still picture, only zoomed, panned or faded" if travelled else "nothing moves at all"
         g.fail(f"{clock(a)}-{clock(b)}", f"{b - a:.1f} s: {what}")
+    note_holds(g, film)
     return g
+
+
+def note_holds(g, film):
+    """Warn about a closing or a long moment in which hardly anything moves, even when a slow swell hides it."""
+    stands = [m.stands for m in film.moments]
+    g.measured["standing_share"] = round(sum(stands) / max(1, len(stands)), 3)
+    for a, b in runs(stands):
+        marks = [a] + [c for c in sorted(film.cuts) if a < c < b] + [b]
+        for lo, hi in zip(marks, marks[1:]):
+            long, last = (hi - lo) / FPS, hi == len(stands)
+            if last and long >= CLOSING_HOLD:
+                g.warn(f"{clock(lo / FPS)}-{clock(hi / FPS)}", f"the closing hardly moves for its last {long:.1f} s; a slow "
+                                                               "swell does not count")
+            elif long > HOLD:
+                g.warn(f"{clock(lo / FPS)}-{clock(hi / FPS)}", f"hardly anything moves for {long:.1f} s")
 
 
 def check_pace(film):
@@ -865,6 +923,9 @@ def check_framing(film, vertical):
               "bare_thirds": {name: round(v, 3) for name, v in bare.items()},
               "sparse_thirds": {name: round(float((used < SPARSE).mean()), 3) for name, used in thirds.items()},
               "picture_sizes": [round(v.size, 3) for v in looks]})
+    for a, b in film.gaps:
+        note = g.fail if b - a > LONG_GAP else g.warn
+        note(f"{clock(a)}-{clock(b)}", f"an empty frame for {b - a:.2f} s: bring the next picture in while the last one leaves")
     note = g.fail if vertical else g.warn
     note_small(film, share, note)
     for name, used in thirds.items():
@@ -965,6 +1026,22 @@ def scenes(looks):
     return [(a, b, looks[(a + b) // 2]) for a, b in zip(marks, marks[1:]) if b - a >= second]
 
 
+def same_place(film):
+    """(share of the film, stretches) in which the shapes of one frame stand at the same spot, in any colour.
+
+    Two busy frames share edges by chance, so what chance explains is taken off first."""
+    if not film.outlines:
+        return 0.0, []
+    lines = np.stack([m.ravel() for m in film.outlines]).astype(np.float32)
+    near = np.stack([(spread_max(m)).ravel() for m in film.outlines]).astype(np.float32)
+    drawn, luck = lines.sum(1), near.mean(1)
+    found = lines @ near.T / np.maximum(1, drawn)[:, None]  # of each frame's outlines (rows), what every frame has there
+    same = (found - luck) / np.maximum(1e-6, 1 - luck) > SAME_PLACE
+    same[drawn < 0.01 * lines.shape[1]] = False  # too little on it to say where it stands
+    best = same[int(same.sum(1).argmax())]
+    return float(best.mean()), joined(best)
+
+
 def check_layout(film, vertical):
     cast = scenes(film.looks)
     # a picture that fills the frame has no arrangement to repeat, and one that comes back is for the variety gate
@@ -981,7 +1058,62 @@ def check_layout(film, vertical):
         note = g.fail if vertical else g.warn
         note(", ".join(times[:8]), f"{len(group)} scenes put the picture and the words in the same places; change the "
                                    "framing, the size or the side")
+    place, stays = same_place(film)
+    g.measured["same_place_share"] = round(place, 3)
+    if place > PLACE_SHARE:
+        g.warn(", ".join(stretch(film, a, b) for a, b in stays[:8]), f"one subject keeps its place for {pct(place)} of the "
+               "film: show it from nearer, in a group or in use, unless this type of video keeps the frame on purpose")
     return g
+
+
+# --------------------------------------------------------------------------------------------- pictures to look at
+
+JOIN_FRAMES = 12  # pictures in the row of one change, every second frame of a film at 30 a second
+JOINS_A_SHEET = 6
+CLOSING_SECONDS = 3.0
+
+
+def sheet(path, times, columns, height, out):
+    """One picture of the frames at these times, row after row."""
+    info = probe(path)
+    picks = "+".join(f"eq(n\\,{min(round(t * info.fps), round(info.seconds * info.fps) - 1)})" for t in times)
+    rows = -(-len(times) // columns)
+    subprocess.run([tool("ffmpeg"), "-v", "error", "-y", "-i", path, "-vf",
+                    f"select={picks},scale=-2:{height}:out_color_matrix=bt601:out_range=pc,format=yuvj420p,"
+                    f"tile={columns}x{rows}:padding=6", "-fps_mode", "passthrough", "-frames:v", "1", "-q:v", "3", str(out)],
+                   check=True, timeout=300)
+
+
+def save_looks(path, folder):
+    """Every change of scene frame by frame, and the closing: what two frames a second do not show."""
+    info = probe(path)
+    film = watch(path, info)
+    os.makedirs(folder, exist_ok=True)
+    step, half = 2 / 30, JOIN_FRAMES // 2
+    joins = []
+    # a cut that falls while the change before it still settles is no change of its own, so the cuts are added
+    for at in sorted({i / FPS for i in film.cuts.union(film.changes)} | {(a + b) / 2 for a, b in film.gaps}):
+        if not joins or at - joins[-1] > step * (half - 1):  # else the row before shows it too
+            joins.append(at)
+    for n in range(0, len(joins), JOINS_A_SHEET):
+        part = joins[n:n + JOINS_A_SHEET]
+        name = os.path.join(folder, f"joins-{n // JOINS_A_SHEET + 1}.jpg")
+        for row, at in enumerate(part):
+            first = min(max(0.0, at - step * half), info.seconds - step * JOIN_FRAMES)
+            strip = os.path.join(folder, f".row-{row}.jpg")
+            sheet(path, [first + step * k for k in range(JOIN_FRAMES)], JOIN_FRAMES, 320, strip)
+        rows = [os.path.join(folder, f".row-{row}.jpg") for row in range(len(part))]
+        stack = [a for r in rows for a in ("-i", r)]
+        subprocess.run([tool("ffmpeg"), "-v", "error", "-y", *stack, "-filter_complex",
+                        (f"vstack=inputs={len(rows)}" if len(rows) > 1 else "null"), "-frames:v", "1", "-q:v", "3", name],
+                       check=True, timeout=120)
+        for r in rows:
+            os.remove(r)
+        print(f"{name}: rows at {', '.join(clock(t) for t in part)}")
+    start = max(0.0, info.seconds - CLOSING_SECONDS)
+    name = os.path.join(folder, "closing.jpg")
+    sheet(path, [start + (info.seconds - start) * k / 16 for k in range(16)], 8, 480, name)
+    print(f"{name}: {clock(start)}-{clock(info.seconds)}")
 
 
 # --------------------------------------------------------------------------------------------- the report
@@ -1013,13 +1145,19 @@ def report(gates, path, name, as_json):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("video")
-    parser.add_argument("--format", required=True, choices=sorted(FORMATS))
+    parser.add_argument("--format", choices=sorted(FORMATS))
+    parser.add_argument("--looks", metavar="FOLDER", help="write pictures of every change of scene and of the closing")
     parser.add_argument("--credits", help="default: CREDITS.md beside the video")
     parser.add_argument("--cover", help="the cover picture, checked for shape and content")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     if not os.path.isfile(args.video):
         stop(f"{args.video} does not exist.")
+    if args.looks:
+        save_looks(args.video, args.looks)
+        return
+    if not args.format:
+        parser.error("--format is needed: reel, short or youtube")
     fmt, info = FORMATS[args.format], probe(args.video)
     credits = args.credits or os.path.join(os.path.dirname(os.path.abspath(args.video)), "CREDITS.md")
     gates = {"file": check_file(info, fmt, args.cover), "sound": check_sound(args.video, info, credits)}

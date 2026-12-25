@@ -132,7 +132,7 @@ plays:
     api_posts_only: []
     path: plays/product-hunt-launch/play.yaml
   - id: product-social
-    version: 8
+    version: 9
     name: Product and Service Social
     summary: Show what a brand sells (a physical product, an app or files, or work done for people) in Reels, Shorts, TikToks, 16:9 YouTube videos, carousels and single images. One function for each kind makes the videos in changing types, from the brand's own photos, clips, files and screens, and now and then as drawn or 3D films. Every video starts from a finished script, moves, has licensed music and is compared with the real pictures before it is saved for approval. Answer the comments, send orders, bookings and refunds to private support, and change the mix by what people watch and save.
     product_types:
