@@ -91,6 +91,19 @@ The CLI pins `--provisioning-url` to the configured HTTPS **origin** (scheme, ho
 - Require the URL to equal the stored reservation and the origin to equal `http://oma-tunnel-origin:8093` for this client version. Use the server-owned constant in the provider configuration; do not fetch the supplied origin, accept arbitrary URLs, or route using caller-supplied provider IDs. Authenticate against the enrolled installation and require the previous prepare step. The CLI's request indicates it passed its local checks; it is not independent attestation.
 - Persist activation intent and enqueue reconciliation keyed by installation and reserved hostname. The CLI sends **no `Idempotency-Key`** on either Console call; deduplicate by durable installation/reservation state. Return `200` or `202` with `{ "consoleUrl": "<the same URL>", "status": "pending" }` while applying or verifying. Return `200` with `status: "live"` only after readback and public verification. A provider conflict or terminal failure is not `live`; keep the reason in Cloud job state. After an uncertain result, retry the same `oma console provision`; do not change the hostname or build a second tunnel.
 
+### `POST /v1/installations/{installationId}/apps/prepare`
+
+- The VM calls this after an app is installed, and every minute while a running app with a public route has no public alias of its own, so an app installed before the controller offered this gets one too. Without it such an app only has its private `<app>.localhost` address.
+- Header: `Authorization: Bearer <installation-token>`. Body: `{"apps":["wordpress"]}`, the catalog IDs of those apps. Require a published Console. The VM never sends a hostname: choose one per installation and app, in a zone the controller owns and that the certificate covers, keep it for good, and return the same one on every retry and reinstall. Bound how many an installation can have.
+- Return `202` with `{"status":"pending"}`, and no names, until **every** requested app has its exact route on the installation's tunnel and its DNS record. A resolver that is asked for a name too early remembers that it doesn't exist. Then return `200` with one public DNS hostname for each requested app and no others:
+
+```json
+{"status":"ready","apps":[{"app":"wordpress","hostname":"wordpress-example.apps.example.com"}]}
+```
+
+- The VM asks again every 3 seconds, for up to a minute after an install, then saves each name as the app's alias, which also moves the app's own public URL there. A refusal or an unreachable controller leaves the app private; the VM asks again after two minutes, then less and less often, up to once an hour. An alias the owner removes in Apps → Domains isn't asked for again until the app is reinstalled, and an app with a Quick Tunnel keeps it.
+- These are public websites. If a firewall limits who may reach Consoles, keep it off these hostnames.
+
 ### `POST /v1/installations/{installationId}/apps/activate`
 
 - VM-side `oma console provision` calls this after Console activation is accepted, if there are any configured public aliases on enabled apps. It uses the same installation bearer and the same private Traefik origin. It does not request generated default names, private app routes, or a second tunnel.

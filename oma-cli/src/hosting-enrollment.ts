@@ -277,10 +277,10 @@ export async function enrollHosting(oma: string, provisioningUrl: string, instal
   return enrollment;
 }
 
-export type HostingProvisionAction = 'prepare-console' | 'activate-console' | 'activate-apps';
+export type HostingProvisionAction = 'prepare-console' | 'activate-console' | 'prepare-apps' | 'activate-apps';
 export async function hostingRequest(oma: string, action: HostingProvisionAction, body: unknown, transport: typeof fetch = fetch): Promise<unknown> {
   const path = action === 'prepare-console' ? 'console/prepare' : action === 'activate-console' ? 'console/activate'
-    : action === 'activate-apps' ? 'apps/activate' : undefined;
+    : action === 'prepare-apps' ? 'apps/prepare' : action === 'activate-apps' ? 'apps/activate' : undefined;
   if (!path) throw new Error('Invalid hosting provisioning action.');
   const enrollment = readHostingEnrollment(oma);
   if (!enrollment) throw new Error('OMA hosting enrollment is required.');

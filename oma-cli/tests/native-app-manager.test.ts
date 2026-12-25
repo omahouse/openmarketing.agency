@@ -1,10 +1,12 @@
 import { expect, spyOn, test } from 'bun:test';
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createNativeAppBackend, workspaceRemovalGuard } from '../src/native-app-manager';
 import { serveHostAppManager } from '../src/host-app-manager';
 import { Context } from '../src/app-manager/core/context';
+import { writeJson } from '../src/app-manager/core/fs';
+import { acquireLock } from '../src/app-manager/core/lock';
 import { appReleaseUrl } from '../src/app-manager/core/release-base';
 
 const target = { instance_id: 'inst_fixture', app_id: 'wordpress', deployment_id: 'cd697359-4249-4790-a07c-93de711ef66e' };
@@ -48,6 +50,31 @@ test('native adapter uses the selected uninitialized home and its init preview d
     await expect(adapter.preview({ action: 'install', app_id: 'wordpress' })).rejects.toThrow();
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('apps come back after an upgrade held the catalog lock while the app manager started', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'oma-native-apps-'));
+  try {
+    const ctx = new Context({ home });
+    cpSync('catalog', ctx.p('catalog'), { recursive: true });
+    await ctx.saveConfig({
+      instance_id: 'inst_fixture', base_domain: 'example.test',
+      ingress: { http_port: 18080, https_port: 18443, private_port: 18090, tls: 'off', acme_email: null },
+      channel: 'pinned', release_url: 'https://example.test', updates: 'off',
+      backup: { repository: null, policy: 'self-managed', nightly_window: '01:00-05:00' }, heartbeat: { url: null },
+    });
+    await writeJson(ctx.p('state', 'catalog.lock.json'), { version: '1.0', channel: 'pinned', sha256: '', signature: false });
+    const release = await acquireLock(home, { pid: process.pid, opId: 'upgrade', command: 'stack-upgrade', started_at: '' }, 0);
+    const adapter = createNativeAppBackend(home, async () => { throw new Error('unexpected lookup'); });
+    try {
+      // Requests during the upgrade share the start's attempt, which waits five seconds for the lock.
+      const during = await Promise.allSettled([adapter.inventory(), adapter.inventory()]);
+      expect(during.map(result => result.status === 'rejected' && result.reason.kind)).toEqual(['unavailable', 'unavailable']);
+    } finally { await release(); }
+    const { initialized, apps } = await adapter.inventory();
+    expect(initialized).toBe(true);
+    expect(apps.map(app => app.app_id)).toContain('wordpress');
+  } finally { rmSync(home, { recursive: true, force: true }); }
+}, 15_000);
 
 test('runtime setup reports orphaned Traefik data without adopting it', async () => {
   const root = mkdtempSync(join(tmpdir(), 'oma-native-apps-'));

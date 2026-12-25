@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { remainingLabel, researchRemaining, typicalMs } from "../lib/onboarding-eta";
+import { minutesLeft, remainingLabel, researchRemaining, typicalMs, waitText } from "../lib/onboarding-eta";
 import type { ResearchStep, StepId } from "../lib/onboarding-progress";
 
 const minute = 60_000;
@@ -39,4 +39,11 @@ test("labels round to minutes and end with almost done", () => {
   assert.equal(remainingLabel(70_000), "About a minute left");
   assert.equal(remainingLabel(30_000), "Almost done");
   assert.equal(remainingLabel(null), "");
+});
+
+test("the wait says the minutes left, or the usual time before they can be counted", () => {
+  assert.equal(waitText(null), "Your plan might take around 15 min.");
+  assert.equal(waitText(6 * minute + 10_000), "Your plan should be ready in about 6 min.");
+  assert.equal(waitText(minute), "Your plan should be ready in about a minute.");
+  assert.equal(minutesLeft(10_000), 1);
 });

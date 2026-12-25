@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Context, type DockerOptions } from './app-manager/core/context';
 import { inventory, migrateDeployments, type DeploymentTarget } from './app-manager/workspace-apps';
 import { AppBridgeError, defineCredentialAdapter, serveHostAppManager, wordpressCredentialSchema, type AppManagerBackend, type CamofoxControl, type ConsoleDomainControl, type MaintenanceControl } from './host-app-manager';
+import { readHostingEnrollment } from './hosting-enrollment';
 import { loopbackRequest } from './native-agent';
 import { checkManagerHome, createAppOperations } from './native-app-operations';
 import { catalogMetadata } from './app-manager/catalog';
@@ -63,13 +64,24 @@ export function createNativeAppBackend(home: string, guard: (target: DeploymentT
   const context = () => new Context({
     ...docker, home, quiet: true, lockTimeout: '5', timeout: '45', imagePullTimeoutMs: 10 * 60_000,
   });
-  // The supervisor migrates before serving inventory; a read never initiates a migration.
-  const ready = Promise.resolve().then(async () => {
+  // The migration runs once, before anything is served. One that failed runs again for the next request: an upgrade
+  // holds the catalog lock while it starts this process, for longer than the migration waits for it.
+  const migrate = async () => {
     const ctx = context();
     checkManagerHome(ctx);
     await migrateDeployments(ctx);
-  }).then(() => true, () => false);
-  const ensureReady = async () => { if (!(await ready)) throw new AppBridgeError('unavailable'); };
+  };
+  let migration: Promise<void> | undefined;
+  const ensureReady = async () => {
+    const attempt = migration ??= migrate();
+    try { await attempt; }
+    catch {
+      // Requests that shared this attempt fail together; only the first of them clears it.
+      if (migration === attempt) migration = undefined;
+      throw new AppBridgeError('unavailable');
+    }
+  };
+  void ensureReady().catch(() => {});
   const ops = createAppOperations(context, guard);
   return {
     async inventory() {
@@ -190,8 +202,11 @@ export function startNativeAppManager({ oma, ports, credentials, camofox, consol
   const { operatorKey, inventoryKey, workspaceKey, provisionKey, incidentKey, recoveryKey } = credentials;
   if (provisionKey === workspaceKey || recoveryKey === workspaceKey) throw new Error('App-manager credential audiences must use different keys.');
   const adapter = createNativeAppBackend(join(oma, 'catalog-apps'), workspaceRemovalGuard(ports.workspace, workspaceKey), docker);
-  // With a kept Cloudflare token and an OMA tunnel, each new app gets its own name and goes public.
-  const afterInstall = async (appId: string) => (await import('./managed-tunnel')).publishInstalledApp(dirname(oma), appId);
+  // Each new app gets its own name and goes public: from the hosting controller on an enrolled installation,
+  // otherwise with a kept Cloudflare token and an OMA tunnel.
+  const afterInstall = async (appId: string) => readHostingEnrollment(oma)
+    ? (await import('./hosted-app-addresses')).addressHostedApps(oma, { docker, only: appId })
+    : (await import('./managed-tunnel')).publishInstalledApp(dirname(oma), appId);
   try { return serveHostAppManager({ port: ports.appManager, operatorKey, inventoryKey, provisionKey, adapter, camofox, consoleDomain, hosting, maintenance, analytics, updates, backups, afterInstall, appChanged,
     consolePolicy: () => readConsoleEditPolicy(oma),
     incidentReader: incidents && incidentKey ? { key: incidentKey, journal: incidents } : undefined,
