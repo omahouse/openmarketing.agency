@@ -61,6 +61,17 @@ function useFollow(version: string, waiting: boolean) {
   }, [router, version, waiting]);
 }
 
+/** Draws the screen again when the person comes back to it while OMA offers a channel: they may have connected one. */
+function useReturn(offerChannel: boolean) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!offerChannel) return;
+    const back = () => { if (!document.hidden) router.refresh(); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [router, offerChannel]);
+}
+
 export function GuideView({ screen, version, status, history, offerChannel, visiting, tools, appLogin, badges, revision, instructions }: {
   screen: FirstCampaign;
   /** What the screen was drawn from; another one means there is something new to show. */
@@ -93,6 +104,7 @@ export function GuideView({ screen, version, status, history, offerChannel, visi
   const step = campaign?.running ? undefined : currentStep(guide);
   const settled = campaign?.setup === "installed" || campaign?.setup === "blocked" || campaign?.setup === "failed";
   useFollow(version, revising || Boolean(campaign && !campaign.running && (!settled || step === "connect")));
+  useReturn(offerChannel);
 
   const move = (go: () => Promise<StepResult>) => startMove(async () => {
     setProblem(undefined);
@@ -130,8 +142,8 @@ export function GuideView({ screen, version, status, history, offerChannel, visi
     }
     if (connect !== undefined) {
       show("connect", connect, (instructions?.text ?? text).trim() ? "Save and go on" : "Nothing to add",
-        <ConnectStep campaign={campaign} drawing={drawing} initial={tools} appLogin={appLogin} badges={badges} revision={revision}
-          retrying={busy} onSetUpAgain={() => pick(campaign.id)} onReady={setReady} />);
+        <ConnectStep campaign={campaign} offerChannel={offerChannel} drawing={drawing} initial={tools} appLogin={appLogin} badges={badges}
+          revision={revision} retrying={busy} onSetUpAgain={() => pick(campaign.id)} onReady={setReady} />);
     }
     // One started somewhere else, such as on its own page, was not started by a word in this chat.
     if (campaign.running) show("running", started ?? Infinity, started === undefined ? undefined : startLabel, <RunningStep campaign={campaign} />);
@@ -163,8 +175,8 @@ export function GuideView({ screen, version, status, history, offerChannel, visi
     focus: adding,
     onSend: () => setAdding(0),
     onLeave: () => setAdding(0),
-    // The last step has one thing to do, so nothing else asks for attention there unless its plan is still on the way.
-    ...(offerChannel && !campaign?.running && (step !== "connect" || !settled) ? {
+    // The last step has one thing to do, so nothing else asks for attention there. Its own message offers a channel while the plan is on the way.
+    ...(offerChannel && !campaign?.running && step !== "connect" ? {
       notify: { words: "Get notified when drafts are ready", go: campaign ? undefined : <LeaveFor to="channels" className="chat-notify-go">Set up Channel →</LeaveFor> },
     } : {}),
     aside: campaign ? <Link className="chat-side-button" href="/home" aria-label="Close setup" title="Close setup"><X size={19} strokeWidth={1.6} aria-hidden="true" /></Link>
