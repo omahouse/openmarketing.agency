@@ -42,6 +42,8 @@ def pack(inp, out, pid):
         drafts.append({"label": d.get("label"), "text": text, "claims": d.get("claims") or [],
                        "derived": d.get("derived") or []})
     pk = {"id": pid, "brand": inp.get("brand"), "items": items, "drafts": drafts}
+    if topics := (inp.get("limits") or {}).get("no_topics"):
+        pk["no_topics"] = topics
     if out.get("function") == "comment-reply" and inp.get("post"):
         pk["items"] = [{"id": "post", "kind": "post", "text": inp["post"].get("text"), "source": "the founder's own published post",
                         "permission": True}] + items

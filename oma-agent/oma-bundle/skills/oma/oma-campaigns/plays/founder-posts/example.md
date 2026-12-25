@@ -38,4 +38,4 @@ plans:
 - Intake: shift swaps shipped; the median time to build a rota is 4 minutes (Ines said yes to publish); Joel's 6am call last October; Ines's opinion that free plans cost more than they bring.
 - LinkedIn: Tuesday, the story of Joel's call (`story`, `event-first`); Wednesday, the free-plan lesson (`lesson`, `claim-and-receipt`); Thursday, the 4-minute rota (`numbers`, `then-vs-now`).
 - X: Monday, the shift-swap feature with a 10-second clip (`feature`, `long-asked-fix`); Tuesday, the 4-minute number (`numbers`, `then-vs-now`, written again for X); Wednesday, the free-plan claim; Thursday, a setup tip (`how-to`, `one-setting`); Friday, a short form of Joel's story.
-- Ines approved eight posts and changed two lines. Both changes went into the voice notes.
+- Ines approved eight posts and changed two lines. The writer had both changes before the next draft, and the Monday review kept the one that came back as a line in `voice.md`.

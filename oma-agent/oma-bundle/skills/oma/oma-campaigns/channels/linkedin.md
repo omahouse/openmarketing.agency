@@ -1,6 +1,6 @@
 # LinkedIn: channel rules
 
-Checked 2026-12-19.
+Checked 2026-12-25.
 
 ## Who publishes
 The publisher uses the campaign's authorized official connector and the account the user connected, whatever its name. A company page needs an admin on the connected member; posting as a member uses the member's own permission.
@@ -25,6 +25,24 @@ The publisher's `claim` returns the comment as `first_comment`, apart from the p
 2. Add the comment with `LINKEDIN_CREATE_COMMENT_ON_POST`: `target_urn` and `object` are that URN, `actor` is the account that posted (`urn:li:person:…` or `urn:li:organization:…`), and `message` is `{"text": first_comment}`, unchanged.
 3. When LinkedIn refuses the comment, wait a minute and try once more: a new post can take a moment to accept comments. When the answer is unclear, such as a timeout, read the post's comments first, so the comment never goes out twice.
 4. Finish with the post's `provider_id` and `url`, plus `first_comment_id` (the ID LinkedIn returned for the comment), or `first_comment_error` (one plain sentence) when LinkedIn refused it twice. OMA then asks the owner to add the comment. The post is live, so never `retry` it or send it again.
+
+## Replies to comments
+LinkedIn shows two levels: a comment, and the replies under it. A reply to a reply also goes under the top comment, after the one it answers, so start it with the person's first name.
+
+Save the reply with `target.type: comment`, `target.id` and `target.url` of the comment it answers, and the post as `target.parent`, with the URN of the live post as its `id`. To send it, use `LINKEDIN_CREATE_COMMENT_ON_POST`:
+
+| Field | Value |
+|---|---|
+| `target_urn` and `parent_comment` | the **top** comment's URN, in both |
+| `object` | the post's `urn:li:share:…` or `urn:li:ugcPost:…`: the `provider_id` OMA recorded when it posted. Never `urn:li:activity:…` |
+| `actor` | the account that posted (`urn:li:person:…` or `urn:li:organization:…`) |
+| `message` | `{"text": <the approved reply>}`, unchanged |
+
+**The top comment's URN** is in the comment's link, in `commentUrn`, also when the link opens a reply (the reply itself is then in `replyUrn`). Links hold a short form, so write it out in full: `commentUrn=urn:li:comment:(activity:7537,7540)` becomes `urn:li:comment:(urn:li:activity:7537,7540)`.
+
+Without `parent_comment` the words go out as a new comment under the post, where the person gets no answer. So never leave it out, and never send a reply as a new comment because the call was refused. When the post's share or ugcPost URN isn't known (a post OMA didn't make), look for it in the post's link (`-share-…` or `-ugcPost-…`); when it isn't there, or LinkedIn refuses the reply, finish with `next_step: manual`, so the owner gets the approved reply with the comment's link. After an unclear answer, such as a timeout, read the comment's replies first, so the reply never goes out twice.
+
+Finish with the reply's URN (`commentUrn` in the answer) as `provider_id` and the comment's link as `url`.
 
 ## Document posts (PDF carousels)
 A document post has one media item of `kind: document` (the PDF, with the `title` LinkedIn shows on it) and one picture per page (`kind: image`, `role: page`, in page order). The page pictures are the owner's preview in Approvals; never send them, except in the [fallback](#when-linkedin-refuses-the-document). A document post carries nothing else: no other picture, video or cover. LinkedIn takes a PDF of up to 300 pages and 100 MB; a campaign preview file also holds at most 100 MB.
@@ -82,6 +100,7 @@ Kinds are explained in `references/social-publishing.md`. A `finish` with `next_
 
 ## Sources to re-check
 - LinkedIn Marketing API, posts: https://learn.microsoft.com/linkedin/marketing/community-management/shares/posts-api
+- LinkedIn Marketing API, comments and nested comments: https://learn.microsoft.com/linkedin/marketing/community-management/shares/comments-api
 - LinkedIn Marketing API, documents (100 MB, 300 pages): https://learn.microsoft.com/linkedin/marketing/community-management/shares/documents-api
 - LinkedIn little text format (commentary escaping): https://learn.microsoft.com/linkedin/marketing/community-management/shares/little-text-format
 - LinkedIn Professional Community Policies: https://www.linkedin.com/legal/professional-community-policies

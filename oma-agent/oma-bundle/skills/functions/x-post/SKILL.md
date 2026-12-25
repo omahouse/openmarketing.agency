@@ -1,6 +1,6 @@
 ---
 name: x-post
-version: 6
+version: 7
 contract: 2
 description: >-
   Makes one X post for a software company or its founder, from named inputs: brand, account,
@@ -9,7 +9,7 @@ description: >-
 humanize: false
 ---
 
-# X post (v6)
+# X post (v7)
 
 Read `references/contract-2.md` first. It defines the input, the output, the Truth rule, the jobs, the angles and the gates.
 Extra output field: `first_comment` (optional). It holds the link when `brief.link_allowed` is true, and goes out as the first reply to the post.
@@ -105,7 +105,7 @@ Why it fails: "over 100" and "hours" round the material; "trust" and "save hours
 
 ```json
 {
-  "function": "x-post", "version": 6, "contract": 2, "status": "ok", "needs": [],
+  "function": "x-post", "version": 7, "contract": 2, "status": "ok", "needs": [],
   "drafts": [
     {"label": "A", "text": "112 cafés now build their weekly rota in Rotafox.\n\nMedian time: 4 minutes.\nOn paper it took them 2 hours.\n\nThe till already knows when the rush comes. We just read it.",
      "uses": ["m2", "m5"],

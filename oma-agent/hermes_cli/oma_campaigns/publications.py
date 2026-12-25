@@ -1193,7 +1193,8 @@ def unapprove_publication(home: Path, campaign_id: str, publication_id: str, rev
 def edit_publication(home: Path, campaign_id: str, publication_id: str, revision: int, approver: str,
                      text: str, title: str | None = None, media: list | None = None) -> dict:
     """A reviewer's own wording for a draft awaiting approval. It becomes the next revision, still awaiting approval,
-    with the same destination, account and release time, so the reviewer approves exactly what they wrote.
+    with the same destination, account and release time, so the reviewer approves exactly what they wrote. The campaign's
+    agents learn their wording from it (``draft_edits``).
 
     ``media`` is a post's pictures and videos as the reviewer left them (``media.edited_media``); without it they stay.
 
@@ -1210,8 +1211,10 @@ def edit_publication(home: Path, campaign_id: str, publication_id: str, revision
         raise PublicationError(422, f"A title is at most {_MAX_EDIT_TITLE} characters.")
     if not campaign_data_exists(directory):
         raise PublicationError(404, "Publication not found.")
+    from .draft_edits import edited_draft, record_edit  # it imports this module, as media does
+
     with connect_campaign_data(directory) as conn:
-        draft = _edited_draft(_row(conn, publication_id), revision, text, title, media)
+        draft = edited_draft(_row(conn, publication_id), revision, text, title, media)
     try:
         payload, _ready, warnings = _prepare_draft(draft, reviewer=True)
         if media is not None:
@@ -1231,11 +1234,12 @@ def edit_publication(home: Path, campaign_id: str, publication_id: str, revision
     with connect_campaign_data(directory, write=True) as conn:
         row = _row(conn, publication_id)
         # The checks ran outside the write lock: the draft must still be the one they checked.
-        if _edited_draft(row, revision, text, title, media) != draft:
+        if edited_draft(row, revision, text, title, media) != draft:
             raise PublicationError(409, "This publication changed while you edited it. Refresh and try again.")
-        updated = row["revision"] + 1
-        conn.execute("UPDATE publications SET revision = ?, updated_at = ? WHERE id = ?", (updated, _now(), publication_id))
+        updated, at = row["revision"] + 1, _now()
+        conn.execute("UPDATE publications SET revision = ?, updated_at = ? WHERE id = ?", (updated, at, publication_id))
         conn.execute("INSERT INTO publication_revisions VALUES (?, ?, ?)", (publication_id, updated, payload))
+        record_edit(conn, publication_id, updated, at)
         record = _view(_row(conn, publication_id))
     return {**record, "warnings": warnings} if warnings else record
 
@@ -1348,34 +1352,6 @@ def restore_publication(home: Path, campaign_id: str, publication_id: str, appro
         view = _view(_row(conn, publication_id))
     _LOG.info("Publication %s of campaign %s put back by %s.", publication_id, campaign_id, approver)
     return view
-
-
-def _edited_draft(row: sqlite3.Row, revision: int, text: str, title: str | None, media: list | None = None) -> dict:
-    """The draft of *row* with the reviewer's wording and media, refused when it is stale, no longer pending or
-    unchanged."""
-    _check_revision(row, revision)
-    draft = json.loads(row["draft"])
-    # A person may still change their own words after approval, until they post it.
-    if row["status"] != "pending_approval" and not (row["status"] == "approved" and person_delivery(draft)):
-        raise PublicationError(409, "This publication is no longer awaiting approval.")
-    content = {**draft["content"], "text": text.strip()}
-    if title is not None:
-        if title.strip():
-            content["title"] = title.strip()
-        elif draft["kind"] in SUBMISSION_KINDS:
-            raise PublicationError(422, "Name the product before saving.")
-        else:
-            content.pop("title", None)
-    if media is not None:
-        from .media import edited_media
-
-        content["media"] = edited_media(draft, media)
-        if not content["media"] and not draft["content"].get("media"):
-            content = {key: value for key, value in content.items() if key != "media" or key in draft["content"]}
-    if content == draft["content"]:
-        raise PublicationError(422, "Change the wording before saving." if media is None else "Change something before saving.")
-    # The writer's checks were for their own words, not the reviewer's.
-    return {**{key: value for key, value in draft.items() if key != "checks"}, "content": content}
 
 
 def _routed_listing(draft: dict) -> bool:
