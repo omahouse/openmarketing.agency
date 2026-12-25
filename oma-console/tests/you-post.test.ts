@@ -73,12 +73,12 @@ test("an approved \"you post\" draft waits in To approve with the steps to post 
 
   const html = render(createElement(ApprovalQueue, { groups: groups(ready, { ...answer("pending_approval"), id: "p2" }),
     initial: { campaignId: "demo", publicationId: "p1" } }));
-  assert.match(html, /<article class="apx-reply" data-selected="true">[^]*?>Open<\/button>/, "approved, it waits for the owner, not a yes");
+  assert.match(html, /<article class="apx-reply" data-selected="true"[^>]*>[^]*?>Open<\/button>/, "approved, it waits for the owner, not a yes");
   assert.match(html, /href="https:\/\/www\.reddit\.com\/r\/consulting\/comments\/1abc\/decks\/" target="_blank" rel="noreferrer">Open the thread/);
   assert.match(html, />Copy the text<\/button>/);
   assert.match(html, />I posted it<\/button>/);
   assert.match(html, />Skip: not a good fit<\/button>[^]*>Skip: no time<\/button>/);
-  assert.match(html, /Click the text to correct it/, "the words can still be corrected before posting");
+  assert.match(html, /href="\/campaigns\/demo\/drafts\/p1\?from=approvals"><svg[^]*?<\/svg>Edit<\/a>/, "the words can still be corrected before posting, on the edit page");
   assert.doesNotMatch(html, /The publisher (posts|is sending)|Goes out/, "OMA never says it posts it");
   assert.match(html, /<strong[^>]*>You<\/strong>|>You</, "it goes out as the owner");
 });
@@ -90,7 +90,7 @@ test("before approval it says the owner posts it, and Approve is just Approve", 
   const html = render(createElement(ApprovalQueue, { groups: groups(pending), initial: { campaignId: "demo", publicationId: "p1" } }));
   assert.match(html, /You post this one from your own account once you approve it\. OMA doesn’t post it\./);
   assert.match(html, /class="cb pri q-cush"><svg[^]*?<\/svg>Approve<\/button>/);
-  assert.match(html, /<div class="ap-acts"><button type="button" class="qb ap-reject"><svg[^]*?<\/svg>Skip<\/button><\/div>/);
+  assert.match(html, /<div class="ap-acts">[^]*?<svg[^]*?<\/svg>Skip<\/button><\/div>/);
   assert.doesNotMatch(html, />I posted it</);
 });
 

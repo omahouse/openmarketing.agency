@@ -1,7 +1,8 @@
 /**
- * What the agents can't finish without the reviewer, opened in Approvals. A blocked task asks a question with the
- * answers its agent offered, and takes the person's own instructions instead; a publication asks for a password,
- * brand details, one step in the publisher's browser, or a decision on a post that didn't go out.
+ * What the agents can't finish without the reviewer, opened in Approvals. A blocked task asks its question with the
+ * answers its agent offered and a box for the person's own instructions, beside the work or the post it is about. A
+ * publication shows the post itself, as its card does, and beside it what it needs: a password, brand details, one step
+ * in the publisher's browser, or a decision on a post that didn't go out.
  */
 
 "use client";
@@ -16,7 +17,6 @@ import { updateAppLoginAction, updateCampaignPublicationAction } from "@/app/act
 import { AppLoginAsk } from "@/components/app-login";
 import { BlockQuestionsForm } from "@/components/block-questions-form";
 import { SiteCode } from "@/components/code-block";
-import { NativePreview } from "@/components/native-preview";
 import { TaskThread, threadSize } from "@/components/task-thread";
 import { MarkdownContent } from "@/components/workspace-document";
 import { agentDisplayName } from "@/lib/agent-name";
@@ -24,6 +24,7 @@ import { dontPublishFields, dontPublishQuestion } from "@/lib/campaign-overview"
 import { campaignToolsPath } from "@/lib/console-links";
 import { asksAboutMail } from "@/lib/directory-mail";
 import { platformName } from "@/lib/publication-labels";
+import type { CampaignPublication } from "@/lib/server/agent-publications";
 import type { BlockedTask } from "@/lib/server/blocked-tasks";
 import { maxTaskComment, type TaskActionResult } from "@/lib/tasks";
 
@@ -35,6 +36,7 @@ import { markAsked } from "./asked";
 import { BlockedDelivery } from "./blocked-delivery";
 import { canDelete, DeletePublication } from "./delete-publication";
 import { MailFacts, MailQuestion } from "./mail-question";
+import { OpenItem, PostSheet } from "./open-item";
 import { canUnapprove, entryKey, isSubmission, issueTitle, type Entry } from "./queue";
 import { sendDraftNote } from "./send-note";
 import { TaskPreviews } from "./task-previews";
@@ -79,10 +81,16 @@ const answerTones = ["lemon", "mint", "sand"] as const;
  * it. The task as written and its whole comment thread fold away below; a worker's error output and ids stay in the
  * technical details.
  */
-export function TaskBlocker({ task, head, onDone, fix }: {
+export function TaskBlocker({ task, head, by, onDone, fix, page, about }: {
   task: BlockedTask; head: ReactNode; onDone: (message: string) => void;
+  /** Who asks, and since when. */
+  by?: ReactNode;
   /** A form that answers the task by fixing its cause, such as a new account for a failed sign-in. */
   fix?: ReactNode;
+  /** The publisher's live page, where the person's step is one in its browser. */
+  page?: ReactNode;
+  /** The post the task delivers. */
+  about?: { campaignId: string; publication: CampaignPublication };
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string>();
@@ -121,16 +129,40 @@ export function TaskBlocker({ task, head, onDone, fix }: {
       `“${title}” won’t go out. History shows you stopped it.`);
   };
 
-  return <>
-    {head}
+  return <OpenItem head={head}
+    sheet={(page || previews?.length || about) && <>
+      {page}
+      {previews && previews.length > 0 && <TaskPreviews previews={previews} />}
+      {about && <PostSheet campaignId={about.campaignId} item={about.publication} />}
+    </>}
+    dock={(stopped || (delivery && block) || error) && <>
+      {stopped && <div className="ap-acts">
+        <button type="button" className="cb pri q-cush" disabled={Boolean(busy)}
+          onClick={() => void answer("retry", { body: retryNote }, `${agent} tries “${title}” again.`)}>
+          <RotateCcw size={16} strokeWidth={2.6} aria-hidden="true" />{busy === "retry" ? "Starting…" : "Try again"}</button>
+        <button type="button" className="cb wh q-cush" disabled={Boolean(busy)}
+          onClick={() => void settle("close", () => operateTask(board, id, "archive"), `Closed “${title}”.`)}>
+          {busy === "close" ? "Closing…" : "Close task"}</button>
+      </div>}
+      {delivery && block && <div className="ap-acts">
+        <button type="button" className="cb wh q-cush" disabled={Boolean(busy)} onClick={dontPublish}>
+          <SkipForward size={15} aria-hidden="true" />{busy === "drop" ? "Stopping…" : "Don’t publish it"}</button>
+      </div>}
+      {error && <p className="ds-problem" role="alert">{error}</p>}
+    </>}>
+    {by}
     <h2 className="q-h">{title}</h2>
-    {/* What it waits on, in the pink box the design gives a blocker. Agents write Markdown: links, bold and numbered
+    {/* What it waits on, in the warm box the design gives a blocker. Agents write Markdown: links, bold and numbered
         steps read as such, not as raw syntax. */}
     <div className="ap-waiting">
       <b>{stopped ? "WHY IT STOPPED" : "WAITING ON YOU"}</b>
       <MarkdownContent className="q-p" text={summary} />
       {details && <MarkdownContent className="q-details" text={details} />}
     </div>
+    <details className="q-thread">
+      <summary><ChevronDown size={15} strokeWidth={2.6} aria-hidden="true" />Task and comments ({threadSize(task)})</summary>
+      <TaskThread thread={task} />
+    </details>
     {fix}
     {task.appLogin && task.campaign && <AppLoginAsk campaignId={task.campaign.id} login={task.appLogin} update={updateAppLoginAction}
       onDone={(message) => { onDone(message); router.refresh(); }} />}
@@ -138,19 +170,6 @@ export function TaskBlocker({ task, head, onDone, fix }: {
       <Link className="cb pri q-cush" href={campaignToolsPath(task.campaign.id, tools.map(({ id }) => id))} prefetch={false}>
         <Plug size={16} strokeWidth={2.6} aria-hidden="true" />{tools.length > 2 ? "Connect in Tools" : `Connect ${toolNames}`}</Link>
       <span className="q-closes">This closes by itself once {toolNames} {tools.length === 1 ? "is" : "are"} connected.</span>
-    </div>}
-    {previews && previews.length > 0 && <TaskPreviews previews={previews} />}
-    <details className="q-thread">
-      <summary><ChevronDown size={15} strokeWidth={2.6} aria-hidden="true" />Task and comments ({threadSize(task)})</summary>
-      <TaskThread thread={task} />
-    </details>
-    {stopped && <div className="ap-acts">
-      <button type="button" className="cb pri q-cush" disabled={Boolean(busy)}
-        onClick={() => void answer("retry", { body: retryNote }, `${agent} tries “${title}” again.`)}>
-        <RotateCcw size={16} strokeWidth={2.6} aria-hidden="true" />{busy === "retry" ? "Starting…" : "Try again"}</button>
-      <button type="button" className="cb wh q-cush" disabled={Boolean(busy)}
-        onClick={() => void settle("close", () => operateTask(board, id, "archive"), `Closed “${title}”.`)}>
-        {busy === "close" ? "Closing…" : "Close task"}</button>
     </div>}
     {options.length > 0 && <div className="q-c" role="group" aria-label="Answers the agent offered">
       {options.map((option, index) => <button key={option} type="button" className="q-o" disabled={Boolean(busy)}
@@ -167,26 +186,23 @@ export function TaskBlocker({ task, head, onDone, fix }: {
       {quick.map(({ label, body, done: said }) => <button key={label} type="button" className="apx-choice" data-quick="" disabled={Boolean(busy)}
         onClick={() => void answer(`quick-${label}`, { body }, said)}>{busy === `quick-${label}` ? "Sending…" : label}</button>)}
     </div>}
-    {delivery && block && <div className="ap-acts">
-      <button type="button" className="qb" disabled={Boolean(busy)} onClick={dontPublish}>
-        <SkipForward size={15} aria-hidden="true" />{busy === "drop" ? "Stopping…" : "Don’t publish it"}</button>
-    </div>}
     <AskBox label={`Tell ${agent} something else`} placeholder={stopped ? `Or tell ${agent} what to do differently`
       : options.length || questions.length || tools.length || task.appLogin ? `Or tell ${agent} something else` : `How should ${agent} unblock this?`}
       busy={Boolean(busy)} maxLength={maxTaskComment}
       onSend={(body) => answer("note", { body }, `Sent to ${agent}. It’s off your list until they reply.`)} />
-    {error && <p className="ds-problem" role="alert">{error}</p>}
     <Technical lines={[`Task ${board}/${id}`, assignee ? `Assigned to ${assignee}` : "",
       block ? `Open question: event ${block.event}, ${block.options.length} ${block.options.length === 1 ? "answer" : "answers"} offered`
         : "The open question couldn’t be read.",
       reason && reason !== summary && !details ? `\n${stopped ? "Last error" : "Reason"}:\n${reason}` : ""]}>
     </Technical>
-  </>;
+  </OpenItem>;
 }
 
 /** A publication held on the reviewer: a password, brand details, a step in the browser, a delivery the publisher
- * couldn't finish (try it again, now or later, or drop it), or a post that failed. */
-export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head: ReactNode; onDone: (message: string) => void }) {
+ * couldn't finish (try it again, now or later, or drop it), or a post that failed. The post stays in view beside it. */
+export function PublicationBlocker({ entry, head, by, onDone }: {
+  entry: Entry; head: ReactNode; by?: ReactNode; onDone: (message: string) => void;
+}) {
   const { campaignId, publication } = entry;
   const { id, revision, needsPassword, needsInput, personStep, deliveryIssue, blocked, platform } = publication;
   const directory = platformName(platform);
@@ -202,30 +218,39 @@ export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head
   const signIn = isSubmission(publication) && !needsPassword && !keylessRoutes.has(platform)
     && <ListingSignIn key={id} campaignId={campaignId} publicationId={id} />;
   const undo = canUnapprove({ status: publication.status, human: publication.approval?.source === "human", delivery: publication.delivery,
-    deliveryState: publication.deliveryState }) && <div className="ap-acts">
-    <UndoApproval campaignId={campaignId} id={id} revision={revision} scheduleVersion={publication.scheduleVersion} onDone={onDone} />
-  </div>;
-  return <>
-    {head}
+    deliveryState: publication.deliveryState })
+    && <UndoApproval campaignId={campaignId} id={id} revision={revision} scheduleVersion={publication.scheduleVersion} onDone={onDone} />;
+  const remove = canDelete(publication)
+    && <DeletePublication campaignId={campaignId} publication={publication} onDone={onDone} onError={setError} />;
+  const retry = blocked && !aboutMail;
+  return <OpenItem head={head}
+    sheet={<>
+      {personStep && <LiveBrowser key={personStep.askedAt} campaignId={campaignId} publicationId={id} revision={revision}
+        reason={personStep.reason} url={personStep.url} />}
+      <PostSheet campaignId={campaignId} item={publication} />
+    </>}
+    dock={(retry || remove || (undo && !aboutMail) || error) && <>
+      {/* With a form above that saves and tries again, trying again as it is steps back. */}
+      {retry ? <BlockedDelivery key={revision} campaignId={campaignId} id={id} revision={revision} blocked={blocked} onDone={onDone}
+        quiet={Boolean(needsPassword || needsInput)}>{undo}{remove}</BlockedDelivery>
+        : (remove || (undo && !aboutMail)) && <div className="ap-acts">{!aboutMail && undo}{remove}</div>}
+      {error && <p className="ds-problem" role="alert">{error}</p>}
+    </>}>
+    {by}
     <h2 className="q-h">{issueTitle(publication)}</h2>
     {/* A blocked card's words are its agent's own, in Markdown: they read as such, not as raw syntax. */}
     {explain && <div className="ap-waiting"><b>WAITING ON YOU</b>
       {!blocked ? <p className="q-p">{explain}</p> : aboutMail ? <MailFacts blocked={blocked} inbox={publication.account.id} />
         : <MarkdownContent className="q-p" text={explain} />}</div>}
-    {personStep && <LiveBrowser key={personStep.askedAt} campaignId={campaignId} publicationId={id} revision={revision}
-      reason={personStep.reason} url={personStep.url} />}
     {/* Siblings need keys of their own: with one key for two of them, React adds a second form on each redraw. */}
     {needsPassword && <ListingPassword key={`password-${revision}`} campaignId={campaignId} publicationId={id} revision={revision}
       message={needsPassword.message} directory={directory} />}
     {needsInput && <ListingQuestions key={`questions-${revision}`} campaignId={campaignId} publicationId={id} revision={revision}
       message={needsInput.message} questions={needsInput.questions} />}
-    {!aboutMail && signIn}
     {blocked?.nextStep === "add_badge" && publication.content.code && <SiteCode code={publication.content.code} />}
     {blocked && aboutMail && <MailQuestion key={revision} campaignId={campaignId} id={id} revision={revision} blocked={blocked} onDone={onDone} />}
-    {blocked && !aboutMail && <BlockedDelivery key={revision} campaignId={campaignId} id={id} revision={revision} blocked={blocked} onDone={onDone} />}
-    {deliveryIssue && !isSubmission(publication) && !blocked && <>
-      <NativePreview item={publication} />
-      <AskBox label="Tell the team lead what to do" placeholder="Tell the team lead what to do with it" busy={busy}
+    {deliveryIssue && !isSubmission(publication) && !blocked
+      && <AskBox label="Tell the team lead what to do" placeholder="Tell the team lead what to do with it" busy={busy}
         onSend={async (note) => {
           setBusy(true);
           setError("");
@@ -238,20 +263,16 @@ export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head
           markAsked(entryKey(campaignId, id), revision);
           onDone("Sent to the team lead. They take it from here.");
           return true;
-        }} />
-    </>}
-    {canDelete(publication) && <div className="ap-acts">
-      <DeletePublication campaignId={campaignId} publication={publication} className="cb wh q-cush ml" onDone={onDone} onError={setError} />
-    </div>}
+        }} />}
+    {!aboutMail && signIn}
     {/* A question about a mail has its own answers; the rest folds away below them. */}
-    {aboutMail && (signIn || undo) ? <details className="q-thread">
+    {aboutMail && (signIn || undo) && <details className="q-thread">
       <summary><ChevronDown size={15} strokeWidth={2.6} aria-hidden="true" />More</summary>
-      {signIn}{undo}
-    </details> : undo}
-    {error && <p className="ds-problem" role="alert">{error}</p>}
+      {signIn}{undo && <div className="ap-acts">{undo}</div>}
+    </details>}
     <Technical lines={[`Publication ${id}, revision ${revision}, on ${directory}`,
       publication.account.id ? `Account ${publication.account.id}` : "",
       aboutMail && blocked ? `The publisher said: ${blocked.error}` : "",
       deliveryIssue ? `Platform said: ${deliveryIssue.error}` : "", deliveryIssue?.nextStep ? `Next step: ${deliveryIssue.nextStep}` : ""]} />
-  </>;
+  </OpenItem>;
 }

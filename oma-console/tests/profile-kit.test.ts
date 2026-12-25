@@ -88,18 +88,16 @@ test("every platform the design draws has its own look, and any other a plain on
   }
 });
 
-test("the popup heads with the platform, campaign and its place in the list, and ends with the settings link and Mark as done", () => {
+test("the open view shows the profile to copy from, how to change it, Mark as done and the settings link", () => {
   const html = renderToStaticMarkup(createElement(ProfileKitReview, {
     entry: { campaignId: "winter", campaignName: "Winter linen drop",
       publication: { ...x, target: { url: "https://x.com/settings/profile" } } as unknown as CampaignPublication },
-    campaign: "Winter linen drop", pager: { index: 2, total: 6, move: () => {} }, onClose: () => {}, onDone: () => {},
+    head: "X · Winter linen drop", onDone: () => {},
   }));
-  assert.match(html, /<h2>X<\/h2>/);
-  assert.match(html, /Winter linen drop/);
-  assert.match(html, /3 of 6/);
+  assert.match(html, /<div class="apx-open-head">X · Winter linen drop<\/div>/, "the head every open item has");
+  assert.match(html, /class="apx-open-sheet"[^]*?class="pk pk-x"/);
   assert.match(html, /Set this up yourself/);
   assert.match(html, /How to make the change/);
   assert.match(html, /href="https:\/\/x\.com\/settings\/profile"[^>]*>Open your X settings/);
   assert.match(html, />Mark as done</);
-  assert.match(html, /aria-label="Close"/);
 });

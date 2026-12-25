@@ -59,7 +59,7 @@ function YouTubeLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
       <div className="np-yt-info">
         <Words className="np-yt-title" field="title" single value={content.title ?? ""} edit={edit} label="the title"
           show={(title) => title} placeholder="Add a title" />
-        <Channel name={name} face={<Face item={item} size={40} />} subscribe="Edit video" />
+        <Channel name={name} face={<Face item={item} size={40} />} subscribe="Subscribe" />
         <div className="np-yt-desc">
           <strong>{item.status === "published" ? "Live on YouTube" : item.status === "failed" ? "It didn’t go live"
             : item.status === "pending_approval" ? "Goes live when it’s approved" : "Approved. It goes live soon"}</strong>
@@ -100,6 +100,41 @@ function YouTubeLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
   </article>;
 }
 
+function TikTokComment({ face, name, when, likes, children }: { face: ReactNode; name: string; when: string; likes?: number; children: ReactNode }) {
+  return <div className="np-ttc-one">
+    {face}
+    <div>
+      <span className="np-ttc-who">{name}</span>
+      {children}
+    </div>
+    <span aria-hidden="true" />
+    <span className="np-ttc-acts" aria-hidden="true">{when && <span>{when}</span>}<span>Reply</span><span><Heart size={15} />{count(likes)}</span></span>
+  </div>;
+}
+
+/** A comment under a TikTok video, or a reply under the comment it answers, in the video's comment list. */
+function TikTokTalk({ item, target, edit }: { item: Item; target: Target; edit?: DraftEdit }) {
+  const reply = draftShape(item) === "reply";
+  const { name, handle } = who(item);
+  const theirAgo = useAgo(target.postedAt);
+  const video: TheirPost | null = reply ? target.parent : target;
+  const caption = video?.title || video?.text;
+  const them = personName("tiktok", target) || "Someone";
+  const ours = <TikTokComment face={<Face item={item} size={reply ? 28 : 40} />} name={handle ? `@${handle}` : name} when="now">
+    <Words className="np-ttc-text" value={item.content.text} edit={edit} label={reply ? "the reply" : "the comment"} />
+  </TikTokComment>;
+  return <article className="np np-ttc" aria-label="Preview on TikTok">
+    {caption && <p className="np-ttc-on">{video && <><strong>{personName("tiktok", video) || "Video"}</strong>{" "}</>}{caption}</p>}
+    <p className="np-ttc-count">{video?.stats?.comments !== undefined ? `${count(video.stats.comments)} comments` : "Comments"}</p>
+    {reply ? <>
+      <TikTokComment face={<OtherFace name={them} avatar={target.avatar} size={40} />} name={them} when={theirAgo} likes={target.stats?.score}>
+        <p className="np-ttc-text"><Rich text={target.text} /></p>
+      </TikTokComment>
+      <div className="np-ttc-nested" data-reply="">{ours}</div>
+    </> : ours}
+  </article>;
+}
+
 function TikTokLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
   const { name, handle } = who(item);
   const film = item.content.media.find(({ kind, url }) => kind === "video" && url);
@@ -120,5 +155,6 @@ function TikTokLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
 }
 
 export function VideoLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
-  return item.platform === "tiktok" ? <TikTokLook item={item} edit={edit} /> : <YouTubeLook item={item} edit={edit} />;
+  if (item.platform !== "tiktok") return <YouTubeLook item={item} edit={edit} />;
+  return item.target && item.kind === "reply" ? <TikTokTalk item={item} target={item.target} edit={edit} /> : <TikTokLook item={item} edit={edit} />;
 }

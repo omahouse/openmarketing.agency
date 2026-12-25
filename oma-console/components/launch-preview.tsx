@@ -7,7 +7,6 @@
 import type { ReactNode } from "react";
 import { ArrowUpRight, Bookmark, CalendarDays, Check, ImageIcon, Link2, Pin, Play, Plus, Share, Triangle, TriangleAlert } from "lucide-react";
 
-import { ExpandPreview } from "@/components/expand-preview";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 
@@ -346,10 +345,9 @@ export function ProductHuntTile({ item }: { item: Item }) {
 
 /**
  * A Product Hunt launch drawn as its launch page: the header with the logo, name and tagline, the description, the
- * gallery with the film first, pricing and launch tags, and the maker's pinned first comment, with the sidebar. A bar on
- * top opens it full size in a modal; `full` is that copy, without the bar.
+ * gallery with the film first, pricing and launch tags, and the maker's pinned first comment, with the sidebar.
  */
-function ProductHuntPage({ item, full }: { item: Item; full?: boolean }) {
+function ProductHuntPage({ item }: { item: Item }) {
   const data = launchFields(item) ?? {};
   const productName = item.content.title || "Your product";
   const logo = httpsImage(data.thumbnail_url);
@@ -363,9 +361,6 @@ function ProductHuntPage({ item, full }: { item: Item; full?: boolean }) {
   const comment = text(data.first_comment);
   return (
     <article className="np np-ph" aria-label="Product Hunt launch page, as it will look">
-      {!full && <div className="np-ph-bar">
-        <ExpandPreview title={`${productName} on Product Hunt`}><ProductHuntPage item={item} full /></ExpandPreview>
-      </div>}
       <Problems problems={problems} />
       <div className="np-ph-page">
         <div className="np-ph-main">

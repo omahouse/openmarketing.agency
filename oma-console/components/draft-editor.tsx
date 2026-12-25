@@ -33,6 +33,7 @@ import { approvalPath, approvalsPath, campaignPath } from "@/lib/console-links";
 import { draftAboutPrefix } from "@/lib/draft-chat";
 import { answersSomeone, communityName, draftHeadline, draftShape, shapeLabel, shapeWord, shortText, type DraftShape } from "@/lib/draft-identity";
 import { plainWords } from "@/lib/email-html";
+import { lookOf, lookWidth } from "@/lib/look-width";
 import { platformName, sentListing } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 import { tidySubmission } from "@/lib/submission-fields";
@@ -61,11 +62,6 @@ const requestsFor: Partial<Record<DraftShape, Request[]>> = {
 const tagged = new Set(["instagram", "tiktok", "x", "twitter", "threads", "linkedin", "facebook", "pinterest", "bluesky", "mastodon", "youtube"]);
 /** Platforms where a post may carry several pictures, so its strip offers one more. */
 const pictured = new Set(["instagram", "linkedin", "facebook", "x", "twitter", "threads", "bluesky", "mastodon", "tiktok", "pinterest"]);
-/** How wide each look sits on the page, as the boards draw it. */
-const lookWidths: Record<string, number> = {
-  instagram: 484, x: 580, twitter: 580, threads: 580, bluesky: 580, mastodon: 580, linkedin: 560, facebook: 560, reddit: 692,
-  youtube: 830, tiktok: 420, pinterest: 760, email: 664, blog: 704, listing: 784, launch: 784, "pull-request": 778, reply: 740,
-};
 
 /** "Caption" on the platforms that call a post's words that; otherwise what the draft is: "Post", "Reply", "Thread". */
 function wordsName(item: CampaignPublication, shape: DraftShape) {
@@ -319,8 +315,7 @@ export function DraftEditor({ campaign, item, from, author, hashtags = [] }: {
 
   const direct = now === null || approvesOnCard(shown, now);
   const blocked = busy || Boolean(budget?.over || titles?.over) || (!text.trim() && !slides.length);
-  const look = reply ? "reply" : item.kind === "product-launch" ? "launch" : submission ? "listing" : shape === "pull-request" ? "pull-request"
-    : shape === "newsletter" ? "email" : shape === "article" ? "blog" : item.platform;
+  const look = reply ? "reply" : lookOf(item);
   const account = submission || shape === "pull-request" ? platformName(item.platform)
     : item.account.displayName || item.account.handle || platformName(item.platform);
 
@@ -373,7 +368,7 @@ export function DraftEditor({ campaign, item, from, author, hashtags = [] }: {
       {pending && person && <p className="ap-note de-note">{youPostWhy(item)}</p>}
 
       <div className="de-canvas" data-look={look} data-shape={shape} data-picking={picking || undefined}
-        style={{ "--de-width": `${lookWidths[look] ?? 600}px` } as CSSProperties}>
+        style={{ "--de-width": `${lookWidth(look)}px` } as CSSProperties}>
         <div className="de-sheet">{canvas}</div>
         {editable && !reply && <Adds item={item} shape={shape} media={media} tags={tags} text={text} setText={setText}
           onAsk={ask ? (request) => send(request) : undefined} />}

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The Approvals cards in a team-lead reply: a draft with Approve, Ask for changes, Edit and Skip, a publication held
+ * The Approvals cards in a team-lead reply: a draft with Approve, Edit (its edit page) and Skip, a publication held
  * on the person (a password, a question, a step in the browser, a post that failed), and a task that stopped on a
  * question, with the answers its agent offered. They are Approvals' own parts, so the chat acts exactly as Approvals
  * does. The chat loads this file only when one opens: the parts reach server-only code that plain Node can't load.

@@ -140,10 +140,8 @@ export function PostCard({ row, now, selected, asked, onOpen, onDone, pager, inC
         {state === "approval" && <>
           {item && row.type === "draft" && canDelete(item) && <DeletePublication verb="Delete" icon className="apx-icon"
             campaignId={row.entry.campaignId} publication={item} onDone={onDone} onError={setDeleteError} />}
-          {item && row.type !== "task" && canEditCopy(item)
-            ? <Link className="apx-icon" aria-label="Edit" title="Edit"
-              href={draftEditorPath(row.entry.campaignId, item.id, inCampaign ? undefined : "approvals")}>{pen}</Link>
-            : <button type="button" className="apx-icon" aria-label="Edit" title="Edit" onClick={onOpen}>{pen}</button>}
+          {item && row.type !== "task" && canEditCopy(item) && <Link className="apx-icon" aria-label="Edit" title="Edit"
+            href={draftEditorPath(row.entry.campaignId, item.id, inCampaign ? undefined : "approvals")}>{pen}</Link>}
           {direct ? <button type="button" className="apx-ink" disabled={busy} onClick={approve}>{busy ? "Approving…" : "Approve"}</button>
             : <button type="button" className="apx-ink" onClick={onOpen}>Approve</button>}
         </>}

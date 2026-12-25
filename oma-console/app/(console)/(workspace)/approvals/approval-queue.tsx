@@ -1,8 +1,9 @@
 /**
  * Approvals: everything that waits on the reviewer, as the design draws it. Posts are cards, each drawn the way its
  * platform will show it, under "All", "Needs approval" and "Waiting for you"; replies are rows of the comment and OMA's
- * answer, on their own tab, with a busy post's replies folded together. A card opens in full, centred over the board,
- * with what moves it on. With nothing waiting, it shows what went out today and what comes next.
+ * answer, on their own tab, with a busy post's replies folded together. Every one opens in the same big window over the
+ * board (open-item.tsx): the post whole on the left, to read and copy, and what moves it on beside it. With nothing
+ * waiting, it shows what went out today and what comes next.
  */
 
 "use client";
@@ -37,13 +38,14 @@ import { CaughtUp } from "./caught-up";
 import { ByLine, CardChatButton, DetailHead, type Pager } from "./detail-parts";
 import { DraftReview } from "./draft-review";
 import { LiveBrowser, PageReopening } from "./live-browser";
+import { OpenItem } from "./open-item";
 import { PostCard } from "./post-card";
 import { ProfileKitReview } from "./profile-kit-review";
 import {
-  approvesOnCard, boardTabs, channelName, entryKey, isReplyRow, isSubmission, openRow, opensAsReply, queueRows, readyToPost, replyItems, rowChannel,
+  approvesOnCard, boardTabs, channelName, entryKey, isReplyRow, isSubmission, openRow, queueRows, readyToPost, replyItems, rowChannel,
   rowSummary, rowText, rowTimes, type Row,
 } from "./queue";
-import { ReplyPost, ReplyReview, ReplyRow } from "./replies";
+import { ReplyPost, ReplyRow } from "./replies";
 
 type Section = "posts" | "replies";
 type PostTab = "all" | "approval" | "blocked";
@@ -131,8 +133,6 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
   const [chatting, setChatting] = useState(startChat && chat && openedRow ? opened : undefined);
   // The open card whose closed page OMA is opening again.
   const [reopening, setReopening] = useState<Row>();
-  // A reply switched from its reply drawer to its full review.
-  const [full, setFull] = useState<string>();
   const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
   const [flash, setFlash] = useState("");
   const [bulk, setBulk] = useState<{ busy: boolean; error?: string }>({ busy: false });
@@ -263,43 +263,48 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
   const several = chosen === "all" && new Set([...drafts, ...blockers].map(rowCampaign)).size > 1;
   const older = chosen !== "all" ? groups.find(({ id }) => id === chosen)?.nextCursor : undefined;
 
+  /** The open window's head: where the item goes, its state and campaign, the pager, and the chat and close buttons. */
+  function headOf(row: Row, { place = rowPlace(row), kind, campaign: named, paged = true }: {
+    place?: string; kind?: string; campaign?: string; paged?: boolean;
+  }) {
+    return <DetailHead mark={<RowMark row={row} size={24} />} place={place} kind={kind} campaign={named} pager={paged ? pager : { ...pager, total: 0 }}>
+      <span className="apx-head-acts">{startChat && <CardChatButton onClick={() => chatAbout(row)} />}
+        <button type="button" className="apx-close" aria-label="Close" onClick={closeDrawer}>×</button></span>
+    </DetailHead>;
+  }
+
   function detail(row: Row) {
     const times = now === null ? { short: "", long: "" } : rowTimes(row, now);
     if (row.type === "task") {
       const { task } = row;
-      if (waits) return <>
-        <DetailHead mark={<RowMark row={row} size={24} />} place="Opening the page" campaign={rowWhere(row) || undefined}
-          pager={{ ...pager, total: 0 }} />
-        <PageReopening key={row.key} title={task.title} />
-      </>;
-      // A task has no page or platform to name, so the head says what state it is in, and the line below names its agent.
+      if (waits) return <OpenItem head={headOf(row, { place: "Opening the page", campaign: rowWhere(row) || undefined, paged: false })}>
+        <PageReopening key={row.key} title={task.title} /></OpenItem>;
       const login = task.campaign && task.title === appLoginCheckTitle ? appLogins[task.campaign.id] : undefined;
-      const browser = task.campaign && task.browserStep && task.block && <LiveBrowser key={task.browserStep.askedAt}
+      const page = task.campaign && task.browserStep && task.block && <LiveBrowser key={task.browserStep.askedAt}
         campaignId={task.campaign.id} publicationId="" revision={0} reason={task.browserStep.reason} url={task.browserStep.url}
         task={{ board: task.board, id: task.id, event: task.block.event }} onReopening={() => setReopening(row)} />;
-      const fix = browser || login && task.campaign && <AppLoginFix campaignId={task.campaign.id} login={login} update={updateAppLoginAction}
+      const fix = !page && login && task.campaign && <AppLoginFix campaignId={task.campaign.id} login={login} update={updateAppLoginAction}
         onSaved={() => done(`Saved. ${login.saved ? "OMA tries the new account." : "OMA tries it."}`)} />;
-      return <TaskBlocker key={row.key} task={task} onDone={done} fix={fix || undefined} head={<>
-        <DetailHead mark={<RowMark row={row} size={24} />} place={task.stopped ? "Paused by OMA" : "Needs you"}
-          campaign={rowWhere(row) || undefined} pager={pager} />
-        <ByLine role={task.assignee ? agentRole(task.assignee) : "lead"} name={rowPlace(row)} when={times.long} />
-      </>} />;
+      const { delivery } = task;
+      const delivers = delivery && groups.find(({ id }) => id === delivery.campaignId)?.items.find(({ id }) => id === delivery.id);
+      // A task has no page or platform to name, so the head says what state it is in, and the line below names its agent.
+      return <TaskBlocker key={row.key} task={task} onDone={done} fix={fix || undefined} page={page || undefined}
+        about={delivery && delivers && { campaignId: delivery.campaignId, publication: delivers }}
+        head={headOf(row, { place: task.stopped ? "Paused by OMA" : "Needs you", campaign: rowWhere(row) || undefined })}
+        by={<ByLine role={task.assignee ? agentRole(task.assignee) : "lead"} name={rowPlace(row)} when={times.long} />} />;
     }
     const { publication } = row.entry;
-    const head = <>
-      <DetailHead mark={<RowMark row={row} size={24} />} place={rowPlace(row)} kind={row.type === "issue" ? "Needs you" : shapeLabel(publication)}
-        campaign={several ? row.entry.campaignName : undefined} pager={pager} />
-      <ByLine role={row.type === "issue" ? "publisher" : publication.author ? agentRole(publication.author) : "writer"}
-        name={row.type === "issue" ? "Publisher" : publication.author ? agentDisplayName({ id: publication.author, name: publication.author }) : "OMA"}
-        when={times.long} />
-    </>;
-    return row.type === "issue"
-      ? <PublicationBlocker key={row.key} entry={row.entry} head={head} onDone={done} />
-      : <DraftReview key={`${row.key}:${publication.revision}`} entry={row.entry} head={head} linked={row.linked}
-        asked={asked[row.key] === publication.revision} others={groups.find(({ id }) => id === row.campaignId)?.items} onDone={done} />;
+    const head = headOf(row, { kind: row.type === "issue" ? "Needs you" : shapeLabel(publication), campaign: several ? row.entry.campaignName : undefined });
+    const by = <ByLine role={row.type === "issue" ? "publisher" : publication.author ? agentRole(publication.author) : "writer"}
+      name={row.type === "issue" ? "Publisher" : publication.author ? agentDisplayName({ id: publication.author, name: publication.author }) : "OMA"}
+      when={times.long} />;
+    const key = `${row.key}:${publication.revision}`;
+    if (row.type === "issue") return <PublicationBlocker key={row.key} entry={row.entry} head={head} by={by} onDone={done} />;
+    if (kitOpen(row)) return <ProfileKitReview key={key} entry={row.entry} head={head} by={by} onDone={done} />;
+    return <DraftReview key={key} entry={row.entry} head={head} by={by} linked={row.linked}
+      asked={asked[row.key] === publication.revision} others={groups.find(({ id }) => id === row.campaignId)?.items} onDone={done} />;
   }
 
-  const chatButton = startChat && current && <CardChatButton onClick={() => chatAbout(current)} />;
   const tabs: { id: PostTab; label: string; count: number }[] = [
     { id: "all", label: "All", count: postRows.all.length + (chosen === "all" && !words ? moreTasks : 0) },
     { id: "approval", label: "Needs approval", count: postRows.approval.length },
@@ -396,23 +401,9 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
 
       {/* The open item, centred over the board: the scrim behind it closes it, as Escape and the close button do. */}
       {current && <div className="apx-scrim" aria-hidden="true" onClick={closeDrawer} />}
-      {current && <aside ref={panel} tabIndex={-1} className="apx-drawer" data-kit={kitOpen(current) || undefined} data-beside={beside || undefined}
+      {current && <aside ref={panel} tabIndex={-1} className="apx-drawer" data-beside={beside || undefined}
         role="dialog" aria-modal={!beside} aria-label={rowSummary(current)}>
-        {current.type === "draft" && kitOpen(current)
-          ? <ProfileKitReview key={`${current.key}:${current.entry.publication.revision}`} entry={current.entry} pager={pager}
-            campaign={current.entry.campaignName} chat={chatButton} onClose={closeDrawer} onDone={done} />
-          : current.type === "draft" && full !== current.key && now !== null && opensAsReply(current, now)
-          ? <ReplyReview key={`${current.key}:${current.entry.publication.revision}`} row={current} chat={chatButton} onDone={done} onClose={closeDrawer}
-            onFull={() => setFull(current.key)} />
-          : <>
-            {/* A blocker's own row carries its status, campaign and pager, so its header is just the close button. */}
-            <header className="apx-drawer-head" data-blocker={current.type !== "draft" || undefined}>
-              <h2 className={current.type === "draft" ? undefined : "sr-only"}>{current.type === "draft" ? "Review" : "Needs you"}</h2>
-              <span className="apx-head-acts">{chatButton}
-                <button type="button" className="apx-close" aria-label="Close" onClick={closeDrawer}>×</button></span>
-            </header>
-            <section className="ap-d apx-drawer-body" data-type={current.type} aria-live="polite">{detail(current)}</section>
-          </>}
+        <section className="ap-d apx-open" data-type={current.type} aria-live="polite">{detail(current)}</section>
       </aside>}
     </div>
   );
