@@ -1,5 +1,5 @@
 /**
- * Settings → Backups: the copies of OMA's data on this host, making one, deleting one, and going back to one. Both a
+ * Settings → Updates & backups: the copies of OMA's data on this host, making one, deleting one, and going back to one. Both a
  * backup and a rollback stop this Console for a while, so the page keeps asking through that.
  */
 

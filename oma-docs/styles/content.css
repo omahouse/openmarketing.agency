@@ -4,7 +4,6 @@
 }
 
 .sl-markdown-content :is(h1, h2, h3, h4):not(:where(.not-content *)) {
-  font-family: var(--oma-display);
   font-weight: 750;
   letter-spacing: -0.018em;
   text-wrap: balance;

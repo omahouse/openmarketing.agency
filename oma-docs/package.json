@@ -23,7 +23,6 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@fontsource/bricolage-grotesque": "^5.3.2",
     "@fontsource/figtree": "^5.3.1",
     "@types/node": "^26.6.12",
     "serve": "^14.2.8",

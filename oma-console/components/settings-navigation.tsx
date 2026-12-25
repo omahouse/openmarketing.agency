@@ -1,6 +1,6 @@
 /**
  * The top of every Settings page: the gear and title, one line on what Settings holds, and the tabs for Agents,
- * Hosting, Incidents, Apps, External MCP, AI clients, Privacy, Updates and Backups. A page can put its main action (Add a service) beside the title.
+ * Hosting, Incidents, Apps, External MCP, AI clients, Privacy, and Updates & backups. A page can put its main action (Add a service) beside the title.
  */
 
 import Link from "next/link";
@@ -16,8 +16,7 @@ const tabs = [
   { id: "mcps", href: "/external-mcps", label: "External MCP" },
   { id: "mcp", href: "/settings/mcp", label: "AI clients" },
   { id: "privacy", href: "/settings/privacy", label: "Privacy" },
-  { id: "updates", href: "/settings/updates", label: "Updates" },
-  { id: "backups", href: "/settings/backups", label: "Backups" },
+  { id: "updates", href: "/settings/updates", label: "Updates & backups" },
 ] as const;
 
 export type SettingsTab = (typeof tabs)[number]["id"];

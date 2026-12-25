@@ -38,6 +38,16 @@ export function currentStep(stage: (typeof stages)[number]) {
 
 export const releaseNotesUrl = (release: string) => `https://github.com/useoma/openmarketing.agency/releases/tag/v${release}`;
 
+const announcedKey = "oma-update-announced";
+
+/** Whether this browser already showed the pop-up for a version. When it can't remember, it says yes, so nothing repeats. */
+export function updateAnnounced(version: string) {
+  try { return window.localStorage.getItem(announcedKey) === version; } catch { return true; }
+}
+export function rememberAnnounced(version: string) {
+  try { window.localStorage.setItem(announcedKey, version); } catch { /* storage is off, and updateAnnounced says so */ }
+}
+
 /** Asks the Console for the host's answer; null while the host or the Console can't answer, as during an update. */
 export async function fetchUpdates(change?: z.infer<typeof updateChange>): Promise<{ status: UpdateStatus | null; error?: string; unsupported?: boolean; signedOut?: boolean }> {
   const response = await fetch("/api/settings/updates", {

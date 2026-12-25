@@ -16,6 +16,7 @@ import { Cushion, objects, Sea } from "@/components/design-system";
 import { OmaIcon, type OmaIconName } from "@/components/oma-icons";
 import { OmaLogo } from "@/components/oma-logo";
 import { ChatSkeleton } from "@/components/skeleton-parts";
+import { UpdatePrompt } from "@/components/update-prompt";
 import { useApprovalsWaiting } from "@/components/use-approvals-waiting";
 import { useOmaUpdate } from "@/components/use-oma-update";
 import { chatMinimizedCookieValue, chatPageHref, chatPagePath } from "@/lib/chat-panel";
@@ -35,7 +36,7 @@ const sideChat: CampaignChat = {
 /** The sidebar's icons, drawn as in the design: 22px line glyphs, the current page's in ink. */
 const drawn: Record<RailId, OmaIconName> = {
   home: "railChat", campaigns: "railCampaigns", approvals: "railApprovals", calendar: "railCalendar", brand: "railBrand",
-  channels: "railMention", settings: "railSettings",
+  channels: "railMention", "api-keys": "railKey", settings: "railSettings",
 };
 
 function RailGlyph({ id, waiting }: { id: RailId; waiting?: boolean }) {
@@ -256,6 +257,8 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
   return (
     <div className="workbench" data-sidebar-open={sidebarOpen || undefined} data-chat-open={chatOpen} data-chat-minimized={hasConversation && folded}
       data-chat-page={hasConversation && chatPage || undefined} data-editor={editor || undefined}>
+      {/* Never over a draft's editor: it waits until the person leaves it. */}
+      {update && !update.updating && !editor && <UpdatePrompt key={update.to} from={update.from} to={update.to} onUpdatesPage={pathname === "/settings/updates"} />}
       {/* The calm sea along the bottom of every page, its lighthouse at the right, under a pale sky. */}
       <Sea horizon={36} calm className="workbench-sea" />
       {!editor && <>
