@@ -67,6 +67,8 @@ export const objects = {
   spyglass: art("/design-system/objects/spyglass.webp", "0087ac9f705b355ead6618c1bbd738ae", true),
   /** A pufferfish, for something that went wrong, such as data that couldn't load. */
   pufferfish: art("/design-system/objects/pufferfish.webp", "005519d7762696b22be51e215cfdc05d", true),
+  /** A cup of coffee on its saucer, for a wait of some minutes: the research. */
+  coffee: art("/design-system/objects/coffee.webp", "figma:2144:13454", true),
   /** Two speech bubbles, OMA's mark beside "Ask OMA" in the chat's header and its launcher. */
   askOma: art("/design-system/objects/ask-oma.webp", "figma:369:8043", true),
   /** OMA's logo: a white A with a sail in it, on a sea of waves, as a rounded app tile. The app's icon, the rail's mark

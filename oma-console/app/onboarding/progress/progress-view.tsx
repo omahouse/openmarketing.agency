@@ -14,7 +14,7 @@ import { useActionState, useEffect, useState, type CSSProperties, type ReactNode
 import { leaveSetup } from "@/app/actions/leave-setup";
 import { retryProjectSetup } from "@/app/actions/project-setup";
 import {
-  ChannelMark, CrewStack, Cushion, findings as findingArt, HarborDialog, type FindingArt, type HarborTone,
+  ChannelMark, CrewStack, Cushion, findings as findingArt, HarborDialog, objects, type FindingArt, type HarborTone,
 } from "@/components/design-system";
 import { captureUsage } from "@/components/product-analytics";
 import { MarkdownContent } from "@/components/workspace-document";
@@ -44,6 +44,8 @@ const reportTitle: Record<FindingStep, string> = {
 };
 
 const shownThoughts = 6;
+/** Beside the coffee card, which takes the room of the others. */
+const shownThoughtsWaiting = 3;
 const shownPosts = 3;
 const shownChannels = 6;
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
@@ -147,11 +149,14 @@ function Thinking({ progress, steps, ready, offline, now, site }: {
   const time = began === null ? "" : ready ? (ends.length ? minutes(Math.max(...ends) - began) : "")
     : now !== null ? minutes(now - began) : "";
   const running = steps.find(({ state }) => state === "running");
+  // Only while the research goes on by itself: a stop needs the person, and takes as long as they do.
+  const waiting = !ready && !offline && !steps.some(({ state }) => state === "blocked")
+    && !(progress?.phase === "starting" && ["question", "stopped", "finished"].includes(progress.setupRun ?? ""));
 
   const thoughts: { id: string; text: string }[] = ready
     ? [...(progress?.feed ?? []).filter(({ tone }) => tone === "done").slice(-5).map(({ id, text }) => ({ id, text })),
       { id: "ready", text: "Your plan is ready. Next, I’ll turn it into campaign ideas for you to pick and draft." }]
-    : (progress?.activity?.items ?? []).slice(-shownThoughts).map(({ id, text }) => ({ id, text }));
+    : (progress?.activity?.items ?? []).slice(waiting ? -shownThoughtsWaiting : -shownThoughts).map(({ id, text }) => ({ id, text }));
   if (!ready && !thoughts.length) {
     thoughts.push({ id: "doing", text: !progress ? "Connecting to OMA…" : progress.phase === "starting" ? `Getting ready to read ${site}…`
       : running?.now ?? "Lining up the next step…" });
@@ -161,6 +166,7 @@ function Thinking({ progress, steps, ready, offline, now, site }: {
 
   return (
     <aside className="flow-think" aria-label="What OMA is doing" data-ready={ready || undefined}>
+      {waiting && <Coffee />}
       <div className="flow-think-top">
         <p className="flow-think-head" data-ready={ready || undefined}>
           <span className="flow-think-dot" aria-hidden="true" />{ready ? "Plan ready" : "Thinking"}{time && <>&nbsp;&nbsp;·&nbsp;&nbsp;{time}</>}
@@ -185,6 +191,27 @@ function Thinking({ progress, steps, ready, offline, now, site }: {
         </Cushion>
       )}
     </aside>
+  );
+}
+
+/** The wait is long enough for a coffee: how long it takes, beside a steaming cup. */
+function Coffee() {
+  return (
+    <div className="flow-coffee">
+      <span className="flow-coffee-cup" aria-hidden="true">
+        <span className="flow-coffee-mug">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a decorative picture from public/ */}
+          <img src={objects.coffee.src ?? undefined} alt="" width={68} height={60} />
+          <b>OMA</b>
+        </span>
+        {[20, 27, 34].map((x) => (
+          <svg key={x} width="8" height="16" viewBox="0 0 8 16" style={{ left: x }}>
+            <path d="M3.97 15C.97 12 6.97 10 3.97 7 1.47 4.5 5.97 3 3.97 1" />
+          </svg>
+        ))}
+      </span>
+      <p><strong>Grab a coffee.</strong> Your plan might take around 15 min.</p>
+    </div>
   );
 }
 
