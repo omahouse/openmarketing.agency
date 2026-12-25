@@ -8,6 +8,7 @@ Usage (with the Hermes environment's Python):
   board.py competitors <home>            the user asked for competitor research: add that stage
   board.py ads <home>                    the user asked for ads: the brand's, and the researched competitors'
   board.py revise <home> --request-file F  before the first pick, the user asked for changes: add a plan revision card
+  board.py steer <home> <campaign-id> --request-file F  the user asked for something while this campaign's plan is written
   board.py status <home>
 Run by the cards:
   board.py brief <home> <card-key>       a slot card prints its instructions once its target is known
@@ -582,6 +583,41 @@ def confirm(graph: Graph, leave_out: list[str] | None = None) -> dict:
     return _set_up(graph, state, existing, list(state["campaigns"]))
 
 
+def _request(path: Path) -> tuple[str, str]:
+    """Who asked, and their words, from the file the request was saved in."""
+    try:
+        request = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"ERROR: cannot read the change request: {exc}") from None
+    author, text = (request.get(key) if isinstance(request, dict) else None for key in ("author", "text"))
+    if not (isinstance(text, str) and text.strip() and len(text) <= REQUEST_LIMIT and isinstance(author, str)):
+        raise SystemExit(f"ERROR: the change request needs an author and up to {REQUEST_LIMIT} characters of text")
+    return " ".join(author.split())[:128] or "someone", text.strip()
+
+
+def _plan_card(state: dict, cid: str) -> str | None:
+    """The card that writes this campaign's plan: the one its setup uses, or the one prepared ahead for an idea."""
+    ahead = [{"campaign": entry["campaign"], "card": f"campaign-{n}"}
+             for n, entry in enumerate(state.get("briefs") or [], 1) if not entry.get("dropped")]
+    return next((entry["card"] for entry in [*_setups(state), *reversed(ahead)] if entry["campaign"] == cid), None)
+
+
+def steer(graph: Graph, cid: str, request_file: Path) -> dict:
+    """Pass on what the user asked for while a campaign's plan is written, as a comment on its card. A running worker gets
+    it at once and a waiting one when it starts; a worker skips notes of its own profile, so this one is the owner's."""
+    author, text = _request(request_file)
+    state = _load(graph.state_path)
+    if not state.get("confirmed_at"):
+        raise SystemExit("ERROR: the user hasn't picked a campaign yet; change the plan with board.py revise")
+    card = _ours(graph).get(_plan_card(state, cid) or "")
+    if card is None or card["status"] == "done":
+        raise SystemExit(f"ERROR: no card is writing the plan of `{cid}` now; change the campaign itself with the "
+                         "oma-campaigns skill, and leave it stopped")
+    _run_hermes(graph, "kanban", "--board", BOARD, "comment", card["id"], "--author", f"{author} (owner)",
+                "--user-summary", "What you asked for in this campaign's plan", "--", text)
+    return {"board": BOARD, "card": card["id"], "next": "the campaign's plan follows the request"}
+
+
 def revise(graph: Graph, request_file: Path) -> dict:
     """Before the user picks a campaign: save their requested changes and add a card that applies them to the plan. The
     campaign prepared ahead is prepared again from the changed plan."""
@@ -595,18 +631,11 @@ def revise(graph: Graph, request_file: Path) -> dict:
         raise SystemExit("ERROR: the plan is already confirmed; change the campaigns in OMA")
     if not _revisions_done(existing, state):
         raise SystemExit("ERROR: a plan revision is already running; send more changes once it finishes")
-    try:
-        request = json.loads(request_file.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        raise SystemExit(f"ERROR: cannot read the change request: {exc}") from None
-    author, text = (request.get(key) if isinstance(request, dict) else None for key in ("author", "text"))
-    if not (isinstance(text, str) and text.strip() and len(text) <= REQUEST_LIMIT and isinstance(author, str)):
-        raise SystemExit(f"ERROR: the change request needs an author and up to {REQUEST_LIMIT} characters of text")
+    author, text = _request(request_file)
     count = int(state.get("revisions") or 0) + 1
     now = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
-    author = " ".join(author.split())[:128] or "someone"
     with (graph.brand / FEEDBACK).open("a", encoding="utf-8") as handle:
-        handle.write(f"## Revision {count}\n\nRequested by {author} on {now}.\n\n{text.strip()}\n\n")
+        handle.write(f"## Revision {count}\n\nRequested by {author} on {now}.\n\n{text}\n\n")
     state = {**_drop_prepared(graph, state, existing), "revisions": count}
     if "briefs" in state:  # the revision card saves the campaigns again, and with them the one the plan now puts first
         state["briefs"] = [*state["briefs"], {"campaign": (state.get("campaigns") or [None])[0], "revision": count}]
@@ -1182,6 +1211,9 @@ COMMANDS = {
     "ads": ((), lambda graph, args: ads(graph)),
     "revise": ((("--request-file", {"type": Path, "required": True}),),
                lambda graph, args: revise(graph, args.request_file)),
+    "steer": ((("campaign", {"help": "The ID of the campaign whose plan is being written"}),
+               ("--request-file", {"type": Path, "required": True})),
+              lambda graph, args: steer(graph, args.campaign, args.request_file)),
     "brief": ((("key", {}),), lambda graph, args: brief(graph, args.key)),
     "slots": ((), lambda graph, args: slots(graph)),
     "campaigns": ((("plan", {"type": Path}), ("--require-seo-coverage", {"action": "store_true"})),

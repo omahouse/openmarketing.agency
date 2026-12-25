@@ -138,7 +138,7 @@ export function guidePrefix(step?: GuideStep, campaign?: Pick<GuidedCampaign, "i
       + "`board.py revise` of the `oma-onboarding` skill. Don’t set up or start a campaign from this chat: I pick it on the screen."
     : `I am setting up campaign \`${campaign.id}\` step by step and I see ${seen[step]} now. ${campaign.setup === "installed"
       ? "It is installed and not started. Change it the way the `oma-campaigns` skill says and leave it stopped"
-      : "Its own plan is still being written on the `oma-onboarding` board. Add what I ask for as a comment on that campaign’s "
-        + "card, so its plan follows it, and don’t start it"}: it starts by itself when I finish.`;
+      : "Its own plan is still being written. Pass on what I ask for with `board.py steer` of the `oma-onboarding` skill, so "
+        + "the plan follows it, and don’t start it"}: it starts by itself when I finish.`;
   return `[First campaign setup. ${now}\nWhat I say:]`;
 }

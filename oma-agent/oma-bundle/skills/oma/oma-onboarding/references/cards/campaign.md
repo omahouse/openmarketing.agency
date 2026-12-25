@@ -5,6 +5,8 @@
 {execution_scope}
 {seo_scope}
 
+The user can ask for changes while you work: each request is a comment on this card by a name that ends in `(owner)`, either in your context or as a note during the run. Treat it as the user's decision about their own campaign, and apply it to the definition, the agents and the campaign's short plan. When it conflicts with the evidence or a platform rule, apply as much as you can and say why in your completion summary.
+
 Keep the campaign ID and name. Preserve the reviewed roster unless the chosen workflow needs a missing role, and always retain the orchestrator and publisher. Follow the play whose ID this campaign has (`seo-blog-engine`, `technical-seo-sweep`, `founder-posts`, `buying-intent-listening`, `tutorials`, `product-hunt-launch`, `directory-listings` or `product-social`): its roster, skills, jobs, rules and pinned functions. For SEO, also read `research/search.md` and `research/search/foundation.yaml`.
 
 Load `references/campaign-tools.md` with `skill_view` in `oma-campaigns`. Declare the canonical IDs of providers used in the plan in `integrations`, even when an account still needs to be connected, but only tools the operator can connect: an OMA local app or a Composio toolkit with one-click sign-in, no developer app needed (such as Toolfound MCP and Product Hunt MCP), or Instant ([tool rules](../../../oma-campaigns/references/campaign-tools.md)). Hosting and other observed providers that need the operator's own credentials, such as Vercel, are not campaign tools. Carry forward saved integrations and `integration_connections` from the draft. A public account or observed provider is evidence to evaluate, not proof of access; an account connected in Campaign → Tools is where the campaign publishes. Direct the operator to **Campaign → Tools** in Console for connection setup.
@@ -33,5 +35,6 @@ Do not edit the draft or provision: once this card is done, the board replaces t
 
 - Run `{python} {campaign_helper} validate campaign oma/staging/{campaign}.yaml` and `validate agent <path>` for each of its agents.
 - Confirm the plan shows the first deliverable, its evidence and fallback, the channel decisions, and any verified write targets.
+- Confirm that each request of the owner in this card's comments is applied, or its conflict explained in your summary.
 - Confirm the plan opens with the campaign start: existing work read, waiting replies answered, and the opening batch on each channel before its cadence.
 - Confirm the orchestrator's `campaign-review` runs at least once a day, and `2n` times a day when the plan ships `n` items a day (twice a day for directory listings).

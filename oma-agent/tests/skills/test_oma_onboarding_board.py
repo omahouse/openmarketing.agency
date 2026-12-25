@@ -74,6 +74,9 @@ elif verb == "archive":
 elif verb == "link":
     next(t for t in state["tasks"] if t["id"] == rest[1])["parents"].append(rest[0])
     json.dump(state, open(state_path, "w"))
+elif verb == "comment":
+    next(t for t in state["tasks"] if t["id"] == rest[0]).setdefault("comments", []).append([opt("--author"), rest[-1]])
+    json.dump(state, open(state_path, "w"))
 elif verb == "show":
     task = next(t for t in state["tasks"] if t["id"] == rest[0])
     print(json.dumps({"task": {k: v for k, v in task.items() if k not in ("key", "events")},
@@ -431,6 +434,12 @@ def test_workspace_starts_a_real_board_and_confirms_only_after_research(tmp_path
     assert (picked["setup"], picked["cards"]) == (confirmed["setup"], confirmed["cards"]), "it is being set up already"
     assert not (tmp_path / "oma/campaigns/community").exists()
     assert (tmp_path / "oma/campaigns/search/config.yaml").is_file()
+    # What the user asks for while its card writes the plan is a comment by them on that card.
+    asked = tmp_path / "request.json"
+    _write(asked, {"author": "Ana", "text": "--No paid tools, please."})
+    card = run(*board, "steer", home, "search", "--request-file", str(asked))["card"]
+    [note] = run(str(launcher), "kanban", "--board", "oma-onboarding", "show", card, "--json")["comments"]
+    assert (note["author"], note["body"]) == ("Ana (owner)", "--No paid tools, please.")
     assert {"visuals", "design-system", "playbook-refresh", "campaign-2"} <= {
         card["key"] for card in confirmed["cards"]
     }
@@ -557,6 +566,28 @@ def test_changing_the_plan_prepares_the_suggested_campaign_again(board):
     assert _state(board)["setup"] == [{"campaign": "seo", "card": "campaign-3"}]
     assert [card["title"] for card in json.loads(run("setup", str(home), "listings", worker=False))["cards"]] == [
         "Campaign 4: agents and plan"]
+
+
+@pytest.mark.platforms("posix")
+def test_a_request_reaches_the_card_that_is_writing_the_campaigns_plan(board):
+    """The finished plan replaces the draft, so a change made there would be lost."""
+    run, home = board.run, board.home
+    _plan(board, "listings", "seo", "founder")
+    request = home / "request.json"
+    _write(request, {"author": "Ana (telegram)", "text": "Only free directories."})
+
+    def steer(cid: str) -> str:
+        return board.cli("steer", str(home), cid, "--request-file", str(request), worker=False).stderr
+
+    assert "board.py revise" in steer("listings"), "before the first pick the plan itself changes"
+    run("setup", str(home), "seo", worker=False)
+    assert steer("seo") == steer("listings") == "", "the picked one, and the idea OMA prepared ahead"
+    noted = {title: task["comments"] for title, task in board.tasks().items() if "comments" in task}
+    assert noted == {f"Campaign {n}: agents and plan": [["Ana (telegram) (owner)", "Only free directories."]] for n in (1, 2)}
+    board.finish("Campaign 2: agents and plan")
+    assert "oma-campaigns" in steer("seo") and "oma-campaigns" in steer("founder"), "a written plan, and an idea without a card"
+    _write(request, {"author": "Ana", "text": " "})
+    assert "characters of text" in steer("listings")
 
 
 @pytest.mark.platforms("posix")

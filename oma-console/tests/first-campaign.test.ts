@@ -78,7 +78,7 @@ test("OMA is told which step the owner sees, and the chat shows only their own w
   const planning = guidePrefix("plan", { id: "listings", setup: "planning" });
   const installed = guidePrefix("agents", { id: "listings", setup: "installed" });
   assert.match(picking, /revise the plan/);
-  assert.match(planning, /campaign `listings`.*its plan now.*comment on that campaign’s card/);
+  assert.match(planning, /campaign `listings`.*its plan now.*`board\.py steer`.*don’t start it/);
   assert.match(installed, /its team now.*leave it stopped/);
   for (const prefix of [picking, planning, installed]) {
     assert.deepEqual(splitAbout(`${prefix}\n\nThree posts a week, please.`), { text: "Three posts a week, please." });

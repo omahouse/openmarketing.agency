@@ -145,6 +145,18 @@ def setup_states(home: Path) -> dict[str, str]:
     return {cid: picked.get(cid, "idea") for cid in progress["campaignIds"]}
 
 
+def unwritten_plan(home: Path, campaign_id: str) -> str | None:
+    """Why a change to this campaign's draft would be lost: ``planning`` while a card has its plan to write, also one
+    prepared before the user picks it, and ``installing``. None when the change would stay."""
+    progress = setup_states(home).get(campaign_id)
+    if progress == "idea":
+        briefs = _state(home).get("briefs")
+        ahead = {f"campaign-{n}" for n, entry in enumerate(briefs if isinstance(briefs, list) else [], 1)
+                 if isinstance(entry, dict) and entry.get("campaign") == campaign_id and not entry.get("dropped")}
+        return "planning" if any(card["key"] in ahead and card["status"] != "done" for card in _cards()[1]) else None
+    return {"planning": "planning", "blocked": "planning", "installing": "installing"}.get(progress or "")
+
+
 def require_plan(home: Path, campaign_id: str) -> None:
     """Refuse to install a campaign of the onboarding plan before its own plan is written: its draft holds only the idea."""
     if refusal := _UNPLANNED.get(setup_states(home).get(campaign_id, "")):

@@ -27,6 +27,8 @@ A change request (`revise`) adds a revision card, stops the suggested campaign's
 
 `setup <id>` sets up one campaign. The first pick confirms the plan. It uses the card that was prepared for that campaign, or adds one, which waits for the playbook refresh. The campaigns not picked stay in the plan as drafts, and nothing deletes them. `confirm` does the same for the whole plan at once; its `--leave-out <id>` takes a campaign out of the plan and deletes its draft.
 
+While a picked campaign's card writes its plan, `steer <id>` passes on what the user asks for in a chat, as a comment on that card.
+
 `setup` in `.onboarding.yaml` lists the picked campaigns with the card that writes each one, and `briefs` lists the campaign and plan revision of every campaign card. Setting up a campaign registers a script-only job that checks every ten minutes. Once a campaign's own card is done, it promotes the enriched draft and installs the campaign **paused**; a campaign still being planned holds up no other. The job tries each campaign once and removes itself after the last; picking a failed campaign again tries it again. It does not start campaign work or turn declared role schedules into active work.
 
 ## Competitors (`competitors`, on request)

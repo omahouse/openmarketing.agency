@@ -208,9 +208,25 @@ def _check_campaign_fields(request: dict) -> None:
                              "posts and tools have their own commands (`mode`, `lifecycle`, `post`, `link-tools`).")
 
 
+def _require_plan_written(home: Path, campaign_id: str, record: dict) -> None:
+    """A draft of the onboarding plan is replaced by the plan its card writes, and a change made here would go with it."""
+    if record.get("installation_state") == "installed":
+        return
+    from hermes_cli.oma_workspace.onboarding import unwritten_plan
+
+    state = unwritten_plan(home, campaign_id)
+    if state == "planning":
+        raise ValueError("This campaign's plan is still being written and would replace the change. Pass the request on with "
+                         "the oma-onboarding skill instead (`board steer`, or `board revise` before the user picked a "
+                         "campaign), so that the plan follows it.")
+    if state == "installing":
+        raise ValueError("This campaign is being installed right now. Save the change again in a minute.")
+
+
 def change_campaign(home: Path, campaign_id: str, request: dict, reason: str | None = None) -> dict:
     _check_campaign_fields(request)
-    path, _record = _campaign(home, campaign_id)
+    path, record = _campaign(home, campaign_id)
+    _require_plan_written(home, campaign_id, record)
     with _install_lock(path):
         before = read_mapping(path)
         after = _applied(before, request, _CAMPAIGN_FIELDS)
