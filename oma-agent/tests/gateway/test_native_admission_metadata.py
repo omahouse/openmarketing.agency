@@ -18,6 +18,7 @@ from persistence_assembly import close_stores_under
 
 REPO = Path(__file__).resolve().parents[2]
 CHAT = '15551234567@s.whatsapp.net'
+LID = '67890123456789@lid'
 VCARD = 'BEGIN:VCARD\nPHOTO;BASE64:' + 'A' * 20000 + '\nEND:VCARD'
 # (bridge payload overrides, expected turn text, expected restored metadata)
 BRIDGE_SHAPES = [
@@ -46,6 +47,9 @@ BRIDGE_SHAPES = [
     # WHATSAPP_FORWARD_OWNER_MESSAGES owner forward: main runs it as a turn, so does the owner.
     ({'body': 'owner typed', 'nativeType': 'conversation', 'fromOwner': True}, '[owner reply] owner typed',
      {'whatsapp_native_type': 'conversation', 'whatsapp_from_owner': True}),
+    # The owner writing to themselves, the chat a linked phone talks to OMA in; WhatsApp names it by its LID.
+    ({'body': 'to myself', 'nativeType': 'conversation', 'chatId': LID, 'senderId': LID, 'selfChatJid': CHAT}, 'to myself',
+     {'whatsapp_native_type': 'conversation', 'whatsapp_self_chat': CHAT}),
 ]
 
 
@@ -103,7 +107,8 @@ async def test_native_codec_closed_metadata_contract_and_reply_expected(tmp_path
         refused = [{'whatsapp_native_type': 'x', 'internal': True}, {'gateway_session_id': 's'},
                    {'_authorization_profile_home': '/x'}, {'arbitrary': 1}, {'whatsapp_native_type': 'x' * 65},
                    {'whatsapp_native': {'gateway_session_id': 's'}}, {'whatsapp_from_owner': 'yes'},
-                   {'whatsapp_native': {'poll': {1, 2}}}]
+                   {'whatsapp_native': {'poll': {1, 2}}}, {'whatsapp_self_chat': True},
+                   {'whatsapp_self_chat': '15551234567@g.us'}, {'whatsapp_self_chat': f'{CHAT}\n'}]
         for metadata in refused:
             with pytest.raises(AuthorityRefusal, match='invalid_params'):
                 snapshot_native(runner, replace(event, metadata=metadata))
