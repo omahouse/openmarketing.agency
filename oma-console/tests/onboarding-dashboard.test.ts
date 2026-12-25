@@ -19,7 +19,7 @@ const steps: LaunchStep[] = [
   { key: "campaign-3", label: "Campaign 3", state: "waiting", campaignId: "seo" },
 ];
 const progress = (fields: Partial<OnboardingProgress["launch"]> = {}, phase: OnboardingProgress["phase"] = "launching"): OnboardingProgress => ({
-  phase, steps: [], feed: [], revising: false, campaignIds: ["launch", "social", "seo"], site: "example.com", brandName: null,
+  phase, steps: [], feed: [], revising: false, campaignIds: ["launch", "social", "seo"], setup: [], site: "example.com", brandName: null,
   setupRun: "complete" as never,
   launch: { total: 6, done: 4, current: ["Briefing the agents for campaign 2"], installing: false, problem: "", steps, ...fields },
 });

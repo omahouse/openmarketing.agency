@@ -21,7 +21,7 @@ import { agentDisplayName, agentRole } from "@/lib/agent-name";
 import { requireUser } from "@/lib/dal";
 import { listingAsk, publicationIssues, unseenBlockers, waitingForYou } from "@/lib/campaign-overview";
 import { appLoginProblem, needsAppLogin, needsBadgeChoice, needsConnectStep, unconnectedTools } from "@/lib/campaign-tools-view";
-import { campaignPath } from "@/lib/console-links";
+import { campaignPath, campaignSetupPath } from "@/lib/console-links";
 import { listCampaignPublications, type CampaignPublication } from "@/lib/server/agent-publications";
 import { loadAssetLibrary } from "@/lib/server/asset-library";
 import { listPreviews } from "@/lib/server/previews";
@@ -37,6 +37,7 @@ import {
 import "@/components/app-login.css";
 import "@/components/badge-choice.css";
 import "@/components/campaign-pages.css";
+import "@/components/campaign-tool-picker.css";
 import "@/components/composio-wallet-note.css";
 import "@/components/publication-editor.css";
 import "@/components/native-preview.css";
@@ -82,6 +83,9 @@ async function Detail({ params, searchParams }: Props) {
       </div>
     );
   }
+
+  // An idea of the onboarding plan, or one whose own plan is still being written, goes on in the setup chat.
+  if (saved.setup && saved.installationState !== "installed") redirect(campaignSetupPath(id));
 
   // Before it first starts, the connect step stands in front of the campaign while a tool isn't connected, until the
   // person chooses to continue without it. A started campaign, running or paused, always opens.

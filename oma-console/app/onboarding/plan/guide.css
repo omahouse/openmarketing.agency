@@ -1,0 +1,336 @@
+/*
+ * The setup chat (Onboarding Flow V2): the sea low along the bottom, the chat in a 640 column over it, and OMA's steps in
+ * the chat. Sizes are the design's at 1440 × 788. The chat itself is styled in components/hermes-chat.css and the plan's
+ * drawing in components/plan-graph.css.
+ */
+
+.fc-page { position: relative; height: 100dvh; overflow: hidden; background: #fff; color: #14232e; }
+.fc-chat, .fc-wait { position: relative; z-index: 1; width: min(1111px, 100%); height: 100%; margin-inline: auto; }
+.fc-chat:focus { outline: none; }
+.fc-chat > .runtime-chat { height: 100%; }
+.fc-leave { display: contents; }
+.fc-chat .chat-side-button { color: #666; }
+.fc-chat button.chat-notify-go { border: 0; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.fc-back {
+  position: absolute; top: 14px; left: 50%; padding: 6px 12px; border: 1px solid #e4e2dc; border-radius: 99px; background: #fff; color: #14232e; font-size: 13px;
+  font-weight: 600; line-height: 18px; text-decoration: none; translate: -50% 0;
+}
+.fc-back:hover { background: #faf9f7; }
+
+/* The thread starts at the top, and fades out under the header and over the box, as the design's washes do. */
+.fc-chat .runtime-chat[data-side="page"] .runtime-messages {
+  gap: 20px; padding-block: 22px; mask-image: linear-gradient(180deg, transparent 0, #000 22px, #000 calc(100% - 18px), transparent);
+}
+.fc-chat .runtime-chat[data-side="page"] .runtime-messages > :first-child { margin-top: 0; }
+/* Room below a short last step, so it stands at the top of the chat as a tall one does. */
+.fc-chat .runtime-chat[data-side="page"] .runtime-messages:has(> .chat-guide-step:last-child) { padding-bottom: calc(22px + var(--chat-room, 0px)); }
+/* The channel offer: a quiet line, 10 over the box. */
+.fc-chat .runtime-chat[data-side="page"] .chat-notify { min-height: 47px; margin-block: 0 10px; padding-block: 0; }
+.fc-chat .chat-notify-go { padding: 8px 12px; background: none; box-shadow: none; color: #14232e; }
+.fc-chat .chat-notify-go:hover { filter: none; text-decoration: underline; text-underline-offset: 3px; }
+
+/* A step: OMA's name, the four steps, the words and what they are about, 12 apart. */
+.fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step { gap: 12px; animation: fc-in 0.32s ease both; }
+.fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step > p { margin: 0; color: #14232e; font-size: 15px; line-height: 22px; }
+.fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step > :not(strong, .fc-more, .fc-ask, .fc-plan-ready) { align-self: stretch; }
+@keyframes fc-in { from { opacity: 0; transform: translateY(8px); } }
+
+.fc-steps { display: flex; align-items: center; gap: 8px; margin: 0; padding: 2px 0 4px; list-style: none; }
+.fc-steps > li { display: flex; flex: none; align-items: center; gap: 7px; color: #6b7680; font-size: 13.5px; font-weight: 500; line-height: 16px; }
+.fc-steps > li:not(:first-child) { flex: 1 1 auto; }
+/* The line to a step, dark once the person got there. */
+.fc-steps > li:not(:first-child)::before { content: ""; flex: 1; height: 1.5px; margin-right: 1px; background: #ece9e4; }
+.fc-steps > li:is([data-state="done"], [data-state="now"])::before { background: #14232e; }
+.fc-steps > li > span { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #f9fafb; font-size: 10.5px; font-weight: 600; line-height: 1; }
+.fc-steps > li[data-state] { color: #14232e; }
+.fc-steps > li[data-state] > span { background: #14232e; color: #fff; }
+.fc-steps > li[data-state="now"] { font-weight: 600; }
+
+/* The main button in the box, in the place of Send. */
+.runtime-chat[data-side="page"] .chat-guide-go.ds-cushion {
+  grid-area: send; justify-self: end; gap: 8px; max-width: 100%; height: 38px; min-height: 0; padding: 8px 9px; border-radius: 11px;
+  background: linear-gradient(180deg, #45423f 0%, #262422 55%, #151413 100%); box-shadow: 0 3px 8px rgba(31, 51, 64, 0.22); color: #fff;
+  font-size: 14px; font-weight: 500; line-height: 18px; white-space: nowrap;
+}
+.chat-guide-go.ds-cushion:disabled { opacity: 0.6; }
+
+.fc-problem { margin: 0; color: #a33a1a; font-size: 14px; font-weight: 500; line-height: 20px; }
+.fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step > .fc-problem { color: #a33a1a; font-size: 14px; line-height: 20px; }
+.fc-notice { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: #fff4d6; }
+.fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step > .fc-notice { color: #6b4a00; font-size: 13px; line-height: 18px; }
+.fc-notice > svg { flex: none; margin-top: 2px; }
+.fc-notice a { color: inherit; font-weight: 600; }
+.fc-working { display: flex; align-items: flex-start; gap: 9px; margin: 0; }
+.fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step > .fc-working { color: #6b7680; font-size: 13.5px; line-height: 19px; }
+.fc-working > .flow-spinner { margin-top: 4px; }
+.fc-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; }
+
+/* Pick: three cards to a row, the word on its colour, then what it is. */
+.fc-ideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.fc-idea {
+  position: relative; display: flex; flex-direction: column; gap: 20px; box-sizing: border-box; min-height: 191px; padding: 0 0 14px; overflow: hidden; border: 1px solid #ece9e4;
+  border-radius: 12px; background: #fff; cursor: pointer; transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.fc-ideas:disabled .fc-idea { cursor: default; }
+.fc-idea > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.fc-idea:has(input:checked) { border-color: rgba(51, 102, 240, 0.3); box-shadow: 0 0 0 1px rgba(51, 102, 240, 0.3); }
+.fc-idea:has(input:focus-visible) { outline: 2px solid #3366f0; outline-offset: 3px; }
+.fc-idea-band {
+  position: relative; display: flex; align-items: center; justify-content: center; height: 70px; container-type: inline-size;
+  background: linear-gradient(180deg, var(--harbor-top) 0%, var(--harbor) 100%); box-shadow: inset 0 3px 4px rgba(255, 255, 255, 0.7);
+}
+.fc-idea-band .ds-harbor-word[data-size] { font-size: min(30px, 15cqi); font-weight: 900; }
+.fc-idea-band .ds-harbor-word[data-size="sm"] { font-size: min(30px, 12.5cqi); }
+.fc-idea-mine { position: absolute; top: 12px; left: 12px; padding: 4px 9px; border-radius: 99px; background: #fff; color: #b06014; font-size: 11.5px; font-weight: 600; line-height: 14px; }
+/* "My pick" sits over the word, so a long word steps down a little. */
+.fc-idea-band:has(.fc-idea-mine) .ds-harbor-word { translate: 0 12px; }
+.fc-idea-band .ds-harbor-word { translate: 0 12px; }
+.fc-idea-tick {
+  position: absolute; top: 12px; right: 12px; display: grid; place-items: center; box-sizing: border-box; width: 22px; height: 22px; border: 1.5px solid #c4c8cd;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); color: transparent;
+}
+.fc-idea:has(input:checked) .fc-idea-tick { border: 2px solid #fff; background: #14232e; color: #fff; }
+.fc-idea-body { display: flex; flex-direction: column; gap: 4px; padding: 0 20px; }
+.fc-idea-body > strong { color: #191919; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; line-height: 17px; }
+.fc-idea-body > span { display: -webkit-box; overflow: hidden; color: #4a4843; font-size: 13px; line-height: 16px; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.fc-more { display: flex; flex-wrap: wrap; gap: 16px; margin-top: -4px; }
+.fc-more > button {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 4px; border: 0; border-radius: 8px; background: none; color: #14232e; font: inherit;
+  font-size: 14px; font-weight: 500; line-height: 18px; cursor: pointer;
+}
+.fc-more > button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+.fc-more > button:disabled { cursor: default; opacity: 0.5; }
+
+/* Agents: four cards to a row, each with its mascot. */
+.fc-team { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 19.6px 12px; margin: 0; padding: 0; list-style: none; }
+.fc-team > li {
+  --ink: #5f5e5a; position: relative; display: flex; flex-direction: column; box-sizing: border-box; min-height: 219px; padding: 136px 13px 12px; border: 1px solid #ece9e4; border-radius: 8.4px;
+  background: #fff; box-shadow: 0 0.7px 1.4px rgba(27, 27, 34, 0.04), 0 5.6px 14px -4.2px rgba(27, 27, 34, 0.05), 0 11.2px 28px -8.4px rgba(31, 77, 115, 0.05),
+    inset 0 1.4px 2.1px rgba(255, 255, 255, 0.9), inset 0 -2.1px 4.2px rgba(140, 133, 120, 0.06);
+}
+.fc-team > li[data-mascot="blob"] { --ink: #2560b0; }
+.fc-team > li[data-mascot="cloud"] { --ink: #b9561c; }
+.fc-team > li[data-mascot="flower"] { --ink: #8a5a33; }
+.fc-team > li[data-mascot="clover"] { --ink: #2f7a45; }
+.fc-team > li[data-mascot="ball"] { --ink: #4a4843; }
+.fc-team-number { position: absolute; top: 12px; left: 13px; color: var(--ink); font-size: 12px; line-height: 14px; }
+.fc-team > li > img { position: absolute; top: 12px; left: 50%; width: 123.5px; height: 105px; object-fit: contain; translate: -50% 0; }
+.fc-team > li::before { content: ""; position: absolute; top: 117px; left: 50%; width: 84px; height: 10px; border-radius: 50%; background: #14232e; opacity: 0.12; filter: blur(5.6px); translate: -50% 0; }
+.fc-team > li > strong { font-size: 14px; font-weight: 600; line-height: 17px; }
+.fc-team > li > span:last-child { margin-top: 4px; color: #6b7680; font-size: 13px; line-height: 16px; }
+
+/* Instructions: a numbered page on a white card, and who reads it. */
+.fc-rules { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #ece9e4; border-radius: 16px; background: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04); }
+.fc-rules-page { overflow: hidden; border: 1px solid #eceef2; border-radius: 12px; background: #fbfaf8; }
+.fc-rules-page:focus-within { border-color: #b9c4d6; }
+.fc-rules-bar { display: flex; align-items: center; gap: 8px; min-height: 31px; padding: 8px 10px; }
+.fc-rules-bar > label { margin: 3px auto 3px 3px; padding: 5px 12px; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); font-size: 12.5px; font-weight: 600; line-height: 15px; }
+.fc-count { color: #6b7680; font-size: 12px; line-height: 14px; }
+.fc-count[data-over] { color: #a33a1a; font-weight: 600; }
+.fc-expand { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; border-radius: 4px; background: none; color: #6b7680; font: inherit; font-size: 12.5px; font-weight: 500; line-height: 15px; cursor: pointer; }
+.fc-expand:hover { color: #14232e; }
+/* The page and its hidden copy share one box, one type and one wrap, so the numbers stay at their lines. */
+.fc-lines { position: relative; max-height: 170px; overflow: auto; border-top: 1px solid #eceef2; }
+.fc-lines[data-tall] { flex: 1; max-height: none; min-height: 0; border: 1px solid #eceef2; border-radius: 12px; background: #fbfaf8; }
+.fc-lines > ol { box-sizing: border-box; margin: 0; padding: 9px 14px; list-style: none; }
+.fc-lines > ol[aria-hidden] { min-height: 116px; }
+.fc-lines li { display: flex; gap: 12px; }
+.fc-lines li > span { flex: none; width: 15px; color: #a0a6ac; font: 12.5px/26px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; user-select: none; }
+.fc-lines li > p { flex: 1; min-width: 0; margin: 0; color: #14232e; font-size: 14px; line-height: 26px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.fc-lines > ol[aria-hidden] p { visibility: hidden; }
+.fc-lines > textarea {
+  position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 9px 14px 9px 41px; overflow: hidden; resize: none; border: 0; background: none; color: #14232e;
+  caret-color: #3858e9; font: inherit; font-size: 14px; line-height: 26px; overflow-wrap: anywhere; white-space: pre-wrap;
+}
+.fc-lines > textarea:focus { outline: none; }
+.fc-lines > textarea::placeholder { color: #a0a6ac; }
+.fc-rules-dialog { max-width: 760px; }
+.fc-rules-dialog .fc-count { font-size: 13px; }
+.fc-readers { display: flex; align-items: center; gap: 10px; }
+.fc-readers > span { display: flex; flex: none; padding-right: 6px; }
+.fc-readers > span > span { display: grid; place-items: center; box-sizing: border-box; width: 22px; height: 22px; margin-right: -6px; overflow: hidden; border: 1.5px solid #fff; border-radius: 50%; background: #f6f4f0; }
+.fc-readers img { width: 30px; max-width: none; height: 26px; object-fit: contain; }
+.fc-readers > p { margin: 0; color: #6b7680; font-size: 12.5px; line-height: 18px; }
+
+/* Connect: a tile for each tool, four to a row. */
+.fc-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding-block: 12px 9px; border-bottom: 1px solid #f0eee9; }
+.fc-tool {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; box-sizing: border-box; min-height: 158px; padding: 17px 10px; border: 1px solid #ece9e4; border-radius: 12px;
+  background: #fff; color: #14232e; font: inherit; text-align: center;
+}
+.fc-tool-logo { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 56px; height: 56px; margin-bottom: 10px; overflow: hidden; border: 1px solid #ece9e4; border-radius: 50%; background: #fff; }
+.fc-tool-logo > img { width: 32px; height: 32px; object-fit: contain; }
+.fc-tool-letter { font-size: 22px; font-weight: 700; }
+.fc-tool > strong { max-width: 100%; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 17px; text-overflow: ellipsis; white-space: nowrap; }
+.fc-tool-note { display: -webkit-box; overflow: hidden; color: #6b7680; font-size: 13px; line-height: 16px; text-wrap: pretty; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.fc-tool-note[data-problem] { color: #a33a1a; -webkit-line-clamp: 5; }
+.fc-tool-go { position: absolute; top: 9px; right: 9px; padding: 3px 8px; border: 0; border-radius: 7px; background: #f3f1ec; color: #14232e; font: inherit; font-size: 11.5px; font-weight: 600; line-height: 14px; cursor: pointer; }
+.fc-tool-go:hover:not(:disabled), .fc-tool-remove:hover:not(:disabled) { background: #e9e5dd; }
+.fc-tool-go:disabled { cursor: progress; opacity: 0.6; }
+.fc-tool-remove { position: absolute; top: 9px; left: 9px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: #f7f5f1; color: #6b7680; cursor: pointer; }
+.fc-tool-remove:disabled { cursor: default; opacity: 0.5; }
+/* A connected tool is done, so taking it off only shows when someone reaches for it. */
+.fc-tool[data-on] .fc-tool-remove:not(:focus-visible) { opacity: 0; }
+.fc-tool[data-on]:hover .fc-tool-remove { opacity: 1; }
+.fc-tool-on { position: absolute; top: 13px; right: 9px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: #e8f6ed; }
+.fc-tool-on > i { width: 7px; height: 7px; border-radius: 50%; background: #1a7f37; }
+.fc-tool[data-add] { border: 1.2px dashed #d6d3cc; cursor: pointer; }
+.fc-tool[data-add]:hover { background: #fdfcfa; }
+.fc-tool[data-add] .fc-tool-note { color: #3858e9; font-weight: 500; }
+.fc-plan-ready { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1px solid #e4e2dc; border-radius: 99px; background: #fff; color: #14232e; font: inherit; font-size: 12.5px; font-weight: 600; line-height: 15px; cursor: pointer; }
+.fc-plan-ready > svg { color: #1a7f37; }
+.fc-plan-ready > span { color: #6b7680; font-weight: 400; }
+.fc-plan-ready:hover { background: #faf9f7; }
+.fc-ways { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.fc-ways > li { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.fc-ways p { margin: 0; color: var(--ds-body); font-size: 14px; line-height: 1.45; }
+.fc-ways .ds-cushion { flex: none; }
+
+/* Running, and the campaigns left to start. */
+.fc-running { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 24px 26px; border: 1px solid #ece9e4; border-radius: 16px; background: #fff; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.05); }
+.fc-running-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #1a7f37; color: #fff; }
+.fc-running > div { display: flex; flex-direction: column; gap: 2px; }
+.fc-running strong { font-size: 18px; font-weight: 600; line-height: 23px; }
+.fc-running > div > span { color: #6b7680; font-size: 14px; line-height: 18px; }
+.fc-running > ul { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 6px 22px; margin: 8px 0 0; padding: 0; color: #4a4843; font-size: 14px; line-height: 18px; list-style: none; }
+.fc-running li { display: flex; align-items: center; gap: 5px; }
+.fc-running li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #1a7f37; }
+.fc-running li[data-you]::before { background: #f0a04b; }
+.fc-running b { color: #14232e; font-weight: 600; }
+.fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step > .fc-again { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+.fc-again > strong { font-size: 18px; font-weight: 600; line-height: 23px; }
+.fc-again > span { color: #6b7680; font-size: 14px; line-height: 18px; }
+.fc-others { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.fc-others > li { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border: 1px solid #ece9e4; border-radius: 14px; background: #fff; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.05); }
+.fc-others > li > span { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.fc-others strong { font-size: 15px; font-weight: 600; line-height: 19px; }
+.fc-others > li > span > span { display: -webkit-box; overflow: hidden; color: #6b7680; font-size: 13px; line-height: 18px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+@media (max-width: 700px) {
+  .fc-ideas, .fc-team, .fc-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fc-others { grid-template-columns: minmax(0, 1fr); }
+  .fc-steps { gap: 6px; }
+  .fc-steps > li:not([data-state="now"]) { font-size: 0; gap: 0; }
+  .fc-steps > li:not([data-state="now"])::before { margin-right: 6px; }
+  .fc-ways > li { align-items: flex-start; flex-direction: column; gap: 8px; }
+}
+@media (max-width: 480px) {
+  .fc-chat .chat-notify-apps > span:nth-child(-n+2) { display: none; }
+}
+@media (max-width: 380px) {
+  .fc-ideas { grid-template-columns: minmax(0, 1fr); }
+}
+@media (hover: none) {
+  .fc-tool[data-on] .fc-tool-remove { opacity: 1; }
+}
+
+/*
+ * The sail to the first campaigns, on the design's 12 second timeline. The sea rises (0–2.5s); the boat and the thoughts
+ * beside it sail from far left to the lighthouse (2.5–11.4s); a new thought arrives every 1.9s from 2.5s, the one before
+ * it dimming, and the stack steps up a slot each time. Positions are the frame's, in the sea's coordinates.
+ */
+.flow-sail { position: fixed; inset: 0; z-index: 80; background: #fff; animation: ds-fade-in 0.3s ease both; }
+.flow-sail-voyage {
+  position: absolute;
+  inset: 0;
+  translate: calc(-807.14 * var(--u)) 0;
+  animation: flow-sail-voyage 12s both;
+}
+.flow-sail-boat.ds-sailboat {
+  --sway: 0; --lift: -2.94;
+  left: calc(814.77 * var(--u));
+  top: calc(330.06 * var(--u));
+  width: calc(70.54 * var(--u));
+}
+.flow-sail-stream { position: absolute; left: calc(854 * var(--u)); top: calc(36 * var(--u)); width: 304px; }
+.flow-sail-head {
+  position: absolute;
+  top: calc(166 * var(--u));
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ds-cool);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  animation: flow-sail-head 3s ease-in-out both;
+}
+.flow-sail-head > span { width: 8px; height: 8px; border-radius: 50%; background: var(--harbor-lemon-deep); animation: flow-sail-pulse 2s ease-in-out infinite; }
+.flow-sail-stack {
+  position: absolute;
+  top: calc(28 * var(--u));
+  left: 0;
+  width: 304px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  translate: 0 216px;
+  animation: flow-sail-stack 12s both;
+}
+.flow-sail-thought {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  width: 304px;
+  padding: 11px 14px;
+  border: 1px solid var(--ds-hairline);
+  border-radius: 12px 12px 12px 0;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 10px 28px -6px rgba(27, 27, 34, 0.08), 0 1px 2px rgba(27, 27, 34, 0.05);
+  color: var(--ds-warm);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+  animation: flow-sail-thought 4.196s ease-in-out var(--at) both;
+}
+.flow-sail-thought > span:first-child { flex: 1; }
+.flow-sail-thought .flow-typing { animation: flow-sail-typing 1.9s linear var(--at) both; }
+.flow-sail-thought[data-step="1"] { --at: 2.5s; top: 0; }
+.flow-sail-thought[data-step="2"] { --at: 4.4s; top: 54px; }
+.flow-sail-thought[data-step="3"] { --at: 6.3s; top: 108px; }
+.flow-sail-thought[data-step="4"] { --at: 8.2s; top: 162px; }
+.flow-sail-thought[data-step="5"] { --at: 10.1s; top: 216px; }
+.flow-sail-thought[data-step="5"] .flow-typing { animation-duration: 99s; }
+@keyframes flow-sail-pulse { 50% { opacity: 0.25; } }
+@keyframes flow-sail-voyage {
+  0%, 20.92% { translate: calc(-807.14 * var(--u)) 0; animation-timing-function: linear; }
+  95.3%, 100% { translate: calc(93.31 * var(--u)) 0; }
+}
+@keyframes flow-sail-head { 0%, 83.3% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes flow-sail-stack {
+  0%, 36.67% { translate: 0 216px; animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  39.97%, 52.5% { translate: 0 162px; animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  55.8%, 68.33% { translate: 0 108px; animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  71.63%, 84.17% { translate: 0 54px; animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  87.47%, 100% { translate: 0 0; }
+}
+/* In over 0.4s, held, dimmed when the next arrives, then gone when the one after does. */
+@keyframes flow-sail-thought {
+  0% { opacity: 0; transform: translateY(30px); }
+  9.44%, 45.28% { opacity: 1; transform: none; }
+  54.72%, 90.56% { opacity: 0.85; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+.flow-sail-thought[data-step="1"] { animation-name: flow-sail-first; }
+@keyframes flow-sail-first {
+  0% { opacity: 0; }
+  9.44%, 45.28% { opacity: 1; }
+  54.72%, 90.56% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+@keyframes flow-sail-typing { 0%, 99.9% { opacity: 1; } 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step, .flow-sail, .flow-sail-voyage, .flow-sail-head, .flow-sail-head > span, .flow-sail-stack,
+  .flow-sail-thought, .flow-sail-thought .flow-typing { animation: none; }
+  .fc-idea { transition: none; }
+  .flow-sail-voyage { translate: 0 0; }
+  .flow-sail-thought:not([data-step="1"]) { opacity: 0; }
+}

@@ -1,0 +1,62 @@
+/** The first-campaign steps' actions: pick a campaign, go to the next step, save instructions, and try a stopped start again. */
+
+"use server";
+
+import { z } from "zod";
+
+import { requireUser } from "@/lib/dal";
+import { guideSteps } from "@/lib/first-campaign";
+import { requireAgentSetup } from "@/lib/server/agent-setup";
+import {
+  readCampaignInstructions, saveCampaignInstructions, startCampaignWhenReady, workspaceId, WorkspaceRequestError,
+} from "@/lib/server/agent-workspace";
+import { finishGuideStep, pickFirstCampaign } from "@/lib/server/first-campaign";
+
+export type StepResult = { error?: string };
+
+/** How many messages the person had sent in the chat, which places the next step below them. */
+const sentCount = z.number().int().min(0).max(9999);
+
+async function step(change: (userId: string) => Promise<unknown>, fallback: string): Promise<StepResult> {
+  const user = await requireUser();
+  requireAgentSetup(user.id);
+  try {
+    await change(user.id);
+    return {};
+  } catch (error) {
+    if (error instanceof WorkspaceRequestError) return { error: error.message };
+    console.error("First campaign step failed", error instanceof Error ? error.name : "Unknown error");
+    return { error: fallback };
+  }
+}
+
+/** Sets the campaign up, without starting it, and opens its plan. The plan's other campaigns stay ideas for later. */
+export async function pickCampaignAction(campaignId: string, sent: number): Promise<StepResult> {
+  if (!workspaceId.safeParse(campaignId).success || !sentCount.safeParse(sent).success) return { error: "Pick one of the campaigns." };
+  return step((userId) => pickFirstCampaign(userId, campaignId, sent), "Couldn’t start setting up this campaign. Try again.");
+}
+
+/** Goes on from the plan to the team, or from the team to the instructions. */
+export async function finishStepAction(done: "plan" | "agents", sent: number): Promise<StepResult> {
+  if (!guideSteps.includes(done) || !sentCount.safeParse(sent).success) return { error: "Reload the page and try again." };
+  return step((userId) => finishGuideStep(userId, done, sent), "Couldn’t go on. Try again.");
+}
+
+/** Saves what the owner wrote, if anything, and goes on to the tools. From here the campaign starts by itself. */
+export async function finishInstructionsAction(campaignId: string, text: string, sent: number): Promise<StepResult> {
+  if (!workspaceId.safeParse(campaignId).success || typeof text !== "string" || !sentCount.safeParse(sent).success) {
+    return { error: "Reload the page and try again." };
+  }
+  return step(async (userId) => {
+    if (text.trim()) {
+      const { revision, text: saved } = await readCampaignInstructions(campaignId);
+      if (saved !== text) await saveCampaignInstructions(campaignId, { revision, text });
+    }
+    await finishGuideStep(userId, "instructions", sent);
+  }, "Couldn’t save your instructions. Try again.");
+}
+
+/** A start that failed, tried again. */
+export async function startAgainAction(campaignId: string): Promise<StepResult> {
+  return step(() => startCampaignWhenReady(campaignId), "Couldn’t start this campaign. Try again.");
+}
