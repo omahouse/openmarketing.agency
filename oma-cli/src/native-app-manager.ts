@@ -63,13 +63,24 @@ export function createNativeAppBackend(home: string, guard: (target: DeploymentT
   const context = () => new Context({
     ...docker, home, quiet: true, lockTimeout: '5', timeout: '45', imagePullTimeoutMs: 10 * 60_000,
   });
-  // The supervisor migrates before serving inventory; a read never initiates a migration.
-  const ready = Promise.resolve().then(async () => {
+  // The migration runs once, before anything is served. One that failed runs again for the next request: an upgrade
+  // holds the catalog lock while it starts this process, for longer than the migration waits for it.
+  const migrate = async () => {
     const ctx = context();
     checkManagerHome(ctx);
     await migrateDeployments(ctx);
-  }).then(() => true, () => false);
-  const ensureReady = async () => { if (!(await ready)) throw new AppBridgeError('unavailable'); };
+  };
+  let migration: Promise<void> | undefined;
+  const ensureReady = async () => {
+    const attempt = migration ??= migrate();
+    try { await attempt; }
+    catch {
+      // Requests that shared this attempt fail together; only the first of them clears it.
+      if (migration === attempt) migration = undefined;
+      throw new AppBridgeError('unavailable');
+    }
+  };
+  void ensureReady().catch(() => {});
   const ops = createAppOperations(context, guard);
   return {
     async inventory() {
