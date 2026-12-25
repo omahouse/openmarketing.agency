@@ -163,6 +163,10 @@ test("a row with a tool to connect has room for saying so, and a long hand-off i
   const needs = layoutPlanGraph(eight, GRAPH_WIDTH, (card) => card.title === "Step 2");
   assert.equal(needs.nodes[0].h - plain.nodes[0].h, 28);
   assert.equal(needs.nodes[3].h, plain.nodes[3].h);
+  for (const { nodes, pills } of [plain, needs]) {
+    const label = pills.find(({ tone }) => tone === "loop")!;
+    assert.equal(label.y - nodes[0].y - nodes[0].h, nodes[3].y - label.y, "the way back is named halfway between the rows");
+  }
   const long = drawn("a", "b", "c", "d", "you", "e");
   long[3].handoff = "Listing drafts";
   assert.deepEqual(layoutPlanGraph({ cards: long }).pills.map(({ text }) => text), ["Approved", "Your notes"]);
