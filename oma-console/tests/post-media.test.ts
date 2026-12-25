@@ -91,6 +91,14 @@ test("TikTok takes a link to a file on the brand's own site, and nothing that is
   for (const typed of ["", "brand.example/cut.mp4", "http://brand.example/cut.mp4", "https://brand.example/"]) assert.equal(linkedFile(typed, ["video"]), undefined, typed);
 });
 
+test("the owner's own video in the launch film's place is the post's video like any other, and can be changed again", () => {
+  const own = [had("cut", "video", { role: "film" })];
+  assert.deepEqual(ids(ownMedia(own)), ["cut"]);
+  assert.deepEqual(mediaRoom(mediaRules.youtube, own, "cut"), ["video"]);
+  assert.deepEqual(mediaToSave(setCover(own, file("still"))), [{ asset_id: "cut" }, saved("still", "png", { role: "cover" })]);
+  assert.deepEqual(mediaToSave(replaceMedia(own, "cut", file("newer", "video"))), [saved("newer", "mp4")], "oma-agent marks the new one itself");
+});
+
 const strip = (media: PostMedia[], extra: object = {}) => renderToStaticMarkup(createElement(MediaStrip, { media, slides: media.filter(({ role }) => role !== "cover"),
   slide: 0, picking: false, pick() {}, room: [], cover: false, onAdd() {}, onReplace() {}, onRemove() {}, onMove() {}, onCover() {}, onAsk() {}, ...extra }));
 

@@ -1222,7 +1222,7 @@ def edit_publication(home: Path, campaign_id: str, publication_id: str, revision
             from .launch_producthunt import check_topics
 
             check_topics(home, draft["content"].get("text", ""), draft["target"]["url"])
-        if faults := launch_film.upload_faults(home, campaign_id, draft):
+        if faults := launch_film.upload_faults(home, campaign_id, draft, reviewer=True):
             raise PublicationError(422, " ".join(faults))
     except PublicationError:
         raise
@@ -1494,6 +1494,7 @@ def _enqueue(home: Path, directory: Path, config: dict, publication_id: str, rev
                                 captcha=config.get("captcha_directories", "ask"), badges=badge_route(config),
                                 pull_request=view["kind"] == PULL_REQUEST_KIND,
                                 film_upload=launch_film.film_item(view) is not None,
+                                film_cover=any(item.get("role") == "cover" for item in view["content"].get("media") or []),
                                 campaign_files=any(item.get("preview") for item in view["content"].get("media") or [])),
                 user_summary=summary,
                 idempotency_key=f"oma-publication:{publication_id}:{revision}",

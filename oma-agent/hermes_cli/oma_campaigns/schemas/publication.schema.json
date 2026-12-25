@@ -39,7 +39,7 @@
               "asset_id": {"$ref": "#/$defs/id"}, "kind": {"enum": ["image", "video", "document"]},
               "url": {"$ref": "#/$defs/url"}, "alt_text": {"type": "string", "maxLength": 2000},
               "title": {"type": "string", "maxLength": 300, "pattern": "\\S", "description": "A document's title, which the platform shows on it (LinkedIn shows it above the pages). Only a document has one."},
-              "role": {"enum": ["avatar", "banner", "cover", "page"], "description": "In a profile-update: the profile picture or the header/banner image. In a video post: the image the platform shows before the video plays (Instagram Reel cover, YouTube thumbnail). In a document post: one page of the post's document as a picture, in page order, for the owner's preview; the publisher never sends it."},
+              "role": {"enum": ["avatar", "banner", "cover", "page", "film"], "description": "In a profile-update: the profile picture or the header/banner image. In a video post: the image the platform shows before the video plays (Instagram Reel cover, YouTube thumbnail). film: the video the owner put in the launch film's place, which OMA marks itself; keep it, and never add it. In a document post: one page of the post's document as a picture, in page order, for the owner's preview; the publisher never sends it."},
               "preview": {
                 "type": "object", "additionalProperties": false, "required": ["name", "version", "file"],
                 "description": "A file in one of the campaign's published previews, uploaded at delivery where the platform takes files.",

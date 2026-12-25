@@ -253,14 +253,17 @@ def _merge_body(number: str, repository: str, url: str) -> str:
             "request, never turn on auto-merge, and never push to the base branch.")
 
 
-def _film_upload_guidance(publication_id: str, revision: int) -> str:
+def _film_upload_guidance(publication_id: str, revision: int, cover: bool = True) -> str:
     """How the launch film gets onto YouTube. Product Hunt copies the video's picture when it gets the link, so the cover
-    comes before the receipt: the receipt is what hands the link over."""
+    comes before the receipt: the receipt is what hands the link over. The owner may send it without a ``cover``."""
+    picture = ("set its cover with `YOUTUBE_UPDATE_THUMBNAIL`; read the video back and check that it is public, embeddable "
+               "and has its own cover. ") if cover else (
+        "it has no cover of its own, so leave the one YouTube gives it; read the video back and check that it is public "
+        "and embeddable. ")
     return ("This is the launch film, and Product Hunt plays it from this upload. Do it in this order (channels/youtube.md, "
             "\"How an upload goes out\"): run `hermes --run-module hermes_cli.oma_campaigns.media upload "
             f"{publication_id} {revision} --files` with a timeout of 600 seconds, since YouTube takes a file and never a "
-            "link; upload the video once with `YOUTUBE_UPLOAD_VIDEO`, public; set its cover with "
-            "`YOUTUBE_UPDATE_THUMBNAIL`; read the video back and check that it is public, embeddable and has its own cover. "
+            f"link; upload the video once with `YOUTUBE_UPLOAD_VIDEO`, public; {picture}"
             "Only then record the receipt, with the video's ID as `provider_id` and "
             "`https://www.youtube.com/watch?v=<id>` as `url`; when YouTube refused the cover, add a `note` that says why. "
             "OMA puts the link into the launch page itself, so change nothing there. ")
@@ -277,7 +280,7 @@ def _campaign_files_guidance(publication_id: str, revision: int) -> str:
 def _task_body(publication_id: str, revision: int, *, directory_listing: bool = False, web_listing: bool = False,
                launch_platform: str | None = None, listing_platform: str | None = None, captcha: str = "ask",
                pull_request: bool = False, badges: str = "wait", film_upload: bool = False,
-               campaign_files: bool = False) -> str:
+               film_cover: bool = True, campaign_files: bool = False) -> str:
     command = "hermes --run-module hermes_cli.oma_campaigns.publications"
     intro = f"Publication ID: {publication_id}; revision: {revision}. {PUBLICATION_APPROVAL_GUIDANCE} "
     if pull_request:
@@ -303,7 +306,7 @@ def _task_body(publication_id: str, revision: int, *, directory_listing: bool = 
             "When claim returns a `first_comment`, the approved post has one: publish `content.text` alone, add "
             "`first_comment` under the live post as the channel's rules say, and give finish its `first_comment_id`, or "
             "`first_comment_error` when the platform refuses it. "
-            f"{_film_upload_guidance(publication_id, revision) if film_upload else ''}"
+            f"{_film_upload_guidance(publication_id, revision, film_cover) if film_upload else ''}"
             f"{_campaign_files_guidance(publication_id, revision) if campaign_files and not film_upload else ''}Before completing this task, run `{command} finish {publication_id} {revision}`. "
             "Pass JSON on stdin with `claim_token` from claim and `result` containing the verified `provider_id` "
             "and optional `url` (plus `note`, one plain sentence for the owner, only when the channel's rules sent "

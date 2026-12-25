@@ -39,6 +39,7 @@ from hermes_cli.oma_workspace.previews import (
     PreviewError, file_parts, media_type, preview_file_digest, previews_root, publish, read_preview_file, valid_slug,
 )
 
+from .launch_film import OWN_CUT, film_item
 from .platform_rules import rules
 from .publications import PublicationError, _agent_campaign, _campaign, _publisher, get_publication
 
@@ -77,7 +78,8 @@ def edited_media(draft: dict, media: object) -> list[dict]:
     """A post's media as its reviewer left it, in their order. Each entry is an item the post has, by its ``asset_id``
     alone; a file of the campaign's assets (``preview``, with ``role: cover`` for a video's cover); or a file already
     online (``url`` with its ``kind``), for a platform that takes nothing else (TikTok). Page pictures aren't named:
-    they stay with the document they show, and go with it."""
+    they stay with the document they show, and go with it. A video in the launch film's place is marked as the film, so
+    the owner is asked about it and the launch page gets its link just the same."""
     if draft["kind"] not in _OWN_MEDIA_KINDS:
         raise PublicationError(422, "Only a post's pictures and videos can be changed this way.")
     wrong = PublicationError(422, "The post's pictures and videos couldn't be read. Refresh and try again.")
@@ -86,6 +88,7 @@ def edited_media(draft: dict, media: object) -> list[dict]:
     had = draft["content"].get("media") or []
     left = {item["asset_id"]: item for item in had if item.get("role") != PAGE}
     taken = {item["asset_id"] for item in had}
+    cut = {"role": OWN_CUT} if film_item(draft) else {}
     items: list[dict] = []
     for entry in media:
         if not isinstance(entry, dict):
@@ -101,7 +104,7 @@ def edited_media(draft: dict, media: object) -> list[dict]:
             if not re.fullmatch(r"https://[^\s/]+/\S+", url) or len(url) > 2000:
                 raise PublicationError(422, "Paste the file's full link, starting with https://.")
             asset_id = _free_id(Path(url.split("?")[0]).stem, taken)
-            items.append({"asset_id": asset_id, "kind": entry["kind"], "url": url})
+            items.append({"asset_id": asset_id, "kind": entry["kind"], **(cut if entry["kind"] == "video" else {}), "url": url})
             continue
         ref = entry.get("preview")
         if (not {"preview"} <= set(entry) <= {"preview", "role"} or entry.get("role", "cover") != "cover"
@@ -112,7 +115,8 @@ def edited_media(draft: dict, media: object) -> list[dict]:
         if kind is None:
             raise PublicationError(422, f"{Path(ref['file']).name} {_NOT_FOR_POSTS}")
         asset_id = _free_id(f"{ref['name']}-v{ref['version']}-{Path(ref['file']).stem}", taken)
-        items.append({"asset_id": asset_id, "kind": kind, **({"role": "cover"} if "role" in entry else {}),
+        items.append({"asset_id": asset_id, "kind": kind,
+                      **({"role": "cover"} if "role" in entry else cut if kind == "video" else {}),
                       **({"title": Path(ref["file"]).stem[:300]} if kind == "document" else {}), "preview": ref})
     kept = {item["asset_id"] for item in items}
     if any(item.get("kind") == "document" and item["asset_id"] in kept for item in had):

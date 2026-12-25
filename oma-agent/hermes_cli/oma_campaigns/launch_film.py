@@ -21,6 +21,7 @@ from hermes_cli.oma_campaigns.launch_catalog import LAUNCH_KIND
 from hermes_cli.oma_campaigns.storage import connect_campaign_data
 
 FILM = "launch-film"
+OWN_CUT = "film"  # the role of a video the owner put in the film's place on its edit page
 # What a launch page without its film waits for, in the words its writer reads, and why the writer leaves it out.
 VIDEO_LINK = "the video's YouTube link"
 LINK_COMES = " Leave the video's link out: OMA puts it in by itself once the film's YouTube upload has gone out."
@@ -35,40 +36,39 @@ _LOG = logging.getLogger(__name__)
 
 
 def film_item(draft: object) -> dict | None:
-    """The launch film among a YouTube post's media, or None when the draft is anything else."""
+    """The launch film among a YouTube post's media, or the owner's own cut in its place; None when the draft is
+    anything else."""
     if not isinstance(draft, dict) or draft.get("platform") != "youtube" or draft.get("kind") != "post":
         return None
     for item in (draft.get("content") or {}).get("media") or []:
-        preview = item.get("preview") if isinstance(item, dict) else None
-        if (isinstance(preview, dict) and item.get("kind") == "video" and preview.get("name") == FILM
-                and _UPRIGHT not in str(preview.get("file"))):
+        if not isinstance(item, dict) or item.get("kind") != "video":
+            continue
+        if item.get("role") == OWN_CUT:
+            return item
+        preview = item.get("preview")
+        if isinstance(preview, dict) and preview.get("name") == FILM and _UPRIGHT not in str(preview.get("file")):
             return item
     return None
 
 
-def _was_film(directory: Path, publication_id: object) -> bool:
-    """Whether this upload was saved with the launch film. It stays the film's upload when the owner puts their own cut
-    in the film's place, so the launch page still gets its link."""
-    with connect_campaign_data(directory) as conn:
-        rows = conn.execute("SELECT draft FROM publication_revisions WHERE publication_id = ? ORDER BY revision",
-                            (publication_id,)).fetchall() if conn else []
-    return any(film_item(json.loads(row["draft"])) for row in rows)
-
-
-def upload_faults(home: Path, campaign_id: str, draft: dict) -> list[str]:
+def upload_faults(home: Path, campaign_id: str, draft: dict, *, reviewer: bool = False) -> list[str]:
     """What a launch film's upload still lacks, each with its fix: the cover, which Product Hunt shows until someone
-    plays the film, and the credit its music's licence asks for."""
+    plays the film, and the credit its music's licence asks for. The cover is the ``reviewer``'s to leave out, and only
+    the film OMA made has credits to check."""
     item = film_item(draft)
     if item is None:
         return []
     from hermes_cli.oma_workspace.previews import PreviewError, read_preview_file
 
-    content, preview, faults = draft["content"], item["preview"], []
-    if not any(isinstance(other, dict) and other.get("role") == "cover" for other in content["media"]):
+    content, preview, faults = draft["content"], item.get("preview") or {}, []
+    covered = any(isinstance(other, dict) and other.get("role") == "cover" for other in content["media"])
+    if not covered and not reviewer and item.get("role") != OWN_CUT:
         cover = {"asset_id": "film-cover", "kind": "image", "role": "cover",
                  "preview": {"name": FILM, "version": preview.get("version"), "file": "cover.jpg"}}
         faults.append("The launch film needs its cover, the picture Product Hunt shows until someone plays the film. Add "
                       f"it to content.media: {json.dumps(cover)}.")
+    if preview.get("name") != FILM:
+        return faults
     folder = str(preview.get("file")).rpartition("/")[0]
     try:
         credits = read_preview_file(home / "oma", campaign_id, FILM, preview.get("version"),
@@ -100,8 +100,7 @@ def _rows(directory: Path, where: str) -> list[sqlite3.Row]:
 def film_link(directory: Path) -> str | None:
     """The watch link of the campaign's launch film, from its newest upload that went out."""
     for row in _rows(directory, "p.status = 'published'"):
-        if ((link := watch_link(json.loads(row["result"] or "null")))
-                and (film_item(json.loads(row["draft"])) or _was_film(directory, row["id"]))):
+        if film_item(json.loads(row["draft"])) and (link := watch_link(json.loads(row["result"] or "null"))):
             return link
     return None
 
@@ -135,13 +134,11 @@ def finish_page(home: Path, campaign_id: str, upload: dict) -> dict | None:
     """Save the launch page that waits for this film again, now with its link, and say where the page stands. A page saved
     to go without a film takes it too when the owner said yes to the film after that: their last word counts. None when
     ``upload`` isn't a launch film that went out, or no page takes one."""
-    if upload.get("status") != "published":
+    if upload.get("status") != "published" or film_item(upload) is None:
         return None
     from hermes_cli.oma_campaigns.publications import PublicationError, _campaign, _now, save_publication
 
     directory, _config = _campaign(home, campaign_id)
-    if film_item(upload) is None and not _was_film(directory, upload.get("id")):
-        return None
     yes = (upload.get("approval") or {}).get("at") or ""
     for row in _rows(directory, "p.status IN ('draft', 'pending_approval')"):
         draft = json.loads(row["draft"])

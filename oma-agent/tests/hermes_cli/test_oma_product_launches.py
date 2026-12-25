@@ -363,19 +363,30 @@ def test_the_film_goes_to_youtube_and_its_link_into_the_waiting_page(film_campai
     assert publications.get_publication(home, "demo", AUTHOR, page["id"])["revision"] == 2
 
 
-def test_the_owners_own_cut_in_the_films_place_still_gives_the_page_its_link(film_campaign):
-    home, _ = film_campaign
+def _swap(home, upload, media, text=None):
+    """The owner puts other media in the upload on its edit page."""
+    return publications.edit_publication(home, "demo", upload["id"], upload["revision"], "owner",
+                                         text or upload["content"]["text"], None, media)
+
+
+def _own_cut(home, name="our-cut"):
     from hermes_cli.oma_workspace import previews
 
-    cut = home / "our-cut.mp4"
-    cut.write_bytes(b"\0\0\0\x18ftypmp42")
-    previews.publish("demo", "our-cut", cut, home=home)
+    cut = home / f"{name}.mp4"
+    cut.write_bytes(b"\0\0\0\x18ftypmp42" + name.encode())
+    return {"preview": {"name": name, "version": previews.publish("demo", name, cut, home=home)["version"], "file": cut.name}}
+
+
+def test_the_owners_own_cut_in_the_films_place_still_gives_the_page_its_link(film_campaign):
+    home, _ = film_campaign
     page = publications.save_publication(home, "demo", AUTHOR, _page_without_film())
     upload = publications.save_publication(home, "demo", AUTHOR, _upload())
-    ref = {"name": "our-cut", "version": 1, "file": "our-cut.mp4"}
-    edited = publications.edit_publication(home, "demo", upload["id"], 1, "owner", upload["content"]["text"], None, [{"preview": ref}])
-    assert [item["preview"] for item in edited["content"]["media"]] == [ref], "the film's cover went with it"
-    _release(home, edited)
+    cut = _own_cut(home)
+    edited = _swap(home, upload, [cut])
+    assert [item["preview"] for item in edited["content"]["media"]] == [cut["preview"]], "the film's cover went with it"
+    assert edited["launch_film"] is True, "it is asked about as the film it replaces"
+    body = _release(home, edited)
+    assert "This is the launch film" in body and "leave the one YouTube gives it" in body and "YOUTUBE_UPDATE_THUMBNAIL" not in body
     token = publications.claim_publication(home, "demo", PUBLISHER, upload["id"], 2)["claim_token"]
     finished = publications.finish_publication(home, "demo", PUBLISHER, upload["id"], 2, token, FILM_OUT)
     assert finished["launch_page"]["id"] == page["id"]
@@ -527,6 +538,38 @@ def test_a_no_with_nothing_to_change_launches_without_a_film(film_campaign, butt
     assert "don't ask the owner to upload one or for a link" in heard
     with pytest.raises(publications.PublicationError, match="didn't ask for this draft to be made again|skipped no draft"):
         publications.save_publication(home, "demo", AUTHOR, _upload(), remake_of=film["id"])
+
+
+@pytest.mark.parametrize("button", ["Launch without a film", "Delete"])
+def test_a_no_to_the_owners_own_cut_lets_the_launch_go_on_too(film_campaign, button):
+    """The page waits for this upload's link whoever made the video, so a no to it can't leave the page waiting."""
+    home, _ = film_campaign
+    first = _swap(home, publications.save_publication(home, "demo", AUTHOR, _upload()), [_own_cut(home)])
+    cut = _swap(home, first, [_own_cut(home, "second-cut")])
+    assert cut["revision"] == 3 and cut["launch_film"] is True, "also when they change their mind about the cut"
+    if button == "Delete":
+        publications.delete_publication(home, "demo", cut["id"], 3, "operator")
+    else:
+        assert _no(home, cut)["remake"] is False
+    heard = _lead_heard()
+    assert "the launch goes without a film" in heard and "`without_video: true`" in heard
+
+
+def test_the_owner_picks_the_cover_and_another_version_of_the_film(film_campaign):
+    """A video they put in themselves needs no cover, but the film's music keeps its credit."""
+    from hermes_cli.oma_workspace import previews
+
+    home, _ = film_campaign
+    previews.publish("demo", "launch-film", home / "film-out", title="Launch film", entry="film.mp4", home=home)
+    film = {"name": "launch-film", "version": 2}
+    upload = publications.save_publication(home, "demo", AUTHOR, _upload())
+    newer = _swap(home, upload, [{"preview": {**film, "file": "film.mp4"}}])
+    assert newer["launch_film"] is True and len(newer["content"]["media"]) == 1
+    with pytest.raises(publications.PublicationError, match="Creative Commons Attribution"):
+        _swap(home, newer, None, "Release notes people read.")
+    kept = {"asset_id": newer["content"]["media"][0]["asset_id"]}
+    covered = _swap(home, newer, [kept, {"preview": {**film, "file": "cover.jpg"}, "role": "cover"}])
+    assert "YOUTUBE_UPDATE_THUMBNAIL" in _release(home, covered)
 
 
 def test_words_alone_ask_for_a_new_film(film_campaign):
