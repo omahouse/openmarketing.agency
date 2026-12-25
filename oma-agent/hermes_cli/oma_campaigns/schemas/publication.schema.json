@@ -116,6 +116,10 @@
       "type": "string", "maxLength": 600, "pattern": "\\S",
       "description": "Why this draft, in one or two plain sentences the reviewer reads before approving: what it answers and why it says it this way."
     },
+    "outcome": {
+      "type": "string", "maxLength": 90, "pattern": "\\S",
+      "description": "For a pull request, required when it is saved: what gets better for the brand once this change is live, in one short line a child could read, such as \"Make 9 old docs links work again\". It is the heading the owner reads in Approvals and on the card that asks them to merge it, so it never says \"pull request\", \"merge\" or a number like #8."
+    },
     "checks": {
       "type": "array", "maxItems": 6, "uniqueItems": true,
       "items": {"type": "string", "minLength": 1, "maxLength": 48, "pattern": "\\S"},
@@ -178,7 +182,8 @@
           "target": {"required": ["url"], "properties": {"url": {"pattern": "^https://github\\.com/[^\\s]+$"}}},
           "content": {"required": ["title"], "not": {"required": ["media"]}}
         }
-      }
+      },
+      "else": {"not": {"required": ["outcome"]}}
     },
     {
       "if": {"properties": {"kind": {"const": "product-launch"}}},
