@@ -1,5 +1,5 @@
 id: tutorials
-version: 5
+version: 6
 name: Product Tutorials
 summary: Find the tasks that users ask how to do, record a narrated tutorial of the real product for each task with the pinned functions, cut it into the shape each channel needs (16:9, 9:16, slides, a written guide), publish under the campaign's OMA approval mode, record it again when the product's screens change, and count watch time, signups and activation from the tutorials.
 ideas: [26, 86, 87, 92]
@@ -28,7 +28,7 @@ requires:
   - {channel: x, mode: write, fallback: assisted, optional: true}
   - {channel: tiktok, mode: write, fallback: assisted, optional: true}
   - {channel: instagram, mode: write, fallback: assisted, optional: true}
-  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups from tutorial links (UTM per video). When the brand's site was checked and has no analytics, list OMA's own app `umami` in the integrations, connected or not (references/umami.md)."}
+  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups from tutorial links (one name for each video and channel, references/tracked-links.md). When the brand's site was checked and has no analytics, list OMA's own app `umami` in the integrations, connected or not (references/umami.md)."}
   - {channel: short_links, mode: read, fallback: research_only, optional: true, note: "Optional: only when the owner adds Shlink, which OMA offers on the Setup tab. Leave it out of the integrations until then. The link in each video description and post is then a short one, such as go.brand.com/flowchart-yt, with its clicks counted for each video."}
   - {channel: product_analytics, mode: read, fallback: research_only, optional: true, note: "Activation of the task a tutorial teaches, when the brand tracks it."}
 

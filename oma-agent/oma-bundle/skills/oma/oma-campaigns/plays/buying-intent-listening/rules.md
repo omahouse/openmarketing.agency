@@ -220,10 +220,10 @@ The analyst collects these, and the orchestrator reads them with `analytics-read
 | Metric | What | Source |
 |---|---|---|
 | `answer_outcome` | per answer (`dimensions: {"answer": link}`): replies to it, the asker replied (yes/no), still up after 48 hours (yes/no) | the venue, read through the answer's link |
-| `community_visits` | visits by day with `utm_source` = venue and `utm_content` = thread id | analytics |
+| `community_visits` | visits by day from the links in answers, `{"link": "<the link's name>"}` ([links that people see](../../references/tracked-links.md)) | analytics |
 | `community_signups` | signups by day from those links, and form answers that name a venue | analytics or the product database |
 
-- Tracked links only where the venue allows a link. Hacker News sends only its domain and Reddit apps send no referrer, so most visits from answers have no source: the signup question "How did you hear about us?" counts them.
+- Tracked links only where the venue allows a link. The name is the venue and the community, such as `?ref=reddit-barista`: a name about the campaign reads as an advert there. Hacker News sends only its domain and Reddit apps send no referrer, so most visits from answers have no source: the signup question "How did you hear about us?" counts them.
 - Answer scores are not a target. Hacker News hides comment scores; replies from the asker and signups matter more.
 - A site with no analytics can use OMA's own app `umami`. How its tag gets on the site, and how the analyst reads visits and signups by link or referring site: [Counting visits with Umami](../../references/umami.md).
 

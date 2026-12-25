@@ -1,6 +1,7 @@
+import { useEffect, useState } from "react";
 import { Check, ChevronRight, Clock3, LoaderCircle } from "lucide-react";
 
-import type { ChatToolCall } from "@/lib/agent-activity";
+import type { ChatToolCall, OmaStep } from "@/lib/agent-activity";
 import type { ActiveAgentRun } from "@/lib/agent-chat";
 
 type Words = readonly [now: string, done: string];
@@ -30,12 +31,27 @@ const named: Record<string, Words> = {
   cronjob: ["Setting a schedule", "Set a schedule"],
   text_to_speech: ["Recording audio", "Recorded audio"],
 };
+// An OMA command in the terminal, by what it does.
+const omaWords: Record<OmaStep, Words> = {
+  brand: ["Updating your brand", "Updated your brand"],
+  campaign: ["Updating your campaign", "Updated your campaign"],
+  post: ["Updating your posts", "Updated your posts"],
+  task: ["Updating your tasks", "Updated your tasks"],
+  team: ["Setting up your campaign", "Set up your campaign"],
+  overview: ["Checking your campaigns", "Checked your campaigns"],
+  analytics: ["Checking your results", "Checked your results"],
+  settings: ["Saving your settings", "Saved your settings"],
+  tools: ["Checking your connected tools", "Checked your connected tools"],
+  preview: ["Preparing a preview", "Prepared a preview"],
+  read: ["Checking your workspace", "Checked your workspace"],
+};
 // Steps that only find or wrap another tool, or that show themselves in the chat.
 const unlisted = new Set(["tool_search", "tool_describe", "tool_call", "clarify", "todo", "_thinking"]);
 const anyStep: Words = ["Working on a step", "Did a step"];
 
 /** The words for a tool step, or null for a step the person does not need to see. */
-export function stepWords(name: string): Words | null {
+export function stepWords(name: string, step?: OmaStep): Words | null {
+  if (step) return omaWords[step];
   if (unlisted.has(name)) return null;
   if (named[name]) return named[name];
   if (name.startsWith("browser_")) return ["Looking at a web page", "Looked at a web page"];
@@ -57,8 +73,8 @@ type Step = { key: string; words: Words; status: ChatToolCall["status"]; count: 
 /** Steps in order, with repeats of the same step in a row shown once with a count. */
 function stepList(tools: ChatToolCall[]) {
   const steps: Step[] = [];
-  for (const { id, name, status } of tools) {
-    const words = stepWords(name);
+  for (const { id, name, status, step } of tools) {
+    const words = stepWords(name, step);
     if (!words) continue;
     const last = steps.at(-1);
     if (last && last.words === words && last.status !== "failed" && status !== "failed") {
@@ -74,6 +90,19 @@ function stepList(tools: ChatToolCall[]) {
 function stepText({ words, status, count }: Step) {
   const text = status === "running" ? words[0] : words[1];
   return text + (count > 1 ? ` ${count} times` : "") + (status === "failed" ? ", but it didn’t work" : "");
+}
+
+const slowAfter = 20_000;
+
+/** True once the same line has stood for a while, so a long step doesn't look stuck. */
+function useSlow(line: string, live: boolean) {
+  const [slow, setSlow] = useState<string>();
+  useEffect(() => {
+    if (!live) return;
+    const timer = window.setTimeout(() => setSlow(line), slowAfter);
+    return () => { window.clearTimeout(timer); setSlow(undefined); };
+  }, [line, live]);
+  return live && slow === line;
 }
 
 /**
@@ -96,10 +125,11 @@ export function ChatProgress({ active = true, run, sending, reconnecting, tools 
     : sending ? "Sending"
     : !run ? "Getting started"
     : run.phase !== "running" ? phaseWords[run.phase]
-    : running ? (stepWords(running.name) ?? anyStep)[0]
+    : running ? (stepWords(running.name, running.step) ?? anyStep)[0]
     : !tools.length && run.tool ? (stepWords(run.tool) ?? anyStep)[0]
     : reasoning || tools.length ? "Thinking it through"
     : phaseWords.running;
+  const slow = useSlow(now, active && !waiting && !sending && !reconnecting);
   const Icon = waiting ? Clock3 : LoaderCircle;
 
   if (!active && !steps.length) return null;
@@ -108,6 +138,7 @@ export function ChatProgress({ active = true, run, sending, reconnecting, tools 
       {active && <p className="chat-steps-now" role="status">
         <Icon size={14} aria-hidden="true" className={waiting ? undefined : "chat-steps-spin"} />
         <span className={waiting ? undefined : "chat-steps-shine"}>{waiting ? now : now + "…"}</span>
+        {slow && <span>This one takes a little longer. Still on it.</span>}
       </p>}
       {steps.length > 0 && <details className="chat-steps-list">
         <summary><ChevronRight size={14} aria-hidden="true" />{steps.length === 1 ? "1 step" : `${steps.length} steps`}</summary>

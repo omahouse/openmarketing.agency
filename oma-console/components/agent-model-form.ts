@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useCallback, useState, useTransition } from "react";
 
 import { saveStandaloneModelAction } from "@/app/actions/workspace";
-import { pickerTakesKey, useModelCatalog } from "@/components/model-picker";
+import { pickerTakesKey, useClaudeKey, useModelCatalog } from "@/components/model-picker";
 import { defaultComposioUrl } from "@/lib/campaign-tools-view";
 import { speedsFor, type Speed } from "@/lib/model-catalog";
 import type { StandaloneModels } from "@/lib/server/agent-workspace";
@@ -51,8 +51,15 @@ export function useAgentModelForm(models: StandaloneModels, setup: boolean) {
     baseUrl: models.default.baseUrl || models.maintenance.baseUrl,
   });
   const modelCatalog = useModelCatalog();
-  const { catalog } = modelCatalog;
+  const { catalog, reload } = modelCatalog;
   const takesKey = pickerTakesKey(catalog, selection);
+  const { claudeKey, setClaudeKey } = useClaudeKey(catalog, selection, reload);
+  // A save used the sign-in, so the next one keeps the saved key.
+  const [settled, setSettled] = useState(result);
+  if (result !== settled) {
+    setSettled(result);
+    if (result.models) setClaudeKey("");
+  }
   const providerName = (provider: string) => catalog?.providers.find((row) => row.provider === provider && row.id !== "custom")?.name;
   const [reasoningEffort, setReasoningEffort] = useState<string>(models.default.reasoningEffort);
   const [speed, setSpeed] = useState<Speed>(models.default.speed ?? "");
@@ -64,7 +71,7 @@ export function useAgentModelForm(models: StandaloneModels, setup: boolean) {
   const composioKeyRequired = !(current.hasComposioKey && composioUrl.trim() === current.composioUrl);
   return {
     result, action, pending, refreshing, camofoxBusy, setCamofoxBusy, reloadModels, current, selection, setSelection,
-    modelCatalog, takesKey, providerName, reasoningEffort, setReasoningEffort, speed, setSpeed, speedOptions, shownSpeed,
+    modelCatalog, takesKey, claudeKey, setClaudeKey, providerName, reasoningEffort, setReasoningEffort, speed, setSpeed, speedOptions, shownSpeed,
     composioUrl, setComposioUrl, composioKeyRequired,
   };
 }

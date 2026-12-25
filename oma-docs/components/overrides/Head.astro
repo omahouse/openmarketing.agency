@@ -1,0 +1,18 @@
+---
+/** Starlight's head tags, plus the card shown when a page is shared, and the fonts the first screen needs. */
+import DefaultHead from '@astrojs/starlight/components/Head.astro';
+
+const { entry } = Astro.locals.starlightRoute;
+const card = entry.id.startsWith('docs/') ? `/og/${entry.id}/image.png` : '/og/image.png';
+const image = new URL(card, Astro.site).href;
+---
+
+<DefaultHead />
+<meta property="og:image" content={image} />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:image" content={image} />
+<link rel="icon" href="/icon.png" type="image/png" sizes="192x192" />
+<link rel="apple-touch-icon" href="/apple-icon.png" />
+<link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
+{entry.id.startsWith('docs/') && <link rel="alternate" type="text/markdown" href={`/llms.mdx/${entry.id}.md`} />}

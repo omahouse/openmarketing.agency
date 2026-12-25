@@ -1,0 +1,148 @@
+---
+/**
+ * The same task in different tools or systems: `items={['npm', 'pnpm']}` and a `Tab` with each `value`.
+ * Tabs with the same items change together, and the choice is kept for the next visit.
+ */
+interface Props {
+  items: string[];
+}
+
+const { items } = Astro.props;
+---
+
+<oma-tabs data-items={JSON.stringify(items)}>
+  <div class="list not-content" role="tablist">
+    {
+      items.map((item, index) => (
+        <button type="button" role="tab" data-value={item} aria-selected={index === 0 ? 'true' : 'false'} tabindex={index === 0 ? 0 : -1}>
+          {item}
+        </button>
+      ))
+    }
+  </div>
+  <slot />
+</oma-tabs>
+
+<script>
+  let count = 0;
+
+  class Tabs extends HTMLElement {
+    connectedCallback() {
+      const tabs = [...this.querySelectorAll<HTMLButtonElement>(':scope > [role="tablist"] > [role="tab"]')];
+      const panels = [...this.querySelectorAll<HTMLElement>(':scope > [role="tabpanel"]')];
+      const id = `tabs-${++count}`;
+      tabs.forEach((tab, index) => {
+        const panel = panels.find((panel) => panel.dataset.value === tab.dataset.value);
+        tab.id = `${id}-tab-${index}`;
+        if (panel) {
+          panel.id = `${id}-panel-${index}`;
+          tab.setAttribute('aria-controls', panel.id);
+          panel.setAttribute('aria-labelledby', tab.id);
+        }
+        tab.addEventListener('click', () => this.choose(tab.dataset.value!));
+        tab.addEventListener('keydown', (event) => {
+          const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+          if (!step) return;
+          event.preventDefault();
+          const next = tabs[(index + step + tabs.length) % tabs.length];
+          this.choose(next.dataset.value!);
+          next.focus();
+        });
+      });
+      try {
+        const kept = localStorage.getItem(this.key);
+        if (kept && tabs.some((tab) => tab.dataset.value === kept)) this.show(kept);
+      } catch {}
+    }
+
+    get key() {
+      return `oma-docs-tabs:${this.dataset.items}`;
+    }
+
+    /** Shows a tab here and in the same tabs elsewhere on the page, without moving what the reader looks at. */
+    choose(value: string) {
+      const top = this.getBoundingClientRect().top;
+      document.querySelectorAll<Tabs>('oma-tabs').forEach((other) => {
+        if (other.key === this.key) other.show(value);
+      });
+      scrollBy({ top: this.getBoundingClientRect().top - top, behavior: 'instant' });
+      try {
+        localStorage.setItem(this.key, value);
+      } catch {}
+    }
+
+    show(value: string) {
+      this.querySelectorAll<HTMLElement>(':scope > [role="tablist"] > [role="tab"]').forEach((tab) => {
+        const on = tab.dataset.value === value;
+        tab.setAttribute('aria-selected', String(on));
+        tab.tabIndex = on ? 0 : -1;
+      });
+      this.querySelectorAll<HTMLElement>(':scope > [role="tabpanel"]').forEach((panel) => {
+        panel.toggleAttribute('data-off', panel.dataset.value !== value);
+        panel.toggleAttribute('data-on', panel.dataset.value === value);
+      });
+    }
+  }
+  customElements.define('oma-tabs', Tabs);
+</script>
+
+<style>
+  oma-tabs {
+    display: block;
+    margin-block: 1.5rem;
+  }
+  .list {
+    display: flex;
+    gap: 1.4rem;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--oma-border);
+    scrollbar-width: none;
+  }
+  button {
+    position: relative;
+    flex: none;
+    border: 0;
+    background: none;
+    padding: 0.5rem 0 0.65rem;
+    color: var(--oma-muted);
+    font-size: 0.9375rem;
+    font-weight: 550;
+    cursor: pointer;
+    outline-offset: -3px;
+    transition: color 0.15s;
+  }
+  button:hover {
+    color: var(--oma-ink);
+  }
+  button[aria-selected='true'] {
+    color: var(--oma-accent);
+    font-weight: 650;
+  }
+  button[aria-selected='true']::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: currentColor;
+  }
+  /* Before the script runs, only the first panel shows. */
+  oma-tabs > :global([role='tabpanel']) {
+    margin-top: 1rem;
+  }
+  oma-tabs > :global([role='tabpanel'] ~ [role='tabpanel']:not([data-on])),
+  oma-tabs > :global([role='tabpanel'][data-off]) {
+    display: none;
+  }
+  oma-tabs > :global([role='tabpanel'] > :first-child) {
+    margin-top: 0 !important;
+  }
+</style>
+
+<noscript>
+  <style is:inline>
+    oma-tabs > [role='tabpanel'] {
+      display: block !important;
+    }
+  </style>
+</noscript>

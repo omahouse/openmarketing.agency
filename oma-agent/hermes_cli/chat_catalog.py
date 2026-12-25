@@ -64,6 +64,17 @@ def new_openai_chat_models(live: list[str], known: list[str]) -> list[str]:
         and _OPENAI_NON_AGENT_VARIANTS.isdisjoint(m[2].split("-"))]
 
 
+def new_claude_models(public: dict[str, Any], known: Collection[str]) -> list[str]:
+    """The ids missing from *known* that models.dev's *public* Anthropic list dates no earlier than the
+    newest known one, newest first. Older ids stay out: *known* already left them out on purpose."""
+    dates = {model: str(item.get("release_date") or "") for model, item in public.items()
+             if isinstance(item, dict) and item.get("tool_call")}
+    newest = max((date for model, date in dates.items() if model in known), default="")
+    new = [model for model, date in dates.items()
+           if newest and date >= newest and model not in known and re.sub(r"-\d{8}$", "", model) not in known]
+    return sorted(new, key=lambda model: dates[model], reverse=True)
+
+
 # How long a model OpenRouter added stays listed without a place in the curated list.
 OPENROUTER_NEW_MODEL_SECONDS = 90 * 24 * 3600
 

@@ -13,11 +13,11 @@ The publisher uses the campaign's authorized official connector and the account 
 ## Formats and media
 - Text up to 3,000 characters, 1 to 20 images, one video, or a PDF document that LinkedIn shows as a carousel: one page at a time with a page counter.
 - Comments are at most 1,250 characters.
-- Links work, but posts with an outside link usually reach fewer people: put the link in the [first comment](#first-comment).
+- Links work, but posts with an outside link usually reach fewer people: put the link in the [first comment](#first-comment). It carries one short name and no tracking tags ([links that people see](../references/tracked-links.md)).
 - Media is a public https link or a published campaign preview file (`preview`). Pictures go to `LINKEDIN_CREATE_LINKED_IN_POST` as `images`, which takes only file references: run `hermes --run-module hermes_cli.oma_campaigns.media upload <id> <revision> --files` and pass each entry's `file` unchanged, in order.
 
 ## First comment
-A post can carry one first comment, which OMA adds under it as the same account. Save both as one publication: the post's words, a line containing only `---`, then the comment (at most 1,250 characters). The owner sees and approves both. This is where a link goes, after a few words that say what it opens: "The setup guide: https://…".
+A post can carry one first comment, which OMA adds under it as the same account. Save both as one publication: the post's words, a line containing only `---`, then the comment (at most 1,250 characters). The owner sees and approves both. This is where a link goes. LinkedIn shows a post's most relevant comments first and can leave a new one out until the reader picks "Most recent" (seen 2026-12-23). So the post itself says what the link gives and that it is in the first comment, and the comment says something useful of its own, never only a label and a link.
 
 The publisher's `claim` returns the comment as `first_comment`, apart from the post's words in `content.text`:
 

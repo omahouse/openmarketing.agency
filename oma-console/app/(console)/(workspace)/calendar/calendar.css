@@ -481,6 +481,7 @@
 .cal-pop-waiting b { color: #c4272d; font-size: 10px; font-weight: 700; line-height: normal; }
 .cal-pop-waiting strong { color: #1a1a1a; font-size: 14px; font-weight: 600; line-height: normal; }
 .cal-pop-waiting p { margin: 0; color: #5a5a5f; font-size: 12px; line-height: 17px; }
+.cal-pop-waiting .mail-link { display: inline-flex; align-items: center; gap: 4px; color: var(--ds-link); font-weight: 600; }
 .cal-pop-ask {
   display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid #e3e2de; border-radius: 12px;
   background: #fff; box-shadow: inset 0 1px 2px #8c85781a;
@@ -543,6 +544,7 @@
 
 .cal-pop-note { margin: 0; color: #6e6e73; font-size: 12px; line-height: 17px; }
 .cal-pop-actions { display: flex; align-items: center; gap: 8px; }
+.cal-pop-answers { flex-wrap: wrap; }
 .cal-btn {
   display: inline-flex; flex: 1 0 0; align-items: center; justify-content: center; gap: 6px; min-width: max-content; padding: 9px 14px;
   border: 1px solid #e3e2de; border-radius: 11px; background: #fff; color: #1a1a1a; font: inherit; font-size: 13px;

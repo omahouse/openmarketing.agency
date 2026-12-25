@@ -1,0 +1,59 @@
+---
+/** Detail a reader can skip, under its title. */
+import Icon from '../Icon.astro';
+
+interface Props {
+  title: string;
+}
+---
+
+<details class="accordion">
+  <summary><Icon name="chevron-right" />{Astro.props.title}</summary>
+  <div><slot /></div>
+</details>
+
+<style>
+  .accordion {
+    margin: 0 !important;
+    border: 0;
+    padding: 0;
+  }
+  .accordion + :global(.accordion) {
+    border-top: 1px solid var(--oma-border);
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0.85rem 1.1rem;
+    color: var(--oma-ink);
+    font-weight: 600;
+    line-height: 1.5;
+    list-style: none;
+    cursor: pointer;
+    outline-offset: -3px;
+    transition: background 0.15s;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary:hover {
+    background: var(--oma-hover);
+  }
+  summary :global(svg) {
+    flex: none;
+    color: var(--oma-faint);
+    transition: rotate 0.2s var(--oma-out);
+  }
+  details[open] summary :global(svg) {
+    rotate: 90deg;
+  }
+  div {
+    margin: 0 !important;
+    padding: 0.1rem 1.1rem 1.2rem 2.7rem;
+  }
+  div > :global(:first-child) {
+    margin-top: 0 !important;
+  }
+</style>

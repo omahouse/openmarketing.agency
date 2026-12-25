@@ -9,6 +9,7 @@ import { z } from "zod";
 import { catalogError, modelCatalog, speeds, speedsFor, takesApiKey, type ModelCatalog } from "../model-catalog";
 
 import { composioSignInLink, unconnectedTools } from "../campaign-tools-view";
+import type { DirectoryMail } from "../directory-mail";
 import { publicationNoteField } from "../publication-note";
 import { hostKeysMessage, hostSuppliesKeys } from "./host-keys";
 
@@ -39,6 +40,10 @@ const targetStats = z.object({ score: targetCount, comments: targetCount, shares
 export const deliveryStates = ["queued", "held", "going_out", "blocked"] as const;
 /** Where a directory listing that went out stands: sent (the directory may still review it) or live. */
 export const listingState = z.enum(["sent", "live"]);
+/** A directory's mail OMA didn't open: who sent it, when, why it stayed closed, and where the owner finds it. */
+export const directoryMail = z.object({ from: z.string(), received_at: z.number().int().positive(), why: z.string(),
+  inbox: z.string().optional(), link: z.url({ protocol: /^https$/ }).optional().catch(undefined) })
+  .transform(({ received_at, ...mail }): DirectoryMail => ({ ...mail, receivedAt: new Date(received_at * 1000).toISOString() }));
 export const nativeCampaignPublication = z.object({
   id: publicationId, revision: publicationRevision,
   status: z.enum(["pending_approval", "approved", "publishing", "published", "failed"]),
@@ -99,7 +104,7 @@ export const nativeCampaignPublication = z.object({
     .or(z.object({ posted_by: z.literal("person"), by: z.string(), url: z.string().optional(), published_at: z.string() }))
     .or(z.object({ error: z.string(), next_step: z.enum(["manual", "wait_for_message", "revise", "reconnect", "already_listed",
       "needs_input", "account_password", "paid_only", "sign_in_only", "site_broken", "captcha_only", "sender_mismatch",
-      "add_badge", "badge_only"]).optional(), questions: z.array(z.string()).optional(),
+      "add_badge", "badge_only"]).optional(), questions: z.array(z.string()).optional(), mail: directoryMail.optional(),
       // The owner dropped this delivery after its card was blocked: it is final.
       dropped_by: z.string().optional() }))
     .nullable(),

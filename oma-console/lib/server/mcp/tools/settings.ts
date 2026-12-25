@@ -10,7 +10,7 @@ import { getDb } from "../../../db";
 import { takesApiKey } from "../../../model-catalog";
 import { hostKeysMessage, hostSuppliesKeys } from "../../host-keys";
 import { loadAgentWorkspace, prepareStandaloneModel, saveStandaloneModel, workspaceRequest, WorkspaceRequestError } from "../../agent-workspace";
-import { analyticsResponse, appsResponse, consoleDomainResponse, hostingResponse } from "../../apps-http";
+import { analyticsResponse, appsResponse, backupsResponse, consoleDomainResponse, hostingResponse, updatesResponse } from "../../apps-http";
 import { channelSettingsError, loadChannelSettings } from "../../channels";
 import { ApiError } from "../../common/api-error";
 import { userRead } from "../../common/serialize";
@@ -531,6 +531,79 @@ const setProductAnalytics = defineTool({
     refreshConsole("/settings/privacy");
     return result;
   },
+});
+
+const readUpdates = defineTool({
+  name: "read_updates",
+  title: "Read OMA updates",
+  description: "Read the installed OMA version, whether a newer release is out (Settings → Updates & backups), and how a running or the last update went. "
+    + "Pass check to ask the release server now instead of using the last hourly check.",
+  access: "read",
+  input: { check: z.boolean().optional().describe("true to look for a newer release now.") },
+  covers: ["route:app/api/settings/updates/route.ts#GET", "page:app/(console)/(workspace)/settings/updates/page.tsx"],
+  run: (input, context) => callConsoleHandler(updatesResponse, context, { path: "/api/settings/updates", ...(input.check && { body: { action: "check" } }) }),
+});
+
+const updateOma = defineTool({
+  name: "update_oma",
+  title: "Update OMA",
+  description: "Update this OMA installation to the newer release read_updates reports. Ask the owner first: agents and chat pause during the switch, "
+    + "work in progress stops, and this connection drops while the Console restarts. OMA goes back to the old version if the update fails. "
+    + "Returns at once; follow it with read_updates.",
+  access: "write",
+  destructive: true,
+  input: { version: z.string().regex(/^\d+\.\d+\.\d+$/).describe("latest from read_updates.") },
+  covers: ["route:app/api/settings/updates/route.ts#POST"],
+  run: (input, context) => callConsoleHandler(updatesResponse, context, { path: "/api/settings/updates", body: { action: "apply", version: input.version } }),
+});
+
+const backupsPath = "/api/settings/backups";
+const backupInput = { id: z.string().min(1).max(80).describe("A backup's id from read_backups.") };
+
+const readBackups = defineTool({
+  name: "read_backups",
+  title: "Read OMA backups",
+  description: "List the backups of OMA's own data on its host (Settings → Updates & backups): when each was made, its OMA version and size, and whether OMA can go back to it. "
+    + "Also the free disk space, and how a running or the last backup or rollback went. Hosted apps aren't in these backups.",
+  access: "read",
+  input: {},
+  covers: ["route:app/api/settings/backups/route.ts#GET", "page:app/(console)/(workspace)/settings/updates/page.tsx"],
+  run: (_input, context) => callConsoleHandler(backupsResponse, context, { path: backupsPath }),
+});
+
+const createBackup = defineTool({
+  name: "create_backup",
+  title: "Back up OMA",
+  description: "Make a backup of OMA's data on its host. Agents and the Console pause for a moment at the end, work in progress stops, and this connection may drop. "
+    + "Returns at once; follow it with read_backups.",
+  access: "write",
+  input: {},
+  covers: ["route:app/api/settings/backups/route.ts#POST"],
+  run: (_input, context) => callConsoleHandler(backupsResponse, context, { path: backupsPath, body: { action: "create" } }),
+});
+
+const rollBackOma = defineTool({
+  name: "roll_back_oma",
+  title: "Roll OMA back",
+  description: "Put OMA back to a backup: its data and its OMA version. Ask the owner first: campaigns, chats, settings, keys and the owner's password all go back to that time, "
+    + "this connection may stop working, and running campaigns come back paused because they could publish again what they published since. "
+    + "OMA saves today's data as a new backup first. Returns at once; follow it with read_backups.",
+  access: "write",
+  destructive: true,
+  input: backupInput,
+  covers: ["route:app/api/settings/backups/route.ts#POST"],
+  run: (input, context) => callConsoleHandler(backupsResponse, context, { path: backupsPath, body: { action: "rollback", id: input.id } }),
+});
+
+const deleteBackup = defineTool({
+  name: "delete_backup",
+  title: "Delete an OMA backup",
+  description: "Delete one backup from OMA's host for good. Ask the owner first.",
+  access: "write",
+  destructive: true,
+  input: backupInput,
+  covers: ["route:app/api/settings/backups/route.ts#POST"],
+  run: (input, context) => callConsoleHandler(backupsResponse, context, { path: backupsPath, body: { action: "delete", id: input.id } }),
 });
 
 const readHosting = defineTool({
@@ -1116,6 +1189,8 @@ export const area: ToolArea = {
     startProviderSignIn, checkProviderSignIn, cancelProviderSignIn, disconnectProvider,
     readChannels, setChannelEnabled, saveChannelConnection, setChatRoute, startWhatsappLink, readWhatsappLink, finishWhatsappLink,
     readConsoleUrl, setConsoleUrl, readHosting, changeHosting, readProductAnalytics, setProductAnalytics,
+    readUpdates, updateOma,
+    readBackups, createBackup, rollBackOma, deleteBackup,
     readDefaultAgentTools, setDefaultAgentTool,
     listExternalMcps, registerExternalMcp, testExternalMcp, revokeExternalMcp, startExternalMcpOauth, checkExternalMcpOauth,
     listApps, readAppSettings, saveAppSettings, readAppDomains, changeAppDomain, planAppChange, confirmAppChange, readAppOperation,
@@ -1127,11 +1202,13 @@ export const area: ToolArea = {
     "route:app/api/secrets/[id]/route.ts#GET": "Lets the secret form in the chat check it can reach Console; it returns nothing about a request.",
     "route:app/api/secrets/[id]/route.ts#OPTIONS": "The browser's cross-origin preflight for the secret form.",
     "action:app/actions/secrets.ts#saveSecretRequestAction": "The owner enters secrets here in Console so they never pass through MCP; the tool that needs one makes the link and check_secret_request follows it.",
+    "route:app/api/agent/claude-sign-in/route.ts#POST": "The owner signs in on Claude's page from Console, and the result is a model key; MCP clients ask for one with a secret form.",
     "route:app/api/settings/mcp-keys/route.ts#GET": "MCP API keys are managed only by the signed-in owner in Console, never by a key holder.",
     "route:app/api/settings/mcp-keys/route.ts#POST": "A key must not be able to mint further keys; create keys in Console.",
     "route:app/api/settings/mcp-keys/route.ts#DELETE": "Keys are revoked by the owner in Console so a leaked key cannot lock the owner out.",
     "route:app/api/settings/mcp-keys/route.ts#PUT": "Turning the MCP server on or off is for the owner in Console or the host CLI, never for a key holder.",
-    "page:app/(console)/(workspace)/settings/mcp/page.tsx": "MCP keys are managed only by the owner in Console.",
+    "page:app/(console)/(workspace)/settings/mcp/page.tsx": "The MCP server and its connected apps are managed only by the owner in Console.",
+    "page:app/(console)/(workspace)/api-keys/page.tsx": "MCP keys are managed only by the owner in Console.",
     "route:app/ingest/e/route.ts#POST": "Carries the browser's own product analytics events; there is nothing for a client to do with it.",
     "action:app/actions/survey.ts#answerSurvey": "Home's question about how OMA works for the owner; only the person can answer it, not a client on their behalf.",
     "route:app/mcp/route.ts#GET": "The MCP endpoint itself.",

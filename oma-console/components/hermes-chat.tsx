@@ -38,6 +38,7 @@ import "./native-preview.css";
 import "./task-thread.css";
 // A reply opens Approvals' own cards, so it carries their styles.
 import "@/app/(console)/(workspace)/approvals/approvals.css";
+import "@/components/app-login.css";
 import "./publication-editor.css";
 import "./reply-blocks.css";
 import { CrewAvatar, CrewStack, Cushion, logos, objects } from "@/components/design-system";
@@ -674,10 +675,10 @@ export function HermesChat({
             <div className="chat-greeting">
               <div className="chat-greeting-words">
                 <h3>{side.mode === "page" ? `What should we work on${side.name ? `, ${side.name}` : ""}?` : side.name ? `Hi ${side.name}` : "Hi there"}</h3>
-                {side.mode === "panel" && <p>What can I help with{side.page ? ` on ${side.page}` : ""}?</p>}
+                {side.mode === "panel" && <p>{held?.start?.text ?? `What can I help with${side.page ? ` on ${side.page}` : ""}?`}</p>}
               </div>
               <ul className="chat-greeting-requests" aria-label="Start with">
-                {(campaignId ? campaignRequests : startingRequests).map(({ text, icon }) => <li key={text}>
+                {(held?.start?.requests ?? (campaignId ? campaignRequests : startingRequests)).map(({ text, icon }) => <li key={text}>
                   <button type="button" disabled={!ask} onClick={() => ask?.(text)}>
                     <OmaIcon name={icon} /><span>{text}</span><OmaIcon name="chevron" className="chat-greeting-go" />
                   </button>
@@ -832,9 +833,9 @@ export function HermesChat({
                 attach(event.clipboardData.files);
               }}
               placeholder={handle ? "Steer this turn…" : side?.mode === "page" ? "Ask anything, or tell me what to change"
-                : panel?.placeholder ?? (held ? "Tell OMA what to change…" : editing ? "What should change?" : `Ask ${panel?.agentName ?? (panel ? "the agents" : agentName)} anything`)}
+                : panel?.placeholder ?? (held ? held.start?.hint ?? "Tell OMA what to change…" : editing ? "What should change?" : `Ask ${panel?.agentName ?? (panel ? "the agents" : agentName)} anything`)}
               maxLength={maxChatMessageLength} rows={side ? (side.mode === "page" ? 2 : 1) : compact ? 2 : panel?.page ? 1 : panel ? 3 : 1}
-              required={!attached.length} disabled={navigating} autoFocus={Boolean(editing)} />
+              required={!attached.length} disabled={navigating} autoFocus={Boolean(editing || (held?.start && !history.active))} />
             <Cushion className="chat-compose-send" tone={canSend && !uploading && (message.trim() || attached.length) ? "navy" : "idle"}
               disabled={!canSend || uploading || !(message.trim() || attached.length)}
               aria-label={steering ? "Steering…" : handle ? "Steer" : campaignId ? "Send" : "Send message"}

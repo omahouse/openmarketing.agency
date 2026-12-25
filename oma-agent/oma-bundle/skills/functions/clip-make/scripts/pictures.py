@@ -3,7 +3,8 @@
 usage: python -I pictures.py "<what the speaker names>" <folder> [--n 8]
        python -I pictures.py --own <file> <folder> --by "<brand or person who owns it>"
 
-Looks on Wikimedia Commons, then on Openverse. Keeps public domain, CC0 and CC BY. Leaves out share-alike, no-derivatives,
+Looks on Wikimedia Commons, in the Wikipedia article with that name, then on Openverse. Says so when one of them does not
+answer: then "nothing found" means "not searched", so try again later and do not change the words. Keeps public domain, CC0 and CC BY. Leaves out share-alike, no-derivatives,
 non-commercial and unknown licences, and pictures under 900 pixels wide. Writes <folder>/<name>.jpg, <name>.json (credit,
 licence, page, faces) and sheet.jpg with a number on each picture: look at it and take the one that shows the right thing.
 """
@@ -22,34 +23,58 @@ AGENT = {"User-Agent": "clip-kit/6 (picture search)"}
 plain = lambda s: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s or ""))).strip()
 
 
-def get(url, as_json=True):
-    """One page, with patience: both libraries sometimes answer "too busy"."""
+SILENT = {}                                       # a library that did not answer, and why
+
+
+def get(url, as_json=True, who=""):
+    """One page, with patience: the libraries sometimes answer "too busy"."""
+    why = "no answer"
     for wait in (2, 6, 15, 0):
         try:
             raw = urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=40).read(); out = json.loads(raw) if as_json else raw
             if not (as_json and "busy" in str(out.get("error", ""))):
                 return out
+            why = "too busy"
         except (urllib.error.URLError, TimeoutError, ValueError) as e:
-            if getattr(e, "code", 0) in (400, 401, 403, 404):
-                print("no answer:", e); return None
+            code = getattr(e, "code", 0); why = "too many questions" if code == 429 else str(e)
+            if code == 429:
+                m = re.search(r"available in (\d+) second", e.read(2000).decode("utf-8", "replace"))
+                if m and int(m[1]) > 60:                # a limit for the hour or the day: waiting here does not help
+                    why = f"its limit is reached for {round(int(m[1]) / 3600, 1)} hours"; break
+            if code in (400, 401, 403, 404):
+                break
         time.sleep(wait)
+    if who:
+        SILENT[who] = why
     return None
 
 
+INFO = {"action": "query", "format": "json", "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata", "iiurlwidth": 1920}
+
+
 def commons(q):
-    d = get("https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode({"action": "query", "format": "json", "generator": "search", "gsrsearch": q, "gsrnamespace": 6,
-            "gsrlimit": 30, "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata", "iiurlwidth": 1920})) or {}
-    for x in sorted(d.get("query", {}).get("pages", {}).values(), key=lambda x: x["index"]):
+    yield from wiki(get("https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode({**INFO, "generator": "search", "gsrsearch": q, "gsrnamespace": 6, "gsrlimit": 30}), who="Wikimedia Commons"))
+
+
+def article(q):
+    """The pictures of the Wikipedia article with this name."""
+    yield from wiki(get("https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({**INFO, "generator": "images", "titles": q[:1].upper() + q[1:], "redirects": 1, "gimlimit": 50}), who="Wikipedia"))
+
+
+def wiki(d):
+    for x in sorted((d or {}).get("query", {}).get("pages", {}).values(), key=lambda x: x.get("index", 0)):
+        if not x.get("imageinfo"):
+            continue
         i = x["imageinfo"][0]; m = {k: plain(str(v.get("value", ""))) for k, v in i.get("extmetadata", {}).items()}
         yield {"title": re.sub(r"\.\w+$", "", x["title"][5:]), "licence": m.get("LicenseShortName", ""), "by": m.get("Artist", ""), "page": i["descriptionurl"], "url": i.get("thumburl") or i["url"],
                "w": i["width"], "h": i["height"], "mime": i["mime"], "note": m.get("Restrictions", ""), "about": m.get("ImageDescription", "")[:160]}
 
 
 def openverse(q):
-    d = get("https://api.openverse.org/v1/images/?" + urllib.parse.urlencode({"q": q, "license": "by,cc0,pdm", "page_size": 20})) or {}
+    d = get("https://api.openverse.org/v1/images/?" + urllib.parse.urlencode({"q": q, "license": "by,cc0,pdm", "page_size": 20}), who="Openverse") or {}
     for x in d.get("results", []):
         yield {"title": x.get("title") or "", "licence": {"by": f"CC BY {x.get('license_version') or ''}".strip(), "cc0": "CC0", "pdm": "Public domain"}.get(x["license"], x["license"]), "by": x.get("creator") or "",
-               "page": x.get("foreign_landing_url") or "", "url": x["url"], "w": x.get("width") or 0, "h": x.get("height") or 0, "mime": "image/" + (x.get("filetype") or "jpeg"), "note": "", "about": ""}
+               "page": x.get("foreign_landing_url") or "", "url": x["url"], "w": x.get("width") or 0, "h": x.get("height") or 0, "mime": "image/" + (x.get("filetype") or "jpeg"), "note": "the uploader says it is free: is it their own photo?", "about": ""}
 
 
 free = lambda s: bool(re.fullmatch(r"(public domain|pd.*|cc0.*|cc[- ]by[- ]\d.*|no restrictions)", s.strip().lower()))
@@ -77,7 +102,7 @@ if a.own:
         sys.exit("not a picture, or under 900 pixels wide")
     print(OUT / f"{name}.jpg"); sys.exit()
 kept, left, seen, tiles = [], 0, set(), []
-for find in (commons, openverse):
+for find in (commons, article, openverse):
     for x in find(a.what):
         if len(kept) >= a.n:
             break
@@ -99,4 +124,6 @@ for find in (commons, openverse):
 if tiles:
     tiles += [np.full((300, 400, 3), 30, np.uint8)] * (-len(tiles) % 4)
     cv2.imwrite(str(OUT / f"{name}.sheet.jpg"), np.vstack([np.hstack(tiles[i:i + 4]) for i in range(0, len(tiles), 4)]))
-print(f"{len(kept)} pictures kept, {left} left out for their licence" + (f". Look at {OUT / (name + '.sheet.jpg')}" if kept else ". Use other words, or a drawing."))
+for who, why in SILENT.items():
+    print(f"NOT SEARCHED: {who} ({why})")
+print(f"{len(kept)} pictures kept, {left} left out for their licence" + (f". Look at {OUT / (name + '.sheet.jpg')}" if kept else ". Try again in 10 minutes with the same words." if SILENT else ". Use other words, or a drawing."))

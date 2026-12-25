@@ -1,94 +1,117 @@
 ---
-title: Developer guide
-description: Start here to build, change, test and release Open Marketing Agency from its source repository.
+title: Welcome, contributors
+description: What you can work on, what to expect, and the shortest way from a fresh clone to a merged pull request.
 ---
 
-This guide is for people who change OMA itself. If you only want to install and use OMA, read the [user guide](/docs/user) instead.
+<Crew />
 
-OMA lives in one Git repository, [useoma/openmarketing.agency](https://github.com/useoma/openmarketing.agency). It holds the CLI, the web Console, the agent, the CAPTCHA solver, the build and release tooling, the npm and PyPI packages, and this docs site.
+Thank you for being here. OMA is an open-source marketing agency that people run on their own server, and it gets better when the people who use it change it. That can be you, even if you have never sent a pull request before.
 
-## The parts
-
-| Folder | What it is | Language and tools |
-| --- | --- | --- |
-| `oma-cli/` | The `oma` command. It installs, starts, supervises and upgrades the stack, generates its Docker Compose files, and manages catalog apps. | TypeScript, compiled to one binary with Bun |
-| `oma-console/` | The web Console and its API: chat, approvals, campaigns, settings. It runs in Docker and keeps account data in SQLite. | Next.js, Node.js 24, npm |
-| `oma-agent/` | The OMA Agent, a fork of [Hermes Agent](https://github.com/NousResearch/hermes-agent). It runs as native processes on the host and serves the Gateway, Workspace and Kanban APIs. It also holds the plays and skills in `oma-bundle/`. | Python 3.14, uv |
-| `oma-captcha/` | The CAPTCHA solver that campaign agents call from their terminal. It works in OMA's Camofox browser. | Python, uv; a small Node plugin |
-| `oma/` | Build and release tooling: version pins, image and archive builds, release publishing, the `make dev` launcher and the Docker cleanup script. | Bash, Bun, Python |
-| `packages/` | Builders for the `openmarketing.agency` npm and PyPI packages, which ship the compiled `oma` binary. | Node.js, Python |
-| `oma-docs/` | This documentation site. | Fumadocs on Next.js, Bun |
-| `tests/` | Cross-part tests: stack packaging checks, native runtime tests and smoke scripts, and an OpenScreen benchmark. | Bun, Python, Bash |
-
-[Repository layout](/docs/developer/repository-layout) lists the important files in each folder. [Architecture](/docs/developer/architecture) shows how the parts talk to each other at run time.
-
-## What you need
-
-To run the full stack from the checkout you need:
-
-- macOS or Linux. `make dev` and the other dev targets stop on any other system.
-- Git.
-- [Bun](https://bun.sh). It builds the CLI and runs the build scripts. CI uses Bun 1.4.4.
-- [uv](https://docs.astral.sh/uv/). `make dev-install` uses it to build the Agent with Python 3.14. You do not need to install Python 3.14 yourself.
-- `python3` on your `PATH`. `make dev` uses it for its terminal launcher.
-- Docker with Compose and Buildx. On macOS, the Docker engine must let containers reach a listener on the Mac's loopback through `host.docker.internal` (verified with Colima).
-
-For Console-only work you need Docker, or Node.js 24 and npm. For Agent-only work, follow the setup in [`oma-agent/CONTRIBUTING.md`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/CONTRIBUTING.md).
-
-<Callout type="warn">
-Use a separate checkout directory and test credentials for development. The dev stack runs as your login user and keeps its data in `.oma/` at the repository root.
-</Callout>
-
-## Where to start
+You don't need to understand the whole codebase to help. Most changes touch one folder, and this guide tells you which one.
 
 <Cards>
-  <Card title="Set up the dev environment" href="/docs/developer/dev-environment">
-    Build the CLI and Agent, then run the full stack with live reload.
+  <Card title="Your first contribution" href="/docs/developer/first-contribution">
+    A walk from cloning the repository to an open pull request, with a change small enough to finish today.
   </Card>
-  <Card title="Run the tests" href="/docs/developer/testing">
-    The checks each part runs locally and in CI.
+  <Card title="How OMA works inside" href="/docs/developer/how-it-works">
+    Follow a chat message, a plan and a post through the real code.
   </Card>
-  <Card title="Architecture" href="/docs/developer/architecture">
-    The Console, the Agent and their APIs, and where data lives.
-  </Card>
-  <Card title="Write a play" href="/docs/developer/writing-plays">
-    Add or change a campaign type.
+  <Card title="Recipes for common changes" href="/docs/developer/recipes">
+    Which files a new command, page, setting, channel or play needs.
   </Card>
 </Cards>
 
-Then read the page for the part you change: [CLI](/docs/developer/cli-development), [Console](/docs/developer/console-development) or [Agent](/docs/developer/agent-development). To ship a change, see [Releases](/docs/developer/releases) and [Packages](/docs/developer/packages). To change these docs, see [Docs site](/docs/developer/docs-site).
+## Pick something you care about
 
-## Rules for contributors
+You can help with much more than code. Choose by what you enjoy:
 
-These rules come from the root [`AGENTS.md`](https://github.com/useoma/openmarketing.agency/blob/main/AGENTS.md). They apply to people and to coding agents.
+| You like | Work on | You need | Start with |
+| --- | --- | --- | --- |
+| Explaining things | These docs. Fix a step that confused you, or write the page you looked for. | Bun and Node.js 22 or later | [Docs site](/docs/developer/docs-site) |
+| Marketing | Plays: how a campaign type works, week by week, and what good work looks like. They are written in Markdown and YAML. | Python environment of `oma-agent/`, to validate | [Writing plays](/docs/developer/writing-plays) |
+| Interfaces | The Console: chat, approvals, calendar, settings. TypeScript, React and Next.js. | Node.js 24, or Docker | [Console development](/docs/developer/console-development) |
+| Command-line tools and servers | The `oma` CLI: install, upgrade, hosting, apps. TypeScript on Bun. | Bun | [CLI development](/docs/developer/cli-development) |
+| AI agents | OMA Agent: roles, skills, campaigns, chat channels. Python. | uv, and the full stack to see it run | [Agent development](/docs/developer/agent-development) |
+| Finding what is broken | Bug reports with clear steps, and tests that catch the bug. | An OMA installation | [Debugging](/docs/developer/debugging) |
 
-### Keep built behaviour as it is
+Not sure? Look through the [open issues](https://github.com/useoma/openmarketing.agency/issues), especially any labelled [good first issue](https://github.com/useoma/openmarketing.agency/labels/good%20first%20issue) or [help wanted](https://github.com/useoma/openmarketing.agency/labels/help%20wanted). If there is nothing for you there, use OMA for a day and fix the first thing that annoys you. That is often the best first change.
 
-Some behaviour was built on purpose and tested on real sites, even if it looks risky or odd. Examples are the CAPTCHA solver (`oma-captcha/` and the agents that use it), browser automation that signs in and fills forms for the owner, and the publishing and approval flows.
+### Talk first, or just send it?
 
-- Change only what your task asks for. Do not remove, turn off, weaken or rewrite other behaviour because you think it is unsafe, against a site's rules or bad practice.
-- If you think a built behaviour is a problem, say so in your pull request description and leave the code as it is. The owner decides.
-- Before you change code that looks wrong, find out why it is there:
+- **Send it:** typos, unclear docs, small bugs, a missing test.
+- **Open an issue first:** a new feature, a new dependency, a change to how agents publish or ask for approval, or anything that would take you more than a day. Describe the problem before the solution. It is much nicer to disagree about a paragraph than about a week of your work.
+
+## The shape of the code
+
+OMA is one Git repository, [useoma/openmarketing.agency](https://github.com/useoma/openmarketing.agency). Three parts do most of the work:
+
+```text
+ You ──► Console  (oma-console/)  the web app: chat, approvals, calendar, settings
+            │
+            ▼
+         Agent    (oma-agent/)    the agents: research, write, publish, measure
+            ▲
+            │
+         CLI      (oma-cli/)      the oma command: installs, starts and watches both
+```
+
+The rest supports them:
+
+| Folder | What it is | Language and tools |
+| --- | --- | --- |
+| `oma-cli/` | The `oma` command. It installs, starts, supervises and upgrades the stack, and manages the apps OMA can host. | TypeScript, Bun |
+| `oma-console/` | The web Console and its API. It runs in Docker and keeps account data in SQLite. | Next.js, Node.js 24, npm |
+| `oma-agent/` | The OMA Agent, a fork of [Hermes Agent](https://github.com/NousResearch/hermes-agent). The plays and skills are in its `oma-bundle/` folder. | Python 3.14, uv |
+| `oma-captcha/` | The CAPTCHA solver that campaign agents call. | Python, uv |
+| `oma/` | Build and release tooling, and the `make dev` launcher. | Bash, Bun, Python |
+| `packages/` | Builders for the npm and PyPI packages. | Node.js, Python |
+| `oma-docs/` | This site. | Astro, Bun |
+| `tests/` | Tests that cross parts. | Bun, Python, Bash |
+
+New words such as *play*, *publication* and *Workspace API* are explained in [Core concepts](/docs/developer/core-concepts). For the map of processes and ports, see [Architecture](/docs/developer/architecture).
+
+## A path through this guide
+
+Read as much as your change needs, and no more.
+
+1. **Make one small change:** [Your first contribution](/docs/developer/first-contribution).
+2. **Learn the words and the flow:** [Core concepts](/docs/developer/core-concepts), then [How OMA works inside](/docs/developer/how-it-works).
+3. **Run everything on your machine:** [Dev environment](/docs/developer/dev-environment).
+4. **Do real work:** find your change in [Recipes](/docs/developer/recipes), and keep [Debugging](/docs/developer/debugging) and [Testing](/docs/developer/testing) open beside it.
+5. **Send it:** [Pull requests](/docs/developer/pull-requests).
+
+## Three things to know before you change code
+
+These come from the root [`AGENTS.md`](https://github.com/useoma/openmarketing.agency/blob/main/AGENTS.md). They apply to people and to coding agents.
+
+### Odd code is often there on purpose
+
+Some behaviour was built deliberately and tested on real sites, even if it looks risky or strange. Examples are the CAPTCHA solver, the browser automation that signs in and fills forms for the owner, and the publishing and approval flows.
+
+So change what your task needs, and leave the rest. Before you change code that looks wrong, find out why it is there:
 
 ```sh
 git log -p -S "<symbol>"
 ```
 
-### Merge conflicts
+If you still think it is a problem, say so in your pull request and leave the code as it is. The owner decides.
 
-- Keep both sides. When `main` and your branch add code in the same place, keep both additions, unless one replaces the other on purpose.
-- After you resolve a conflict, build and test what both sides touched before you push. For the CLI:
+### Each part has its own rules
 
-```sh
-cd oma-cli && bunx tsc --noEmit -p . && bun test
-```
+Read the file for the part you change before you edit it:
 
-### Read the area's rules
+- [`oma-agent/AGENTS.md`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/AGENTS.md): design rules, code shape, dependency pins and tests. It points to more `AGENTS.md` files in its subfolders.
+- [`oma-console/AGENTS.md`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/AGENTS.md): the Console uses a Next.js version that differs from what you, or your coding agent, may remember.
+- [`oma-docs/AGENTS.md`](https://github.com/useoma/openmarketing.agency/blob/main/oma-docs/AGENTS.md): how this site is put together.
 
-Each part can add its own rules. Read them before you edit:
+### Coding agents are welcome
 
-- [`oma-agent/AGENTS.md`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/AGENTS.md) covers Agent design rules, code shape, dependency pins and tests. It routes to more `AGENTS.md` files in its subfolders.
-- [`oma-console/AGENTS.md`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/AGENTS.md) warns that the Console uses a Next.js version with breaking changes. Read the guide in `oma-console/node_modules/next/dist/docs/` before you write Console code. `next dev` re-adds this file's block if you remove it.
-- [`oma-docs/AGENTS.md`](https://github.com/useoma/openmarketing.agency/blob/main/oma-docs/AGENTS.md) points to the Fumadocs docs.
+You can use Claude Code, Codex or another coding agent. They read the same `AGENTS.md` files. You are still the author: read the whole diff, run the checks yourself, and be ready to explain any line of it.
 
-`CLAUDE.md` at the root only includes `AGENTS.md`, so Claude Code reads the same rules.
+## If you get stuck
+
+Being stuck is normal, and it usually means this guide is missing something.
+
+- Look for the symptom in [Debugging](/docs/developer/debugging).
+- [Open an issue](https://github.com/useoma/openmarketing.agency/issues/new) with what you tried, what you expected and what happened. Questions are fine.
+- Found the answer yourself? Use **Edit this page** at the foot of the page, and the next person won't get stuck.

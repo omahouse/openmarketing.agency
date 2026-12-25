@@ -1,7 +1,7 @@
 id: clips
-version: 1
+version: 3
 name: Clips
-summary: Take the long recordings that the brand's other campaigns and the owner make (podcasts, interviews, talks, webinars, tutorials, demos), cut the few moments worth retelling or worth seeing, post them as vertical clips that lead back to the full recording, and tell the team that made the recording what viewers watched and asked.
+summary: Take the long recordings that the brand's other campaigns and the owner make (podcasts, interviews, talks, webinars, tutorials, demos), cut the few moments worth retelling or worth seeing, post them as vertical clips, trailers and recaps that lead back to the full recording, and tell the team that made the recording what viewers watched and asked.
 ideas: [6, 88]
 example: example.md
 
@@ -27,7 +27,7 @@ requires:
   - {channel: facebook, mode: write, fallback: assisted, optional: true}
   - {channel: tiktok, mode: write, fallback: assisted, optional: true}
   - {channel: x, mode: write, fallback: assisted, optional: true}
-  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups from clip links (UTM per clip). When the brand's site was checked and has no analytics, list OMA's own app `umami` in the integrations, connected or not (references/umami.md)."}
+  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups from clip links (one name for each clip and channel, references/tracked-links.md). When the brand's site was checked and has no analytics, list OMA's own app `umami` in the integrations, connected or not (references/umami.md)."}
 
 tools: [video_render]
 
@@ -40,7 +40,7 @@ roster:
     untrusted_input: true
     skills: [media-shelf, analytics-and-reporting]
   - role: producer
-    does: Puts the owner's own recordings on the shelf, gets or makes the transcript, and makes the clips of one recording with the pinned clip-make function. When people talk, it also finds real pictures and plans what the viewer sees at each sentence. It looks at the frames of every clip itself, records each used stretch on the shelf, and replaces a clip that fails a check with a reserve pick. It returns fewer clips when there are fewer good moments.
+    does: Puts the owner's own recordings on the shelf, gets or makes the transcript, and makes the films of one recording with the pinned clip-make function (single clips, clips about one subject, a trailer, a recap, or one story in parts, as the card says). When people talk, it also finds real pictures and plans what the viewer sees at each sentence. It looks at the frames of every clip itself, records each used stretch on the shelf, and replaces a clip that fails a check with a reserve pick. It returns fewer clips when there are fewer good moments.
     per_run: The clips of one recording (up to 5 MP4 files) with the report, the frame sheets and the checks, or a note that the recording has nothing worth a clip and why.
     toolsets: [file, terminal, vision, skills, memory, kanban, integrations]
     untrusted_input: false
@@ -60,7 +60,7 @@ roster:
 
 deliverables:
   - {id: source-job, what: "The next recording to cut, with the reason and what its maker said about it", cadence: per_event, owner: orchestrator, approval: none}
-  - {id: clip, what: "A vertical clip of 15 to 60 seconds from a recording on the shelf, with its words for each channel", cadence: 5/week, owner: producer, approval: per_item, standing_ok: true}
+  - {id: clip, what: "A vertical clip of 15 to 60 seconds from a recording on the shelf (or a trailer, a recap or a part of a series), with its words for each channel", cadence: 5/week, owner: producer, approval: per_item, standing_ok: true}
   - {id: handback, what: "One message to the recording's maker: the moment that held viewers, what viewers asked, the numbers", cadence: per_event, owner: orchestrator, approval: none}
   - {id: weekly-review, what: "Each clip's result against the median of the account, by recording, kind, style and opening, with plan changes", cadence: weekly, owner: orchestrator, approval: none}
 
@@ -101,6 +101,7 @@ limits:
   max_videos_per_account_per_day_all_campaigns: 1
   min_clip_seconds: 15
   max_clip_seconds: 60
+  max_joined_film_seconds: 84
   max_messages_per_campaign_per_week: 2
 
 slots:

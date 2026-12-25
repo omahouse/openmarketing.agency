@@ -15,8 +15,12 @@ from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.oma_campaigns import app_logins, waiting
 from hermes_cli.oma_campaigns.schema import validate_record
 from hermes_cli.oma_workspace import server
+from hermes_cli.oma_workspace.blocked_tasks import blocker
 from hermes_cli.oma_workspace.errors import WorkspaceError
 from hermes_yaml import safe_dump, safe_load
+from plugins.kanban.dashboard.plugin_api import _compact_task_detail
+import tools.kanban_tools  # registers the kanban tools
+from tools.registry import registry
 
 BOARD = "campaign-tutorials"
 APP = "https://app.tallyloop.example"
@@ -269,3 +273,88 @@ def yaml_example():
     """The tutorials play's own example campaign, which shows authors the field."""
     play = Path(__file__).parents[2] / "oma-bundle/skills/oma/oma-campaigns/plays/tutorials/example.md"
     return safe_load(play.read_text(encoding="utf-8").split("```yaml\n")[1].split("```")[0])
+
+
+# --- a card that waits for the account ---
+
+STEPS = ("No test account is saved for app.tallyloop.example, so this task can't finish.\n\n1. Open the campaign's Setup "
+         'tab.\n2. Under "App sign-in", choose "Add account".')
+
+
+@pytest.fixture
+def worker(home, monkeypatch):
+    """Starts a card as the producer and returns its ID."""
+    record = home / "oma/campaigns/tutorials/config.yaml"
+    record.write_text(safe_dump({**safe_load(record.read_text()), "installation_state": "installed"}))
+    monkeypatch.setattr(app_logins, "installed", lambda _home: [{"id": "tutorials", "kanban_board": BOARD}])
+    monkeypatch.setenv("HERMES_KANBAN_BOARD", BOARD)
+    monkeypatch.setenv("HERMES_PROFILE", "tutorials__producer")
+
+    def start():
+        with connect_closing(board=BOARD) as conn:
+            task_id = kb.create_task(conn, title="Write the product notes", assignee="tutorials__producer")
+            claim = kb.claim_task(conn, task_id, expect_assignee="tutorials__producer")
+        monkeypatch.setenv("HERMES_KANBAN_TASK", task_id)
+        monkeypatch.setenv("HERMES_KANBAN_RUN_ID", str(claim.current_run_id))
+        return task_id
+
+    return start
+
+
+def _block(**args):
+    return json.loads(registry.dispatch("kanban_block", {
+        "reason": STEPS, "user_summary": "Save a test account.", "kind": "needs_input", **args}))
+
+
+def _card(task_id):
+    with connect_closing(board=BOARD) as conn:
+        task = kb.get_task(conn, task_id)
+        detail = _compact_task_detail(conn, task)
+        return task.status, blocker(detail["task"], detail), kb.parent_ids(conn, task_id)
+
+
+@pytest.mark.parametrize("args, reason", [
+    ({"app_login": True}, "OMA needs a test account for app.tallyloop.example.\n\nUse one with sample data, not your own."),
+    ({}, STEPS),  # A worker that only wrote it in words.
+])
+def test_a_card_without_an_account_asks_for_it_and_carries_on_once_it_was_tried(home, worker, args, reason):
+    waits = worker()
+    assert _block(**args)["status"] == "blocked"
+    other = worker()
+    _block(reason="Which plan do the tutorials show?", options=["Free", "Team"])
+    status, shown, _ = _card(waits)
+    assert status == "blocked" and shown["block"]["appLogin"] is True and shown["blockReason"] == reason
+    assert _card(other)[1]["block"]["appLogin"] is False
+
+    _save(home, password="wrong")
+    [check] = _cards(home)
+    assert _card(waits)[::2] == ("todo", [check.id]), "it waits for the check, not for the person"
+    assert _card(other)[0] == "blocked"
+
+    # The first account doesn't work: the card must not run before one does.
+    with connect_closing(board=BOARD) as conn:
+        assert kb.block_task(conn, check.id, reason="Wrong password.", kind="needs_input")
+    _save(home)
+    [check] = [card for card in _cards(home) if card.status != "archived"]
+    assert _card(waits)[0] == "todo"
+    with connect_closing(board=BOARD) as conn:
+        assert kb.complete_task(conn, check.id, result="Signed in.", force=True)
+        kb.recompute_ready(conn)
+    assert _card(waits)[0] == "ready"
+
+
+def test_a_card_that_waits_for_an_account_carries_on_when_the_product_needs_none(home, worker):
+    waits = worker()
+    _block(app_login=True)
+    app_logins.mark_open(home, "tutorials")
+    assert _card(waits)[0] == "ready"
+
+
+def test_a_failed_account_is_asked_for_on_one_card_only(home, worker):
+    waits = worker()
+    _save(home)
+    assert "saved already" in _block(app_login=True)["error"], "a saved account is used, not asked for again"
+    [check] = _cards(home)
+    app_logins.record_check(home, APP, "failed", "It asks for a code by email.")
+    assert _block(app_login=True)["status"] == "todo"
+    assert _card(waits)[::2] == ("todo", [check.id])

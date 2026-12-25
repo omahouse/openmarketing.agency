@@ -22,7 +22,25 @@ Upgrading one does not upgrade the other.
 | `oma cli versions` | Stable CLI releases for this platform. |
 | `oma cli updates` | Whether a newer CLI release is available. |
 
-## Upgrade the stack
+## Update from the Console
+
+<Callout type="info">
+
+OMA 0.3.1 and older don't have **Settings → Updates & backups**. On those versions, [upgrade from the host](#upgrade-the-stack-from-the-host).
+
+</Callout>
+
+When a newer OMA is out, **Update OMA** appears in the sidebar, and a pop-up tells you about it once for each version. Open **Update OMA**, or go to **Settings → Updates & backups**, and choose **Update to X.Y.Z**. OMA checks for a new release about once an hour while the Console is open; **Check for updates** checks now.
+
+The page shows each step and reconnects by itself. You can close it; the update goes on. If the update fails, OMA goes back to the version you had and the page says so. The details are in `.oma/logs/oma-update.log` on the host.
+
+OMA also updates the CLI first if you installed it with `oma cli install`. If a package manager installed it, the page shows the command that updates it.
+
+To allow updates only from the host, run `oma console set settings.updates false`. A source checkout can't update from the Console.
+
+The first version with this page needs one update from the host: `oma cli upgrade`, or your package manager, then `oma upgrade`.
+
+## Upgrade the stack from the host
 
 From the project folder, as the account that owns the installation:
 
@@ -35,14 +53,13 @@ oma upgrade
 
 During the upgrade, OMA:
 
-1. Downloads and checks the new release.
-2. Stops the running core services: the Agent, the Console and Camofox.
-3. Takes a snapshot of the Agent and Console state in `.oma/backups/`.
-4. Configures the new release.
-5. Starts the services that were running before, and checks that they are ready.
-6. Switches the installation to the new version.
+1. Downloads and checks the new release, prepares its Python packages, and copies the Agent's data to `.oma/backups/`. OMA keeps working.
+2. Stops the Agent, and copies only what changed since. The Console stays up.
+3. Configures the new release, starts its Agent, and checks that it is ready.
+4. Replaces the Console, after a copy of its data. This is the only time the Console is away.
+5. Switches the installation to the new version.
 
-If a step after the snapshot fails, OMA stops the new release, restores the snapshot, and starts the old release again. The command still exits with the original error.
+If a step after the Agent stops fails, OMA stops the new release, restores the snapshot, and starts the old release again. The command still exits with the original error.
 
 Ctrl+C is safe during an upgrade. OMA stops a download, or finishes any other step it is on, then goes back to the old release in the same way. Wait for the command to return.
 
@@ -50,7 +67,9 @@ If the rollback itself fails, the error includes `rollback failed` and the snaps
 
 What else to expect:
 
-- The Console, the Agent and app management may be unavailable for a short time.
+- Agents, chat and app management pause from step 2 until the new Agent is ready. Work an agent has in progress stops.
+- Console pages stay open while the Agent switches, but can't load agent data until it is back.
+- Camofox keeps running, unless the new release changes it.
 - A stack that was stopped stays stopped. Run `oma start` afterwards.
 - Catalog apps, their data, Traefik and existing tunnels keep running. A rollback does not touch them either.
 - The upgrade keeps your applied hosting settings. Apply pending hosting changes separately.
@@ -65,9 +84,9 @@ If a rollback runs, the state of the failed release is kept in `.oma/backups/fai
 
 After each install or upgrade, OMA keeps the two newest `pre-` snapshots and the newest `failed-` folder, and deletes older ones. Snapshots hold a full copy of the Agent's data, so check free disk space before you upgrade.
 
-There is no command to roll back a finished upgrade. [VERIFY: whether a manual restore from `.oma/backups/pre-*` to an older release is supported, and the steps]
+To go back after an upgrade that worked, roll back to its snapshot in **Settings → Updates & backups** or with `oma backup rollback`. See [Roll back](/docs/user/data-and-backups#roll-back). Copying a snapshot back by hand is not supported.
 
-Snapshots are not a backup. They live on the same disk as the installation. See [Data and backups](/docs/user/data-and-backups).
+Snapshots live on the same disk as the installation, so keep a copy somewhere else too. See [Data and backups](/docs/user/data-and-backups).
 
 ## Old releases
 
@@ -106,37 +125,66 @@ For an administrator-managed CLI, run `sudo /usr/local/bin/oma cli upgrade`.
 
 Upgrade with the tool you installed with. `oma cli upgrade` does not manage these installs.
 
-```sh title="npm"
+<Tabs items={['npm', 'pnpm', 'Yarn 1', 'Bun', 'Deno', 'pipx', 'uv', 'pip']}>
+<Tab value="npm">
+
+```sh
 npm install -g openmarketing.agency@latest
 ```
 
-```sh title="pnpm"
+</Tab>
+<Tab value="pnpm">
+
+```sh
 pnpm add -g openmarketing.agency@latest
 ```
 
-```sh title="Yarn 1 (classic)"
+</Tab>
+<Tab value="Yarn 1">
+
+```sh
 yarn global add openmarketing.agency@latest
 ```
 
-```sh title="Bun"
+</Tab>
+<Tab value="Bun">
+
+```sh
 bun update -g openmarketing.agency
 ```
 
-```sh title="Deno"
+</Tab>
+<Tab value="Deno">
+
+```sh
 deno install -g -A -f -n oma --minimum-dependency-age=0 npm:openmarketing.agency@X.Y.Z
 ```
 
-```sh title="pipx"
+</Tab>
+<Tab value="pipx">
+
+```sh
 pipx upgrade openmarketing.agency
 ```
 
-```sh title="uv"
+</Tab>
+<Tab value="uv">
+
+```sh
 uv tool upgrade openmarketing.agency
 ```
 
-```sh title="pip (inside your virtual environment)"
+</Tab>
+<Tab value="pip">
+
+Inside your virtual environment:
+
+```sh
 pip install -U openmarketing.agency
 ```
+
+</Tab>
+</Tabs>
 
 For Deno, give the new version: Deno keeps the version it resolved when you first installed, even with `@latest`. Find the current version on the [CLI release index](https://release.openmarketing.agency/oma-cli/versions/releases.json). `--minimum-dependency-age=0` lets Deno install a release published in the last 24 hours, which it refuses by default.
 

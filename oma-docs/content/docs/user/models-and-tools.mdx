@@ -24,12 +24,17 @@ Select **Save changes**. OMA syncs both agents and shows **Saved to both agents*
 
 ### Use a Claude subscription
 
-If you pick Anthropic, you can use your Claude Pro or Max plan instead of an API key. This needs extra usage credits on your Claude plan. Under **Already pay for Claude?**, select **Set it up** for the steps.
+If you pick Anthropic, you can use your Claude Pro or Max plan instead of an API key. This needs extra usage credits on your Claude plan.
 
-1. Install Claude Code on your computer.
-2. Run `claude setup-token` and sign in.
-3. Copy the token it prints. It starts with `sk-ant-oat`.
-4. Paste it into the key field and save.
+1. Select **Sign in with Claude**. The first time can take a minute, because OMA installs Claude Code on the computer your agent runs on. Console shows the progress, then opens Claude's sign-in page in a new tab. If your browser blocks the new tab, select **Continue to Claude**.
+2. Sign in and approve. If Console is open on the computer OMA runs on, you're done. From any other computer, Claude shows a code: copy it, paste it into Console and select **Continue**.
+3. When Console says **Signed in with Claude**, the model list updates to what Anthropic offers your account. Pick a model and save within an hour.
+
+If the Claude page can't get back to OMA after you approve, select **Use a code instead**.
+
+You can also do this yourself under **Use a terminal instead**: run `claude setup-token`, then paste the token it prints into the key field. It starts with `sk-ant-oat`.
+
+OMA 0.3.1 and older don't have **Sign in with Claude**. There, select **Set it up** under **Already pay for Claude?** and use the terminal steps.
 
 ### Use a different model for one campaign
 

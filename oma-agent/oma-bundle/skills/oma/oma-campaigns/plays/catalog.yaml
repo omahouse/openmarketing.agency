@@ -2,7 +2,7 @@
 catalog_version: 1
 plays:
   - id: buying-intent-listening
-    version: 16
+    version: 17
     name: Buying-Intent Listening
     summary: For any kind of business, find people who ask for a product or service like this one on Hacker News, Reddit, X, Threads, Stack Exchange and public Facebook groups while the thread is young, and write the answer. On Reddit OMA posts it from the connected account as the campaign's approval mode allows; on the other sites the owner posts it from their own account ("you post"). It first researches the communities where this business's buyers ask; the business type's profile and that research set which sites, how often and how many answers, and a recalibration on day 14, then every 30 days, adjusts them. The answer comes first; it names the product in passing only where the community allows it, without saying it is the owner's, and helps without the product where it does not.
     product_types:
@@ -32,9 +32,9 @@ plays:
     api_posts_only: []
     path: plays/buying-intent-listening/play.yaml
   - id: clips
-    version: 1
+    version: 3
     name: Clips
-    summary: Take the long recordings that the brand's other campaigns and the owner make (podcasts, interviews, talks, webinars, tutorials, demos), cut the few moments worth retelling or worth seeing, post them as vertical clips that lead back to the full recording, and tell the team that made the recording what viewers watched and asked.
+    summary: Take the long recordings that the brand's other campaigns and the owner make (podcasts, interviews, talks, webinars, tutorials, demos), cut the few moments worth retelling or worth seeing, post them as vertical clips, trailers and recaps that lead back to the full recording, and tell the team that made the recording what viewers watched and asked.
     product_types:
       - saas
       - devtool
@@ -85,7 +85,7 @@ plays:
     api_posts_only: []
     path: plays/directory-listings/play.yaml
   - id: founder-posts
-    version: 31
+    version: 32
     name: Founder Posts on LinkedIn and X
     summary: Turn the founder's weekly material (what shipped, a number, a story, an opinion) into posts in the founder's own voice on LinkedIn and X, approved under the campaign's OMA approval mode and published through OMA. Answer the comments in the first hours, bring leads to the founder, and count signups each week.
     product_types:
@@ -107,7 +107,7 @@ plays:
     api_posts_only: []
     path: plays/founder-posts/play.yaml
   - id: product-hunt-launch
-    version: 24
+    version: 25
     name: Product Hunt Launch
     summary: Launch the product on Product Hunt as a campaign of its own, aimed at being featured. A week plan sized by the maker's account and the brand's measured reach; a complete page, gallery and launch film made from real captures with pinned functions; the maker's first comment drafted for them to edit; a launch email to the brand's opted-in list; a finished reply for every comment and a finished comment for each day's picks, which the maker reads and posts; and a fallback when the launch isn't featured. The film goes on the brand's YouTube channel after the owner approves it, because Product Hunt plays a film only from its YouTube link, and that link goes into the page by itself. This campaign posts nothing else on social media. It finds the brand's running social campaigns and asks them, by campaign messages, to post about the launch at its times in their own words.
     product_types:
@@ -132,7 +132,7 @@ plays:
     api_posts_only: []
     path: plays/product-hunt-launch/play.yaml
   - id: product-social
-    version: 7
+    version: 9
     name: Product and Service Social
     summary: Show what a brand sells (a physical product, an app or files, or work done for people) in Reels, Shorts, TikToks, 16:9 YouTube videos, carousels and single images. One function for each kind makes the videos in changing types, from the brand's own photos, clips, files and screens, and now and then as drawn or 3D films. Every video starts from a finished script, moves, has licensed music and is compared with the real pictures before it is saved for approval. Answer the comments, send orders, bookings and refunds to private support, and change the mix by what people watch and save.
     product_types:
@@ -208,7 +208,7 @@ plays:
     api_posts_only: []
     path: plays/technical-seo-sweep/play.yaml
   - id: tutorials
-    version: 5
+    version: 6
     name: Product Tutorials
     summary: Find the tasks that users ask how to do, record a narrated tutorial of the real product for each task with the pinned functions, cut it into the shape each channel needs (16:9, 9:16, slides, a written guide), publish under the campaign's OMA approval mode, record it again when the product's screens change, and count watch time, signups and activation from the tutorials.
     product_types:

@@ -1,0 +1,11 @@
+{/* Inline, so the page never flashes the wrong theme. It follows the system until the reader picks a theme. */}
+<script is:inline>
+  (() => {
+    let stored;
+    try {
+      stored = localStorage.getItem('oma-docs-theme');
+    } catch {}
+    const system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = stored === 'light' || stored === 'dark' ? stored : system;
+  })();
+</script>

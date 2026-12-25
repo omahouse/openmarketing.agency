@@ -1,5 +1,5 @@
 id: buying-intent-listening
-version: 16
+version: 17
 name: Buying-Intent Listening
 summary: For any kind of business, find people who ask for a product or service like this one on Hacker News, Reddit, X, Threads, Stack Exchange and public Facebook groups while the thread is young, and write the answer. On Reddit OMA posts it from the connected account as the campaign's approval mode allows; on the other sites the owner posts it from their own account ("you post"). It first researches the communities where this business's buyers ask; the business type's profile and that research set which sites, how often and how many answers, and a recalibration on day 14, then every 30 days, adjusts them. The answer comes first; it names the product in passing only where the community allows it, without saying it is the owner's, and helps without the product where it does not.
 ideas: [2, 99, 16, 44]
@@ -27,7 +27,7 @@ requires:
   - {channel: threads, mode: read, fallback: research_only, optional: true, note: "Keyword search through GetAnyAPI on Composio's shared account (about 20 posts a search, no next page); the brand's Threads app when Meta has approved it for public search. Within the paid-read cap."}
   - {channel: facebook, mode: read, fallback: research_only, optional: true, note: "Public posts only, through GetAnyAPI on Composio's shared account: keyword search over Facebook posts (it finds posts in public groups), the new posts of chosen public groups and pages, and the comments under them where people ask. No Facebook login. Private groups only through posts the owner pastes. Within the paid-read cap."}
   - {channel: forums, mode: read, fallback: research_only, optional: true, note: "Stack Exchange search; no account needed. Other forums (web:<domain>) through GetAnyAPI web search on Composio's shared account."}
-  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups by utm_source and utm_content, by day. When the brand's site was checked and has no analytics, list OMA's own app `umami` in the integrations, connected or not (references/umami.md)."}
+  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups by the name of the link they came from, by day (references/tracked-links.md). When the brand's site was checked and has no analytics, list OMA's own app `umami` in the integrations, connected or not (references/umami.md)."}
 
 roster:
   - role: orchestrator

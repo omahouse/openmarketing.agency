@@ -293,7 +293,7 @@ def _profile(**extra) -> dict:
             "target": {"id": "presentonai", "url": "https://x.com/settings/profile"},
             "content": {"text": "Your X bio says 'AI decks'. This one names self-hosting, which your posts are about.",
                         "fields": [{"label": "Bio", "value": "Open-source AI decks you can self-host.", "current": "AI decks"},
-                                   {"label": "Website", "value": "https://presenton.ai/?utm_campaign=founder-posts"}]},
+                                   {"label": "Website", "value": "https://presenton.ai/?ref=x"}]},
             **extra}
 
 
@@ -320,12 +320,11 @@ def test_a_profile_link_fits_the_platforms_field(platform):
         return {**_profile(), "platform": platform, "content": {"text": "Adds the link.", "fields": [
             {"label": "Bio", "value": "Open-source AI decks. " * 6}, {"label": "Website", "value": link}]}}
 
-    tags = "utm_campaign=founder-posts&utm_content=profile"
-    long = f"https://presenton.ai/?utm_source={platform}&utm_medium=founder-social&{tags}"
+    long = f"https://presenton.ai/?ref={platform}-{'a' * 80}"
     for link in (long, long.removeprefix("https://")[:101].ljust(101, "x")):
         with pytest.raises(ValueError, match="at most 100 characters"):
             publications._prepare_draft(draft(link))
-    for link in (f"https://presenton.ai/?utm_source={platform}&{tags}", "https://presenton.ai/".ljust(100, "x")):
+    for link in (f"https://presenton.ai/?ref={platform}", "https://presenton.ai/".ljust(100, "x")):
         publications._prepare_draft(draft(link))
 
 

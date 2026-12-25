@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { runApps } from './app-manager/cli';
 import { cliVersions, compare, nativeVersions, versionArg, type Channel } from './release';
 import { cliHostPlatform, installCli, managedCliForUpgrade, uninstallCli, upgradeCli } from './self-update';
-import { applyQueuedHosting, applyStack, browserStatus, cleanDevStack, devStack, hasRuntime, installed, lifecycle, logs, reconfigureDev, setBrowser, stackStatus, startForeground, superviseInstalledAgent, uninstallStack } from './stack';
+import { applyQueuedBackup, applyQueuedHosting, applyQueuedUpdate, applyStack, backups, browserStatus, cleanDevStack, createBackup, deleteBackup, devStack, hasRuntime, installed, lifecycle, logs, reconfigureDev, rollBack, setBrowser, stackStatus, startForeground, superviseInstalledAgent, uninstallStack } from './stack';
 import { withGracefulInterrupt } from './graceful-interrupt';
 import { installedCatalogDocker, nativeHostPlatform } from './native-stack';
 import { isCheckout, checkoutVersion, validateCheckout } from './checkout-runtime';
@@ -26,6 +26,7 @@ const help = `OMA CLI
   oma versions                          List stable stack releases
   oma updates                          Check for a newer stack release
   oma upgrade [X.Y.Z | --bundle FILE]   Upgrade the stack
+  oma backup list|create|rollback|delete [ID]  Manage backups of OMA's data, or go back to one
   oma reconfigure [--dev]               Apply saved settings and stage app URL migrations without starting OMA
   oma start|stop|restart [target]       Control agent, console, or camofox
   oma start --foreground               Run a stopped stack; Ctrl+C waits for shutdown
@@ -45,7 +46,7 @@ const help = `OMA CLI
   oma dev-setup                       Build and prepare a local dev stack from the checkout
   oma dev-start                       Start only a local checkout's dev stack in the background
   oma console domain show|set [URL]    Read or stage the Console origin
-  oma console set KEY true|false       Set Console edit access (settings.hosting or apps.domains)
+  oma console set KEY true|false       Set Console edit access (settings.hosting, settings.updates, settings.backups or apps.domains)
   oma console provision                Publish the enrolled installation's fixed Console URL
   oma mcp [url|status|enable|disable]  Show, turn on or turn off the MCP server for AI clients
   oma mcp key create|list|revoke       Create, list or revoke MCP keys for AI clients
@@ -66,6 +67,14 @@ const cliHelp = `Manage the OMA executable (independent from Docker and the stac
   oma cli updates            Check for a newer CLI release
   oma cli upgrade [X.Y.Z]    Replace only the managed executable
   oma cli uninstall          Remove only the managed executable; leave the stack alone`;
+const backupHelp = `Usage: oma backup list|create|rollback ID|delete ID [--output text|json]
+
+  list          Show the backups in .oma/backups, newest first
+  create        Back up the Agent's and the Console's data; both stop for a moment
+  rollback ID   Go back to a backup's data and OMA version; saves the current state first
+  delete ID     Delete one backup
+
+Hosted apps and the host's settings are not part of these backups. See oma apps backup --help for apps.`;
 const invalid = (): never => { throw new Error('Unknown command or arguments. Run oma --help.'); };
 const hostingSetupHelp = `Usage: oma hosting setup --mode local|direct|external|tunnel|managed-tunnel|public-http [--plan (default) | --apply] [--output text|json]
 
@@ -306,7 +315,7 @@ export async function main([command, ...args]: string[], { hasNativeStack, proje
     case 'console': {
       const [noun, verb, value] = positional;
       if (noun === 'set') {
-        const usage = 'Usage: oma console set settings.hosting|apps.domains true|false [--output text|json]';
+        const usage = 'Usage: oma console set settings.hosting|settings.updates|settings.backups|apps.domains true|false [--output text|json]';
         if (positional.length === 2 && ['--help', '-h'].includes(verb)) return console.log(usage);
         const { consoleEditKey, setConsoleEditPolicy } = await import('./console-edit-policy');
         const parsed = consoleEditKey.safeParse(verb);
@@ -389,6 +398,21 @@ export async function main([command, ...args]: string[], { hasNativeStack, proje
     case '_hosting-apply':
       if (output || positional.length) return invalid();
       return applyQueuedHosting();
+    case '_update-apply':
+      if (output || positional.length) return invalid();
+      return applyQueuedUpdate();
+    case '_backup-apply':
+      if (output || positional.length) return invalid();
+      return applyQueuedBackup();
+    case '_console-relay': {
+      if (output || positional.length !== 3 || !positional.every(value => /^\d{1,10}$/.test(value))) return invalid();
+      const [port, uid, gid] = positional.map(Number);
+      const ended = new AbortController();
+      for (const event of ['end', 'close', 'error'] as const) process.stdin.once(event, () => ended.abort());
+      process.stdin.resume();
+      const { holdConsoleRelay } = await import('./console-relay');
+      return holdConsoleRelay(join(process.cwd(), '.oma'), port, uid, gid, ended.signal);
+    }
     case '_hosting-managed-apply':
       if (output || positional.length) return invalid();
       return (await import('./hosting-managed-setup')).runManagedSetupWorker(process.cwd());
@@ -414,6 +438,31 @@ export async function main([command, ...args]: string[], { hasNativeStack, proje
         catch (error) {
           if (!signal.aborted || error !== signal.reason) throw error;
           warning('Upgrade interrupted. OMA is still on its previous release.');
+          process.exitCode = 130;
+        }
+      }));
+    }
+    case 'backup': {
+      const [verb, id] = positional;
+      if (positional.length === 1 && ['--help', '-h'].includes(verb)) return console.log(backupHelp);
+      if (verb === 'list' && positional.length === 1) {
+        const found = await backups();
+        return emit(output, { backups: found }, found.map(backup => [backup.id, backup.created_at, backup.size === null ? 'size unknown' : `${(backup.size / 1e9).toFixed(1)} GB`,
+          backup.kind === 'manual' ? 'made by you' : backup.kind === 'failed' ? 'state of a failed change' : 'automatic', ...(backup.restorable ? [] : ['cannot be rolled back to'])].join('  ')).join('\n') || 'No backups.');
+      }
+      if (verb === 'delete' && positional.length === 2) {
+        await deleteBackup(id);
+        return emit(output, { deleted: id }, `Deleted ${id}.`);
+      }
+      if (!(verb === 'create' && positional.length === 1) && !(verb === 'rollback' && positional.length === 2)) throw new Error(backupHelp);
+      return withProgressOutput(output, () => withGracefulInterrupt([command, ...args], async signal => {
+        try {
+          if (verb === 'create') { const created = await createBackup(signal); emit(output, { id: created }, `Backup ${created} created.`); return; }
+          const result = await rollBack(id, signal);
+          emit(output, result, `OMA is back on ${result.version} with the data of ${id}. Campaigns that were running are paused: check what they published since, then start them again.`);
+        } catch (error) {
+          if (!signal.aborted || error !== signal.reason) throw error;
+          warning('Interrupted. OMA is as it was before.');
           process.exitCode = 130;
         }
       }));

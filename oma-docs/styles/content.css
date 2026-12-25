@@ -1,0 +1,125 @@
+/* The text of a page. */
+.sl-markdown-content {
+  text-wrap: pretty;
+}
+
+.sl-markdown-content :is(h1, h2, h3, h4):not(:where(.not-content *)) {
+  font-weight: 750;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+.sl-markdown-content .sl-heading-wrapper.level-h2:not(:first-child) {
+  margin-top: 3rem;
+}
+.sl-markdown-content .sl-heading-wrapper.level-h3:not(:first-child) {
+  margin-top: 2.1rem;
+}
+.sl-markdown-content .sl-anchor-link {
+  color: var(--oma-faint);
+}
+
+.sl-markdown-content a:not(:where(.not-content *), .sl-anchor-link) {
+  color: var(--oma-ink);
+  font-weight: 550;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--oma-accent) 55%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3.5px;
+  transition: color 0.15s, text-decoration-color 0.15s;
+}
+.sl-markdown-content a:hover:not(:where(.not-content *), .sl-anchor-link) {
+  color: var(--oma-accent);
+  text-decoration-color: currentColor;
+}
+
+.sl-markdown-content strong {
+  color: var(--oma-ink);
+  font-weight: 650;
+}
+
+.sl-markdown-content :is(ul, ol):not(:where(.not-content *)) {
+  padding-inline-start: 1.35rem;
+}
+.sl-markdown-content li:not(:where(.not-content *)) {
+  padding-inline-start: 0.2rem;
+}
+.sl-markdown-content li + li:not(:where(.not-content *)) {
+  margin-top: 0.45rem;
+}
+.sl-markdown-content li::marker {
+  color: var(--oma-faint);
+}
+
+/* Code in text: a warm chip. Long paths and flags may break rather than push the page wide. */
+.sl-markdown-content code:not(:where(.not-content *, pre *)) {
+  border-radius: 0.4rem;
+  background: var(--oma-chip);
+  padding: 0.12rem 0.36rem;
+  color: var(--oma-ink);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+.sl-markdown-content :is(h2, h3, h4) code:not(:where(.not-content *)) {
+  background: none;
+  padding: 0;
+  letter-spacing: -0.03em;
+}
+
+/* Code blocks */
+.expressive-code {
+  margin-block: 1.35rem;
+}
+.expressive-code .frame .header:has(.title:empty) {
+  display: none;
+}
+.expressive-code .frame.has-title .header::before {
+  border-bottom-color: var(--oma-border);
+}
+.expressive-code .frame.has-title .title {
+  padding-inline: 1.15rem;
+  font-weight: 550;
+}
+.expressive-code .copy button {
+  border-radius: 0.55rem;
+}
+
+/* Tables: rows ruled by hairlines, in a frame that scrolls sideways when it must. */
+.sl-markdown-content table:not(:where(.not-content *)) {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+.sl-markdown-content .table:not(:where(.not-content *)) {
+  margin-block: 1.5rem;
+  overflow-x: auto;
+  border: 1px solid var(--oma-border);
+  border-radius: 0.95rem;
+  background: var(--oma-surface);
+}
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+  min-width: 8rem;
+  border-bottom: 1px solid var(--oma-border);
+  padding: 0.7rem 1rem !important;
+  text-align: start;
+  vertical-align: top;
+}
+.sl-markdown-content th:not(:where(.not-content *)) {
+  background: var(--oma-code-bar);
+  color: var(--oma-ink);
+  font-size: 0.8438rem;
+  font-weight: 650;
+}
+.sl-markdown-content tr:last-child td:not(:where(.not-content *)) {
+  border-bottom: 0;
+}
+
+.sl-markdown-content hr:not(:where(.not-content *)) {
+  margin-block: 2.5rem;
+  border-color: var(--oma-border);
+}
+.sl-markdown-content blockquote:not(:where(.not-content *)) {
+  border-inline-start: 3px solid var(--oma-accent-line);
+  color: var(--oma-muted);
+}

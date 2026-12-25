@@ -5,6 +5,8 @@
   /* The rail's width, and the gap the chat keeps from the screen's edges. */
   --workbench-rail: 48px;
   --workbench-inset: 14px;
+  /* The chat card beside a page, with the gap at its right. */
+  --workbench-chat: calc(348px + var(--workbench-inset));
   position: relative;
   min-height: 100dvh;
   background: #fff;
@@ -99,6 +101,10 @@
 .rail-item[aria-current] .rail-label { font-weight: 600; }
 .workbench[data-sidebar-open] > .rail .rail-item[aria-current], .rail.rail-open .rail-item[aria-current] { background: #f4f2ee; }
 
+/* A newer OMA is out, or its update runs. */
+.rail-update { color: #1f5fa8; }
+.rail-update:hover { color: #174a85; }
+
 .rail-account { position: relative; }
 .rail-avatar {
   display: flex;
@@ -178,7 +184,7 @@
 /* Beside a page the chat is a 348px card, 14px in from the top, right and bottom of the screen. */
 .workbench-content {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) calc(348px + var(--workbench-inset));
+  grid-template-columns: minmax(0, 1fr) var(--workbench-chat);
   align-items: start;
   min-width: 0;
 }

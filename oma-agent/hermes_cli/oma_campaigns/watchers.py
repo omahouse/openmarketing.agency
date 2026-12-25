@@ -32,6 +32,7 @@ from hermes_cli.oma_campaigns.collectors import CollectorError, _child_pythonpat
 from hermes_cli.oma_campaigns.connection_state import effective_sources, saved_bindings
 from hermes_cli.oma_campaigns.integrations import integration_catalog
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _status as _install_status
+from hermes_cli.oma_campaigns.plan_hold import open_review
 from hermes_cli.oma_campaigns.source import _member, read_mapping
 from hermes_cli.oma_workspace import host_keys
 from utils import atomic_write_text
@@ -806,8 +807,11 @@ def queue_setup(home: Path, campaign_id: str, *, ask: bool = True) -> list[str]:
     if not needed:
         return []
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
+        # While the team lead updates the plan for changed tools, its other work waits.
+        review = open_review(conn, config["orchestrator"])
         return [kanban_db.create_task(
             conn, board=board, assignee=config["orchestrator"], created_by=SETUP_AUTHOR, workspace_kind="scratch",
+            parents=(review,) if review else (), inherit_parent_notifications=False,
             priority=SETUP_PRIORITY, title=f"Set up the activity watcher for {tool}", body=setup_body(campaign_id, tool, changed),
             user_summary=f"Let the campaign notice new messages and comments on {tool} within minutes.",
             idempotency_key=f"{SETUP_AUTHOR}:{campaign_id}:{tool}:{binding}") for tool, binding, changed in needed]

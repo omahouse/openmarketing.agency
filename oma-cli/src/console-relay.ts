@@ -1,4 +1,6 @@
-import { chmodSync, chownSync, lstatSync, mkdirSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { chmodSync, chownSync, linkSync, lstatSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { createConnection, createServer, type Socket } from 'node:net';
 import { join, relative } from 'node:path';
 
@@ -33,16 +35,19 @@ export function prepareRelayDirectory(oma: string, gid: number) {
 }
 
 /** Called by the single stack supervisor; its installation socket/lock is already held. */
-export async function startConsoleRelay(oma: string, port: number, uid: number, gid: number) {
-  const directory = prepareRelayDirectory(oma, gid);
-  const path = join(directory, socketName);
+export function startConsoleRelay(oma: string, port: number, uid: number, gid: number) {
+  const path = join(prepareRelayDirectory(oma, gid), socketName);
   const previous = lstatSync(path, { throwIfNoEntry: false });
-  if (previous) {
-    if (!previous.isSocket() || (previous.uid !== uid && previous.uid !== process.geteuid!()) || (previous.mode & 0o077)) {
-      throw new Error('Unsafe OMA Console relay socket.');
-    }
-    rmSync(path);
+  if (previous && (!previous.isSocket() || (previous.uid !== uid && previous.uid !== process.geteuid!()) || (previous.mode & 0o077))) {
+    throw new Error('Unsafe OMA Console relay socket.');
   }
+  // The rename replaces a stale socket, or the one an upgrade holds, without a moment in which there is none.
+  return listenForRelay(path, port, uid, gid, stage => renameSync(stage, path));
+}
+
+/** Listen on a private name first, then `publish` it: the relay container never sees a socket that isn't ready. */
+async function listenForRelay(path: string, port: number, uid: number, gid: number, publish: (stage: string) => void) {
+  const stage = `${path}.${randomBytes(3).toString('hex')}`;
   const sockets = new Set<Socket>();
   const server = createServer({ allowHalfOpen: true }, client => {
     const backend = createConnection({ host: '127.0.0.1', port, allowHalfOpen: true });
@@ -54,24 +59,58 @@ export async function startConsoleRelay(oma: string, port: number, uid: number, 
     backend.on('close', () => { sockets.delete(backend); client.destroy(); });
     client.pipe(backend).pipe(client);
   });
+  let own: number | undefined;
   const close = async () => {
+    // Another process may have taken over the name since.
+    if (own !== undefined && lstatSync(path, { throwIfNoEntry: false })?.ino === own) rmSync(path, { force: true });
     for (const socket of sockets) socket.destroy();
-    // Node unlinks a Unix socket it owns when the server closes.
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    rmSync(stage, { force: true });
   };
   const mask = process.umask(0o177);
   try {
     // Unix sockaddr lengths are limited even when .oma itself sits deep in a checkout.
-    const address = relative(process.cwd(), path);
+    const address = relative(process.cwd(), stage);
     if (Buffer.byteLength(address) >= 104) throw new Error('OMA Console relay socket path is too long.');
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
       server.listen(address, () => { server.off('error', reject); resolve(); });
     });
     try {
-      chmodSync(path, 0o600);
-      if (uid !== process.geteuid!() || gid !== process.getegid!()) chownSync(path, uid, gid);
+      chmodSync(stage, 0o600);
+      if (uid !== process.geteuid!() || gid !== process.getegid!()) chownSync(stage, uid, gid);
+      own = lstatSync(stage).ino;
+      publish(stage);
     } catch (error) { await close(); throw error; }
   } finally { process.umask(mask); }
   return close;
+}
+
+/**
+ * Keep the Console reachable while an upgrade replaces the supervisor that normally relays to it: whenever no relay
+ * socket is there, serve one. The next supervisor's own socket replaces it.
+ */
+export async function holdConsoleRelay(oma: string, port: number, uid: number, gid: number, signal: AbortSignal) {
+  const path = join(prepareRelayDirectory(oma, gid), socketName);
+  const held: (() => Promise<void>)[] = [];
+  while (!signal.aborted) {
+    if (!lstatSync(path, { throwIfNoEntry: false })) {
+      // A link never replaces a socket that a supervisor published in the meantime.
+      try { held.push(await listenForRelay(path, port, uid, gid, stage => { linkSync(stage, path); rmSync(stage); })); }
+      catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; }
+    }
+    await Bun.sleep(20);
+  }
+  for (const close of held) await close();
+}
+
+/** The upgrade blocks its own event loop on Docker and copies, so the held relay runs in a process of its own. */
+export function startRelayHolder(dir: string, port: number, uid: number, gid: number, env: NodeJS.ProcessEnv) {
+  const entry = process.argv[1];
+  const args = [...(entry.startsWith('/$bunfs/') ? [] : [entry]), '_console-relay', String(port), String(uid), String(gid)];
+  // The holder ends when this pipe closes, also when the upgrade is killed.
+  const child = spawn(process.execPath, args, { cwd: dir, detached: true, stdio: ['pipe', 'ignore', 'ignore'], env });
+  child.on('error', () => {});
+  child.stdin!.on('error', () => {});
+  return () => { child.stdin!.end(); child.unref(); };
 }

@@ -105,10 +105,9 @@ function browserDetail(camofox: CamofoxState) {
 export function AgentSettings({ form, maintenance, hostKeys = false }: { form: AgentModelForm; maintenance: boolean | null; hostKeys?: boolean }) {
   const shownPanels = hostKeys ? panels.filter(({ id }) => id !== "model" && id !== "composio") : panels;
   const { result, action, pending, refreshing, camofoxBusy, setCamofoxBusy, reloadModels, current, selection, setSelection,
-    modelCatalog: { catalog, failed, reload, refreshing: refreshingModels }, takesKey, providerName, reasoningEffort,
+    modelCatalog: { catalog, failed, reload, refreshing: refreshingModels }, takesKey, claudeKey, setClaudeKey, providerName, reasoningEffort,
     setReasoningEffort, setSpeed, speedOptions, shownSpeed, composioUrl, setComposioUrl, composioKeyRequired } = form;
   const [panel, setPanel] = useState<Panel>(shownPanels[0].id);
-  const [claudeOpen, setClaudeOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const camofox = useCamofox({ blocked: pending || refreshing, onBusy: setCamofoxBusy, onSettled: reloadModels });
   const claude = acceptsClaudeToken(catalog ? catalogRowFor(catalog, selection) : undefined, selection.baseUrl);
@@ -176,7 +175,7 @@ export function AgentSettings({ form, maintenance, hostKeys = false }: { form: A
             <fieldset className="agt-cols" disabled={pending}>
               <legend className="sr-only">Provider, model and thinking effort</legend>
               <ModelPicker idPrefix="standalone" catalog={catalog} failed={failed} reload={reload} refreshing={refreshingModels}
-                value={selection} onChange={setSelection} Field={Field} modelLabel="Model" claudeGuide={false} />
+                value={selection} onChange={setSelection} Field={Field} modelLabel="Model" />
               <Field id="standalone-reasoning" label="Thinking effort">
                 <select className="agt-input" id="standalone-reasoning" name="reasoningEffort"
                   value={reasoningEffort} onChange={(event) => setReasoningEffort(event.target.value)}>
@@ -201,23 +200,22 @@ export function AgentSettings({ form, maintenance, hostKeys = false }: { form: A
             </fieldset>
             {/* A disabled radio isn't submitted; send Standard explicitly. */}
             {speedOptions.length < 2 && <input type="hidden" name="speed" value="" />}
-            {takesKey ? (
+            {takesKey && !claudeKey ? (
               <fieldset className="agt-plain" disabled={pending}>
                 <Field id="standalone-model-key" label={keyFieldLabel(catalog, selection, "API key")} hint="Saved. Leave blank to keep it.">
                   <input className="agt-input" id="standalone-model-key" name="modelKey" type="password" autoComplete="new-password"
                     maxLength={4096} aria-describedby="standalone-model-key-hint" placeholder="••••••••••••" />
                 </Field>
               </fieldset>
-            ) : <input type="hidden" name="modelKey" value="" />}
+            ) : <input type="hidden" name="modelKey" value={claudeKey} />}
             {claude && <div className="agt-callout">
               <div>
                 <strong>Already pay for Claude?</strong>
                 <span>Use your Pro or Max plan instead of an API key. It needs extra usage credits.</span>
               </div>
-              <button type="button" className="agt-soft agt-white" aria-expanded={claudeOpen} aria-controls="standalone-claude"
-                onClick={() => setClaudeOpen((open) => !open)}>{claudeOpen ? "Hide steps" : "Set it up"}</button>
             </div>}
-            {claude && claudeOpen && <ClaudeSubscriptionGuide id="standalone-claude" keyField="above" intro={false} />}
+            {claude && <ClaudeSubscriptionGuide id="standalone-claude" keyField="above" intro={false}
+              claudeKey={claudeKey} onClaudeKey={setClaudeKey} />}
             {saveBar("Changes apply to every agent.")}
           </section>
 

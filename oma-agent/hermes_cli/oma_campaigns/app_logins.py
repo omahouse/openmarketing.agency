@@ -28,7 +28,9 @@ from agent.vault_backends.app_logins import has_store, private_dir, store, store
 from agent.vault_store import VaultError, VaultItemMeta, normalize_origin
 from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing
-from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _status as _install_status
+from hermes_cli.oma_campaigns.install import (
+    _campaign_config_path, _campaigns_dir, _status as _install_status, installed,
+)
 from hermes_cli.oma_campaigns.source import read_mapping
 from terminal_backends.local import build_subprocess_env
 from utils import atomic_write_bytes
@@ -116,6 +118,24 @@ def mark_open(home: Path, campaign_id: str) -> None:
     wanted = need(home, _campaign(home, campaign_id))
     if wanted:
         _save_checks(home, {**_checks(home), _OPEN: sorted({*open_apps(home), wanted["origin"]})})
+        _resume_waiting(home, wanted["origin"], f"The owner says {urlsplit(wanted['origin']).netloc} opens without a "
+                                                "sign-in. Carry on without an account.")
+
+
+def _resume_waiting(home: Path, app: str, text: str, *, besides: str | None = None) -> None:
+    """Carry on with the cards that wait for this product's account, in every campaign that opens it."""
+    from hermes_cli.oma_campaigns.app_login_waits import resume
+
+    try:
+        for record in installed(home):
+            wanted = product(_campaign(home, record["id"]))
+            if record["id"] == besides or not wanted or wanted["origin"] != app or not record["kanban_board"]:
+                continue
+            with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=record["kanban_board"]) as conn:
+                resume(conn, text)
+    except (ValueError, OSError, sqlite3.Error):
+        # The owner's answer is saved; a card left waiting can still be answered in Approvals.
+        logger.warning("cards that wait for the account of %s were not resumed", app, exc_info=True)
 
 
 def _view(meta: VaultItemMeta, checks: dict) -> dict:
@@ -195,6 +215,8 @@ def save(home: Path, campaign_id: str, *, url: object, identifier: object, passw
     except (ValueError, OSError, sqlite3.Error):
         # The account is saved; the first start or the team lead's next review tries it.
         logger.warning("app login for %s saved, but its sign-in check was not queued", campaign_id, exc_info=True)
+    _resume_waiting(home, app, f"The owner saved a test account for {urlsplit(origin).netloc}. Carry on with the step "
+                               "this card waited for.", besides=campaign_id)
     return _view(meta, checks)
 
 
@@ -254,6 +276,9 @@ def _check_body(origin: str, identifier: str) -> str:
 
 
 def _queue_check(home: Path, campaign: dict, *, origin: str, identifier: str, login_id: str) -> str | None:
+    """Queue the card that tries the account. The cards that wait for one carry on once it signed in."""
+    from hermes_cli.oma_campaigns.app_login_waits import resume
+
     with bind_profile_scope(home, hydrate_secrets=False):
         installed = _install_status(home, campaign["id"], campaign)
         if installed["state"] != "installed" or not installed.get("kanban_board"):
@@ -261,15 +286,22 @@ def _queue_check(home: Path, campaign: dict, *, origin: str, identifier: str, lo
         board = installed["kanban_board"]
         key = f"{AUTHOR}:{campaign['id']}:{login_id}"
         with connect_closing(board=board) as conn:
-            # The account the other cards check is gone, so they would only ask the owner again.
-            for task in kanban_db.list_tasks(conn):
-                if task.created_by == AUTHOR and task.status in _SUPERSEDED and task.idempotency_key != key:
-                    kanban_db.archive_task(conn, task.id)
-            return kanban_db.create_task(
+            check = kanban_db.create_task(
                 conn, board=board, assignee=_signs_in(campaign, home), created_by=AUTHOR, priority=CHECK_PRIORITY,
                 title=CHECK_TITLE, body=_check_body(origin, identifier), workspace_kind="scratch",
                 user_summary=f"Sign in to {urlsplit(origin).hostname} once with the test account you saved.",
                 idempotency_key=key)
+            # The account the other checks try is gone, so they would only ask the owner again. What waited for them
+            # waits for this one: closing a check first would let it run with no account that works.
+            for task in kanban_db.list_tasks(conn):
+                if task.created_by == AUTHOR and task.status in _SUPERSEDED and task.id != check:
+                    for child in kanban_db.child_ids(conn, task.id):
+                        with suppress(ValueError):  # a card already at work can't be held back
+                            kanban_db.link_tasks(conn, check, child, inherit_notifications=False)
+                    kanban_db.archive_task(conn, task.id)
+            resume(conn, f"The owner saved a test account for {urlsplit(origin).netloc}. OMA tries it once first. Then "
+                         "carry on with the step this card waited for.", after=check)
+            return check
 
 
 def queue_check_at_start(home: Path, campaign: dict) -> None:

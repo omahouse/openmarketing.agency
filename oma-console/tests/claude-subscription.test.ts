@@ -4,7 +4,15 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ClaudeSubscriptionGuide } from "../components/claude-subscription";
 import { acceptsClaudeToken, keyFieldLabel } from "../components/model-picker";
+import { claudeKeyReference, claudeSignInUrl, onAgentComputer, type ClaudeSignIn } from "../lib/claude-sign-in";
 import type { ModelCatalog } from "../lib/model-catalog";
+import { claudeSignInResponse } from "../lib/server/provider-auth-http";
+
+const sessionId = "s".repeat(22);
+const waiting: ClaudeSignIn = {
+  sessionId, status: "waiting", message: "",
+  callbackUrl: "https://claude.com/cai/oauth/authorize?redirect_uri=http%3A%2F%2Flocalhost%3A5000%2Fcallback", codeUrl: "https://claude.ai/oauth/authorize?abc",
+};
 
 const row = { signedIn: false, canSignIn: false, models: [], needsBaseUrl: false, baseUrl: "" };
 const catalog: ModelCatalog = { providers: [
@@ -33,11 +41,48 @@ test("a Claude token is only offered on Anthropic's own endpoint", () => {
   assert.equal(keyFieldLabel(catalog, viaGateway, "Provider API key"), "Provider API key");
 });
 
-test("the Claude guide first asks whether Claude Code is installed", () => {
-  const html = renderToStaticMarkup(createElement(ClaudeSubscriptionGuide, { id: "claude" }));
-  assert.match(html, /aria-label="Is Claude Code installed on your computer\?"/);
-  assert.match(html, />I have Claude Code</);
-  assert.match(html, />Install Claude Code</);
-  // Steps appear only after the owner answers.
-  assert.doesNotMatch(html, /claude setup-token|install\.sh/);
+const guide = (claudeKey = "") => renderToStaticMarkup(createElement(ClaudeSubscriptionGuide, { id: "claude", claudeKey, onClaudeKey() {} }));
+
+test("the Claude guide signs in from Console and keeps the terminal steps as a fallback", () => {
+  const html = guide();
+  assert.match(html, />Sign in with Claude</);
+  assert.match(html, /<dialog class="claude-dialog"/);
+  assert.doesNotMatch(html, /<dialog[^>]* open/);
+  assert.match(html, /<details><summary>Use a terminal instead<.*claude setup-token/);
+  // After a sign-in only saving is left; the reference itself is never shown.
+  const signedIn = guide(claudeKeyReference(sessionId));
+  assert.match(signedIn, /Signed in with Claude/);
+  assert.doesNotMatch(signedIn, /setup-token|claude-sign-in:/);
+});
+
+test("a browser on the agent's computer gets the page that finishes by itself, any other one the page with a code", () => {
+  for (const host of ["localhost", "127.0.0.1", "[::1]", "console.localhost"]) assert.equal(onAgentComputer(host), true, host);
+  for (const host of ["oma.example.com", "192.168.1.5", "localhost.example.com"]) assert.equal(onAgentComputer(host), false, host);
+  assert.equal(claudeSignInUrl(waiting, true), waiting.callbackUrl);
+  assert.equal(claudeSignInUrl(waiting, false), waiting.codeUrl);
+  // Elsewhere the localhost page can't finish, so there is nothing to open until the other one is ready.
+  assert.equal(claudeSignInUrl({ ...waiting, codeUrl: "" }, false), "");
+  assert.equal(claudeSignInUrl({ ...waiting, callbackUrl: "" }, true), waiting.codeUrl);
+});
+
+test("the Claude sign-in route is owner-only, same-origin, and relays only checked shapes", async () => {
+  const origin = "http://localhost:3000";
+  const request = (body: unknown, source = origin) => new Request(`${origin}/api/agent/claude-sign-in`, {
+    method: "POST", headers: { "Content-Type": "application/json", Origin: source }, body: JSON.stringify(body),
+  });
+  const owner = async () => ({ id: "owner" });
+  const unexpected = async () => assert.fail("must not contact the agent");
+  assert.equal((await claudeSignInResponse(request({ action: "start" }), async () => null, unexpected)).status, 401);
+  assert.equal((await claudeSignInResponse(request({ action: "start" }, "https://evil.example.test"), owner, unexpected)).status, 403);
+  for (const body of [{ action: "poll" }, { action: "submit", sessionId }, { action: "start", provider: "anthropic" }]) {
+    assert.equal((await claudeSignInResponse(request(body), owner, unexpected)).status, 422, JSON.stringify(body));
+  }
+  const sent: unknown[] = [];
+  const submitted = await claudeSignInResponse(request({ action: "submit", sessionId, code: " abc#def " }), owner,
+    async (body) => { sent.push(body); return { ...waiting, token: "never-forwarded" }; });
+  assert.deepEqual(await submitted.json(), waiting);
+  assert.deepEqual(sent, [{ action: "submit", sessionId, code: "abc#def" }]);
+  const elsewhere = await claudeSignInResponse(request({ action: "start" }), owner,
+    async () => ({ ...waiting, codeUrl: "https://claude.ai.evil.example/oauth" }));
+  assert.equal(elsewhere.status, 502);
 });

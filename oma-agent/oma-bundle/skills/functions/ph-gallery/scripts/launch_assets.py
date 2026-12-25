@@ -1,7 +1,7 @@
 """Launch assets (contract 7): capture, render, assemble, measure and gate the images and videos of a launch.
 
 Usage:
-  python3 -I launch_assets.py capture SPEC.json OUTDIR     screenshots of the brand's own pages, and manifest.json
+  python3 -I launch_assets.py capture SPEC.json OUTDIR     the brand's own pages as a visitor sees them, and manifest.json
   python3 -I launch_assets.py render SPEC.json OUTDIR      gallery slides and thumbnail, or social cards, as PNG
   python3 -I launch_assets.py assemble SPEC.json OUT.mp4   a 9:16 short video from cards and clips, and cover.jpg
   python3 -I launch_assets.py vertical FILM.mp4 OUT.mp4    the 9:16 cut of a 16:9 film
@@ -15,16 +15,19 @@ Browsers: OMA's own Chromium only, from CHROME_PATH (OMA sets it for every agent
 never started. Video: ffmpeg from FFMPEG or the PATH. Standard library only.
 """
 import argparse
+import base64
 import html
 import json
 import math
 import os
 import re
+import select
 import shutil
 import struct
 import subprocess
 import sys
 import tempfile
+import time
 from collections import Counter
 from datetime import datetime, timezone
 from itertools import accumulate, groupby
@@ -121,6 +124,13 @@ def run_chrome(args, timeout=120):
                                "--use-mock-keychain", "--password-store=basic",
                                "--allow-file-access-from-files", f"--user-data-dir={profile}"] + args,
                               capture_output=True, text=True, timeout=timeout, env=chrome_env())
+
+
+def said(words):
+    """The browser's own last words, to end a failure with: on a machine without OMA's Chromium they name the command
+    that installs it."""
+    lines = [line.strip() for line in words.splitlines() if line.strip()]
+    return f". The browser said: {lines[-1][:400]}" if lines else ""
 
 
 def run_ffmpeg(args, timeout=600):
@@ -224,34 +234,302 @@ def measure(path):
 
 # --------------------------------------------------------------------------------------------- capture
 
+# What a page is asked, in the words a person reads on it ("Accept", "Generation modes") or as "css=…".
+PAGE_JS = r"""
+const seen = (e) => {
+  const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+  return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.05;
+};
+const every = (q) => {
+  const roots = [document]; // open shadow roots too: some consent tools live in one
+  for (let i = 0; i < roots.length; i++) roots[i].querySelectorAll('*').forEach((e) => e.shadowRoot && roots.push(e.shadowRoot));
+  return roots.flatMap((r) => [...r.querySelectorAll(q)]).filter(seen);
+};
+const tidy = (t) => (t ?? '').replace(/\s+/g, ' ').trim();
+const says = (e) => [e.innerText, e.value, e.getAttribute('aria-label'), e.getAttribute('placeholder')].filter((t) => typeof t === 'string').map(tidy).filter(Boolean);
+const pinned = (e) => {
+  for (; e && e !== document.documentElement; e = e.parentElement ?? e.getRootNode().host) if (/fixed|sticky/.test(getComputedStyle(e).position)) return e;
+  return null;
+};
+/** The cookie banner that stands over the page: null, or its button (refuse before accept, none of those `tried`), pressed with `press`. */
+const banner = (press, tried = []) => {
+  const bars = [...new Set(every('div, section, aside, dialog, form, footer, p, span').filter((e) => /cookie|consent/i.test(e.textContent)).map(pinned))];
+  const refuse = /^(deny|reject|decline|refuse|disagree|no,? thanks|((use|allow) )?(only )?(strictly )?(necessary|essential)\b|ablehnen|nur (notwendige|essenzielle)|(tout )?refuser|rechazar|rifiuta|weigeren|recusar)/i;
+  const accept = /^(accept|agree|allow|ok(ay)?\b|got it|i (accept|agree|understand)|understood|close|dismiss|×|✕|(alle )?akzeptieren|zustimmen|(tout )?accepter|aceptar|accetta|accepteren|aceitar)/i;
+  for (const bar of bars.filter((b) => b && seen(b) && tidy(b.innerText).length < 2500)) {
+    const buttons = [...bar.querySelectorAll('button, a, [role=button], input[type=button], input[type=submit]')].filter((e) => seen(e) && !tried.includes(says(e)[0]));
+    const button = [refuse, accept].map((words) => buttons.find((e) => says(e).some((t) => words.test(t)))).find(Boolean);
+    if (button && press) button.click();
+    if (button) return { button: says(button)[0] };
+    // The small button many sites leave behind for a change of mind: it is no part of the product.
+    if (/^((manage|change|your|open) )?(cookies?|consent|privacy)( (settings|preferences|choices|options))?$/i.test(tidy(bar.innerText))) bar.style.setProperty('visibility', 'hidden', 'important');
+    else if (buttons.length) return { button: null };
+  }
+  return every('iframe').some((f) => /consent|cookie|sp_message/i.test(`${f.id} ${f.title} ${f.name} ${f.src}`)) ? { button: null } : null;
+};
+/** Bring something into view and say where its middle is. To press or type into: a control; to look at: anything, near the top. */
+const place = (what, press) => {
+  let found;
+  if (what.startsWith('css=')) found = every(what.slice(4));
+  else {
+    const want = tidy(what).toLowerCase();
+    const all = every(press ? 'button, a, input, textarea, select, label, summary, [role], [onclick], [contenteditable]' : '*');
+    const hit = (same) => all.filter((e) => says(e).some((t) => (same ? t.toLowerCase() === want : t.toLowerCase().includes(want))));
+    found = hit(true).length ? hit(true) : hit(false);
+    found.sort((a, b) => tidy(a.innerText).length - tidy(b.innerText).length);
+  }
+  const e = found[0];
+  if (!e) return null;
+  e.scrollIntoView({ block: press ? 'center' : 'start', behavior: 'instant' });
+  if (!press) {
+    const bar = pinned(document.elementFromPoint(innerWidth / 2, 4)); // a header that stays would cover it
+    window.scrollBy({ top: -(48 + (bar ? bar.getBoundingClientRect().bottom : 0)), behavior: 'instant' });
+  }
+  const r = e.getBoundingClientRect();
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+};
+"""
+SIGN_IN_RE = re.compile(r"(^|/)(log-?in|sign-?in|sign-?up|auth|register)(/|$)", re.I)
+BANNER_WAIT = 6  # seconds: a site's cookie banner often comes a while after its page
+
+
+class PageError(Exception):
+    """A page that can't be taken as asked, in words the agent can act on."""
+
+
+class BrowserGone(PageError):
+    """Chromium itself stopped, or never started."""
+
+
+class Tab:
+    """One tab of OMA's Chromium, driven over its DevTools pipe: the --screenshot switch can't close a banner, scroll or
+    click. The tab stays open from page to page, so a banner is closed once."""
+
+    def __enter__(self):
+        import fcntl  # not on Windows, where OMA starts no browser for a command
+
+        binary = chrome()
+        self.folder, self.sent, self.left, self.session = tempfile.mkdtemp(), 0, b"", None
+        orders, self.orders = os.pipe()
+        self.answers, answers = os.pipe()
+
+        def as_3_and_4():  # in the child: Chromium reads its orders on descriptor 3 and answers on 4
+            spare = [fcntl.fcntl(fd, fcntl.F_DUPFD_CLOEXEC, 10) for fd in (orders, answers)]
+            os.dup2(spare[0], 3)
+            os.dup2(spare[1], 4)
+
+        self.words = open(os.path.join(self.folder, "said.txt"), "w+", encoding="utf-8", errors="replace")
+        self.run = subprocess.Popen(
+            [binary, "--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--use-mock-keychain",
+             "--password-store=basic", "--remote-debugging-pipe", f"--user-data-dir={self.folder}/profile", "about:blank"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=self.words, env=chrome_env(), close_fds=False,
+            preexec_fn=as_3_and_4)
+        os.close(orders)
+        os.close(answers)
+        try:
+            target = self.call("Target.createTarget", url="about:blank")["targetId"]
+            self.session = self.call("Target.attachToTarget", targetId=target, flatten=True)["sessionId"]
+        except PageError:
+            self.__exit__()
+            raise
+        return self
+
+    def __exit__(self, *_):
+        os.close(self.orders)  # Chromium ends when its orders do
+        try:
+            self.run.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.run.kill()
+            self.run.wait()
+        os.close(self.answers)
+        self.words.close()
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    def gone(self):
+        try:
+            self.run.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        self.words.seek(0)
+        return BrowserGone(f"Chromium stopped{said(self.words.read())}")
+
+    def call(self, method, timeout=30, **params):
+        """One DevTools command and its answer."""
+        self.sent += 1
+        order = {"id": self.sent, "method": method, "params": params}
+        if self.session:
+            order["sessionId"] = self.session
+        end = time.monotonic() + timeout
+        try:
+            os.write(self.orders, json.dumps(order).encode() + b"\0")
+        except OSError:
+            raise self.gone() from None
+        while True:
+            while b"\0" in self.left:
+                raw, self.left = self.left.split(b"\0", 1)
+                answer = json.loads(raw)
+                if answer.get("id") == self.sent:
+                    if "error" in answer:
+                        raise PageError(f"{method}: {answer['error'].get('message')}")
+                    return answer["result"]
+            if not select.select([self.answers], [], [], max(0, end - time.monotonic()))[0]:
+                raise PageError(f"no answer in {timeout} seconds")
+            got = os.read(self.answers, 1 << 20)
+            if not got:
+                raise self.gone()
+            self.left += got
+
+    def js(self, code):
+        """The value of an expression on the page. A page that is just changing to another one is asked again."""
+        for again in (True, True, True, False):
+            try:
+                got = self.call("Runtime.evaluate", expression=f"(() => {{ {PAGE_JS}\nreturn ({code}); }})()", returnByValue=True)
+            except BrowserGone:
+                raise
+            except PageError as e:
+                if again and re.search("context|navigated", str(e)):
+                    time.sleep(0.5)
+                    continue
+                raise
+            if "exceptionDetails" in got:
+                raise PageError(got["exceptionDetails"].get("exception", {}).get("description", "the page's script failed")[:300])
+            return got["result"].get("value")
+
+    def loaded(self, seconds=20):
+        """Wait for the page. One that never stops loading is taken as it is."""
+        end = time.monotonic() + seconds
+        while self.js("document.readyState") != "complete" and time.monotonic() < end:
+            time.sleep(0.2)
+
+    def open(self, url, size, dark=False):
+        self.call("Emulation.setDeviceMetricsOverride", width=size[0], height=size[1], deviceScaleFactor=2, mobile=False)
+        look = {"name": "prefers-color-scheme", "value": "dark" if dark else "light"}  # never the machine's own setting
+        self.call("Emulation.setEmulatedMedia", features=[look])
+        try:
+            problem = self.call("Page.navigate", 45, url=url).get("errorText")
+        except BrowserGone:
+            raise
+        except PageError as e:
+            problem = str(e)
+        if problem:
+            raise PageError(f"{url} did not open: {problem}")
+        self.loaded()
+
+    def close_banner(self, wait=0):
+        """Close the cookie banner, waiting for one up to `wait` seconds. Returns the buttons it pressed."""
+        end, pressed = time.monotonic() + wait, []
+        for _ in range(3):  # a second question, or a button that only opened the settings
+            got = self.js(f"banner(true, {json.dumps(pressed)})")
+            while not got and not pressed and time.monotonic() < end:
+                time.sleep(0.4)
+                got = self.js("banner(true)")
+            if not got or not got["button"]:
+                break
+            pressed.append(got["button"])
+            time.sleep(0.8)
+        return pressed
+
+    def do(self, step):
+        """One thing a visitor does: click, scroll_to, type (into) or wait_ms."""
+        kind = next((k for k in ("click", "scroll_to", "type", "wait_ms") if k in step), None)
+        if not kind or (kind == "type" and not step.get("into")):
+            raise PageError(f"unknown step {json.dumps(step)}: use click, scroll_to, type with into, or wait_ms")
+        value = step["into"] if kind == "type" else step[kind]
+        if kind == "wait_ms":
+            time.sleep(int(value) / 1000)
+            return
+        if kind == "scroll_to" and isinstance(value, (int, float)):
+            self.js(f"window.scrollTo({{ top: {value}, behavior: 'instant' }})")
+        else:
+            at = self.js(f"place({json.dumps(str(value))}, {json.dumps(kind != 'scroll_to')})")
+            if not at:
+                raise PageError(f"nothing on the page says {value!r}, for the step {json.dumps(step)}")
+            if kind != "scroll_to":
+                for press in ("mousePressed", "mouseReleased"):
+                    self.call("Input.dispatchMouseEvent", type=press, x=at["x"], y=at["y"], button="left", clickCount=1)
+            if kind == "type":
+                self.call("Input.insertText", text=step["type"])
+        time.sleep(0.8)
+        self.loaded()
+
+    def picture(self, out):
+        with open(out, "wb") as f:
+            f.write(base64.b64decode(self.call("Page.captureScreenshot", 60, format="png")["data"]))
+
+
+def take(tab, shot, site, out, met):
+    """One capture, as a visitor sees the page. Returns what is worth saying about it."""
+    url, steps, notes = shot["url"], shot.get("do") or [], []
+    tab.open(url, shot.get("viewport") or (1280, 800), shot.get("dark"))
+    time.sleep(int(shot.get("wait_ms") or 3000) / 1000)
+    asked = urlparse(url)
+    pressed = tab.close_banner(0 if asked.hostname in met else BANNER_WAIT)  # before any step: it may cover the button
+    met.add(asked.hostname)
+    if pressed:
+        notes.append(f"closed the cookie banner with \"{pressed[-1]}\"")
+    for step in steps:
+        try:
+            tab.do(step)
+        except BrowserGone:
+            raise
+        except PageError as e:
+            raise PageError("; ".join([str(e), *notes])) from None
+    if tab.js("banner(false)"):
+        notes.append("a cookie banner may still stand on it: look, and close it with a step of your own in `do`")
+    now = tab.js("location.href")
+    here = urlparse(now)
+    if not on_site(here.hostname, site):
+        raise PageError(f"{url} leads off the site, to {now}")
+    if here.path.strip("/") != asked.path.strip("/"):
+        if (SIGN_IN_RE.search(here.path) and not SIGN_IN_RE.search(asked.path)) or (not steps and not here.path.strip("/")):
+            raise PageError(f"{url} sends a visitor to {now}: it needs a sign-in, or it has moved")
+        notes.append(f"it became {now}")
+    tab.picture(out)
+    return notes
+
+
+def on_site(host, site):
+    return bool(host) and (host == site or host.endswith("." + site))
+
+
 def cmd_capture(spec_path, outdir):
     spec = load(spec_path)
     site = urlparse(spec.get("site") or "").hostname or ""
     if not site:
         fail("The spec needs 'site', the brand's own site (https://…).")
+    shots = spec.get("shots") or []
+    for shot in shots:
+        if not on_site(urlparse(shot.get("url") or "").hostname, site):
+            fail(f"{shot.get('id')}: {shot.get('url')} is not on {site}; capture only the brand's own pages.")
     os.makedirs(outdir, exist_ok=True)
     manifest_path = os.path.join(outdir, "manifest.json")
     manifest = load(manifest_path) if os.path.exists(manifest_path) else {"site": spec["site"], "shots": []}
-    known = {s["id"]: s for s in manifest["shots"]}
-    for shot in spec.get("shots") or []:
-        host = urlparse(shot.get("url") or "").hostname or ""
-        if not (host == site or host.endswith("." + site)):
-            fail(f"{shot.get('id')}: {shot.get('url')} is not on {site}; capture only the brand's own pages.")
-        w, h = shot.get("viewport") or (1280, 800)
-        out = os.path.abspath(os.path.join(outdir, f"{shot['id']}.png"))
-        run_chrome([f"--window-size={w},{h}", "--force-device-scale-factor=2", f"--screenshot={out}",
-                    f"--virtual-time-budget={int(shot.get('wait_ms') or 3000)}", shot["url"]])
-        if not os.path.exists(out):
-            fail(f"{shot['id']}: Chromium wrote no screenshot of {shot['url']}")
-        kind, size = image_size(out)
-        known[shot["id"]] = {"id": shot["id"], "url": shot["url"], "file": f"{shot['id']}.png", "kind": "screen",
-                             "width": size[0] if size else None, "height": size[1] if size else None,
-                             "what": shot.get("what"), "source": "chromium", "pii_checked": False,
-                             "taken_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
-        print(f"{shot['id']}: {out} {size}")
-    manifest["shots"] = list(known.values())
-    dump(manifest, manifest_path)
+    known, missed, met = {s["id"]: s for s in manifest["shots"]}, [], set()
+    try:
+        with Tab() as tab:
+            for shot in shots:
+                out = os.path.abspath(os.path.join(outdir, f"{shot['id']}.png"))
+                try:
+                    notes = take(tab, shot, site, out, met)
+                except BrowserGone:
+                    raise
+                except PageError as e:
+                    missed.append(f"{shot['id']}: {e}")
+                    continue
+                _, size = image_size(out)
+                known[shot["id"]] = {"id": shot["id"], "url": shot["url"], "file": f"{shot['id']}.png", "kind": "screen",
+                                     "width": size[0] if size else None, "height": size[1] if size else None,
+                                     "what": shot.get("what"), "source": "chromium", "pii_checked": False,
+                                     "taken_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                     **({"do": shot["do"]} if shot.get("do") else {})}
+                manifest["shots"] = list(known.values())  # saved after each one: a page that fails costs only itself
+                dump(manifest, manifest_path)
+                print("; ".join([f"{shot['id']}: {out} {size}", *notes]))
+    except BrowserGone as e:
+        fail(f"{e}")
     print(f"manifest: {manifest_path} ({len(manifest['shots'])} shots). Look at each one, then set pii_checked.")
+    if missed:
+        fail("\n".join([f"{len(missed)} of {len(shots)} not taken:", *missed]))
 
 
 # --------------------------------------------------------------------------------------------- render
@@ -410,9 +688,9 @@ def shoot(doc, w, h, out, transparent=False):
         args = [f"--window-size={w},{h}", f"--screenshot={os.path.abspath(out)}", "--virtual-time-budget=2000"]
         if transparent:
             args.append("--default-background-color=00000000")
-        run_chrome(args + [uri(src)])
+        run = run_chrome(args + [uri(src)])
     if not os.path.exists(out):
-        fail(f"Chromium wrote no image for {out}")
+        fail(f"Chromium wrote no image for {out}{said(run.stderr)}")
     if marked(out):
         os.remove(out)
         return False

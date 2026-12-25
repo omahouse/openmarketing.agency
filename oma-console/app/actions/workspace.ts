@@ -351,6 +351,12 @@ export async function updateCampaignPublicationAction(
         await dropCampaignPublication(campaignId, publicationId, blocked);
         return { message: "Dropped. The campaign can fill its place." };
       }
+      // The owner's answer about a directory's mail OMA didn't open.
+      const mail = form.get("mail");
+      if (mail) {
+        await retryCampaignPublication(campaignId, publicationId, { ...blocked, mail });
+        return { message: mail === "open" ? "Thanks. OMA opens the mail and carries on." : "Thanks. OMA carries on with the listing." };
+      }
       const at = typeof scheduledAt === "string" && scheduledAt ? scheduledAt : undefined;
       await retryCampaignPublication(campaignId, publicationId, { ...blocked, ...(at && { scheduled_at: at }) });
       return { message: at ? "It goes out again at the time you picked." : "Trying it again now." };

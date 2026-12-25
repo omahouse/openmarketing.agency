@@ -90,7 +90,7 @@ Product Hunt shows a video first in the gallery, and it takes the video only as 
   "account": {"id": "UC4tPq9vJm2xKd7LrWs0aBcQ", "name": "Tidewell", "handle": "tidewell", "avatar_url": "https://yt3.ggpht.com/tidewell.jpg"},
   "content": {
     "title": "Tidewell: Meeting notes that turn decisions into Linear issues",
-    "text": "Tidewell joins your calls and files each decision in Linear, with its owner.\n\nTry it free: https://tidewell.example/?ref=youtube\n\nMusic: \"Digital Lemonade\" Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/",
+    "text": "Tidewell joins your calls and files each decision in Linear, with its owner.\n\nTry it free: https://tidewell.example/?ref=launch-film-yt\n\nMusic: \"Digital Lemonade\" Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/",
     "media": [
       {"asset_id": "film", "kind": "video", "alt_text": "One sentence from a meeting becomes a Linear issue, then a shipped button.",
        "preview": {"name": "launch-film", "version": 1, "file": "film.mp4"}},

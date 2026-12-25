@@ -9,6 +9,7 @@ _RULES = Path(__file__).with_name("schemas") / "platform-rules.json"
 _HASHTAG = re.compile(r"(?<![\w&])#\w+")
 # A profile field that holds only a web address, with or without its scheme.
 _LINK = re.compile(r"(?:https?://|[\w-]+(?:\.[\w-]+)+(?:[/?#]|$))\S*", re.IGNORECASE)
+_TAGGED_LINK = re.compile(r"https?://\S*[?&]utm_\w+=")
 # A thread is one publication whose posts are separated by a line holding only "---".
 _THREAD_BREAK = re.compile(r"\n[ \t]*---[ \t]*\n")
 # Where posts take a first comment (LinkedIn), the same line separates the post from that comment.
@@ -143,7 +144,8 @@ def _profile_link_errors(rule: dict, content: dict) -> list[str]:
     if not limit:
         return []
     return [f"The {rule['name']} profile's {field['label']} link is at most {limit} characters; this has "
-            f"{len(field['value'].strip())}. Drop `utm_medium` first; if it is still too long, use the plain link."
+            f"{len(field['value'].strip())}. Give it one short `ref` and no other tag; if it is still too long, "
+            "use the plain link."
             for field in content.get("fields") or []
             if _LINK.fullmatch(field["value"].strip()) and len(field["value"].strip()) > limit]
 
@@ -159,7 +161,8 @@ def check(draft: dict) -> tuple[list[str], list[str]]:
         return [f"{rule['name']} doesn't let OMA change the profile through its API. Set delivery to person so the "
                 f"owner makes the change (see {channel_file(platform)})."], []
     if rule is not None and kind == "profile-update":
-        return errors + _profile_link_errors(rule, content), []
+        links = " ".join(field["value"] for field in content.get("fields") or [])
+        return errors + _profile_link_errors(rule, content), _tag_advice(links)
     if rule is None or kind not in ("post", "reply"):
         return errors, []
     limits = rule["post" if kind == "post" else "reply"]
@@ -224,4 +227,12 @@ def check(draft: dict) -> tuple[list[str], list[str]]:
     soft = limits.get("soft_max_text")
     if soft and any(len(part) > soft for part in parts) and not errors:
         warnings.append(limits.get("soft_max_text_note") or f"{name} {kind}s usually stay under {soft} characters.")
-    return errors, warnings
+    return errors, warnings + _tag_advice(content.get("text") or "")
+
+
+def _tag_advice(text: str) -> list[str]:
+    """Advice for a link whose tracking tags the readers of a post, a reply or a profile would see."""
+    if not _TAGGED_LINK.search(text):
+        return []
+    return ["Readers see the tracking tags in this link. Give the link one short name instead, such as "
+            "`?ref=pricing-li`, or a short link (references/tracked-links.md), and save again."]

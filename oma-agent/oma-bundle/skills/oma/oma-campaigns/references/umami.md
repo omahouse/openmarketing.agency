@@ -28,19 +28,20 @@ For the analyst's collectors. Umami has no numbers from before the first day of 
 | Number | Read it |
 |---|---|
 | Visits to a page, or that start on it | `/metrics/expanded` with `type` `path` or `entry`; the page's own row |
-| Visits from a tracked link | `/stats` with `utmSource`, `utmCampaign` and `utmContent` as filters; `/pageviews` with the same filters and `unit=day` for a day series |
-| Which posts or links brought visits | `/metrics/expanded` with `type=utmContent` and `utmCampaign` as filter |
+| Which links brought visits ([the link's name](tracked-links.md)) | `/metrics/expanded` with `type=query` and `search=ref=`: each row is a whole query, such as `ref=pricing-li`. Take the name out of it and add up the rows of one name |
+| The same by day | The same call for each day |
+| Visits through short links | `/metrics/expanded` with `type=utmContent` and `utmCampaign` as filter |
 | Visits from another site | `/metrics/expanded` with `type=referrer`; the row is the host, such as `producthunt.com` |
 | Signups by page, link or referring site | The first page view of each session that signed up (below) |
 
 `/metrics/expanded` gives `visits`, `visitors` and `pageviews` for each row; plain `/metrics` gives visitors only.
 
-Filter only by `path`, `referrer` or a UTM name. Umami ignores a filter it does not know, such as `entry` or `channel`, and answers with the numbers of the whole site.
+Filter only by `path`, `referrer`, `query` or a UTM name. Umami ignores a filter it does not know, such as `entry` or `channel`, and answers with the numbers of the whole site.
 
 **Signups by source.** Umami keeps the UTM tags, the query and the referrer on the page view where the visit arrived, not on the `signup` event. A report that filters the event by `utmSource` or `referrer` answers 0 even when there were signups. So:
 
 1. Page through `/sessions` with `event=signup`.
 2. For each session read `/sessions/{sessionId}/activity` and take the oldest row with `eventType` 1.
-3. Its `urlPath` is the landing page, `urlQuery` holds the UTM tags and `ref`, and `referrerDomain` is the referring site.
+3. Its `urlPath` is the landing page, `urlQuery` holds `ref` and the UTM tags, and `referrerDomain` is the referring site.
 
 When the site sends no `signup` event, signups are a gap, not zero.

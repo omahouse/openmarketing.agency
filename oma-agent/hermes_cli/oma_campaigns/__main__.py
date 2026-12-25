@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from hermes_cli.oma_campaigns import owner_posts, owner_tasks
+from hermes_cli.oma_campaigns import owner_edits, owner_posts, owner_tasks
 from hermes_cli.oma_campaigns.analytics import campaign_dir, list_analytics, save_observations
 from hermes_cli.oma_campaigns.analytics_cron import analyst_profile, analytics_status
 from hermes_cli.oma_campaigns.delete import delete_campaign
@@ -563,6 +563,7 @@ def main(argv=None) -> int:
     answers.add_argument("question_id", type=int, help="The question_id that waiting shows for the task")
     owner_posts.add_command(commands)
     owner_tasks.add_command(commands)
+    owner_edits.add_commands(commands)
     commands.add_parser("overview", help="Every campaign at a glance: what it waits for from its owner, what its "
                         "team is doing and has just done, and its publications by status")
     lifecycle = commands.add_parser("lifecycle", help="Pause or resume an installed campaign")
@@ -675,6 +676,8 @@ def main(argv=None) -> int:
         "posts": owner_posts.run_command,
         "post": owner_posts.run_command,
         "task": owner_tasks.run_command,
+        "show": owner_edits.run_command,
+        "change": owner_edits.run_command,
         "overview": lambda home, args: overview(home),
         "lifecycle": lambda home, args: resume(home, args.id) if args.state == "resumed" else set_lifecycle(home, args.id, args.state),
         "mode": _mode,
@@ -895,7 +898,7 @@ def main(argv=None) -> int:
         home = (_analytics_home(args.id, write=args.command in writes)
                 if args.command.startswith("analytics-") else default_home())
         result = handlers[args.command](home, args)
-        print(json.dumps(result, indent=2))
+        print(json.dumps(result, indent=2, ensure_ascii=False))
         return 3 if args.command == "lifecycle" and result.get("missing_model") is True else 0
     except (ValueError, OSError) as exc:
         print(f"OMA campaigns: {exc}", file=sys.stderr)

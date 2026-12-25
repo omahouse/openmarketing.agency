@@ -6,7 +6,7 @@ places links where the API allows; the **hub, landing page, and email tool are e
 
 ## Honest scope (never violate)
 - **OMA is not a link-in-bio / landing-page / email / CRM / DM tool.** Those are
-  **external (3rd-party) + human-set-up.** The agent designs the **traffic strategy, CTAs, UTM scheme,
+  **external (3rd-party) + human-set-up.** The agent designs the **traffic strategy, CTAs, link names,
   and post copy**; OMA **publishes the posts** and places links where supported (**first comment
   / caption**); **bio updates are in-app.**
 - **Conversions come from the link tool + GA4 — never fabricate** a click or conversion. Social

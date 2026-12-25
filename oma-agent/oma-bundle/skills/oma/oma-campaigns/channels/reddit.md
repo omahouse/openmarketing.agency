@@ -23,6 +23,7 @@ The publisher may post or reply through the Reddit connector using the Reddit ac
 
 ## Formats and media
 - Text, link, image or video posts, only in a subreddit that allows that type. Every post has a title of at most 300 characters.
+- A link to the brand's own site is named by the place alone, such as `?ref=reddit-barista`, with no tracking tags ([links that people see](../references/tracked-links.md)): a name about a campaign reads as an advert there.
 - Many subreddits require flair, minimum karma or account age. Check before drafting.
 
 ## Profile

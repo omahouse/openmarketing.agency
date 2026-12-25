@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import {
-  answerWorkspacePublication, approveWorkspacePublication, campaignMode, deleteWorkspacePublication, deliveryStates, restoreWorkspacePublication, editWorkspacePublication, listingState, mutateWorkspacePublication, nativeCampaignPublication, publicationId, publicationRevision,
+  answerWorkspacePublication, approveWorkspacePublication, campaignMode, deleteWorkspacePublication, deliveryStates, directoryMail, restoreWorkspacePublication, editWorkspacePublication, listingState, mutateWorkspacePublication, nativeCampaignPublication, publicationId, publicationRevision,
   publicationScheduleTimestamp, publicationScheduleVersion,
   workspaceId, workspaceRequest, WorkspaceRequestError,
 } from "./agent-workspace";
@@ -125,7 +125,8 @@ const publication = nativeCampaignPublication
     // The card is blocked on the owner: they try the same approved copy again on it, now or at a time, or drop it.
     ...(value.delivery_state === "blocked" && value.result_digest && {
       blocked: { error: value.blocked_reason || (result && "error" in result ? result.error : ""),
-        nextStep: result && "error" in result ? result.next_step ?? null : null, digest: value.result_digest } }),
+        nextStep: result && "error" in result ? result.next_step ?? null : null, digest: value.result_digest,
+        ...(result && "error" in result && result.mail && { mail: result.mail }) } }),
     createdAt: value.created_at,
     scheduledAt: value.scheduled_at ?? null, scheduleVersion: value.schedule_version ?? 0,
     scheduleEditable: value.schedule_editable ?? false, scheduledHold: value.scheduled_hold ?? false,
@@ -435,10 +436,12 @@ export async function removePlannedPost(campaignId: string, id: string, version:
 const blockedAction = z.object({ revision: publicationRevision, approver: z.string().min(1).max(128),
   result_digest: z.string().regex(/^[a-f0-9]{64}$/) });
 
-/** Send a blocked delivery's same approved copy again: now, or held until `scheduled_at`. */
+/** Send a blocked delivery's same approved copy again: now, or held until `scheduled_at`. `mail` is the owner's answer
+ * about a directory's mail OMA didn't open: it is real, or they confirmed the account themselves. */
 export async function retryCampaignPublication(campaignId: string, id: string, input: unknown) {
   if (!workspaceId.safeParse(campaignId).success) throw new WorkspaceRequestError(404, "Publication not found.");
-  const reviewed = blockedAction.extend({ scheduled_at: publicationScheduleTimestamp.optional() }).safeParse(input);
+  const reviewed = blockedAction.extend({ scheduled_at: publicationScheduleTimestamp.optional(),
+    mail: z.enum(["open", "confirmed"]).optional() }).safeParse(input);
   if (!reviewed.success) throw new WorkspaceRequestError(422, "Refresh and try again.");
   return mutateWorkspacePublication(campaignId, id, "retry", reviewed.data);
 }
@@ -497,6 +500,7 @@ const calendarItem = z.object({
   delivery_state: z.enum(deliveryStates).nullish(), next_step: z.string().nullish(), wait_reason: z.string().nullish(),
   delivery_waits: z.number().int().positive().nullish(), person_step: z.string().nullish(),
   blocked_reason: z.string().nullish(), result_digest: z.string().regex(/^[a-f0-9]{64}$/).nullish(),
+  mail: directoryMail.nullish(),
   remade_after: z.object({ why: z.array(z.string()), note: z.string().optional() }).nullish(),
   note: publicationNoteField,
   listing_state: listingState.nullish(),
@@ -514,7 +518,7 @@ const calendarItem = z.object({
   ...(item.delivery_state === "blocked" && item.blocked_reason && { blockedReason: item.blocked_reason }),
   ...(item.delivery_waits && { platformWait: { waits: item.delivery_waits, reason: item.wait_reason ?? "" } }),
   ...(item.delivery_state === "blocked" && item.result_digest && { blocked: { error: item.blocked_reason || item.error || "",
-    nextStep: item.next_step ?? null, digest: item.result_digest } }),
+    nextStep: item.next_step ?? null, digest: item.result_digest, ...(item.mail && { mail: item.mail }) } }),
   /** "person": the owner posts it from their own account, worth posting by `postBy`; OMA never posts it. */
   ...(item.delivery === "person" && { delivery: "person" as const, postBy: instant(item.post_by ?? undefined) ?? null }),
   /** Made again after the owner skipped an earlier draft, and why they skipped it. */

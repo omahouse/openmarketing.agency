@@ -7,7 +7,9 @@ import { writeJson } from './app-manager/core/fs';
 import { withStackOperation } from './stack-operation';
 
 const name = 'console-edit-policy.json';
-const schema = z.strictObject({ 'settings.hosting': z.boolean().optional(), 'apps.domains': z.boolean().optional() });
+const schema = z.strictObject({ 'settings.hosting': z.boolean().optional(), 'settings.updates': z.boolean().optional(),
+  'settings.backups': z.boolean().optional(),
+  'apps.domains': z.boolean().optional() });
 export const consoleEditKey = schema.keyof();
 export type ConsoleEditPolicy = z.infer<typeof schema>;
 

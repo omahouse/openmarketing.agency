@@ -1,0 +1,21 @@
+/* Settings → Updates & backups, the update: one card with the version, the offer and the update's steps. */
+.upd-card { max-width: 52rem; }
+.upd-card code { font-size: 12.5px; overflow-wrap: anywhere; }
+.upd-card .hst-card-top a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.upd-problem, .upd-done { margin: 0; font-size: 13.5px; line-height: 1.45; }
+.upd-problem { color: #b3261e; }
+.upd-done { display: flex; align-items: center; gap: 6px; color: #2f7a45; }
+.upd-offer { display: flex; flex-direction: column; gap: 12px; }
+.upd-steps { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 16px; border-radius: 10px; background: var(--stg-subtle); list-style: none; }
+.upd-steps li { display: flex; align-items: flex-start; gap: 10px; }
+.upd-steps li > span:last-child { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.upd-steps strong { color: var(--stg-ink); font-size: 14px; font-weight: 600; }
+.upd-steps small { color: var(--stg-muted); font-size: 12.5px; }
+.upd-steps li[data-state="next"] strong { color: var(--stg-muted); font-weight: 500; }
+.upd-mark { display: flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; box-sizing: border-box; border: 1.5px solid #cfcac2; border-radius: 50%; color: var(--stg-ink); }
+.upd-steps li[data-state="done"] .upd-mark { border-color: #2f7a45; background: #2f7a45; color: #fff; }
+.upd-steps li[data-state="now"] .upd-mark { border-color: transparent; }
+.upd-steps li[data-state="now"] .upd-mark svg { animation: upd-turn 1s linear infinite; }
+@keyframes upd-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .upd-steps li[data-state="now"] .upd-mark svg { animation: none; } }
+@media (max-width: 640px) { .upd-card .hst-card-top { flex-wrap: wrap; } }

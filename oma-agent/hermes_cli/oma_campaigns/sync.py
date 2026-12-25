@@ -247,7 +247,7 @@ def _retired_composio_key(native: dict, required: set[str], stored: dict[str, st
 
 
 def _merge_managed_mcp(resolved: dict, native: dict, routes: dict | None) -> None:
-    # A single-agent sync cannot grant new app access; keep the routes from the full campaign sync.
+    # A single-agent or inheritance sync cannot grant new app access; keep the routes from the full campaign sync.
     previous = native.get("_oma_app_mcp_servers", [])
     servers = dict(resolved.get("mcp_servers", {}))
     if routes is None:
@@ -284,7 +284,9 @@ def _plan_inheritance(home: Path, agent_id: str, campaign: _Campaign) -> _AgentU
     # only applied campaign routes; otherwise refresh the inherited servers already routed here
     # (e.g. the Composio router for a campaign that uses Composio tools). The model follows below.
     if CONNECTIONS not in record and routing_applied(campaign.saved):
-        next_native.update(role_routing(campaign.saved, campaign.resolved.get("mcp_servers", {}), record, native))
+        routing = role_routing(campaign.saved, campaign.resolved.get("mcp_servers", {}), record, native)
+        _merge_managed_mcp(routing, native, None)  # Compiled routes leave out managed apps and registered External MCPs.
+        next_native.update(routing)
     else:
         next_native.update(_refresh_inherited_servers(native, campaign.resolved.get("mcp_servers", {})))
     if native.get("mcp_servers") != next_native.get("mcp_servers"):

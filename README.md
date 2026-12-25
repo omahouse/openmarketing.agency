@@ -424,7 +424,7 @@ macOS settings, upgrades, a public address and build-from-source steps are in th
 
 ## 📚 Docs
 
-The full documentation is the docs site in [`oma-docs/`](oma-docs/): a **user guide** (install, public access, campaigns, apps, every `oma` command and setting) and a **developer guide** (architecture, dev setup, tests, plays and releases). To read it locally, run `make docs-dev` and open http://localhost:3100.
+The full documentation is the docs site in [`oma-docs/`](oma-docs/): a **user guide** (install, public access, campaigns, apps, every `oma` command and setting) and a **contributor guide** (your first contribution, how OMA works inside, recipes, dev setup, tests, plays and releases). To read it locally, run `make docs-dev` and open http://localhost:3100.
 
 These guides are also in the repository as Markdown:
 

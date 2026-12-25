@@ -9,12 +9,13 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 
-export function HarborDialog({ title, description, onClose, busy = false, width, onCloseAutoFocus, children }: {
+export function HarborDialog({ title, description, onClose, busy = false, width, onOpenAutoFocus, onCloseAutoFocus, children }: {
   title: ReactNode;
   description?: ReactNode;
   onClose: () => void;
   busy?: boolean;
   width?: "wide";
+  onOpenAutoFocus?: (event: Event) => void;
   onCloseAutoFocus?: (event: Event) => void;
   children: ReactNode;
 }) {
@@ -22,7 +23,7 @@ export function HarborDialog({ title, description, onClose, busy = false, width,
     <Dialog.Root open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="ds-scrim" />
-        <Dialog.Content className="ds-dialog" data-width={width} onCloseAutoFocus={onCloseAutoFocus}
+        <Dialog.Content className="ds-dialog" data-width={width} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}
           {...(description ? {} : { "aria-describedby": undefined })}>
           <div className="ds-dialog-head">
             <Dialog.Title asChild><h2>{title}</h2></Dialog.Title>

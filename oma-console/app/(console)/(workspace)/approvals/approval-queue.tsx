@@ -14,6 +14,7 @@ import { Check, ChevronDown, CircleAlert, CircleCheck, Globe, SlidersHorizontal 
 
 import { updateAppLoginAction, updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { AppLoginFix } from "@/components/app-login";
+import { useChatEditing, useStartChat } from "@/components/ask-oma";
 import { PlatformMark, characterBudget } from "@/components/native-preview";
 import { OmaIcon } from "@/components/oma-icons";
 import { isProfileKit } from "@/components/profile-kit";
@@ -21,7 +22,7 @@ import { SearchField } from "@/components/search-field";
 import { useNow } from "@/components/use-now";
 import { agentDisplayName, agentRole } from "@/lib/agent-name";
 import { appLoginCheckTitle } from "@/lib/campaign-tools-view";
-import { approvalPath, approvalsPath, blockedTaskPath } from "@/lib/console-links";
+import { approvalPath, approvalsPath, blockedTaskPath, boardApprovalPath } from "@/lib/console-links";
 import { draftPlace, shapeLabel } from "@/lib/draft-identity";
 import type { OpenStep } from "@/lib/first-session";
 import { platformName } from "@/lib/publication-labels";
@@ -31,14 +32,15 @@ import type { CampaignAppLogin } from "@/lib/server/agent-workspace";
 
 import { useAsked } from "./asked";
 import { PublicationBlocker, TaskBlocker } from "./blockers";
+import { cardTopic } from "./card-chat";
 import { CaughtUp } from "./caught-up";
-import { ByLine, DetailHead, type Pager } from "./detail-parts";
+import { ByLine, CardChatButton, DetailHead, type Pager } from "./detail-parts";
 import { DraftReview } from "./draft-review";
-import { LiveBrowser } from "./live-browser";
+import { LiveBrowser, PageReopening } from "./live-browser";
 import { PostCard } from "./post-card";
 import { ProfileKitReview } from "./profile-kit-review";
 import {
-  approvesOnCard, boardTabs, channelName, entryKey, isReplyRow, isSubmission, opensAsReply, queueRows, readyToPost, replyItems, rowChannel,
+  approvesOnCard, boardTabs, channelName, entryKey, isReplyRow, isSubmission, openRow, opensAsReply, queueRows, readyToPost, replyItems, rowChannel,
   rowSummary, rowText, rowTimes, type Row,
 } from "./queue";
 import { ReplyPost, ReplyReview, ReplyRow } from "./replies";
@@ -63,6 +65,9 @@ function rowPlace(row: Row) {
   return isSubmission(publication) ? platformName(publication.platform) : draftPlace(publication);
 }
 
+/** The question a task's card asks; it changes each time its agent asks again. */
+const askedEvent = (row: Row) => row.type === "task" ? row.task.block?.event : undefined;
+
 const rowCampaign = (row: Row) => row.type === "task" ? row.task.campaign?.name ?? row.task.boardName : row.entry.campaignName;
 
 /** Where a row belongs, as the person reads it: a task's board says nothing new when it has its agent's name, as "Maintenance" does. */
@@ -77,19 +82,21 @@ function ChannelMark({ channel, platform }: { channel: string; platform: string 
   return <PlatformMark platform={channel === "web" || channel === "email" ? platform : channel} size={14} />;
 }
 
-export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLogins = {}, focusTask, step }: {
+export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLogins = {}, focusTask, chat, step }: {
   groups: CampaignPublicationGroup[];
   /** The campaign the page's address names: chosen in the campaign filter. */
   campaign?: string;
   error?: string;
-  /** The publication this page's own link names: open it, whatever its status. */
-  initial?: { campaignId: string; publicationId: string };
+  /** The publication this page's own link names: open it, whatever its status. `page`: the link is that approval's own page, not the board's. */
+  initial?: { campaignId: string; publicationId: string; page?: boolean };
   /** Tasks stopped until someone answers them. */
   blocked?: BlockedTasks;
   /** Each campaign's product sign-in, for a blocked sign-in check to offer the form that fixes it. */
   appLogins?: Record<string, CampaignAppLogin>;
   /** The blocked task this page's own link names (`board/id`): opened. */
   focusTask?: string;
+  /** The page's own link names a chat, so the card it opens has that chat beside it. */
+  chat?: boolean;
   /** The first-session step still open, which the page passes only when nothing waits: "All caught up" names it. */
   step?: OpenStep | null;
 }) {
@@ -119,6 +126,11 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
   const [query, setQuery] = useState("");
   // The drawer: the row whose full review is open. The chat: the card open beside the page.
   const [drawer, setDrawer] = useState(openedRow ? opened : undefined);
+  // The card a chat was started for. While it is set, an open card leaves room for the chat, which is about that card.
+  const startChat = useStartChat();
+  const [chatting, setChatting] = useState(startChat && chat && openedRow ? opened : undefined);
+  // The open card whose closed page OMA is opening again.
+  const [reopening, setReopening] = useState<Row>();
   // A reply switched from its reply drawer to its full review.
   const [full, setFull] = useState<string>();
   const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
@@ -142,16 +154,34 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
   const approvable = now === null ? [] : postRows.approval.filter((row) => row.type === "draft" && !row.linked
     && approvesOnCard(row.entry.publication, now) && !characterBudget(row.entry.publication)?.over);
 
-  // The address bar names what the reviewer opened, so it can be copied and sent to someone.
+  // The address bar names what the reviewer opened, so it can be copied and sent to someone. Beside a card's chat it
+  // keeps that chat, or the next refresh would bring back an older one.
+  const showAddress = useCallback((path: string) => {
+    const url = new URL(path, window.location.origin);
+    const open = chatting && new URLSearchParams(window.location.search).get("chat");
+    if (open) url.searchParams.set("chat", open);
+    window.history.replaceState(null, "", url.pathname + url.search);
+  }, [chatting]);
+  // With a chat beside it, a card's address stays on the page that is loaded: each reply refreshes that page, and any
+  // other would load the board anew and lose what was typed on the card.
+  const chatAddress = useCallback((row: Row) => row.type === "task" ? blockedTaskPath(row.task.board, row.task.id)
+    : (initial?.page && row.key === linkedKey ? approvalPath : boardApprovalPath)(row.campaignId, row.entry.publication.id),
+  [initial?.page, linkedKey]);
   const openDrawer = useCallback((row: Row) => {
     setDrawer(row.key);
-    window.history.replaceState(null, "", row.type === "task" ? blockedTaskPath(row.task.board, row.task.id)
-      : approvalPath(row.campaignId, row.entry.publication.id));
-  }, []);
+    showAddress(chatting || row.type === "task" ? chatAddress(row) : approvalPath(row.campaignId, row.entry.publication.id));
+  }, [chatting, chatAddress, showAddress]);
   const closeDrawer = useCallback(() => {
     setDrawer(undefined);
-    window.history.replaceState(null, "", listPath);
-  }, [listPath]);
+    setChatting(undefined);
+    showAddress(listPath);
+  }, [listPath, showAddress]);
+
+  // The first click on a card starts a clean chat; another one on the same card brings that chat back into view.
+  function chatAbout(row: Row) {
+    setChatting(row.key);
+    startChat?.(chatting === row.key ? undefined : chatAddress(row));
+  }
 
   function pickCampaign(next: string) {
     setChosen(next);
@@ -161,8 +191,7 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
 
   function done(message: string) {
     setFlash(message);
-    setDrawer(undefined);
-    window.history.replaceState(null, "", listPath);
+    closeDrawer();
   }
 
   async function approveAll() {
@@ -199,9 +228,13 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const current = drawer ? [...drafts, ...blockers].find(({ key }) => key === drawer) : undefined;
+  const { row: current, waits } = openRow([...drafts, ...blockers], drawer, reopening);
+  // OMA asked again: the card is back with a new question, so its window has nothing left to wait for.
+  if (current && !waits && reopening?.key === current.key && askedEvent(current) !== askedEvent(reopening)) setReopening(undefined);
   const index = current ? visible.indexOf(current) : -1;
   const panel = useRef<HTMLElement>(null);
+  const beside = Boolean(startChat && chatting && current);
+  useChatEditing(beside && current ? cardTopic(current) : undefined);
 
   // J and K step through the list while the drawer is open and nothing is being typed; Escape closes it.
   useEffect(() => {
@@ -209,6 +242,8 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
     function onKey(event: KeyboardEvent) {
       if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
       const target = event.target instanceof Element ? event.target : null;
+      // Keys pressed in the chat beside the card are the chat's own.
+      if (target?.closest(".workbench-chat")) return;
       if (event.key === "Escape" && !target?.closest("dialog")) return closeDrawer();
       if (target?.closest("input, textarea, select, [contenteditable], dialog")) return;
       const step = event.key === "j" ? 1 : event.key === "k" ? -1 : 0;
@@ -232,11 +267,16 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
     const times = now === null ? { short: "", long: "" } : rowTimes(row, now);
     if (row.type === "task") {
       const { task } = row;
+      if (waits) return <>
+        <DetailHead mark={<RowMark row={row} size={24} />} place="Opening the page" campaign={rowWhere(row) || undefined}
+          pager={{ ...pager, total: 0 }} />
+        <PageReopening key={row.key} title={task.title} />
+      </>;
       // A task has no page or platform to name, so the head says what state it is in, and the line below names its agent.
       const login = task.campaign && task.title === appLoginCheckTitle ? appLogins[task.campaign.id] : undefined;
       const browser = task.campaign && task.browserStep && task.block && <LiveBrowser key={task.browserStep.askedAt}
         campaignId={task.campaign.id} publicationId="" revision={0} reason={task.browserStep.reason} url={task.browserStep.url}
-        task={{ board: task.board, id: task.id, event: task.block.event }} />;
+        task={{ board: task.board, id: task.id, event: task.block.event }} onReopening={() => setReopening(row)} />;
       const fix = browser || login && task.campaign && <AppLoginFix campaignId={task.campaign.id} login={login} update={updateAppLoginAction}
         onSaved={() => done(`Saved. ${login.saved ? "OMA tries the new account." : "OMA tries it."}`)} />;
       return <TaskBlocker key={row.key} task={task} onDone={done} fix={fix || undefined} head={<>
@@ -259,6 +299,7 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
         asked={asked[row.key] === publication.revision} others={groups.find(({ id }) => id === row.campaignId)?.items} onDone={done} />;
   }
 
+  const chatButton = startChat && current && <CardChatButton onClick={() => chatAbout(current)} />;
   const tabs: { id: PostTab; label: string; count: number }[] = [
     { id: "all", label: "All", count: postRows.all.length + (chosen === "all" && !words ? moreTasks : 0) },
     { id: "approval", label: "Needs approval", count: postRows.approval.length },
@@ -355,19 +396,20 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
 
       {/* The open item, centred over the board: the scrim behind it closes it, as Escape and the close button do. */}
       {current && <div className="apx-scrim" aria-hidden="true" onClick={closeDrawer} />}
-      {current && <aside ref={panel} tabIndex={-1} className="apx-drawer" data-kit={kitOpen(current) || undefined} role="dialog" aria-modal="true"
-        aria-label={rowSummary(current)}>
+      {current && <aside ref={panel} tabIndex={-1} className="apx-drawer" data-kit={kitOpen(current) || undefined} data-beside={beside || undefined}
+        role="dialog" aria-modal={!beside} aria-label={rowSummary(current)}>
         {current.type === "draft" && kitOpen(current)
           ? <ProfileKitReview key={`${current.key}:${current.entry.publication.revision}`} entry={current.entry} pager={pager}
-            campaign={current.entry.campaignName} onClose={closeDrawer} onDone={done} />
+            campaign={current.entry.campaignName} chat={chatButton} onClose={closeDrawer} onDone={done} />
           : current.type === "draft" && full !== current.key && now !== null && opensAsReply(current, now)
-          ? <ReplyReview key={`${current.key}:${current.entry.publication.revision}`} row={current} onDone={done} onClose={closeDrawer}
+          ? <ReplyReview key={`${current.key}:${current.entry.publication.revision}`} row={current} chat={chatButton} onDone={done} onClose={closeDrawer}
             onFull={() => setFull(current.key)} />
           : <>
             {/* A blocker's own row carries its status, campaign and pager, so its header is just the close button. */}
             <header className="apx-drawer-head" data-blocker={current.type !== "draft" || undefined}>
               <h2 className={current.type === "draft" ? undefined : "sr-only"}>{current.type === "draft" ? "Review" : "Needs you"}</h2>
-              <button type="button" className="apx-close" aria-label="Close" onClick={closeDrawer}>×</button>
+              <span className="apx-head-acts">{chatButton}
+                <button type="button" className="apx-close" aria-label="Close" onClick={closeDrawer}>×</button></span>
             </header>
             <section className="ap-d apx-drawer-body" data-type={current.type} aria-live="polite">{detail(current)}</section>
           </>}

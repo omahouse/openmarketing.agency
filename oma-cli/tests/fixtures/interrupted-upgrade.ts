@@ -39,6 +39,7 @@ spyOn(agent, 'nativeAgent').mockImplementation(({ releaseDir }) => ({
     await hold('configure');
     return { credentialsChanged: false };
   },
+  async prepareDependencies() {},
   async configureCamofox() {},
 }) as unknown as ReturnType<typeof agent.nativeAgent>);
 spyOn(catalog, 'validateCatalogIngress').mockImplementation(async (_oma, settings) => planConsoleIngress(settings));

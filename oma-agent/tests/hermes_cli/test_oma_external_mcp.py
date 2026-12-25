@@ -12,7 +12,7 @@ from hermes_cli.config import atomic_config_replace, read_user_config_raw
 from hermes_cli.oma_campaigns.source import read_mapping
 from hermes_cli.oma_campaigns.sync import sync_campaign
 from hermes_cli.oma_workspace.server import WorkspaceHTTPServer
-from tests.hermes_cli.test_oma_managed_mcp import running
+from tests.hermes_cli.test_oma_managed_mcp import UMAMI, running
 from tests.oma_campaign_fixtures import bundle
 from tools import mcp_approved_http
 
@@ -174,6 +174,37 @@ def test_in_process_connect_needs_the_consoles_admin_proof(bundle, workspace, mo
     with pytest.raises(server.WorkspaceError) as stale:
         server.update_campaign_integration_connection(root, "demo", request, Lock(), admin_proof=[workspace[server.external_mcp.ADMIN_HEADER]])
     assert stale.value.status == 409
+
+
+def test_a_new_default_model_keeps_the_campaigns_app_routes(bundle, workspace):
+    """Settings → Agents → a new model reaches every role without taking its WordPress or OMA-hosted apps away."""
+    from hermes_cli.oma_campaigns.sync import sync_default_inheritance
+    from hermes_cli.oma_workspace import external_mcp, managed_mcp
+
+    home, root, cli = bundle
+    ident = "workspace_" + "a" * 32
+    wordpress = {"source": "external-mcp", "endpoint_id": ident}
+    campaign = root / "campaigns/demo/config.yaml"
+    atomic_config_replace(campaign, {**read_mapping(campaign), "integrations": ["wordpress", "umami"],
+                                     "integration_connections": {"wordpress": wordpress, "umami": UMAMI}})
+    assert cli(["install", "demo"]) == 0
+    external_mcp._save(home, {ident: external_mcp.Entry("Blog", URL, {"X-Api-Key": SECRET})})
+    managed_mcp.record_external_selection(home, "demo", "wordpress", wordpress)
+    managed_mcp.register_upstream(home, UMAMI, "https://umami.example.test/mcp", "Bearer fixture")
+    roles = sync_campaign(home, "demo")["agents"]
+
+    def profiles():
+        return {role: read_user_config_raw(home / "profiles" / role / "config.yaml") for role in roles}
+
+    before = profiles()
+    model = {"provider": "anthropic", "default": "claude-opus-5-6"}
+    atomic_config_replace(home / "config.yaml", {**read_user_config_raw(home / "config.yaml"), "model": model})
+    assert sync_default_inheritance(home) == ["demo"]
+    for role, profile in profiles().items():
+        assert profile["model"] == model
+        assert {"oma-registered-wordpress", "oma-umami"} <= set(profile["mcp_servers"])
+        assert profile["mcp_servers"] == before[role]["mcp_servers"]
+        assert profile["agent"]["enabled_toolsets"] == before[role]["agent"]["enabled_toolsets"]
 
 
 def test_default_agent_gets_every_registered_external_mcp_until_revoked(bundle, workspace, monkeypatch):

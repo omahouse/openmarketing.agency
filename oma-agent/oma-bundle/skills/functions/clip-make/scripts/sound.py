@@ -30,15 +30,16 @@ def loud(args, chain):
     return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", subprocess.run(["ffmpeg", "-v", "info", "-nostats", *args, "-filter_complex", chain + ",ebur128[m]", "-map", "[m]", "-f", "null", "-"], capture_output=True, text=True).stderr)[-1])
 
 
-def write_sound(source, ranges, speed, duration, video, out, bed=None):
-    """Joins the ranges with short fades at each cut, lays the bed under the voice, and writes video + sound to out."""
+def write_sound(source, ranges, speed, duration, video, out, bed=None, tail=0.0):
+    """Joins the ranges with short fades at each cut, lays the bed under the voice, and writes video + sound to out.
+    tail: seconds without a voice at the end (an end card); the bed goes on. duration is the whole film, with the tail."""
     parts, labels = [], []
     for i, ((a, b), sp) in enumerate(zip(ranges, speed)):
         dd = (b - a) / sp
         parts.append(f"[0:a]atrim={a:.3f}:{a + dd:.3f},asetpts=PTS-STARTPTS," + ("volume=0," if sp > 1 else "") + "afade=t=in:d=0.012,"
                      f"afade=t=out:st={max(0.0, dd - 0.025):.3f}:d=0.025[a{i}]")
         labels.append(f"[a{i}]")
-    join = ";".join(parts) + f";{''.join(labels)}concat=n={len(ranges)}:v=0:a=1"
+    join = ";".join(parts) + f";{''.join(labels)}concat=n={len(ranges)}:v=0:a=1" + (f",apad=pad_dur={tail:.3f}" if tail else "")
     voice_and = lambda i: join
     if bed:                                     # the bed sits bed["under"] dB under the voice and ducks a little more while people talk
         s0 = loud(["-i", source], join); m0 = loud(["-ss", f"{bed['from']:.2f}", "-t", f"{duration:.2f}", "-i", bed["file"]], "[0:a]anull")

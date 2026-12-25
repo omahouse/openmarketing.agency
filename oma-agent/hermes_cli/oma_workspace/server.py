@@ -49,7 +49,7 @@ from .channels import (
 )
 from .custom_mcp import CHECK_KEY, MCPCheckError, check_tools, toolkit_sign_in_link
 from . import integration_bindings as bindings
-from . import composio_status, external_mcp, host_keys, managed_mcp, model_catalog, provider_auth
+from . import claude_sign_in, composio_status, external_mcp, host_keys, managed_mcp, model_catalog, provider_auth
 from . import campaign_instructions, default_tools, owner_events, owner_time, plan_flow, planned_posts, previews, task_trace, team_state, uploads, wordpress_brand
 from .dashboard import request_local_dashboard
 from .errors import WorkspaceError, reply_with
@@ -1590,7 +1590,7 @@ def sync_agent_configuration(root, agent_id, request):
             )
             if not staged_key or (provider == "custom" and not configuration_url(model.get("base_url"))):
                 raise WorkspaceError(422, "Save the agent’s provider settings before syncing its API key.")
-            supplied = env[MODEL_KEY]
+            supplied = claude_sign_in.resolve(env[MODEL_KEY])
             model_catalog.check_claude_token(model, supplied)
             if name in env and env[name] != supplied:
                 raise WorkspaceError(422, "Two different values were supplied for the provider credential.")
@@ -1645,8 +1645,8 @@ def sync_campaign_configuration(root, campaign_id, request, *, deploy=False):
             name = MODEL_KEY if configuration_url(model.get("base_url")) else model_catalog.credential_env(model.get("provider"))
             if name is None or model.get("api_key") != "${" + name + "}":
                 raise WorkspaceError(422, "Save the model provider with the API key before syncing.")
-            model_catalog.check_claude_token(model, env[MODEL_KEY])
-            env = {**{key: value for key, value in env.items() if key != MODEL_KEY}, name: env[MODEL_KEY]}
+            model_catalog.check_claude_token(model, supplied := claude_sign_in.resolve(env[MODEL_KEY]))
+            env = {**{key: value for key, value in env.items() if key != MODEL_KEY}, name: supplied}
         if COMPOSIO_KEY in env:
             raise WorkspaceError(422, "Set up the shared Composio router in Settings.")
         if request.get("prepareDeployment") or (not deploy and "env" not in request):
@@ -1766,7 +1766,8 @@ def campaign_publications(root, campaign_id, query="", *, publication_id=None, r
         "edit": (pub.edit_publication, {"revision", "approver", "text"}, {"title"}),
         # A blocked delivery: try the same approved copy again (now, or at scheduled_at), or drop it. A drop names the
         # error it answers (result_digest), or the open question of a card that still holds its claim (block_event).
-        "retry": (retry.retry_blocked_publication, {"revision", "approver", "result_digest"}, {"scheduled_at"}),
+        # `mail` is the owner's answer about a directory's mail OMA left closed: open or confirmed.
+        "retry": (retry.retry_blocked_publication, {"revision", "approver", "result_digest"}, {"scheduled_at", "mail"}),
         "drop": (retry.drop_blocked_publication, {"revision", "approver"}, {"result_digest", "block_event"}),
     }
     try:
@@ -3020,8 +3021,8 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                 self, lambda: default_tools.reconcile_external(self.server.root, self.server.edit_lock)),
             default_tools.PATH: lambda: default_tools.serve(self),
             owner_time.PATH: lambda: owner_time.serve(self),
-            provider_auth.PATH: lambda: reply_with(self, lambda: provider_auth.update(
-                self.server.root.parent, self.read_update(1024))),
+            **{sign_in.PATH: lambda update=sign_in.update: reply_with(self, lambda: update(
+                self.server.root.parent, self.read_update(1024))) for sign_in in (provider_auth, claude_sign_in)},
             **uploads.post_routes(self),
             "/workspace/analytics": self.post_analytics,
             "/workspace/documents/layout": self.post_document_layout,
