@@ -22,6 +22,7 @@ import { Context } from './app-manager/core/context';
 import { publicAppAccessTargets, publicAppProbes } from './app-manager/apps/domains';
 import { consolePublicProbe, readTunnelHealth } from './tunnel-health';
 import { runPublicAccessVerification } from './public-access-check';
+import { runHostedAppAddresses } from './hosted-app-addresses';
 import { readCatalogHealth, recoverCatalogContainers } from './catalog-health';
 import { incidentJournal, incidentSummary, type IncidentInput } from './incidents';
 import { catalogSubject, coreSubject, dockerFailure, incidentMonitor } from './incident-monitor';
@@ -487,6 +488,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
     });
     let bridge: ReturnType<typeof startNativeAppManager> | undefined;
     let publicAccessWork: Promise<void> | undefined;
+    let appAddressWork: Promise<void> | undefined;
     let closeRelay: (() => Promise<void>) | undefined;
     let browserControl: ReturnType<typeof Bun.serve> | undefined;
     let browserWork: Promise<void> | undefined;
@@ -609,6 +611,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
         ]);
         return core ? [core, ...apps] : apps;
       } });
+      appAddressWork = runHostedAppAddresses({ oma, docker: catalogDocker(), signal: abort.signal, blocked: catalogBlocked, warn: warning });
       if (journal && monitoring) monitorWork = incidentMonitor(journal, warn).run({ signal: abort.signal,
         blocked: catalogBlocked, delivering,
         probeCore: async () => (await agent.readiness()).services,
@@ -632,7 +635,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
       phase = 'stopping';
       abort.abort();
       try {
-        const closed = await Promise.allSettled([bridge?.close(), browserControl?.stop(), browserWork?.catch(() => {}), closeRelay?.(), monitorWork, publicAccessWork,
+        const closed = await Promise.allSettled([bridge?.close(), browserControl?.stop(), browserWork?.catch(() => {}), closeRelay?.(), monitorWork, publicAccessWork, appAddressWork,
           watchControl.then(() => watch?.stop())]);
         journal?.close();
         for (const result of closed) if (result.status === 'rejected') throw result.reason;
