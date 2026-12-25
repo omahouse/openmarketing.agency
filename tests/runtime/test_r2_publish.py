@@ -158,6 +158,29 @@ class StackPublishTests(unittest.TestCase):
         self.assertEqual(events, [(op, key) for key in assets for op in ("put-object", "public")]
                          + [("get-object", STACK_INDEX), ("put-object", STACK_INDEX)])
 
+    def test_separate_release_line_never_touches_the_stable_folder_or_index(self):
+        keys = []
+
+        def aws(_endpoint, op, *args):
+            keys.append(args[args.index("--key") + 1])
+            return result(stderr="(NoSuchKey)", code=1) if op == "get-object" else result()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            archive = stack_assets(folder)[0]
+            with patch.object(publisher, "aws", side_effect=aws), patch.object(publisher, "require_public"):
+                publisher.publish("stack", STACK_VERSION, folder, "bucket", "endpoint", PUBLIC_BASE,
+                                  platform="linux/amd64", line="cloud")
+            self.assertIn(f"cloud/versions/{STACK_VERSION}/{archive.name}", keys)
+            self.assertEqual(keys[-1], "cloud/versions/releases.json")
+            self.assertTrue(all(key.startswith("cloud/") for key in keys), keys)
+            with patch.object(publisher, "aws") as unused:
+                for line in ("", "../versions", "Cloud", "a/b"):
+                    with self.subTest(line=line), self.assertRaisesRegex(ValueError, "lowercase name"):
+                        publisher.publish("stack", STACK_VERSION, folder, "bucket", "endpoint", PUBLIC_BASE,
+                                          platform="linux/amd64", line=line)
+            unused.assert_not_called()
+
     def test_missing_restricted_checksum_cannot_upload_or_advertise(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(publisher, "aws") as aws:
             folder = Path(tmp)
