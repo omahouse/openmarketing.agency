@@ -5,6 +5,8 @@
 {execution_scope}
 {seo_scope}
 
+The user can ask for changes while you work: each request is a comment on this card by a name that ends in `(owner)`, either in your context or as a note during the run. Treat it as the user's decision about their own campaign, and apply it to the definition, the agents and the campaign's short plan. When it conflicts with the evidence or a platform rule, apply as much as you can and say why in your completion summary.
+
 Keep the campaign ID and name. Preserve the reviewed roster unless the chosen workflow needs a missing role, and always retain the orchestrator and publisher. Follow the play whose ID this campaign has (`seo-blog-engine`, `technical-seo-sweep`, `founder-posts`, `buying-intent-listening`, `tutorials`, `product-hunt-launch`, `directory-listings` or `product-social`): its roster, skills, jobs, rules and pinned functions. For SEO, also read `research/search.md` and `research/search/foundation.yaml`.
 
 Load `references/campaign-tools.md` with `skill_view` in `oma-campaigns`. Declare the canonical IDs of providers used in the plan in `integrations`, even when an account still needs to be connected, but only tools the operator can connect: an OMA local app or a Composio toolkit with one-click sign-in, no developer app needed (such as Toolfound MCP and Product Hunt MCP), or Instant ([tool rules](../../../oma-campaigns/references/campaign-tools.md)). Hosting and other observed providers that need the operator's own credentials, such as Vercel, are not campaign tools. Carry forward saved integrations and `integration_connections` from the draft. A public account or observed provider is evidence to evaluate, not proof of access; an account connected in Campaign → Tools is where the campaign publishes. Direct the operator to **Campaign → Tools** in Console for connection setup.
@@ -27,11 +29,12 @@ For the product social campaign, follow the `product-social` rules: copy the pla
 
 Write each agent’s `config.yaml` and brand-specific `SOUL.md` with the needed toolsets and exact bundled `oma_skills` and honor the role’s `skills.enabled` policy. Give the review role a bounded job that reads the saved campaign `plans`, existing evidence and the board. It should queue the next missing deliverable and avoid duplicating open work. Use the existing job fields and spread checks across different times from other campaigns' jobs. Schedule the orchestrator's `campaign-review` from the plan's pace, not the play's cadence: at least once a day, and `2n` times a day when the plan ships `n` items a day ([how often the team lead reviews](../../../oma-campaigns/references/review-signals.md#how-often-the-team-lead-reviews)). Take other jobs' cadences from the play the campaign follows; no job runs more often than hourly unless the play says so, since every run costs a model turn and platform rate limits. Declare the jobs only; OMA controls scheduling.
 
-Do not edit the draft or provision: once every campaign card is done, the board replaces each draft with its staged definition and installs it paused.
+Do not edit the draft or provision: once this card is done, the board replaces the draft with your staged definition and installs the campaign paused.
 
 **Check**
 
 - Run `{python} {campaign_helper} validate campaign oma/staging/{campaign}.yaml` and `validate agent <path>` for each of its agents.
 - Confirm the plan shows the first deliverable, its evidence and fallback, the channel decisions, and any verified write targets.
+- Confirm that each request of the owner in this card's comments is applied, or its conflict explained in your summary.
 - Confirm the plan opens with the campaign start: existing work read, waiting replies answered, and the opening batch on each channel before its cadence.
 - Confirm the orchestrator's `campaign-review` runs at least once a day, and `2n` times a day when the plan ships `n` items a day (twice a day for directory listings).

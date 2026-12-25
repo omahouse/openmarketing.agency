@@ -897,7 +897,14 @@ def _unconnectable_tools(config: dict) -> list[str]:
 
 
 def install(home: Path, campaign_id: str) -> dict:
-    """Provision a legacy saved definition without starting it."""
+    """Provision a saved definition without starting it. A campaign of the onboarding plan needs its own plan first."""
+    from hermes_cli.oma_workspace.errors import WorkspaceError
+    from hermes_cli.oma_workspace.onboarding import require_plan
+
+    try:
+        require_plan(home, campaign_id)
+    except WorkspaceError as error:
+        raise ValueError(str(error)) from None
     return _install(home, campaign_id)
 
 

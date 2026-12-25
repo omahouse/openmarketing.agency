@@ -101,11 +101,11 @@ Don't store chat messages in the Console's database. The Agent's sessions are th
 Onboarding looks like one long process, but it is a set of Kanban tasks with a stop in the middle, where you decide.
 
 ```text
- link ─► research tasks ─► draft campaigns ─► YOU CONFIRM
+ link ─► research tasks ─► campaign ideas ─► YOU PICK ONE
                                                   │
-                   design + one task per campaign ◄┘
+                     a task writes its full plan ◄┘
                                 │
-                    installed, but paused ─► YOU START ─► kickoff tasks
+                    installed, but paused ─► YOU CONNECT ITS TOOLS ─► it starts ─► kickoff tasks
 ```
 
 ### From the link to a plan
@@ -120,25 +120,29 @@ Onboarding looks like one long process, but it is a set of Kanban tasks with a s
              └─► creatives-own ─────┘
 ```
 
-4. **Do the research.** The Gateway's dispatcher starts each task when the ones before it are done. The last one, `playbook`, writes the strategy, and saves the proposed campaigns as drafts with the `campaigns` command of `board.py`.
+`start` also adds what a first campaign needs next, so you don't wait for it later: brand visuals, the design system, a refresh of the playbook, and `campaign-1`, the task that writes the full plan of the campaign OMA will suggest. The research goes first.
+
+4. **Do the research.** The Gateway's dispatcher starts each task when the ones before it are done. The last one, `playbook`, writes the strategy, and saves the proposed campaigns as drafts with the `campaigns` command of `board.py`. The first of them is the one OMA suggests.
 5. **Show the progress.** The Console reads the board through `readOnboardingProgress` in [`onboarding-progress.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/lib/server/onboarding-progress.ts).
 
-If you ask for changes to the plan, `requestPlanChanges` in [`onboarding.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/app/actions/onboarding.ts) leads to `revise` in `board.py`. This adds a `plan-revision-1` task, and you review the plan again when it is done.
+If you ask for changes to the plan in the chat, OMA runs `revise` in `board.py`. This adds a `plan-revision-1` task, and the ideas update when it is done.
 
-### From the plan to paused campaigns
+### From the plan to an installed campaign
 
-6. **Confirm.** `confirmPlan` in `app/actions/onboarding.ts` sends the list of campaigns you unticked. On the Agent, `confirm_onboarding` refuses if the research or a revision is still running.
-7. **Create the second stage.** `confirm` in `board.py` adds the tasks from `confirmed_stage`: brand visuals, the design system, a refresh of the playbook, and the tasks that write each campaign's full plan and team.
-8. **Install.** `confirm` also creates a cron job that runs `provision` every 10 minutes. Until all the campaign tasks are done, `provision` does nothing. Then it installs each campaign paused and removes the job. So a short wait after the last task is normal.
+6. **Pick one.** The setup chat at `/onboarding/plan` shows the ideas. `pickCampaignAction` in [`first-campaign.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/app/actions/first-campaign.ts) calls `POST /workspace/onboarding/setup`, and `setup_campaign` on the Agent runs the `setup` command of `board.py`. The first pick confirms the plan. The other campaigns stay drafts, with nothing installed.
+7. **Write its plan.** If the campaign is the one OMA suggested, its task is already done or under way. For another one, `setup` adds a task of its own, `campaign-2` and so on. Until that plan is written, the Console shows the short one of its play, from `flow` in `play.yaml`. It also offers the apps the play always uses to connect: `play_tools` in [`kickoff.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/kickoff.py) takes them from the core channels in `requires`. If you ask OMA for a change in the meantime, it runs `steer` in `board.py`, which adds your words to that task as a comment.
+8. **Install.** `CampaignInstallWorker` in [`campaign_installs.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_workspace/campaign_installs.py) runs `provision` for a picked campaign whose task is done. It looks every 5 seconds while a campaign is being set up, and every 5 minutes otherwise. A cron job does the same every 10 minutes, in case the Workspace service is down. A campaign whose plan isn't written yet can't be installed, from its page or by command.
 9. **Build the team.** `_install` in [`oma_campaigns/install.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/install.py) creates the board `campaign-<id>` and one Hermes profile per role. It writes `lifecycle_state: paused` before it creates anything that could run.
 
 ### Starting the campaign
 
-10. **Press Start.** `changeCampaignRunAction` in [`workspace.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/app/actions/workspace.ts) calls `changeCampaignRunState` in [`agent-workspace.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/lib/server/agent-workspace.ts). It syncs the settings to the profiles, then sends `resumed` to `/workspace/campaigns/{id}/lifecycle`.
-11. **Wake it up.** `change_campaign_lifecycle` in [`oma_workspace/server.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_workspace/server.py) runs `set_lifecycle` in [`lifecycle.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/lifecycle.py). If no model is set, the campaign stays paused. Otherwise its scheduled jobs start, and `queue_kickoff` in [`kickoff.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/kickoff.py) puts the campaign's first tasks on the board. That happens only on the first start.
+10. **Go through the steps.** The setup chat shows the plan, the team, your instructions and the tools. [`lib/first-campaign.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/lib/first-campaign.ts) has the steps. The campaign stays paused until you select **Start campaign** on the last one. The button appears once each tool the campaign keeps works and you gave it the test account and the badge choice it asks for.
+
+    That button calls `startCampaignAction` in [`first-campaign.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/app/actions/first-campaign.ts). A campaign from outside the plan, or one you paused, is started from its own page with `changeCampaignRunAction` in [`workspace.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/app/actions/workspace.ts). Both call `changeCampaignRunState` in [`agent-workspace.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/lib/server/agent-workspace.ts). It checks the tools again, syncs the settings to the profiles, then sends `resumed` to `/workspace/campaigns/{id}/lifecycle`.
+11. **Wake it up.** `change_campaign_lifecycle` in [`oma_workspace/server.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_workspace/server.py) runs `set_lifecycle` in [`lifecycle.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/lifecycle.py). If no model is set, the campaign stays paused. Otherwise its scheduled jobs start, and `queue_kickoff` in [`kickoff.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/kickoff.py) puts the campaign's first tasks on the board. That happens only on the first start. If you changed the tools or wrote instructions since the plan was written, the team lead updates the plan and the team first, and the first tasks wait for that. If one of those two cards gets blocked, the first tasks start without it.
 
 <Callout type="info">
-Confirming a plan never starts a campaign. The code is strict about it on purpose: the Workspace API refuses a confirmation that asks for campaigns to be started.
+Picking a campaign or confirming a plan never starts one. The code is strict about it on purpose: the Workspace API refuses a confirmation that asks for campaigns to be started. A campaign starts only when you start it, in the Console or by asking OMA in a chat.
 </Callout>
 
 ## From a task to a published post
@@ -207,7 +211,7 @@ Then find your symptom:
 | Chat doesn't answer | `oma logs gateway` |
 | A page shows old data, or a save returns an error | `oma logs workspace` |
 | A save returns `409` | Often not a bug. The record changed after the page loaded it. |
-| Onboarding stands still | The `oma-onboarding` board: look for a task that is blocked. After you confirm, allow up to 10 minutes for the install job. |
+| Onboarding stands still | The `oma-onboarding` board: look for a task that is blocked. A campaign is installed a few seconds after its own task is done. |
 | A campaign does nothing | Is it `resumed`? Is it in Control mode? Are its tasks blocked? |
 | A task is `ready` but doesn't start | `oma logs gateway`, because the dispatcher runs there. The role may also be busy with another task. |
 | A task failed | Its log: `.oma/agent/kanban/boards/campaign-<id>/logs/<task-id>.log` |

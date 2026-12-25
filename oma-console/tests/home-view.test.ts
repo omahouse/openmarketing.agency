@@ -104,7 +104,7 @@ test("after a read fails, Home keeps the session it has on screen and says so in
   // The last good session stays, drawn with the banner over it: the thread and the column.
   const kept = home(session({ campaigns: [pulse, running, tutorials], started: true }), raw);
   assert.match(kept, /<section class="hm-thread" aria-label="OMA">/);
-  assert.match(kept, /Your 3 campaigns are being set up\./);
+  assert.match(kept, /Setup is done and Buying-Intent Listening is running\./);
   assert.match(kept, /<div class="ds-warn hm-alert"><span role="alert">Couldn’t reach your workspace just now\.<\/span><button[^>]*>Try again<\/button>/);
   // The server's words, which name oma-agent, show only inside Technical details.
   assert.match(kept, /<details class="ds-tech"><summary>Technical details<svg[^]*?<\/summary><pre>Couldn’t reach the agent workspace\. Check that oma-agent is running\.<\/pre><\/details>/);
@@ -194,11 +194,11 @@ test("someone without a confirmed plan goes back to their step, and a confirmed 
   }
   for (const phase of ["launching", "saved"] as const) {
     await t.test(`confirmed, ${phase}`, async (t) => {
-      const { to, html } = await homePage(t, session({ phase }));
+      const { to, html } = await homePage(t, session({ phase, campaigns: [tutorials] }));
       assert.equal(to, null);
       // The column shows what OMA is doing; the chat holds the team lead's thread, with the workspace chat going on under it.
       assert.match(html, /<main><aside class="hm-side" aria-label="What OMA is doing">/);
-      assert.match(html, /<aside><div class="hm">[^]*<section class="hm-thread"[^]*Your 3 campaigns are being set up\.[^]*the workspace chat/);
+      assert.match(html, /<aside><div class="hm">[^]*<section class="hm-thread"[^]*YouTube tutorials is being set up: [^]*the workspace chat/);
       assert.doesNotMatch(html, /the campaign column/);
     });
   }
@@ -208,11 +208,13 @@ test("someone without a confirmed plan goes back to their step, and a confirmed 
     assert.match(html, /^<main><p>the campaign column<\/p><\/main><aside><div class="hm">[^]*Nothing is waiting for your OK right now\.[^]*the workspace chat/);
     assert.doesNotMatch(html, /Getting started/);
   });
-  await t.test("every campaign set up, steps still open: the campaign column, not the feed", async (t) => {
-    const { to, html } = await homePage(t, session({ setup: setUp, campaigns: [pulse, listening, { ...tutorials, state: "ready" }] }));
-    assert.equal(to, null);
-    assert.match(html, /^<main><p>the campaign column<\/p><\/main><aside><div class="hm">/);
-    assert.doesNotMatch(html, /hm-side|All set up/);
+  await t.test("a campaign set up, steps still open: the campaign column, not the feed, also while another one is set up", async (t) => {
+    for (const campaigns of [[pulse, listening, { ...tutorials, state: "ready" as const }], [listening, tutorials]]) {
+      const { to, html } = await homePage(t, session({ setup: setUp, campaigns }));
+      assert.equal(to, null);
+      assert.match(html, /^<main><p>the campaign column<\/p><\/main><aside><div class="hm">/);
+      assert.doesNotMatch(html, /hm-side|All set up/);
+    }
   });
   await t.test("setup skipped: the chat, without reading a session there isn't", async (t) => {
     const { to, html, marked } = await homePage(t, session({ confirmed: false, phase: "starting" }), { skipped: true });

@@ -175,6 +175,7 @@ test("setup: an owner who finished agent setup holds a full and a read-only key"
 });
 
 const assigned = [
+  "action:app/actions/first-campaign.ts#finishInstructionsAction", "action:app/actions/first-campaign.ts#startCampaignAction",
   ...["changeCampaignRunAction", "saveCampaignPlanAction", "saveCampaignIntegrationConnectionAction", "reuseCampaignToolAction",
     "composioSignInAction", "updateCampaignToolAction", "updateAppLoginAction", "saveCampaignInstructionsAction",
     "undoCampaignInstructionsAction", "applyCampaignInstructionsAction", "loadInstructionsVersionAction", "syncCampaignAgentsAction",

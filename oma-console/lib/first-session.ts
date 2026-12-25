@@ -5,7 +5,7 @@
  */
 
 import type { HarborTone } from "@/components/design-system";
-import { approvalsPath, campaignPath } from "@/lib/console-links";
+import { approvalsPath, campaignPath, campaignSetupPath } from "@/lib/console-links";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 import type { OnboardingPhase, StepId, StepState } from "@/lib/onboarding-progress";
 
@@ -24,7 +24,12 @@ export type SessionCampaign = {
   tools: SessionTool[] | null;
   /** Its colour, as everywhere it appears. */
   tone?: HarborTone;
+  /** It hasn't run yet, so the person goes on with it in the setup chat. */
+  guided?: true;
 };
+
+/** A campaign of the plan that nobody picked yet. */
+export type SessionIdea = { id: string; name: string };
 
 export type SetupStep = {
   key: string; label: string; state: StepState; campaignId?: string;
@@ -78,7 +83,10 @@ export type FirstSessionState = {
   setup: { steps: SetupStep[]; running: boolean; problem: string };
   /** What onboarding did before the plan was confirmed: reading the site, the market, the playbook. */
   research?: ResearchDone[];
+  /** The campaigns the person picked from the plan. */
   campaigns: SessionCampaign[];
+  /** The plan's other campaigns, to set up whenever they want. */
+  ideas?: SessionIdea[];
   /** A campaign has run at least once. Pausing it later doesn't undo the Connect step. */
   started: boolean;
   /** The draft waiting first for the person, in the campaign they're starting with when it has one. */
@@ -115,13 +123,14 @@ export function connected(campaign: SessionCampaign) {
 }
 
 /**
- * The campaign that can show a result fastest, which the person starts with: one already running, else the one with
- * the fewest tools left to connect. The plan's order breaks ties, so the choice stays put while nothing changes.
+ * The campaign that can show a result fastest, which the person starts with: one already running, else one that is set
+ * up, with the fewest tools left to connect. The plan's order breaks ties, so the choice stays put while nothing changes.
  */
 export function focusCampaign(campaigns: SessionCampaign[]): SessionCampaign | null {
   const running = campaigns.find(({ state }) => state === "running");
   if (running) return running;
-  const missing = (campaign: SessionCampaign) => campaign.tools === null ? Infinity : unconnected(campaign).length;
+  const missing = (campaign: SessionCampaign) => campaign.tools === null ? Infinity
+    : unconnected(campaign).length + (campaign.state === "setting-up" ? 1000 : 0);
   return campaigns.reduce<SessionCampaign | null>((best, campaign) => !best || missing(campaign) < missing(best) ? campaign : best, null);
 }
 
@@ -178,7 +187,7 @@ export function checklist(state: FirstSessionState): ChecklistItem[] {
     { key: "rules", label: "Set the ground rules", detail: done.rules ? "Saved" : "What needs your OK" },
     {
       key: "draft", label: "Approve your first draft",
-      detail: done.draft ? "" : state.draft ? "It’s in the chat now" : focus?.state === "running" ? "Arrives in a few minutes" : "",
+      detail: done.draft ? "" : state.draft ? "It’s in the chat now" : focus?.state === "running" ? "On its way" : "",
     },
   ];
   // Setup runs on its own; of the rest, the first one not done is the one to do now.
@@ -202,6 +211,11 @@ type SetupState = Pick<FirstSessionState, "confirmed"> & {
 /** Every campaign is set up, as the "Campaigns set up" step says: Home's column shows what each campaign is doing. */
 export function campaignsSetUp({ confirmed, setup, campaigns }: SetupState) {
   return confirmed && !setup.running && campaigns.length > 0 && campaigns.every(({ state }) => state !== "setting-up");
+}
+
+/** At least one campaign is set up: Home's column shows what the campaigns are doing, also while another one is set up. */
+export function campaignsUnderway({ confirmed, campaigns }: Pick<SetupState, "confirmed" | "campaigns">) {
+  return confirmed && campaigns.some(({ state }) => state !== "setting-up");
 }
 
 /** A first-session step that waits for the person, as an empty page names it. */
@@ -232,9 +246,9 @@ export function rulesLine(level: ApprovalLevel) {
 export type ThreadCampaign = {
   id: string;
   name: string;
-  status: "setting-up" | "paused" | "needs" | "working";
+  status: "idea" | "setting-up" | "paused" | "needs" | "working";
   line: string;
-  /** Where the card opens: the campaign, its accounts or its drafts; none while it is being set up. */
+  /** Where the card opens: its setup, the campaign, its accounts or its drafts. */
   href?: string;
 };
 
@@ -259,68 +273,75 @@ const listed = (names: string[]) => new Intl.ListFormat("en-GB", { type: "conjun
  * A campaign that hasn't started, as its row or card says it: what it needs, and where it opens. A row says only what
  * it needs, as the design's list does; the card says what comes next too.
  */
-function waitingCampaign(campaign: SessionCampaign, setUp: boolean, row = false): ThreadCampaign {
+function waitingCampaign(campaign: SessionCampaign, row = false): ThreadCampaign {
   const missing = unconnected(campaign).map(({ name }) => name);
   const settingUp = campaign.state === "setting-up";
   const needs = missing.length ? `Needs ${listed(missing)}` : "";
   return {
     id: campaign.id, name: campaign.name, status: settingUp ? "setting-up" : "paused",
-    line: row ? needs || (settingUp ? "Needs no accounts" : "Ready to start")
-      : settingUp || !setUp
-      ? (needs ? `${needs}. You can connect ${missing.length === 1 ? "it" : "them"} when setup finishes.` : "Needs no accounts. You can start it when setup finishes.")
+    line: row ? (settingUp ? "Its plan is being written" : needs || "Ready to start")
+      : settingUp ? "Its plan is being written. You can go on with its setup meanwhile."
       : needs ? `${needs} before it can start.` : "Ready to start. Nothing goes out without your OK.",
-    // While it is being set up its pages would offer Start too early, so it opens nothing yet.
-    ...(!settingUp && { href: campaignPath(campaign.id, missing.length ? "tools" : undefined) }),
+    // Until it first runs, the person goes on with it in the setup chat. Its own page would offer Start too early.
+    ...(campaign.guided ? { href: campaignSetupPath(campaign.id) }
+      : !settingUp && { href: campaignPath(campaign.id, missing.length ? "tools" : undefined) }),
   };
 }
 
 /**
- * The team lead's first-session messages, as the design draws them: the campaigns that can wait, then one message on
- * where things stand, with the card of the campaign to start with. That message follows the workspace: setup running,
- * set up and waiting to start, running with drafts for the person's OK, or running with none yet.
+ * The team lead's first-session messages, as the design draws them: the campaigns that can wait, the plan's ideas once
+ * one campaign runs, then one message on where things stand, with the card of the campaign to start with. That message
+ * follows the workspace: being set up, set up and waiting to start, running with drafts for the person's OK, or running
+ * with none yet.
  */
 export function firstSessionThread(state: FirstSessionState): ThreadMessage[] {
   if (!state.confirmed) return [];
-  const steps = Object.fromEntries(checklist(state).map((item) => [item.key, item.state])) as Record<ChecklistKey, ChecklistItem["state"]>;
-  const setUp = steps.setup === "done";
   const focus = focusCampaign(state.campaigns);
-  const count = state.campaigns.length;
   const messages: ThreadMessage[] = [];
+  if (!focus) return messages;
   const others = state.campaigns.filter(({ id, state: s }) => id !== focus?.id && s !== "running" && s !== "stopping");
-  if (focus && others.length) {
+  if (others.length) {
     messages.push({
       id: "others", from: lead, step: "connect",
       paragraphs: [others.length === 1 ? "The other campaign can wait until you have a minute. It stays paused until then."
         : `The other ${others.length} can wait until you have a minute. They stay paused until then.`],
-      campaigns: { look: "list", items: others.map((campaign) => waitingCampaign(campaign, setUp, true)) },
+      campaigns: { look: "list", items: others.map((campaign) => waitingCampaign(campaign, true)) },
     });
   }
   const app = state.apps && reachApps.find((name) => state.apps?.[name]);
-  if (!setUp) {
-    const being = `Your ${plural(count, "campaign")} ${count === 1 ? "is" : "are"} being set up.`;
+  if (focus.state === "setting-up") {
+    const being = `${focus.name} is being set up`;
+    const long = `${being}: I’m writing its plan, which usually takes a few minutes.`;
     messages.push({
       id: "now", from: lead, step: "setup",
-      paragraphs: [state.setup.problem
-        ? `${being.slice(0, -1)}, and setup stopped before it finished. Ask me here and I’ll look into it.`
-        : app ? `${being} It takes about a minute. I’ll ping you on ${reachNames[app]} the moment setup is done, so you don’t have to keep this open.`
-        : state.apps ? `${being} It takes about a minute. While you wait, set up channel below and I’ll ping you there the moment setup is done, so you don’t have to keep this open.`
-        : `${being} It takes about a minute.`],
+      paragraphs: [state.setup.problem ? `${being}, and setup stopped before it finished. Ask me here and I’ll look into it.`
+        : app ? `${long} You don’t have to keep this open: I’ll tell you on ${reachNames[app]} when drafts wait for your OK.`
+        : state.apps ? `${long} You don’t have to keep this open: set up channel below and I’ll tell you there when drafts wait for your OK.`
+        : long],
       ...(!app && state.apps && !state.setup.problem && { link: { text: "set up channel", href: "/channels" } }),
-      ...(focus && { campaigns: { look: "card" as const, items: [waitingCampaign(focus, false)] } }),
+      campaigns: { look: "card", items: [waitingCampaign(focus)] },
     });
     return messages;
   }
-  if (!focus) return messages;
   const running = focus.state === "running" || focus.state === "stopping";
   if (!running) {
     messages.push({
       id: "now", from: lead, step: "connect",
       paragraphs: [`Setup is done. Start with ${focus.name}: it can show you a result fastest. Nothing goes live until you approve it.`],
-      campaigns: { look: "card", items: [waitingCampaign(focus, true)] },
+      campaigns: { look: "card", items: [waitingCampaign(focus)] },
     });
     return messages;
   }
-  const all = state.campaigns.every(({ state: s }) => s === "running" || s === "stopping");
+  if (state.ideas?.length) {
+    messages.push({
+      id: "ideas", from: lead, step: "done",
+      paragraphs: [`Do you want to start another one? Your plan has ${plural(state.ideas.length, "more campaign")}, with the same four steps.`],
+      campaigns: { look: "list", items: state.ideas.map(({ id, name }) => ({
+        id, name, status: "idea", line: "Not set up yet", href: campaignSetupPath(id),
+      })) },
+    });
+  }
+  const all = state.campaigns.length > 1 && state.campaigns.every(({ state: s }) => s === "running" || s === "stopping");
   const done = all ? "Setup is done and your campaigns are running." : `Setup is done and ${focus.name} is running.`;
   // The drafts' card is the campaign whose draft comes first: the one to start with, when it has any.
   const drafts = state.draft && state.campaigns.find(({ id }) => id === state.draft?.campaignId);
@@ -345,7 +366,7 @@ export function firstSessionThread(state: FirstSessionState): ThreadMessage[] {
       : `${done} Its first draft comes to you as soon as it’s ready. Nothing goes live until you approve it.`],
     campaigns: { look: "card", items: [{
       id: focus.id, name: focus.name, status: "working",
-      line: state.approved ? "New drafts wait for you on the Approvals page." : "Drafting now. This usually takes a few minutes.",
+      line: state.approved ? "New drafts wait for you on the Approvals page." : "Drafting now. The first draft can take an hour or two.",
       href: campaignPath(focus.id),
     }] },
   });

@@ -192,6 +192,10 @@ const campaign = record.extend({
   goals: strings, plans: strings, board: z.string(),
   /** The plan's short flow, as the team lead saved it; read with `readSavedPlanFlow`, which refuses a malformed one. */
   flow: z.unknown().optional(),
+  /** The short flow of the campaign's play, sent only until the campaign has its own. */
+  playFlow: z.unknown().optional(),
+  /** How far the setup of a campaign of the onboarding plan is, until it first runs. An `idea`, which nobody picked yet, has no plan of its own. */
+  setup: z.enum(["idea", "planning", "blocked", "installing", "failed", "installed"]).optional().catch(undefined),
   /** What the team lead learned running the campaign: its `learnings.md`, as Markdown. */
   learnings: z.string().optional(),
   /**
@@ -769,6 +773,8 @@ const toolConnections = z.object({
   configured: z.boolean(), connections: z.record(toolkitSlug, z.boolean().nullable()),
   instant: z.record(toolkitSlug, z.boolean()).optional(),
   revision: revision.optional(),
+  // The campaign's own plan is still being written: these are the apps its play always uses, to sign in to meanwhile.
+  early: z.boolean().optional(),
   // Older agents send none; a shape this Console doesn't know leaves the reuse choices out, never the tools.
   elsewhere: z.array(elsewhereTool).max(256).optional().catch(undefined),
   // Old Agents included undeclared recommendations; do not render them or treat them as required for start.

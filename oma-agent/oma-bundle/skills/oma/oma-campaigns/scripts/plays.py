@@ -53,7 +53,7 @@ TOP_REQUIRED = [
     "requires", "roster", "deliverables", "jobs", "kpis", "limits", "slots", "kickoff",
     "plan", "rules",
 ]
-TOP_OPTIONAL = ["notice", "tools", "pairs_with", "based_on", "example", "ideas", "results"]
+TOP_OPTIONAL = ["notice", "tools", "flow", "pairs_with", "based_on", "example", "ideas", "results"]
 NOTICE_LENGTH = 160
 FITS_KEYS = {"product_types", "stages", "best_when", "avoid_when"}
 REQUIRE_KEYS = {"channel", "mode", "fallback", "optional", "note"}
@@ -74,6 +74,9 @@ FROM_PLAY_WINDOWS = ("daily", "weekly", "28d", "per-send", "lifetime")
 SNAKE_METRIC = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 SLOT_KEYS = {"id", "required", "source", "ask"}
 KICKOFF_KEYS = {"owner", "task", "title", "after"}
+# A play's short plan has the format of a campaign's `flow` (references/plan-flow.md): these lines, at most this long.
+FLOW_KEYS = {"goal", "loop", "steps"}
+FLOW_STEP_KEYS = {"title", "text", "agent", "tool", "glyph", "when", "handoff"}
 # results.work: the play's own sections of "What OMA did" on the Results tab, filled by its agents with `work-save`.
 # hermes_cli/oma_campaigns/work_done.py reads them by the same rules and leaves out a section that breaks one.
 RESULT_SECTION_KEYS = {"id", "title", "stages", "aside", "facts"}
@@ -787,6 +790,36 @@ def _check_slots(data, vocab, where, rep):
                 rep.err(where, f"outcome uses {{{name}}} but there is no slot '{name}'")
 
 
+def _check_lines(item, required, optional, where, rep):
+    for key, limit in {**required, **optional}.items():
+        if (key in item or key in required) and not (nonempty_str(item.get(key)) and len(item[key].strip()) <= limit):
+            rep.err(where, f"{key} must be a non-empty line of at most {limit} characters")
+
+
+def _check_flow(data, where, rep, roles):
+    """The short plan the Console shows for a campaign until the team's own is written."""
+    if "flow" not in data:
+        return
+    flow = data["flow"]
+    steps = flow.get("steps") if isinstance(flow, dict) else None
+    if not isinstance(steps, list) or not steps or not all(isinstance(step, dict) for step in steps):
+        rep.err(f"{where} flow", "must have a goal and a list of steps")
+        return
+    check_unknown(flow, FLOW_KEYS, f"{where} flow", rep)
+    _check_lines(flow, {"goal": 120}, {"loop": 16}, f"{where} flow", rep)
+    for i, step in enumerate(steps):
+        w = f"{where} flow.steps[{i}]"
+        check_unknown(step, FLOW_STEP_KEYS, w, rep)
+        _check_lines(step, {"title": 28, "text": 72}, {"when": 16, "handoff": 16}, w, rep)
+        if step.get("agent") not in {*roles, "you"}:
+            rep.err(w, f"agent '{step.get('agent')}' is not a role in the roster, or `you`")
+        if not (step.get("tool") or step.get("glyph")):
+            rep.err(w, "give the step a tool or a glyph")
+    # The Console introduces each agent with its first step.
+    if idle := [role for role in roles if role not in {step.get("agent") for step in steps}]:
+        rep.err(f"{where} flow", f"give every role a step: {', '.join(sorted(idle))} has none")
+
+
 def _check_kickoff_and_plan(data, where, rep, roles):
     kickoff = data.get("kickoff")
     if not isinstance(kickoff, list) or len(kickoff) < 2:
@@ -892,6 +925,7 @@ def validate_play(pid: str, info: dict, vocab: dict, rep: Report, skill_ids):
     _check_results(data, where, rep)
     _check_slots(data, vocab, where, rep)
     _check_kickoff_and_plan(data, where, rep, roles)
+    _check_flow(data, where, rep, roles)
     _check_reference_files(data, info, where, rep)
     _check_related_plays_and_ideas(data, info, where, rep, write_req)
     return data

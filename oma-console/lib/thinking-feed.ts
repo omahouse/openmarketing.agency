@@ -72,7 +72,8 @@ export function thinkingFeed(session: FirstSessionState): FeedCard[] {
     const first = focusCampaign(session.campaigns);
     cards.push({
       id: "plan", title: "Plan confirmed", state: "done", tone: "mint", at: null,
-      line: `${count} ${count === 1 ? "campaign" : "campaigns"}${first && count > 1 ? `, starting with ${first.name}` : ""}.`,
+      line: first && session.ideas?.length ? `Starting with ${first.name}.`
+        : `${count} ${count === 1 ? "campaign" : "campaigns"}${first && count > 1 ? `, starting with ${first.name}` : ""}.`,
     });
   }
   const briefed = new Set<string>();

@@ -162,6 +162,18 @@ kickoff:
   - {owner: researcher, task: "Study 15 to 20 past launches in the product's topics from the last 12 months (taglines, gallery order, film length and style, the first comment's shape, weekday, votes, featuring), and write the first-comment and Forums notes with maker-notes."}
   - {owner: writer, task: "Write the maker's Product Hunt profile kit and the launch page with launch-page from the study and the captures, with the maker's first comment drafted for them to edit. The kit's card asks whether the maker can answer comments for the first four hours of the plan's launch day (rules.md, Asking the maker). The page carries that day as launch_date. Read the connected YouTube channel for the film's upload, and put what it still needs from the maker into the same kit (rules.md, The film on YouTube)."}
 
+flow:
+  goal: "People discover your product on its Product Hunt launch day, and sign up."
+  steps:
+    - {title: "Account and reach", text: "Checks your account, counts your reach and studies past launches.", agent: researcher, glyph: baseline, when: "First", handoff: "The facts"}
+    - {title: "Launch plan", text: "Sets the launch day and the week plan that leads up to it.", agent: orchestrator, glyph: plan, when: "First", handoff: "The week plan"}
+    - {title: "Captures", text: "Records real screens of your product and makes the gallery.", agent: designer, glyph: screen-recording, when: "Before launch", handoff: "Captures"}
+    - {title: "Launch film", text: "Cuts the film and a vertical clip from the captures.", agent: video-maker, glyph: video, when: "Before launch", handoff: "The film"}
+    - {title: "Launch page", text: "Writes the page and your first comment, for you to edit.", agent: writer, glyph: launch-kit, when: "Before launch", handoff: "The page"}
+    - {title: "You approve", text: "You check the page, the gallery and the film one by one.", agent: you, glyph: approve, when: "Before launch", handoff: "Approved"}
+    - {title: "Launch", text: "Schedules the approved launch for its day and sends the launch email.", agent: publisher, glyph: release, when: "Launch day", handoff: "The live page"}
+    - {title: "Launch desk", text: "Drafts a reply to every comment, for you to read and post.", agent: orchestrator, glyph: live, when: "Launch day"}
+
 plan:
   - "Week 1: account check, reach and plan.py (length, day, waves), captures, past-launch study, the page with its first comment, gallery and film made and gated; the film approved and on the brand's YouTube channel, and its link in the page (or without_video); the page approved; ready.py, then the launch scheduled for the plan's day with a complete page; then each running social campaign asked to post about it at the launch times."
   - "Build-up weeks (only when plan.py adds them): the maker's daily picks; reach counted again at the end of each week, with the launch day kept; the social campaigns kept current with oma-campaign-comms."

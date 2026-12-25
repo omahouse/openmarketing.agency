@@ -141,6 +141,19 @@ kickoff:
   - {owner: orchestrator, task: "When the site record is saved (with each page's changed date), run topic-pick for the first job and the find-first step for its requests. Send the founder a question only for a fact that was not found (3 at most)."}
   - {owner: writer, task: "Make the first job with its pinned function and save it for approval."}
 
+flow:
+  goal: "People who search for what you solve find your articles, and sign up."
+  loop: "Next article"
+  steps:
+    - {title: "Baseline", text: "Reads what your site has today and how search sees it.", agent: orchestrator, glyph: baseline, when: "First", handoff: "Starting point"}
+    - {title: "Next article", text: "Picks the one next page from search data and your buyers' questions.", agent: orchestrator, glyph: keywords, when: "Daily", handoff: "The topic"}
+    - {title: "Facts", text: "Collects dated facts from your product and its competitors.", agent: researcher, glyph: competitors, when: "Per article", handoff: "Facts"}
+    - {title: "Writing", text: "Writes the article with its sources and checks every claim.", agent: writer, glyph: article, when: "Per article", handoff: "Draft"}
+    - {title: "Images", text: "Makes the cover and the pictures the article needs.", agent: designer, glyph: graphic, when: "Per article", handoff: "Images"}
+    - {title: "You approve", text: "You read each page before it goes live.", agent: you, glyph: approve, when: "Per article", handoff: "Approved page"}
+    - {title: "Publishing", text: "Puts the approved page on your blog and reads it back.", agent: publisher, glyph: publish, when: "On approval", handoff: "Live page"}
+    - {title: "Review", text: "Moves the work to the pages that bring clicks and signups.", agent: orchestrator, glyph: results, when: "Weekly"}
+
 plan:
   - Build the site record, the baseline and the first items.
   - "One blog job in progress at a time: topic-pick picks it, the researcher fills the missing items, the writer makes it with the pinned function, the publisher publishes it when the campaign's approval mode allows."

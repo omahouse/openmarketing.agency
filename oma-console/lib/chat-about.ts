@@ -8,8 +8,13 @@ const draft = /^\[About the draft "(.*)" (?:waiting for my approval|that didn’
 const card = /^\[About the (?:card|draft) "(.*)" [^\n]*\n[\s\S]*?\nMy words:\]\n\n/;
 const asset = /^\[Editing generated asset [a-z0-9]+(?:-[a-z0-9]+)*\/([a-z0-9]+(?:-[a-z0-9]+)*) v(\d+): [^\n]*send me its link\.\]\n\n/;
 
+/** From the steps of a campaign's setup (`lib/first-campaign.ts`), which the chat around the message already shows. */
+const guide = /^\[First campaign setup\. [^\n]*\nWhat I say:\]\n\n/;
+
 /** A sent message's own words, and what it is about when the Console sent words ahead of them. */
 export function splitAbout(text: string): { about?: string; text: string } {
+  const step = guide.exec(text);
+  if (step) return { text: text.slice(step[0].length) };
   const aboutDraft = draft.exec(text) ?? card.exec(text);
   if (aboutDraft) return { about: aboutDraft[1], text: text.slice(aboutDraft[0].length) };
   const aboutAsset = asset.exec(text);

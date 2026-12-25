@@ -11,6 +11,7 @@ import { notFound, redirect } from "next/navigation";
 import { changeCampaignRunAction, composioSignInAction, saveBadgeChoiceAction, saveCampaignIntegrationConnectionAction, updateAppLoginAction, updateCampaignToolAction } from "@/app/actions/workspace";
 import { CampaignConnect } from "@/components/campaign-connect";
 import { needsAppLogin, needsBadgeChoice, unconnectedTools } from "@/lib/campaign-tools-view";
+import { campaignSetupPath } from "@/lib/console-links";
 import { requireUser } from "@/lib/dal";
 import {
   loadAgentWorkspace, refreshCampaignToolConnections, workspaceId, type CampaignToolConnections,
@@ -43,6 +44,7 @@ async function Connect({ params }: Props) {
     );
   }
   if (campaign.installationState === "installed") redirect(`/campaigns/${id}`);
+  if (campaign.setup) redirect(campaignSetupPath(id));
   let tools: CampaignToolConnections | undefined;
   try {
     tools = await refreshCampaignToolConnections(id);
