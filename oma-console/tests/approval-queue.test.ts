@@ -26,6 +26,7 @@ const require = createRequire(import.meta.url);
 // The reader's clock: null as on the server, unless a test sets the minute it reads the page at.
 let clock: number | null = null;
 for (const [path, exports] of Object.entries<Record<string, unknown>>({
+  "../app/actions/post-media.ts": { postFilesAction: async () => ({}), addPostFileAction: async () => ({}), linkPostFileAction: async () => ({}) },
   "../app/actions/workspace.ts": { updateCampaignPublicationAction: async () => ({}), updateAppLoginAction: async () => ({}) },
   "../app/actions/tasks.ts": { answerBlockedTask: async () => ({}) },
   "../app/actions/chat.ts": { sendChatMessage: async () => ({ ok: true }) },
@@ -763,7 +764,9 @@ test("an Instagram carousel's editor changes its caption in place and shows its 
   assert.match(html, /<div class="de-strip" role="radiogroup" aria-label="Slides">/);
   assert.match(html, /role="radio" aria-checked="true" class="de-tile" aria-label="Slide 1"/);
   assert.equal(html.match(/class="de-tile"/g)?.length, 4);
-  assert.match(html, /class="de-tile de-tile-add"/, "the strip asks OMA for one more slide");
+  assert.match(html, /class="de-tile de-tile-add" aria-label="Add a picture or video"/, "the strip takes one more slide");
+  assert.match(html, /class="de-photo-replace">Replace photo<\/button>/, "the photo's own button opens the picker");
+  assert.match(html, /<button type="button">Replace picture<\/button>[^]*?<button type="button">Remove<\/button>/);
   assert.match(html, /<span class="np-slides-count" aria-hidden="true">1\/4<\/span>/);
 });
 

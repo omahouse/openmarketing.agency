@@ -1078,6 +1078,12 @@ export const area: ToolArea = {
     listAssetLibrary, readLibraryAsset, getAssetPreviewLink, readPreviewFile, readUpload,
   ] as ToolArea["tools"],
   excluded: {
+    "action:app/actions/post-media.ts#postFilesAction":
+      "Lists the campaign's pictures, videos and PDFs for the edit page's picker; list_asset_library and read_library_asset return the same files.",
+    "action:app/actions/post-media.ts#addPostFileAction":
+      "Keeps a file the owner chose in the browser as a campaign asset for the edit page; it needs that browser upload.",
+    "action:app/actions/post-media.ts#linkPostFileAction":
+      "Puts a picture the owner picked on the edit page online for a launch form, which takes only links; an agent publishes its own pictures.",
     "route:app/api/approvals/waiting/route.ts#GET":
       "Tells the rail whether to draw its red dot on Approvals; list_approvals returns the same rows with everything in them.",
     "route:app/api/campaigns/[id]/publications/[publicationId]/browser/screen/route.ts#GET":

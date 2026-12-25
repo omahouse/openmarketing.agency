@@ -22,6 +22,7 @@ import { deleteCampaignPublication, listCampaignPublications, markCampaignPublic
 const require = createRequire(import.meta.url);
 const clock: number | null = Date.parse("2035-01-01T10:00:00Z");
 for (const [path, exports] of Object.entries<Record<string, unknown>>({
+  "../app/actions/post-media.ts": { postFilesAction: async () => ({}), addPostFileAction: async () => ({}), linkPostFileAction: async () => ({}) },
   "../app/actions/workspace.ts": { updateCampaignPublicationAction: async () => ({}) },
   "../app/actions/tasks.ts": { answerBlockedTask: async () => ({}) },
   "../app/actions/chat.ts": { sendChatMessage: async () => ({ ok: true }) },
