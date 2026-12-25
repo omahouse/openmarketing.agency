@@ -8,7 +8,7 @@
 import { X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 
 import { finishInstructionsAction, finishStepAction, pickCampaignAction, startCampaignAction, type StepResult } from "@/app/actions/first-campaign";
 import { leaveSetup } from "@/app/actions/leave-setup";
@@ -83,7 +83,9 @@ export function GuideView({ screen, version, status, history, offerChannel, visi
   const [busy, startMove] = useTransition();
   const [problem, setProblem] = useState<string>();
   const open = ideas.filter(({ picked }) => !picked);
-  const [choice, setChoice] = useState(screen.wanted);
+  const [choice, setChoice] = useState<string>();
+  // The page stays alive when the owner leaves it. What they chose there, and what went wrong, must not meet the next link.
+  useLayoutEffect(() => () => { setChoice(undefined); setProblem(undefined); }, [screen.wanted]);
   const [adding, setAdding] = useState(0);
   const [text, setText] = useState(instructions?.text ?? "");
   // Nothing is missing any more, so the owner can start the campaign.
@@ -98,8 +100,8 @@ export function GuideView({ screen, version, status, history, offerChannel, visi
     if (result.error) setProblem(result.error);
     else startMove(() => router.refresh());
   });
-  // A change of the plan can take the chosen idea out of it; the first idea left is OMA's own pick.
-  const chosen = open.find(({ id }) => id === choice) ?? open[0];
+  // A link to a campaign chooses it. A change of the plan can take the chosen idea out of it; the first idea left is OMA's own pick.
+  const chosen = open.find(({ id }) => id === (choice ?? screen.wanted)) ?? open[0];
   const pick = (id: string, sent = 0) => move(() => pickCampaignAction(id, sent));
 
   // The ideas stay in the chat the first campaign was picked in; the chat of a later one starts with its plan.
