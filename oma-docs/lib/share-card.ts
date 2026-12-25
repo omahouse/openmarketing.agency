@@ -8,9 +8,9 @@ const file = (path: string) => readFile(join(process.cwd(), path));
 const png = async (path: string) =>
   `data:image/png;base64,${(await sharp(await file(path)).png().toBuffer()).toString('base64')}`;
 
-// Satori reads .woff but not the site's .woff2 files, so the same faces come from Fontsource here.
+// Satori reads .woff but not the site's .woff2 files, so the same font comes from Fontsource here.
 const assets = Promise.all([
-  file('node_modules/@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff'),
+  file('node_modules/@fontsource/figtree/files/figtree-latin-800-normal.woff'),
   file('node_modules/@fontsource/figtree/files/figtree-latin-500-normal.woff'),
   png('public/images/oma-logo.webp'),
   png('public/images/sailboat.webp'),
@@ -28,7 +28,7 @@ const picture = (src: string, width: number, height: number, style = {}): Node =
 
 /** Draws a 1200 × 630 card with a page's guide, title and description over the harbor. */
 export async function shareCard({ group = 'Docs', title, text = '' }: { group?: string; title: string; text?: string }) {
-  const [display, body, logo, boat] = await assets;
+  const [heading, body, logo, boat] = await assets;
   const wave = (top: number, color: string, shift: number) =>
     picture(
       `data:image/svg+xml;base64,${Buffer.from(
@@ -64,7 +64,7 @@ export async function shareCard({ group = 'Docs', title, text = '' }: { group?: 
         {
           marginTop: 44,
           maxWidth: 960,
-          fontFamily: 'Bricolage Grotesque',
+          fontWeight: 800,
           fontSize: title.length > 28 ? 68 : 84,
           letterSpacing: -2.5,
           lineHeight: 1.02,
@@ -82,7 +82,7 @@ export async function shareCard({ group = 'Docs', title, text = '' }: { group?: 
     width: 1200,
     height: 630,
     fonts: [
-      { name: 'Bricolage Grotesque', data: display, weight: 800, style: 'normal' },
+      { name: 'Figtree', data: heading, weight: 800, style: 'normal' },
       { name: 'Figtree', data: body, weight: 500, style: 'normal' },
     ],
   });
