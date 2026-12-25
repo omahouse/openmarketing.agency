@@ -760,7 +760,11 @@ const toolIntegration = z.object({
   // Instant toolkits run on the Composio balance; they don't need a connected account.
   composio_instant: z.boolean().optional(),
   // The accounts signed in to the app through Composio, one for each person. Older agents send none.
-  accounts: z.array(z.object({ id: connectionId, name: z.string().max(200).nullable() })).max(64).optional().catch(undefined),
+  accounts: z.array(z.object({
+    id: connectionId, name: z.string().max(200).nullable(),
+    // The name it goes by, when that is another one, and its picture.
+    title: z.string().max(200).optional().catch(undefined), picture: z.string().startsWith("https://").max(2000).optional().catch(undefined),
+  })).max(64).optional().catch(undefined),
   // The account chosen for the campaign isn't signed in any more, though others may be.
   account_missing: z.boolean().optional(),
   // False when Composio has no managed sign-in for the toolkit and OMA no local app: it needs the person's own credentials.

@@ -14,7 +14,7 @@ import { ComposioWalletNote } from "@/components/composio-wallet-note";
 import { Cushion } from "@/components/design-system";
 import { InstallConfirm } from "@/components/install-confirm";
 import { MoreMenu } from "@/components/more-menu";
-import { ToolAccountPicker } from "@/components/tool-account";
+import { ToolAccountPicker, useToolAccount } from "@/components/tool-account";
 import { ToolLogo } from "@/components/tool-logo";
 import type { LocalApp } from "@/lib/apps";
 import { appsClient, appsError } from "@/lib/apps-client";
@@ -87,6 +87,7 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
   // How many accounts were signed in when the person went to Composio: the row offers to check again until that changes.
   const [askedWith, setAskedWith] = useState<number>();
   const signedIn = row.accounts?.length ?? 0;
+  const { chosen, choose } = useToolAccount(row, save);
   const awaiting = askedWith !== undefined && (step ? step.composio : askedWith === signedIn);
   const detail = state === "off" ? "Set to no connection."
     : choices.length ? choices[0].note
@@ -226,7 +227,7 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
             onClick={() => { setSelection({ source: "" }); setError(undefined); setEditing(!editing); }}>
             {editing ? "Close" : "Other ways to connect"}
           </button></>}</span>}
-          <ToolAccountPicker row={row} disabled={!canEdit} onChoose={save} />
+          <ToolAccountPicker row={row} chosen={chosen} disabled={!canEdit} align="start" onChoose={choose} />
         </span>
         <span className="set-actions">
           {choices.map((choice) => (

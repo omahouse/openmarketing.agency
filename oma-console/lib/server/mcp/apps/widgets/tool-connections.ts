@@ -226,6 +226,11 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
     if (local.state === "starting") return { note: name + " is starting. Check again in a moment.", check: true };
     return { note: READINESS[local.state] + ".", href: "/apps" };
   }
+  // Console's toolAccounts: Instagram, Threads and X accounts go by their @handle.
+  function accountName(row, account) {
+    var name = str(account.name);
+    return ["instagram", "threads", "x"].indexOf(row.id) >= 0 && /^[\\w.]+$/.test(name) ? "@" + name : name;
+  }
   // Console's toolVia: how a connected tool is connected, in a few words.
   function toolVia(row, data) {
     var binding = O.isObject(row.binding) ? row.binding : {};
@@ -240,7 +245,7 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
     if (!row.composio_instant || signedInTo(row, data)) {
       var accounts = list(row.accounts);
       var account = binding.account ? accounts.filter(function (a) { return a.id === binding.account; })[0] : accounts.length === 1 ? accounts[0] : null;
-      if (account && account.name) return str(account.name) + " · through Composio";
+      if (account && account.name) return accountName(row, account) + " · through Composio";
       return !account && accounts.length > 1 ? accounts.length + " accounts signed in · the agents pick one" : "Connected through Composio";
     }
     return data.hostKeys ? "No account needed" : "Runs on Composio Instant · paid from your Composio wallet";

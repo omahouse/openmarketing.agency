@@ -17,7 +17,7 @@ import { AppLoginCard, type UpdateAppLogin } from "@/components/app-login";
 import { BadgeChoiceCard } from "@/components/badge-choice";
 import { ComposioWalletNote } from "@/components/composio-wallet-note";
 import { Cushion, objects, type HarborTone } from "@/components/design-system";
-import { ToolAccountPicker } from "@/components/tool-account";
+import { ToolAccountPicker, useToolAccount } from "@/components/tool-account";
 import { ToolLogo } from "@/components/tool-logo";
 import { anotherAccount, choosesAccount, localAppPreview, needsAppLogin, reuseChoices, signInFallback, spendsOwnWallet, toolConnected, toolStep, toolVia, toolWay, type ToolWay } from "@/lib/campaign-tools-view";
 import { openComposioSignIn } from "@/lib/open-composio-sign-in";
@@ -214,6 +214,7 @@ function ConnectCard({ row, status, tone, campaignId, revision, busy, save, sign
     }
   }
 
+  const { chosen, choose: chooseAccount } = useToolAccount(row, choose);
   const step = done ? undefined : toolStep(row, status, campaignId, way);
   // The same tool connected in another campaign or by OMA: reuse it, or connect another account the card's own way.
   const choices = done ? [] : reuseChoices(status, row.id, row.binding);
@@ -251,7 +252,7 @@ function ConnectCard({ row, status, tone, campaignId, revision, busy, save, sign
         </div>
       )}
       {!(done && choosesAccount(row)) && <p className="cnx-caption">{done ? via : choices.length ? choices[0].note : step?.note}</p>}
-      <ToolAccountPicker row={row} disabled={saving || busy || !revision} onChoose={choose} />
+      <ToolAccountPicker row={row} chosen={chosen} disabled={saving || busy || !revision} onChoose={chooseAccount} />
       {way === "connect" && spendsOwnWallet(row, status) && !choices.length && <ComposioWalletNote name={name} className="cnx-wallet" />}
       {done ? (
         <span className="cnx-done ds-cushion" data-tone="white"><Check size={14} strokeWidth={3} aria-hidden="true" />Connected</span>
