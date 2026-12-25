@@ -1926,7 +1926,8 @@ def manage_whatsapp_link(home, request):
         return {"ok": True}
 
     pairing_id = result.get("pairing_id")
-    state = result.get("status")
+    # A first link installs the bridge's packages before its code: to the Console that is still starting.
+    state = "starting" if result.get("status") == "installing" else result.get("status")
     if (not isinstance(pairing_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{22}", pairing_id)
             or result.get("mode") != "self-chat"
             or state not in ("starting", "waiting", "connected", "error", "expired", "cancelled")):

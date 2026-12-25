@@ -12,6 +12,7 @@ from datetime import datetime
 import json
 import logging
 import os
+import re
 
 from gateway.platforms.event import MessageEvent, MessageType
 from gateway.session import SessionSource
@@ -30,7 +31,9 @@ _CONTEXT_FIELDS = ('auto_skill', 'channel_prompt', 'channel_context', 'reply_exp
                    'edit_revision')
 # Closed metadata contract: only the keys the Baileys adapter stamps on ordinary inbound
 # (``WhatsAppAdapter._build_message_event``) cross native admission; any other key refuses.
-_WHATSAPP_METADATA = frozenset({'whatsapp_native_type', 'whatsapp_native', 'whatsapp_from_owner'})
+_WHATSAPP_METADATA = frozenset({'whatsapp_native_type', 'whatsapp_native', 'whatsapp_from_owner', 'whatsapp_self_chat'})
+# The owner's own chat ("message yourself"), as the adapter verified it: replies to OMA alerts are matched by it.
+_WHATSAPP_SELF_CHAT = re.compile(r'[1-9][0-9]{0,29}@(?:s\.whatsapp\.net|lid)')
 # Top-level ``nativeMetadata`` keys the bridge emits (scripts/whatsapp-bridge/bridge_helpers.js).
 _WHATSAPP_NATIVE_KEYS = frozenset({'video', 'audio', 'sticker', 'location', 'contact', 'contacts',
                                    'reaction', 'poll', 'pollUpdate'})
@@ -52,11 +55,14 @@ def _native_metadata(event):
             or not set(metadata) <= _WHATSAPP_METADATA):
         return None
     kind, native = metadata.get('whatsapp_native_type'), metadata.get('whatsapp_native')
+    self_chat = metadata.get('whatsapp_self_chat')
     if (kind is not None and not (isinstance(kind, str) and 0 < len(kind) <= 64)
             or metadata.get('whatsapp_from_owner') not in (None, True)
+            or self_chat is not None and not (isinstance(self_chat, str) and _WHATSAPP_SELF_CHAT.fullmatch(self_chat))
             or native is not None and not (isinstance(native, dict) and set(native) <= _WHATSAPP_NATIVE_KEYS)):
         return None
-    projected = {key: metadata[key] for key in ('whatsapp_native_type', 'whatsapp_from_owner') if key in metadata}
+    projected = {key: metadata[key] for key in ('whatsapp_native_type', 'whatsapp_from_owner', 'whatsapp_self_chat')
+                 if key in metadata}
     if native is not None:
         try:
             encoded = json.dumps(native, ensure_ascii=False, allow_nan=False)
