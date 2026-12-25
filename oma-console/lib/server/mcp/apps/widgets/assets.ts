@@ -159,11 +159,11 @@ export const assetsWidget: WidgetSource = {
   var WORDS = [
     [/\\bai\\b.*(search|answer|citation)|\\b[ag]eo\\b|citation|llm/i, "AEO"], [/technical|site health|crawl|index/i, "Tech SEO"],
     [/\\babm\\b|named account/i, "ABM"], [/\\bvs\\b|comparison pages?|alternatives to/i, "VS"], [/tutorial|\\bdocs\\b|developer/i, "Docs"],
-    [/\\bpr\\b|authority|backlink|outreach|press/i, "PR"], [/social|community/i, "Social"], [/launch|release/i, "Launch"],
+    [/\\bpr\\b|authority|backlink|outreach|press/i, "PR"], [/social|community|founder posts/i, "Social"], [/launch|release/i, "Launch"],
     [/recruit|hiring|talent/i, "Recruit"], [/email|newsletter|nurture/i, "Email"], [/director|listing/i, "Listings"], [/discord/i, "Discord"],
     [/\\bseo\\b|search|content|commercial page/i, "SEO"], [/\\bads?\\b|paid|ppc/i, "Ads"], [/video|youtube/i, "Video"]
   ];
-  var WORD_TONES = { SEO: "mint", AEO: "sky", Social: "lemon", ABM: "peach", Docs: "lilac", Launch: "coral", Email: "pink", VS: "beige" };
+  var WORD_TONES = { SEO: "mint", AEO: "sky", Social: "lemon", ABM: "peach", Docs: "lilac", Launch: "coral", Email: "pink", VS: "beige", Listings: "sky" };
   var SPARE = ["lilac", "coral", "pink", "beige"];
   function hash(text) {
     var value = 0x811c9dc5;

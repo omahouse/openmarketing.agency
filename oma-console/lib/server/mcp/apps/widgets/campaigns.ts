@@ -67,7 +67,7 @@ const SCRIPT = String.raw`
     [/\bvs\b|comparison pages?|alternatives to/i, "VS"],
     [/tutorial|\bdocs\b|developer/i, "Docs"],
     [/\bpr\b|authority|backlink|outreach|press/i, "PR"],
-    [/social|community/i, "Social"],
+    [/social|community|founder posts/i, "Social"],
     [/launch|release/i, "Launch"],
     [/recruit|hiring|talent/i, "Recruit"],
     [/email|newsletter|nurture/i, "Email"],
@@ -77,7 +77,7 @@ const SCRIPT = String.raw`
     [/\bads?\b|paid|ppc/i, "Ads"],
     [/video|youtube/i, "Video"]
   ];
-  var WORD_TONES = { SEO: "mint", AEO: "sky", Social: "lemon", ABM: "peach", Docs: "lilac", Launch: "coral", Email: "pink", VS: "beige" };
+  var WORD_TONES = { SEO: "mint", AEO: "sky", Social: "lemon", ABM: "peach", Docs: "lilac", Launch: "coral", Email: "pink", VS: "beige", Listings: "sky" };
   var KINDS = {
     SEO: "Search & content", AEO: "AI search", "Tech SEO": "Technical SEO", ABM: "Account-based", VS: "Comparison pages",
     Docs: "Docs & tutorials", PR: "PR & outreach", Social: "Social & community", Launch: "Launch", Recruit: "Recruiting",
