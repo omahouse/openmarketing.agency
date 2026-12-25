@@ -3,7 +3,7 @@
 // piece of cinetic's library. Every piece reads the film's `Look`, so the same piece looks different in every brand.
 //
 //   <Ask>      the request at full size: typed, sent, then kept small over the work it started      (form: run)
-//   <Flight>   the camera inside the interface: tilted planes of real screens, flown detail to detail (form: flight)
+//   <Flight>   the camera inside the interface: its real pages as cards in one space, flown detail to detail, at work (form: flight)
 //   <Talk>     a conversation, in a phone or straight on the ground: typed, sent, answered            (form: thread)
 //   <Rapid>    the work, full frame, one after another                                               (form: work)
 //   <Wall>     the work, all of it: the camera pulls from one item to the wall and lands on another   (form: work)
@@ -15,7 +15,7 @@
 import React from 'react';
 import { AbsoluteFill, Img, staticFile, useCurrentFrame, useVideoConfig } from '#engine';
 import { at, clamp, ease, live, logMix, luminance, mix, settle, softShadow } from '../../kit';
-import { Box, cardDepth, H, MIN_TEXT, pushCue, refuse, useDoes, useGround, useLook, useMove, useRegistry, useSection, W } from './stage';
+import { Box, cardDepth, checkStates, H, Later, MIN_TEXT, Page, PageContext, pushCue, refuse, useDoes, useGround, useLook, useMove, useRegistry, useSection, W } from './stage';
 
 const FULL: Box = { x: 0, y: 0, w: W, h: H };
 
@@ -176,14 +176,18 @@ export const Ask: React.FC<{
 
 export type Plane = {
   id: string;
-  /** Its size, and where its top left corner sits in the world, px. `z` lifts it toward the viewer. */
+  /** Its size, and where its top left corner sits in the world, px. `z` lifts it toward the viewer. A page shows only the region of its
+   *  stop: leave 100 to 300 px between the regions of one page and the next, or the camera crosses empty ground. */
   w: number;
   h: number;
   x: number;
   y: number;
   z?: number;
-  /** A 2x capture in public/ (then w, h are its pixel size), or the panel rebuilt as a node. */
+  /** A 2x capture in public/ (then w, h are its pixel size). `states`: the page further on, each from its frame, so it changes while the
+   *  camera is there (the menu open, the word typed, the results in). */
   src?: string;
+  states?: Later[];
+  /** What lies on the capture, in its px (<InPage>, <Cursor>, <Ring>); without a `src`, the panel rebuilt. */
   node?: React.ReactNode;
   /** Its smallest text, px. */
   minText: number;
@@ -205,16 +209,20 @@ export type Stop = {
   does?: string;
   /** Where on the frame the region rests. Default: the middle of what `clear` leaves free. */
   to?: { x: number; y: number };
-  /** The side of the frame kept clear for words: the interface falls away into the ground there, and the camera fits the
-   *  region into the rest. */
+  /** The side of the frame kept clear for words; the camera fits the region into the rest. A page's card then rests between y 60 and
+   *  830 (`bottom`: words from y 870 down), 250 and 1020 (`top`: words above y 210), or in the other two thirds (`left`, `right`:
+   *  words in 600 px). A panel of the film's own falls away into the ground there. */
   clear?: 'left' | 'right' | 'top' | 'bottom';
   /** A passing wide view, its text not meant to be read: the next stop follows within 1.7 s. */
   wide?: boolean;
 };
 /**
- * One continuous flight over the product's own surface. The camera banks from stop to stop and keeps gliding while it
- * rests; everything outside the stop falls into the dark (or the paper) of the ground. Give it three or more stops, no two
- * at the same angle, and let the words sit in the empty side of the frame.
+ * One continuous flight over the product's own surface. The camera banks from stop to stop and keeps gliding while it rests. Give it
+ * three or more stops, no two at the same angle, and let the words sit in the empty side of the frame.
+ *
+ * A plane with a `src` is a page of the product: it stands as a card cut to the region of the stop, so put the region's edges between
+ * things and never through them (`around(page, [parts]).box`), and let it work while the camera is there (`states`, and in `node`
+ * <InPage>, <Cursor>, <Ring>). A plane without one is a panel of the film's own: what lies outside the stop falls into the ground.
  */
 export const Flight: React.FC<{
   planes: Plane[];
@@ -235,37 +243,62 @@ export const Flight: React.FC<{
     const p = byId[s.on];
     if (!p) refuse(`<Flight> stop at frame ${s.at}: no plane has the id "${s.on}"`);
     const side = s.clear === 'left' || s.clear === 'right';
-    const room = { w: W * (side ? 0.62 : 0.9), h: H * (s.clear && !side ? 0.72 : 0.86) };
+    // a page is a card with the ground round it; a panel of the film's own reaches further, and falls into the ground by itself
+    const page = Boolean(p.src && !p.bare);
+    const room = page ? { w: W * (side ? 0.6 : 0.86), h: H * (s.clear && !side ? 0.64 : 0.82) } : { w: W * (side ? 0.62 : 0.9), h: H * (s.clear && !side ? 0.72 : 0.86) };
     const zoom = Math.min(room.w / s.box.w, room.h / s.box.h);
     if (p.src && zoom > 1.3) refuse(`<Flight> stop at frame ${s.at}: the capture would show at ${zoom.toFixed(2)}x its pixels. Frame at least ${Math.ceil(room.w / 1.3)} px across or ${Math.ceil(room.h / 1.3)} px down`);
     const next = stops[stops.indexOf(s) + 1];
     if (s.wide && (!next || next.at - s.at > 52)) refuse(`<Flight> the wide view at frame ${s.at} stays ${next ? next.at - s.at : leave - s.at} frames: its text is too small to read, so move on within 52`);
-    if (!s.wide && zoom * p.minText < MIN_TEXT - 4) refuse(`<Flight> stop at frame ${s.at}: its ${p.minText} px text shows at ${(zoom * p.minText).toFixed(0)} px. Frame a smaller region (at most ${Math.floor((room.w * p.minText) / 26)} px across)`);
+    if (!s.wide && zoom * p.minText < MIN_TEXT - 4) refuse(`<Flight> stop at frame ${s.at}: its ${p.minText} px text shows at ${(zoom * p.minText).toFixed(0)} px. Frame a smaller region (at most ${Math.floor((room.w * p.minText) / (MIN_TEXT - 4))} px across and ${Math.floor((room.h * p.minText) / (MIN_TEXT - 4))} px down; this one is ${s.box.w} x ${s.box.h})`);
     const to = s.to ?? { x: W * (s.clear === 'left' ? 0.67 : s.clear === 'right' ? 0.33 : 0.5), y: H * (s.clear === 'top' ? 0.6 : s.clear === 'bottom' ? 0.4 : 0.5) };
-    return { ...s, to, x: p.x + s.box.x + s.box.w / 2, y: p.y + s.box.y + s.box.h / 2, zoom, z0: p.z ?? 0 };
+    return { ...s, to, x: p.x + s.box.x + s.box.w / 2, y: p.y + s.box.y + s.box.h / 2, zoom, z0: p.z ?? 0, page };
   });
   for (const s of stops) useDoes(s.at, s.does);
-  useMove(...stops.map((s) => s.at));
+  useMove(...stops.map((s) => s.at), ...planes.flatMap((p) => (p.states ?? []).map((s) => s.at)));
+  for (const p of planes) {
+    if (!p.states?.length) continue;
+    if (!p.src) refuse(`<Flight> plane "${p.id}" has \`states\` and no \`src\`: they are what its capture turns into`);
+    checkStates(`<Flight> plane "${p.id}"`, p.src, p.w, p.h, p.states);
+  }
   for (const s of stops.slice(1)) pushCue(reg, s.at + (s.cut ? 0 : 5), s.cut ? 'pop' : 'whoosh', s.cut ? 1 : 0.8);
   useSection('Flight', enter + 1, leave + 6, `the flight entering at frame ${enter}`, FULL);
   // off screen: the panels stay mounted (hidden) so the counts, clicks and changes in them stay in the score and the checks
-  if (f < enter || f > leave + 8) return <div style={{ display: 'none' }}>{planes.map((p) => <React.Fragment key={p.id}>{p.node}</React.Fragment>)}</div>;
+  const unseen = (p: Plane) => (
+    <PageContext.Provider key={p.id} value={p.src ? { x: 0, y: 0, w: p.w, h: p.h } : null}>
+      {p.node}
+    </PageContext.Provider>
+  );
+  if (f < enter || f > leave + 8) return <div style={{ display: 'none' }}>{planes.map(unseen)}</div>;
   const v = viewAt(f, keys, 1.3);
+  const come = (k: (typeof keys)[number]) => (k.cut ? (f >= k.at ? 1 : 0) : settle(f, k.at, k.hl ?? 9));
   let tx = keys[0].to.x;
   let ty = keys[0].to.y;
   let zz = keys[0].z0;
+  let paged = keys[0].page ? 1 : 0; // how far the camera is on a page, and not on a panel of the film's own
   for (let i = 1; i < keys.length; i++) {
-    const p = keys[i].cut ? (f >= keys[i].at ? 1 : 0) : settle(f, keys[i].at, keys[i].hl ?? 9);
+    const p = come(keys[i]);
     tx += (keys[i].to.x - keys[i - 1].to.x) * p;
     ty += (keys[i].to.y - keys[i - 1].to.y) * p;
     zz += (keys[i].z0 - keys[i - 1].z0) * p;
+    paged += (Number(keys[i].page) - Number(keys[i - 1].page)) * p;
   }
+  // a page stands there as a card, not as a sheet that runs off the frame: the region of the stop, which travels and changes its size
+  // with the camera, and the film's ground all round it
+  const cardOf = (p: Plane): Box => {
+    const on = keys.filter((k) => k.on === p.id);
+    const r = { ...(on[0]?.box ?? { x: 0, y: 0, w: p.w, h: p.h }) };
+    for (let i = 1; i < on.length; i++) for (const n of ['x', 'y', 'w', 'h'] as const) r[n] += (on[i].box[n] - on[i - 1].box[n]) * come(on[i]);
+    const m = 18 / v.zoom;
+    const [x, y] = [Math.max(0, r.x - m), Math.max(0, r.y - m)];
+    return { x, y, w: Math.min(p.w, r.x + r.w + m) - x, h: Math.min(p.h, r.y + r.h + m) - y };
+  };
   const idle = live(f, { fps, drift: l.pace.drift, push: 0, start: enter, roll: 0.35, seed: planes.length });
   const pIn = enter <= 0 ? mix(at(f, enter, 24, ease.soft), 0.7, 1) : at(f, enter, 24, ease.soft);
   const q = leaving(f, leave);
   const sides = { left: 0, right: 0, top: 0, bottom: 0 };
   keys.forEach((k, i) => {
-    const p = i === 0 ? 1 : k.cut ? (f >= k.at ? 1 : 0) : settle(f, k.at, k.hl ?? 9);
+    const p = i === 0 ? 1 : come(k);
     const before = i ? keys[i - 1].clear : undefined;
     if (before) sides[before] -= p;
     if (k.clear) sides[k.clear] += p;
@@ -290,8 +323,22 @@ export const Flight: React.FC<{
         >
           {planes.map((p) => {
             const a = p.enter === undefined ? 1 : at(f, p.enter, 18, l.pace.curve);
-            if (a <= 0) return <div key={p.id} style={{ display: 'none' }}>{p.node}</div>;
+            if (a <= 0) return <div key={p.id} style={{ display: 'none' }}>{unseen(p)}</div>;
             const off = Math.abs((p.z ?? 0) - zz);
+            const card = p.src && !p.bare ? cardOf(p) : null;
+            const lies: React.CSSProperties = {
+              background: p.bare ? undefined : l.surface,
+              color: l.onSurface,
+              borderRadius: l.radius,
+              boxShadow: p.bare ? undefined : l.dark ? `0 0 0 1.5px ${l.line}, 0 60px 120px rgba(0,0,0,.5)` : softShadow(5, g.color),
+              overflow: 'hidden',
+              fontFamily: l.font,
+            };
+            const page = p.src && (
+              <Page src={p.src} w={p.w} h={p.h} states={p.states}>
+                {p.node}
+              </Page>
+            );
             return (
               <div
                 key={p.id}
@@ -304,24 +351,34 @@ export const Flight: React.FC<{
                   transform: `translateZ(${(p.z ?? 0) + mix(a, 220, 0)}px)`,
                   opacity: clamp(a * 1.5),
                   filter: off > 60 ? `blur(${Math.min(9, off / 45)}px)` : undefined,
-                  background: p.bare ? undefined : l.surface,
-                  color: l.onSurface,
-                  borderRadius: l.radius,
-                  boxShadow: p.bare ? undefined : l.dark ? `0 0 0 1.5px ${l.line}, 0 60px 120px rgba(0,0,0,.5)` : softShadow(5, g.color),
-                  overflow: 'hidden',
-                  fontFamily: l.font,
+                  ...(card ? {} : lies),
                 }}
               >
-                {p.src ? <Img src={staticFile(p.src)} style={{ width: p.w, height: p.h, display: 'block' }} /> : p.node}
+                {card ? (
+                  <>
+                    <div style={{ ...lies, position: 'absolute', left: card.x, top: card.y, width: card.w, height: card.h }} />
+                    <div style={{ position: 'absolute', left: 0, top: 0, width: p.w, height: p.h, clipPath: `inset(${card.y}px ${p.w - card.x - card.w}px ${p.h - card.y - card.h}px ${card.x}px round ${l.radius}px)` }}>{page}</div>
+                  </>
+                ) : (
+                  page || p.node
+                )}
               </div>
             );
           })}
         </div>
       </AbsoluteFill>
-      <AbsoluteFill style={{ background: fog, pointerEvents: 'none' }} />
-      {(Object.keys(sides) as (keyof typeof sides)[]).map((k) =>
-        sides[k] > 0.01 ? <AbsoluteFill key={k} style={{ opacity: clamp(sides[k]), background: `linear-gradient(${deg[k]}deg, ${g.color} ${k === 'left' || k === 'right' ? 22 : 15}%, transparent ${k === 'left' || k === 'right' ? 44 : 38}%)`, pointerEvents: 'none' }} /> : null,
-      )}
+      <AbsoluteFill style={{ background: fog, pointerEvents: 'none', opacity: paged > 0 ? 1 - paged : undefined }} />
+      {(Object.keys(sides) as (keyof typeof sides)[]).map((k) => {
+        const across = k === 'left' || k === 'right';
+        // the ground closes over what passes under the words; at a page it covers their strip alone, and the card rests clear of it
+        const [solid, gone] = across ? [mix(paged, 22, 31), mix(paged, 44, 34.5)] : [mix(paged, 15, 19), mix(paged, 38, 23)];
+        return sides[k] > 0.01 ? (
+          <React.Fragment key={k}>
+            {paged > 0 && <div data-strip="" style={{ position: 'absolute', [k]: 0, ...(across ? { top: 0, bottom: 0, width: `${solid}%` } : { left: 0, right: 0, height: `${solid}%` }), background: g.color, opacity: clamp(sides[k]) }} />}
+            <AbsoluteFill style={{ opacity: clamp(sides[k]), background: `linear-gradient(${deg[k]}deg, ${g.color} ${solid}%, transparent ${gone}%)`, pointerEvents: 'none' }} />
+          </React.Fragment>
+        ) : null;
+      })}
     </AbsoluteFill>
   );
 };

@@ -76,8 +76,12 @@ def _spec(tmp_path, name, **fields):
     return path
 
 
+STORY = {"before": "Someone says it out loud, and nobody writes it down", "case": "Ship the export button on Friday, for Maya",
+         "after": "Friday, and the button is live",
+         "lines": ["Maya, can you take it?", "Tidewell hears the decision", "Files it where the work is", "Tells everyone who was there",
+                   "And on Friday, it ships", "For teams with too many meetings", "Free for teams of ten"]}
 DIRECTION = {"form": "run", "why": "It takes one sentence and gets the job done; a thread would hide the board",
-             "idea": "One sentence said in a meeting becomes the shipped button", "carried_by": "the sentence",
+             "idea": "One sentence said in a meeting becomes the shipped button", "carried_by": "the sentence", "story": STORY,
              "look": {"grounds": ["#0F3A2D", "#DCE8D0", "#F2B8A0"], "accent": "#3B5BDB", "from": "https://tidewell.example"}}
 
 
@@ -127,6 +131,25 @@ def test_captures_must_be_the_brands_own_checked_and_sharp(tmp_path):
     for reason in ("not checked for personal data", "not on the brand's site", "capture at twice the scale",
                    "blank or nearly one colour"):
         assert reason in fails
+
+
+@needs_ffmpeg
+def test_a_sparse_page_and_black_letters_on_a_clear_ground_are_not_blank(tmp_path):
+    cap = _captures(tmp_path)
+    manifest = json.loads((cap / "manifest.json").read_text())
+    box = "drawbox=x={}:y={}:w={}:h={}:c={}:t=fill:replace=1"
+    drawn = {  # name: kind, ground, what stands on it
+        "sparse": ("screen", "white:s=2560x1600", [box.format(0, 0, 2560, 24, "0x888888"), box.format(200, 300, 420, 120, "0x666666")]),
+        "undrawn": ("screen", "white:s=2560x1600", [box.format(1260, 780, 40, 40, "0x888888")]),  # a page still loading
+        "letters": ("part", "black@0:s=800x200", [box.format(80, 60, 300, 70, "black@1")]),
+        "nothing": ("part", "black@0:s=800x200", []),
+    }
+    for name, (kind, ground, things) in drawn.items():
+        _ffmpeg("-f", "lavfi", "-i", ",".join([f"color=c={ground}", "format=rgba", *things]), "-frames:v", "1", str(cap / f"{name}.png"))
+        manifest["shots"].append({"id": name, "url": "https://tidewell.example/s", "file": f"{name}.png", "kind": kind, "pii_checked": True})
+    (cap / "manifest.json").write_text(json.dumps(manifest))
+    fails = _check(_spec(tmp_path, "cap", function="product-capture", site="https://tidewell.example"), cap)["fails"]
+    assert len(fails) == 2 and "undrawn: blank or nearly one colour" in fails[0] and "nothing: blank" in fails[1], fails
 
 
 @needs_ffmpeg
@@ -336,6 +359,32 @@ def test_a_film_is_directed_for_its_own_product(tmp_path):
     assert own("good", beats=carried) == ""
 
 
+def test_a_film_gets_its_stage_once_its_words_are_written(tmp_path):
+    """Every film the owner likes opens on a moment the viewer knows and names the product seconds later; the ones an agent made
+    without writing the words first opened on the product's name and went through its features. So the stage comes with the words."""
+    _captures(tmp_path)
+    film, program = tmp_path / "film", FUNCTIONS / "launch-film" / "scripts" / "launch_assets.py"
+    brand = tmp_path / "input.json"
+    brand.write_text(json.dumps({"brand": {"name": "Tidewell", "style": {"accent": "#3B5BDB"}}}))
+    beats = [{"n": n, "job": job, "captures": ["s1"], "seconds": 9, "carries": True} for n, job in enumerate(("product", "feature", "feature", "cta"), 1)]
+
+    def begin(name, tool=program, **story):
+        spec = _spec(tmp_path, name, function="launch-film", beats=beats, direction={**DIRECTION, "story": {**STORY, **story}})
+        return _run(tool, "begin", spec, film, "--input", brand)
+
+    listed = begin("listed", lines=["Tidewell is meeting notes for teams", *STORY["lines"][1:]])
+    assert listed.returncode == 1 and "names Tidewell" in listed.stdout
+    assert "names Tidewell" not in begin("wordplay", before="", lines=["All is tidewell, until Friday", *STORY["lines"][1:]]).stdout
+    assert "story.before" in begin("nowhere", before="").stdout
+    assert "story.lines" in begin("unwritten", lines="Tidewell hears the decision").stdout
+    assert not film.exists()
+    told = begin("told")
+    assert told.returncode == 0, told.stdout + told.stderr
+    assert "  Maya, can you take it?\n  Tidewell hears the decision\n" in told.stdout
+    assert {path.name for path in film.iterdir()} == {"stage.tsx", "forms.tsx"}
+    assert "launch-film's own copy" in begin("elsewhere", tool=TOOL).stderr
+
+
 def test_every_form_the_gate_accepts_is_explained_and_has_a_worked_film():
     """An agent copies what it is shown: one worked film made one film for every brand. So each form the gate accepts has
     its section in forms.md and a worked film of its own, and no worked film shows a form the gate refuses."""
@@ -477,6 +526,8 @@ def test_a_capture_shows_the_page_as_a_visitor_sees_it(tmp_path):
     assert {i: _colour(cap / s["file"]) for i, s in taken.items()} == {
         "home": "blue", "dark": "black", "pricing": "green", "tour": "green", "ask": "green"}
     assert all((s["width"], s["height"], s["pii_checked"]) == (2400, 1500, False) for s in taken.values())
+    # Where the page stood in its picture: a film turns one state of a page into the next only when both were taken from the same place.
+    assert taken["tour"]["page"] == f"{site}/tour" and taken["tour"]["scrolled"] > 5000 and taken["home"]["scrolled"] == 0
     assert 'closed the cookie banner with "Only necessary"' in run.stdout
     # The two that can't be taken are named with their reason, and cost no other page its picture.
     assert run.returncode == 1 and "2 of 7 not taken" in run.stderr
@@ -499,19 +550,19 @@ def test_a_page_is_taken_apart_for_a_film(tmp_path):
     if not chromium:
         pytest.skip("OMA's Chromium is not installed")
     env = {**os.environ, "CHROME_PATH": chromium}
-    page = """<body style='margin:0;background:#1030d0'><main style='padding:60px'>
+    page = """<body style='margin:0;background:#1030d0'><main style='padding:60px;height:3000px'>
       <section style='position:relative;width:400px;height:240px;border-radius:24px;background:#10c030'>
         <textarea placeholder='What was decided?' style='position:absolute;left:20px;top:40px;width:360px;height:90px;padding:10px;
           box-sizing:border-box;border:0;background:none;color:#e01010;font:500 20px/30px sans-serif'>Hold it</textarea>
         <b style='position:absolute;left:20px;top:180px;color:#fff'>128 decisions</b></section>
-      <button style='margin-top:40px' onclick="this.textContent = document.querySelector('textarea').value">Save</button></main>"""
+      <button style='margin-top:300px' onclick="this.textContent = document.querySelector('textarea').value">Save</button></main>"""
     with _web_site({"/": page}) as site:
         shots = [{"id": "ask", "url": f"{site}/", "parts": {
                      "card": "128 decisions", "field": {"take": "css=section", "blank": True},
                      "count": {"take": "css=section", "blank": "128 decisions"},
                      "gone": "Weekly", "hard": {"take": "Save", "blank": True}}},
                  {"id": "saved", "url": f"{site}/", "do": [{"type": "Ship it", "into": "What was decided?"}, {"click": "Save"}],
-                  "parts": {"button": "css=button"}}]
+                  "parts": {"button": "css=button", "card_saved": "css=section"}}]
         spec = tmp_path / "shots.json"
         spec.write_text(json.dumps({"function": "product-capture", "version": 3, "contract": 7, "status": "ok", "site": site,
                                     "captures": "captures/manifest.json", "shots": shots}))
@@ -519,13 +570,17 @@ def test_a_page_is_taken_apart_for_a_film(tmp_path):
         run = _run(TOOL, "capture", spec, tmp_path / "captures", env=env)
     assert offers.returncode == 0 and '"128 decisions"' in offers.stdout and '"Save"' in offers.stdout, offers.stdout + offers.stderr
     # What can't be taken is named with its reason, and costs nothing else.
-    assert run.returncode == 1 and "2 of 8 not taken" in run.stderr, run.stderr
+    assert run.returncode == 1 and "2 of 9 not taken" in run.stderr, run.stderr
     assert "gone: nothing on the page says 'Weekly'" in run.stderr and "hard: 'Save' has no field to empty" in run.stderr
     cap = tmp_path / "captures"
     manifest = json.loads((cap / "manifest.json").read_text())
     taken = {s["id"]: s for s in manifest["shots"]}
     assert {i: s["kind"] for i, s in taken.items()} == {
-        "ask": "screen", "card": "part", "field": "part", "count": "part", "saved": "screen", "button": "part"}
+        "ask": "screen", "card": "part", "field": "part", "count": "part", "saved": "screen", "button": "part", "card_saved": "part"}
+    # Pressing what can be seen leaves the page where it is, so a film can turn the one picture into the other; and the colour a
+    # part stands on is known, so it can move there.
+    assert taken["card_saved"]["box"] == taken["card"]["box"] == {"x": 120, "y": 120, "w": 800, "h": 480}
+    assert taken["card"]["ground"] == taken["button"]["ground"] == "rgb(16, 48, 208)"
     # Alone, four times its size on the page, and clear outside its round corners.
     assert [taken["card"][k] for k in ("width", "height", "radius", "of")] == [1600, 960, 96, "ask"]
     assert _look(cap / "card.png", 4, 4)[3] == 0
@@ -545,6 +600,41 @@ def test_a_page_is_taken_apart_for_a_film(tmp_path):
     (cap / "manifest.json").write_text(json.dumps(manifest))
     verdict = _check(spec, cap)
     assert verdict["pass"], verdict["fails"]
+
+
+@needs_ffmpeg
+@pytest.mark.platforms("posix")
+def test_a_page_is_worked_as_a_visitor_works_it(tmp_path):
+    """A list is picked from, a result waited for, an icon pressed by its tip, a picture by its description, and what only fades in
+    when it is reached is found."""
+    chromium = _chromium()
+    if not chromium:
+        pytest.skip("OMA's Chromium is not installed")
+    page = """<body style='margin:0;background:#1030d0'><script>const paint = (c) => { document.body.style.background = c; }</script>
+      <label>Compress <select onchange="setTimeout(() => { out.textContent = '59.5 kB'; paint('#10c030'); }, 1500)">
+        <option>MozJPEG</option><option>WebP</option></select></label> <output id=out>2.79 MB</output>
+      <button title='Rotate' onclick="paint('#e01010')"><svg width=20 height=20></svg></button>
+      <button onclick="paint('#000')"><img alt='Large photo' width=40 height=40 src='data:,'><span>2.8MB</span></button>
+      <div style='height:4000px'></div>
+      <section id=late style='height:2000px;background:#10c030'><h2 style='margin:0;opacity:0'>Decided this week</h2></section>
+      <script>new IntersectionObserver(([e]) => { if (e.isIntersecting) late.firstChild.style.opacity = 1; }).observe(late)</script>"""
+    with _web_site({"/": page}) as site:
+        shots = [{"id": "webp", "do": [{"type": "WebP", "into": "Compress"}, {"wait_for": "59.5 kB"}]},
+                 {"id": "avif", "do": [{"type": "AVIF", "into": "MozJPEG"}]},
+                 {"id": "rotated", "do": [{"click": "Rotate"}]},
+                 {"id": "sample", "do": [{"click": "Large photo"}]},
+                 {"id": "late", "do": [{"scroll_to": "Decided this week"}, {"wait_ms": 200}]}]
+        spec = tmp_path / "shots.json"
+        spec.write_text(json.dumps({"site": site, "shots": [{"url": f"{site}/", "wait_ms": 200, "viewport": [1200, 750], **s} for s in shots]}))
+        env = {**os.environ, "CHROME_PATH": chromium}
+        offers = _run(TOOL, "parts", spec, "rotated", env=env)
+        run = _run(TOOL, "capture", spec, tmp_path / "captures", env=env)
+    assert '"Rotate"' in offers.stdout and 'scroll_to`: "Decided this week"' in offers.stdout, offers.stdout + offers.stderr
+    cap = tmp_path / "captures"
+    taken = {s["id"]: _colour(cap / s["file"]) for s in json.loads((cap / "manifest.json").read_text())["shots"]}
+    assert taken == {"webp": "green", "rotated": "red", "sample": "black", "late": "green"}, run.stderr
+    # A line the list does not have is named with those it has.
+    assert run.returncode == 1 and "avif: the list 'MozJPEG' has no 'AVIF': it has MozJPEG, WebP" in run.stderr, run.stderr
 
 
 def test_render_refuses_without_omas_chromium(tmp_path):

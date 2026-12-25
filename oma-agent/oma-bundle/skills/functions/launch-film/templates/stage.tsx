@@ -8,12 +8,14 @@
 //
 //   <Stage>     the root: the look, the grounds the film moves through, and the checks. A failed check names its fix.
 //   <Say>       the words: any place, any size, several ways to arrive. Statements, captions, big results.
-//   <Screen>    the product's real screen (a 2x capture), sharp, the camera moving between regions of it.
-//   <Piece>     one real part of the product by itself (its field, its button, a result), large on the film's own ground: placed,
-//               moved, pressed, changed. <InPlace> writes in it where its own words stood. capturesOf() reads the captures.
+//   <Screen>    the product's real page (a 2x capture), sharp, the camera moving between regions of it. Its `states` turn it into the
+//               page's next capture while the viewer looks, and <InPage> brings one part alive where it stands: typed in, pressed, counted.
+//   <Piece>     one thing out of the product by itself (a result, a picture, a card), large on the film's own ground: placed, moved,
+//               pressed, changed. around(page, [parts]) cuts out the one region that holds parts which belong together.
+//   <InPlace>   writes in a part, on its page or by itself, where its own words stood. capturesOf() reads the captures.
 //   <Product>   a component rebuilt at its own size from the capture, the camera moving between regions of it.
-//   <Cursor>    someone using it: travels, rests, clicks. <Type> writes into a field, <Count> counts, <Arrive> brings a row
-//               in, <Mark> highlights, <Ring> points at a region of a screen.
+//   <Cursor>    someone using it: travels (to a point, or to a part of the page), rests, clicks. <Type> writes into a field, <Count>
+//               counts, <Arrive> brings a row in, <Mark> highlights, <Ring> goes round a part of the page, or a region of it.
 //   <Part>      a scene of your own, its sounds and changes kept in the checks.
 //   <OwnMotion> the product's own CSS motion (an icon, a loader, a switch), played by the film's clock.
 //   <Lockup>    the end card: mark, name, address and offer, held.
@@ -98,8 +100,8 @@ export type Character = 'calm' | 'crisp' | 'heavy' | 'springy';
 export type How = 'rise' | 'words' | 'mask' | 'type' | 'cut';
 
 export type Look = {
-  /** The main ground, from the brand's own palette: its colour, its dark, its paper. A plain white only when the brand's
-   *  own site is plain white. */
+  /** The main ground, from the brand's own palette: its colour, its dark, its paper. Not the white of the product's own pages: they lie
+   *  on it, and need their edges. */
   ground: string;
   /** Text on the main ground. */
   ink: string;
@@ -494,8 +496,11 @@ const crossed = (line: Element, root: Element, R: DOMRect) => {
         all++;
         const over = found.slice(0, own);
         if (over.some((e) => isPanel(e, root, R))) continue;
-        if ([...over, ...found.slice(own + 1)].some((e) => isThing(e, root, R))) tangled++;
-        const box = found.slice(own + 1).map((e) => paints(e, root)).find(Boolean);
+        // the strip a flight keeps for the words hides the page that passes under it
+        const strip = found.findIndex((e, k) => k > own && e.hasAttribute('data-strip') && visible(e, root) > 0.9);
+        const under = found.slice(own + 1, strip < 0 ? undefined : strip);
+        if ([...over, ...under].some((e) => isThing(e, root, R))) tangled++;
+        const box = under.map((e) => paints(e, root)).find(Boolean);
         if (box && contrast(getComputedStyle(found[own]).color, box) < 1.5) lost++;
       }
   }
@@ -505,7 +510,7 @@ const crossed = (line: Element, root: Element, R: DOMRect) => {
 /**
  * The film's root: `<Stage look={LOOK} product="Name" grounds={[...]}>` around everything. It paints the grounds the film
  * moves through and checks every frame. What it asks for is what the viewer should leave with, never a set order:
- * the product named in one plain line by 8 seconds (role "what"), who it is for (role "who"), four or more things it does
+ * the product named in one plain line between 2 and 8 seconds (role "what"), who it is for (role "who"), four to six things it does
  * (each shot's `does`), the price or free start (role "offer"), and an end card. It also stops a render when a line
  * crosses a card, another line or the frame's edge, when nothing changes for 2.5 seconds, and when a word reads as
  * placeholder.
@@ -550,9 +555,15 @@ export const Stage: React.FC<{
       }
     const name = product?.trim().toLowerCase();
     const roles = new Set(reg.lines.map((x) => x.role).filter(Boolean));
+    const said = reg.lines.filter((x) => name && x.role === 'what' && x.text.toLowerCase().replace(/\*/g, '').includes(name)).map((x) => x.at);
     if (!name) problems.push('give <Stage> the product\'s name: product="Name"');
-    else if (!reg.lines.some((x) => x.at <= fps * 8 && x.role === 'what' && x.text.toLowerCase().replace(/\*/g, '').includes(name)))
+    else if (!said.some((t) => t <= fps * 8))
       problems.push(`no line says what ${product} is in the first 8 seconds: one plain line that names it (\`${product} <does what>\`) with role="what"`);
+    else if (Math.min(...said) < fps * 2)
+      problems.push(
+        `the film opens on its own name, at frame ${Math.min(...said)}, and a stranger doesn't care yet who ${product} is: open on the viewer's own moment, seen and ` +
+          `said without the product (the story's \`before\`), and say what ${product} is between 2 and 8 seconds`,
+      );
     if (!roles.has('who')) problems.push('no line says who it is for: name the people or teams in one line with role="who" (it can sit with the product, or open the film)');
     if (!roles.has('offer')) problems.push('no line gives the offer: the price or the free start from the brand\'s own pricing, with role="offer"');
     if (durationInFrames < fps * 40 || durationInFrames > fps * 75)
@@ -1378,6 +1389,59 @@ export const Product: React.FC<
 // ---------------------------------------------------------------------------------------------------------------------
 // The real screen
 
+/** The same thing captured again, a step further on: it takes the place of the one before from frame `at`. */
+export type Later = { at: number; of: Shot };
+/** The picture that things on a page are measured on: its corner and its size, in the page's own px. */
+export const PageContext = React.createContext<Box | null>(null);
+const fileOf = (src?: string) => src?.split('/').pop() ?? 'drawn in the film';
+/** Which of its states a thing shows: a new one fades in over the last, which goes once it is covered. */
+const showing = (f: number, all: Later[]) =>
+  all.flatMap((s, i) => (f < s.at || (all[i + 1] && f >= all[i + 1].at + 4) ? [] : [{ ...s, key: i, opacity: i ? at(f, s.at - 1, 4, ease.linear) : 1 }]));
+/** Where each page stood in its picture, by file: its address, and how far down it was scrolled (px of the picture). From the manifest. */
+const STOOD = new Map<string, { page: string; scrolled: number }>();
+/** Two pictures of one page, one turning into the other: taken from different places, the page would jump. */
+const checkJump = (block: string, src: string, s: Later) => {
+  const [was, is] = [STOOD.get(src), STOOD.get(s.of.src ?? '')];
+  if (was && is && was.page === is.page && Math.abs(was.scrolled - is.scrolled) > 2)
+    refuse(`${block} ${fileOf(src)} turns into ${fileOf(s.of.src)} at frame ${s.at}, and the page jumps by ${Math.abs(was.scrolled - is.scrolled)} px: one was taken ${was.scrolled} px down the page, the other ${is.scrolled}. Take one again with the same first \`scroll_to\` as the other, or show the second by itself`);
+};
+/** A page's states are the page again: one of another size, or scrolled elsewhere, would jump. */
+export const checkStates = (block: string, src: string, w: number, h: number, states: Later[]) => {
+  for (const s of states) {
+    if (!s.of.src || Math.abs(s.of.width - w) > 2 || Math.abs(s.of.height - h) > 2)
+      refuse(`${block} ${fileOf(src)} turns into ${fileOf(s.of.src)} at frame ${s.at}, which is ${s.of.width} x ${s.of.height} px, and the page is ${w} x ${h}: a state is the same page, taken again at the same size and scrolled to the same place`);
+    checkJump(block, src, s);
+  }
+};
+/** A capture filling the place it is given: its whole picture, or the region of a page it was cut from (`around`). */
+const Picture: React.FC<{ of: Shot }> = ({ of }) => {
+  if (!of.src) return null;
+  const whole = of.inside;
+  if (!whole) return <Img src={staticFile(of.src)} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} />;
+  return (
+    <div style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'hidden', borderRadius: 'inherit' }}>
+      <Img
+        src={staticFile(of.src)}
+        style={{ position: 'absolute', maxWidth: 'none', left: `${(-whole.x / of.width) * 100}%`, top: `${(-whole.y / of.height) * 100}%`, width: `${(whole.w / of.width) * 100}%`, height: `${(whole.h / of.height) * 100}%` }}
+      />
+    </div>
+  );
+};
+/** A page at its own size, in the state it has now, and what lies on it (px of the page). <Screen> and <Flight> draw theirs with it. */
+export const Page: React.FC<{ src: string; w: number; h: number; states?: Later[]; children?: React.ReactNode }> = ({ src, w, h, states = [], children }) => {
+  const f = useCurrentFrame();
+  return (
+    <>
+      {showing(f, [{ at: -Infinity, of: { src, width: w, height: h } }, ...states]).map((s) => (
+        <div key={s.key} style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, opacity: s.opacity }}>
+          <Picture of={s.of} />
+        </div>
+      ))}
+      <PageContext.Provider value={{ x: 0, y: 0, w, h }}>{children}</PageContext.Provider>
+    </>
+  );
+};
+
 export type ScreenFocus = {
   /** Frame the camera starts moving here. */
   at: number;
@@ -1399,7 +1463,17 @@ export type ScreenFocus = {
  * Sharpness is kept by construction: the capture is never shown larger than its own pixels (1.15x at most), so a
  * close-up frames at least 1/1.15 of the stage in capture px. Readable text: `textPx` is the capture's body text height
  * in its own px (26 for a 2x capture of a 13 px page); a held close-up shows it at 28 px or more on screen. `children`
- * are overlays in capture px (a highlight, a cursor, a pinned note), drawn sharp over the picture.
+ * lie on the page, in capture px: a part that is typed in or pressed where it stands (<InPage>), a <Cursor>, a <Ring>.
+ *
+ * `states`: the same page further on, each from its frame (the menu open, the word typed, the results in), so the page works while
+ * the viewer looks: be close to what changes when it does. `around(page, [parts]).box` is the region that holds some of its parts.
+ *
+ *   <Screen src="captures/ask.png" w={2560} h={1600} enter={T.ask} leave={T.next} states={[{ at: T.save + 12, of: shot('saved') }]}
+ *     focus={[{ at: T.ask, box: around(shot('ask'), [shot('field'), shot('save')], 220).box }]}>
+ *     <InPage of={shot('field')}><InPlace of={shot('field').blank?.[0]} text="Ship it on Tuesday" start={T.ask + 14} /></InPage>
+ *     <InPage of={shot('save')} press={[T.save + 8]} />
+ *     <Cursor path={[{ at: T.save - 30, on: shot('field') }, { at: T.save, on: shot('save'), click: true }]} />
+ *   </Screen>
  */
 export const Screen: React.FC<
   ShotProps & {
@@ -1407,11 +1481,12 @@ export const Screen: React.FC<
     w: number;
     h: number;
     focus: ScreenFocus[];
+    states?: Later[];
     textPx?: number;
     radius?: number;
     children?: React.ReactNode;
   }
-> = ({ src, w, h, focus, enter, leave = Infinity, stage = STAGE, does, arrive, exit, from, textPx = 26, radius: radius0, children }) => {
+> = ({ src, w, h, focus, states = [], enter, leave = Infinity, stage = STAGE, does, arrive, exit, from, textPx = 26, radius: radius0, children }) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
   const l = useLook();
@@ -1420,6 +1495,8 @@ export const Screen: React.FC<
   const shot = useShot({ enter, leave, arrive, exit, from, stage });
   useDoes(enter, does);
   for (const k of focus) useDoes(k.at, k.does);
+  useMove(...states.map((s) => s.at));
+  checkStates('<Screen>', src, w, h, states);
   if (!focus.length) refuse('<Screen> needs at least one focus box');
   const MAX = 1.15;
   const keys = focus.map((k, i) => {
@@ -1429,17 +1506,19 @@ export const Screen: React.FC<
     // the region fills the stage: at least 60% of its width and 45% of its height on screen, and a held close-up
     // covers 60% of the stage's area (no thin strip on an empty ground)
     if (k.box.w * z < stage.w * 0.6 || k.box.h * z < stage.h * 0.45 || (i > 0 && k.box.w * k.box.h * z * z < stage.w * stage.h * 0.6)) {
+      // the smallest region that passes: the first may be a strip, a close-up has the stage's own shape
+      const least = i > 0 ? { w: (stage.w * Math.sqrt(0.6)) / MAX, h: (stage.h * Math.sqrt(0.6)) / MAX } : { w: (stage.w * 0.6) / z, h: (stage.h * 0.45) / z };
       refuse(
         `<Screen> ${src} focus at frame ${k.at}: a ${k.box.w} x ${k.box.h} region shows at ${Math.round(k.box.w * z)} x ` +
           `${Math.round(k.box.h * z)} px, too small for the ${stage.w} x ${stage.h} stage (a close-up fills 60% of it; the capture is shown at ${MAX}x at most, to ` +
-          `stay sharp). Frame at least ${Math.ceil((stage.w * 0.6) / z)} x ${Math.ceil((stage.h * 0.45) / z)} capture px, or use a ` +
+          `stay sharp). Frame ${i > 0 ? "a region of the stage's own shape," : 'at least'} ${Math.ceil(least.w)} x ${Math.ceil(least.h)} capture px${i > 0 ? ' or more' : ''}, or use a ` +
           `sharper (larger) capture, or take this part by itself (parts in the capture spec) and show it as a <Piece>.`,
       );
     }
     if (i > 0 && onScreenText < 27.5) {
       refuse(
         `<Screen> ${src} focus at frame ${k.at}: its ${textPx} px text shows at ${onScreenText.toFixed(0)} px. A close-up shows ` +
-          `text at 28 px or more: frame a region of at most ${Math.floor(stage.w / (28 / textPx))} x ${Math.floor(stage.h / (28 / textPx))} ` +
+          `text at 28 px or more: frame a region of at most ${Math.floor((stage.w - 36) / (28 / textPx))} x ${Math.floor((stage.h - 36) / (28 / textPx))} ` +
           `capture px (only the first focus may show the whole screen).`,
       );
     }
@@ -1478,7 +1557,12 @@ export const Screen: React.FC<
   const zoom = Math.exp(lz);
   const { seen, gone } = shot;
   // off screen: the children stay mounted (hidden) so the sounds they place stay in the score on every frame
-  if (f < enter || gone >= 1) return <div style={{ display: 'none' }}>{children}</div>;
+  if (f < enter || gone >= 1)
+    return (
+      <div style={{ display: 'none' }}>
+        <PageContext.Provider value={{ x: 0, y: 0, w, h }}>{children}</PageContext.Provider>
+      </div>
+    );
   const idle = live(f, { fps, drift: l.pace.drift, push: l.pace.push, start: enter, roll: l.pace.roll, seed: w });
   const sx = stage.x + stage.w / 2;
   const sy = stage.y + stage.h / 2;
@@ -1518,8 +1602,9 @@ export const Screen: React.FC<
           }}
         />
         <div style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, clipPath: `inset(${T}px ${w - R}px ${h - B}px ${L}px round ${radius / zoom}px)` }}>
-          <Img src={staticFile(src)} style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }} />
-          {children}
+          <Page src={src} w={w} h={h} states={states}>
+            {children}
+          </Page>
         </div>
       </div>
     </AbsoluteFill>
@@ -1531,19 +1616,65 @@ export const Screen: React.FC<
 
 /** Words taken out of a part (`blank` in the capture spec): where they stood in its picture, and what they were set in. */
 export type Blank = { x: number; y: number; w: number; h: number; line: number; size: number; weight: number; spacing: number; color: string; align: 'left' | 'center' | 'right'; font: string; field: boolean; words: string };
-/** A capture as the film uses it. Without `src` it is a thing you draw yourself, `width` x `height` px, as the children of a <Piece>. */
-export type Shot = { src?: string; width: number; height: number; radius?: number | null; text?: number | null; box?: { w: number }; blank?: Blank[] };
+/**
+ * A capture as the film uses it. Without `src` it is a thing you draw yourself, `width` x `height` px, as the children of a <Piece>. A
+ * part has its place on its page (`box`, in the page's px) and the colour it stands on there (`ground`); `inside` is where in its page a
+ * region was cut (`around`), and the page's size.
+ */
+export type Shot = { src?: string; width: number; height: number; radius?: number | null; text?: number | null; box?: Box; ground?: string | null; blank?: Blank[]; inside?: Box };
 
 /**
  * The captures by their ids, with their sizes, from the manifest they came with (the whole folder goes to public/captures):
  * `import manifest from '../../../public/captures/manifest.json'`, `const shot = capturesOf(manifest)`, then `shot('brief')`.
  */
-export const capturesOf = (manifest: { shots: unknown[] }, folder = 'captures') => (id: string): Shot => {
-  const all = manifest.shots as (Shot & { id: string; file: string })[];
-  const found = all.find((x) => x.id === id);
-  if (!found) refuse(`no capture "${id}" in the manifest; it has ${all.map((x) => x.id).join(', ')}`);
-  return { ...found, src: `${folder}/${found.file}` };
+export const capturesOf = (manifest: { shots: unknown[] }, folder = 'captures') => {
+  const all = manifest.shots as (Shot & { id: string; file: string; page?: string; scrolled?: number })[];
+  for (const x of all) if (x.page && x.scrolled !== undefined) STOOD.set(`${folder}/${x.file}`, { page: x.page, scrolled: x.scrolled });
+  return (id: string): Shot => {
+    const found = all.find((x) => x.id === id);
+    if (!found) refuse(`no capture "${id}" in the manifest; it has ${all.map((x) => x.id).join(', ')}`);
+    return { ...found, src: `${folder}/${found.file}` };
+  };
 };
+
+/**
+ * The region of a page that holds some of its parts, as one capture: a field and its button, a number and its name, a table's head and
+ * its rows, together on the ground they share, as the product shows them. `margin`: the page left round them, px of the page.
+ *
+ *   <Piece of={around(shot('ask'), [shot('field'), shot('save')])} path={[{ at: T.ask, x: 960, y: 500, w: 1400 }]}
+ *     states={[{ at: T.save + 12, of: around(shot('saved'), [shot('field'), shot('save')]) }]} />
+ *
+ * Its `box` is that region on the page, for a <Screen> or a <Flight> to frame.
+ */
+export const around = (page: Shot, parts: Shot[], margin = 28): Shot & { box: Box } => {
+  if (!parts.length) refuse(`around ${fileOf(page.src)}: name the parts it goes round, around(shot('the page'), [shot('a part'), shot('another')])`);
+  const boxes = parts.map((p) => {
+    const b = p.box;
+    if (!b) refuse(`around ${fileOf(page.src)}: ${fileOf(p.src)} has no place on a page; the \`parts\` of a screen have one`);
+    if (b.x < -2 || b.y < -2 || b.x + b.w > page.width + 2 || b.y + b.h > page.height + 2)
+      refuse(`around ${fileOf(page.src)}: ${fileOf(p.src)} stands at ${b.x},${b.y} ${b.w} x ${b.h}, outside this ${page.width} x ${page.height} picture of its page. Take the page again scrolled to it, or show the part as a <Piece>`);
+    return b;
+  });
+  const x = Math.max(0, Math.min(...boxes.map((b) => b.x)) - margin);
+  const y = Math.max(0, Math.min(...boxes.map((b) => b.y)) - margin);
+  const w = Math.min(page.width, Math.max(...boxes.map((b) => b.x + b.w)) + margin) - x;
+  const h = Math.min(page.height, Math.max(...boxes.map((b) => b.y + b.h)) + margin) - y;
+  const words = parts.flatMap((p, i) => (p.text ? [(p.text * boxes[i].w) / p.width] : []));
+  return { src: page.src, width: w, height: h, radius: 28, text: words.length ? Math.min(...words) : null, box: { x, y, w, h }, inside: { x, y, w: page.width, h: page.height } };
+};
+
+/** Where a part stands in what is shown of its page here. `who` asks for it, and `instead` is what it can do when the part is not there. */
+const placeOn = (page: Box | null, of: Shot, who: string, instead: string): Box => {
+  const b = of.box;
+  if (!page) refuse(`${who} is on no page here: put it on a <Screen>, on a <Flight> plane with a \`src\`, or in a <Piece> cut out with \`around\``);
+  if (!b) refuse(`${who} has no place on a page: take it as one of the screen's \`parts\` in the capture spec, or ${instead}`);
+  if (b.x < page.x - 2 || b.y < page.y - 2 || b.x + b.w > page.x + page.w + 2 || b.y + b.h > page.y + page.h + 2)
+    refuse(`${who} stands at ${b.x},${b.y} ${b.w} x ${b.h} on its page, and the picture here shows ${page.x},${page.y} ${page.w} x ${page.h} of it. Take the page again scrolled to it, or ${instead}`);
+  return { ...b, x: b.x - page.x, y: b.y - page.y };
+};
+
+/** How far a pressed thing gives, 0 to 1: down over the 3 frames before each press, and back over the 9 after it. */
+const pressedBy = (f: number, press: number[]) => Math.max(0, ...press.map((t) => (f <= t - 3 || f >= t + 9 ? 0 : f <= t ? (f - t + 3) / 3 : 1 - (f - t) / 9)));
 
 /** Where a piece stands from frame `at`: its middle on the frame, and how wide it is there (px on the frame). */
 export type Spot = {
@@ -1558,23 +1689,25 @@ export type Spot = {
 };
 
 /**
- * One real part of the product by itself: its field, its button, a result, cut out of the page by the capture tool (`parts` in the
- * capture spec). It stands large on the film's own ground and does its work there, where a camera over a picture of the page shows
- * the viewer a page. A scene is a few of them in a <Part>: the field is written in, the button is pressed, the results come out of it.
+ * One thing out of the product by itself, large on the film's own ground: a result, a picture, a card, cut out of its page by the
+ * capture tool (`parts` in the capture spec); or one region of a page with the parts that belong together (`around(page, [parts])`), a
+ * field with its button, a table's head with its rows. Give it something with enough in it to look at. A bare word, a thin strip or a
+ * small button alone on an empty ground reads as loose text: show that where it stands, on its page (<Screen>, <InPage>).
  *
  * `path`: where it stands, and when. It arrives at the first and moves to each later one, so the field can step aside as the results
- * come. `states`: the same part later on (filled, working, done), each from its frame. `press`: the frames a hand presses it (a
+ * come. `states`: the same thing later on (filled, working, done), each from its frame. `press`: the frames a hand presses it (a
  * <Cursor> click lands 8 frames after its `at`): it gives, and comes back. `from`: where it comes out of, such as the button that made
- * it. `children` lie on it, in its picture's own px: <InPlace> for words and numbers, <Cursor>, <Ring>. Later pieces lie over earlier
- * ones, or say `z`. How they fit together (the places and times are your film's own):
+ * it. `children` lie on it: on a region of a page, the page's own parts (<InPage>, and <Cursor> or <Ring> with `on`); on a part,
+ * <InPlace>, <Cursor> and <Ring> in its picture's own px. Later pieces lie over earlier ones, or say `z`. How they fit together (the
+ * places and times are your film's own):
  *
  *   <Part from={T.ask} to={T.next}>
- *     <Piece of={shot('field')} path={[{ at: T.ask, x: 960, y: 480, w: 1060 }, { at: T.go + 6, x: 410, y: 580, w: 560 }]}>
- *       <InPlace of={shot('field').blank?.[0]} text="Ship it on Tuesday" start={T.ask + 8} />
+ *     <Piece of={around(shot('ask'), [shot('field'), shot('save')])} path={[{ at: T.ask, x: 960, y: 500, w: 1400 }, { at: T.go + 6, x: 450, y: 560, w: 640 }]}>
+ *       <InPage of={shot('field')}><InPlace of={shot('field').blank?.[0]} text="Ship it on Tuesday" start={T.ask + 8} /></InPage>
+ *       <InPage of={shot('save')} press={[T.go]} />
+ *       <Cursor path={[{ at: T.ask + 56, on: shot('field') }, { at: T.go - 8, on: shot('save'), click: true }]} />
  *     </Piece>
- *     <Piece of={shot('save')} path={[{ at: T.ask + 50, x: 960, y: 890, w: 700 }]} press={[T.go]} leave={T.go + 6} />
- *     <Piece of={shot('decision')} path={[{ at: T.go + 6, x: 1250, y: 580, w: 1040 }]} from={{ x: 960, y: 890, w: 300 }} />
- *     <Cursor path={[{ at: T.ask + 56, x: 1580, y: 1000 }, { at: T.go - 8, x: 1000, y: 900, click: true }]} />
+ *     <Piece of={shot('decision')} path={[{ at: T.go + 6, x: 1330, y: 560, w: 980 }]} from={{ x: 450, y: 700, w: 300 }} />
  *   </Part>
  */
 export const Piece: React.FC<{
@@ -1602,8 +1735,9 @@ export const Piece: React.FC<{
   if (!path.length) refuse('<Piece> needs a `path`: where it stands and from which frame, { at, x, y, w } with x and y its middle');
   const enter = path[0].at;
   const ground = useGround(enter + 8).color;
-  const name = of.src?.split('/').pop() ?? 'drawn in the film';
+  const name = fileOf(of.src);
   const tall = of.height / of.width;
+  if (of.src && of.inside) for (const s of states) if (s.of.inside) checkJump('<Piece>', of.src, s);
   // how far out an edge comes: the scene drifts and comes forward, and what stands near the frame's edge goes with it
   const sway = grown === 1 ? 0 : l.pace.drift * (grown ? 0.55 : 1);
   const far = (edge: number, mid: number, out: number) => Math.round(mid + (edge - mid) * (grown || 1) + out);
@@ -1638,15 +1772,21 @@ export const Piece: React.FC<{
   useSection('Over', enter, goneAt(shot), `the piece ${name}`, boxed(path[0]));
   // it lands with a pop; one of several that come together, with a tick
   pushCue(reg, enter, reg.cues.some((c) => c.kind === 'pop' && Math.abs(c.at - enter) < 12) ? 'tick' : 'pop', 0.8);
+  const page = of.inside ? { x: of.inside.x, y: of.inside.y, w: of.width, h: of.height } : null;
   // off screen: the children stay mounted (hidden) so the sounds they place stay in the score on every frame
-  if (f < enter || shot.gone >= 1) return <div style={{ display: 'none' }}>{children}</div>;
+  if (f < enter || shot.gone >= 1)
+    return (
+      <div style={{ display: 'none' }}>
+        <PageContext.Provider value={page}>{children}</PageContext.Provider>
+      </div>
+    );
   // drawn at its largest and scaled down from there, so it stays sharp and its shadow shrinks with it
   const big = Math.max(...path.map((p) => p.w));
   const unit = big / of.width;
   const idle = grown ? { x: 0, y: 0, rotate: 0, scale: 1 } : live(f, { fps, drift: l.pace.drift, push: l.pace.push, start: enter, roll: l.pace.roll, seed: 11 });
   const swing = clamp((where(f + 1).x - where(f - 1).x) * 0.02, -2.5, 2.5); // carried, not slid: it leans into a fast move
-  const given = Math.max(0, ...press.map((t) => (f <= t - 3 || f >= t + 9 ? 0 : f <= t ? (f - t + 3) / 3 : 1 - (f - t) / 9)));
-  const all = [{ at: -Infinity, of }, ...states];
+  const given = pressedBy(f, press);
+  const all: Later[] = [{ at: -Infinity, of }, ...states];
   return (
     <div
       style={{
@@ -1663,13 +1803,12 @@ export const Piece: React.FC<{
           `rotate(${now.lean + swing + idle.rotate}deg) scale(${(now.w / big) * shot.s * idle.scale * (1 - 0.035 * given)})`,
       }}
     >
-      {all.map((s, i) => {
-        // the new state fades in over the old one, which goes once it is covered; each keeps its own size on the page
-        if (f < s.at || (all[i + 1] && f >= all[i + 1].at + 4)) return null;
+      {showing(f, all).map((s) => {
+        // each state keeps its own size on the page
         const w = big * (s.of.box && of.box ? s.of.box.w / of.box.w : 1);
         return (
           <div
-            key={i}
+            key={s.key}
             data-card=""
             style={{
               position: 'absolute',
@@ -1677,17 +1816,58 @@ export const Piece: React.FC<{
               top: 0,
               width: w,
               height: (w * s.of.height) / s.of.width,
-              opacity: i ? at(f, s.at - 1, 4, ease.linear) : 1,
+              opacity: s.opacity,
               borderRadius: ((s.of.radius ?? 0) * w) / s.of.width,
               boxShadow: flat || s.of.radius == null ? undefined : cardDepth(l, 5, ground),
             }}
           >
-            {s.of.src && <Img src={staticFile(s.of.src)} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} />}
+            <Picture of={s.of} />
           </div>
         );
       })}
       <div style={{ position: 'absolute', left: 0, top: 0, width: of.width, height: of.height, transformOrigin: '0 0', transform: `scale(${unit})` }}>
-        <UnitContext.Provider value={unit}>{children}</UnitContext.Provider>
+        <UnitContext.Provider value={unit}>
+          <PageContext.Provider value={page}>{children}</PageContext.Provider>
+        </UnitContext.Provider>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * One part of a page alive where it stands on it: on a <Screen>, on a <Flight> plane that has a `src`, or in a <Piece> cut out with
+ * `around`. It lies exactly over its own place, sharper than the page, so the page stays whole while this one thing works: `press`, the
+ * frames a hand presses it; `states`, what it turns into, each from its frame; and as children, in its picture's own px, words written
+ * in it (<InPlace>), a <Ring>. It shows from frame `at` until `until`: let a part with words taken out (`blank`) end where the page's next
+ * state has them.
+ */
+export const InPage: React.FC<{ of: Shot; states?: Later[]; press?: number[]; at?: number; until?: number; children?: React.ReactNode }> = ({ of, states = [], press = [], at: since = -Infinity, until = Infinity, children }) => {
+  const f = useCurrentFrame();
+  const page = React.useContext(PageContext);
+  const outer = React.useContext(UnitContext);
+  const name = `<InPage> ${fileOf(of.src)}`;
+  useMove(...states.map((s) => s.at), ...press, ...(Number.isFinite(since) ? [since] : []));
+  const here = placeOn(page, of, name, 'show the part as a <Piece>');
+  const b = of.box ?? here;
+  if (of.blank?.length && !of.ground)
+    refuse(`${name} has words taken out of it and no \`ground\`, the colour it stands on, so the page's own words would show through: take it again with \`launch_assets.py capture\`, or give the colour, of={{ ...shot('the part'), ground: '#ffffff' }}`);
+  const given = pressedBy(f, press);
+  return (
+    <div style={{ position: 'absolute', left: here.x, top: here.y, width: b.w, height: b.h, background: of.ground ?? undefined, visibility: f >= since && f < until ? undefined : 'hidden' }}>
+      <div style={{ position: 'absolute', left: 0, top: 0, width: b.w, height: b.h, transform: given ? `scale(${1 - 0.035 * given})` : undefined }}>
+        {showing(f, [{ at: -Infinity, of }, ...states]).map((s) => {
+          const own = s.of.box ?? b;
+          return (
+            <div key={s.key} style={{ position: 'absolute', left: own.x - b.x, top: own.y - b.y, width: own.w, height: (own.w * s.of.height) / s.of.width, opacity: s.opacity }}>
+              <Picture of={s.of} />
+            </div>
+          );
+        })}
+        <div style={{ position: 'absolute', left: 0, top: 0, width: of.width, height: of.height, transformOrigin: '0 0', transform: `scale(${b.w / of.width})` }}>
+          <UnitContext.Provider value={(outer * b.w) / of.width}>
+            <PageContext.Provider value={null}>{children}</PageContext.Provider>
+          </UnitContext.Provider>
+        </div>
       </div>
     </div>
   );
@@ -1743,10 +1923,14 @@ export const InPlace: React.FC<{ of: Blank | undefined; text?: string; start?: n
   );
 };
 
-/** A highlight ring drawn over a region of a <Screen> or <Piece> (capture px), arriving at `start`: what the viewer should look at. */
-export const Ring: React.FC<{ box: Box; start: number; color?: string; end?: number }> = ({ box, start, color: color0, end = Infinity }) => {
+/** A highlight ring, arriving at `start`: what the viewer should look at. Round a part where it stands on its page (`on`), or round a
+ *  region of a <Screen>, a <Flight> page or a <Piece> (`box`, in its own px). */
+export const Ring: React.FC<{ on?: Shot; box?: Box; start: number; color?: string; end?: number }> = ({ on, box: box0, start, color: color0, end = Infinity }) => {
   const f = useCurrentFrame();
+  const page = React.useContext(PageContext);
   const color = color0 ?? useLook().accent;
+  const box = on ? placeOn(page, on, `<Ring> at frame ${start}, round ${fileOf(on.src)},`, 'give a `box`') : box0;
+  if (!box) refuse(`<Ring> at frame ${start} needs the part of the page it goes round (\`on\`), or a \`box\``);
   const p = at(f, start, 10, ease.out);
   const q = f >= end ? at(f, end, 8, ease.in) : 0;
   if (p <= 0 || q >= 1) return null;
@@ -1927,8 +2111,10 @@ export const Lockup: React.FC<{
 export type CursorStep = {
   /** Frame the cursor arrives here (it travels from the previous step and rests). */
   at: number;
-  x: number;
-  y: number;
+  x?: number;
+  y?: number;
+  /** On a page, instead of x and y: the middle of this part of it, `on: shot('save')`. */
+  on?: Shot;
   /** Click on arrival: the press lands `at + 8` frames, after a short rest, and the click sound with it. */
   click?: boolean;
 };
@@ -1940,12 +2126,21 @@ export type CursorStep = {
  * from its tip; the click sound lands on the press. Make the product react 3-5 frames after the press (`useStep(at + 12)`).
  * `size` is its height in the component's px (the camera's zoom scales it: about 40 px on screen; on a <Piece> it is so by itself).
  */
-export const Cursor: React.FC<{ path: CursorStep[]; size?: number; color?: string; from?: number; to?: number }> = ({ path, size: size0, color = '#0E1116', from, to }) => {
+export const Cursor: React.FC<{ path: CursorStep[]; size?: number; color?: string; from?: number; to?: number }> = ({ path: steps, size: size0, color = '#0E1116', from, to }) => {
   const f = useCurrentFrame();
   const reg = React.useContext(StageContext);
   const unit = React.useContext(UnitContext);
+  const page = React.useContext(PageContext);
   const size = size0 ?? 44 / unit;
-  if (!path.length) return null;
+  if (!steps.length) return null;
+  const path = steps.map((s) => {
+    if (s.on) {
+      const b = placeOn(page, s.on, `<Cursor> at frame ${s.at}, going to ${fileOf(s.on.src)},`, 'give x and y');
+      return { ...s, x: b.x + b.w / 2, y: b.y + b.h / 2 };
+    }
+    if (s.x === undefined || s.y === undefined) refuse(`<Cursor> at frame ${s.at} needs x and y, or the part of the page it goes to (\`on\`)`);
+    return { ...s, x: s.x, y: s.y };
+  });
   for (const p of path)
     if (p.click) {
       pushCue(reg, p.at + 8, 'click');
