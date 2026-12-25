@@ -9,7 +9,7 @@ import { Check, ChevronLeft, Info, Plus } from "lucide-react";
 import { useId, useSyncExternalStore, type CSSProperties } from "react";
 
 import { agents as mascots, Cushion, HarborWord } from "@/components/design-system";
-import { PlanOutline, type PlanDrawing } from "@/components/plan-outline";
+import { PlanWindow, type PlanDrawing } from "@/components/plan-graph";
 import { flowAgents } from "@/lib/campaign-plan";
 import { campaignTone } from "@/lib/campaign-tone";
 import { guideSteps, type GuidedCampaign, type GuideStep, type Idea } from "@/lib/first-campaign";
@@ -146,7 +146,7 @@ export function PlanStep({ campaign, drawing }: { campaign: GuidedCampaign; draw
     <>
       <Stepper step="plan" />
       <p>This is how the campaign works. {sentence(plan?.flow.goal ?? campaign.description)}{approves && " Nothing goes out until you approve it."}</p>
-      {drawing && <PlanOutline name={campaign.name} plan={drawing} />}
+      {drawing && <PlanWindow name={campaign.name} plan={drawing} />}
       {campaign.notice && <Notice>{campaign.notice}</Notice>}
       {writing && !plan?.own && (
         <Working>
