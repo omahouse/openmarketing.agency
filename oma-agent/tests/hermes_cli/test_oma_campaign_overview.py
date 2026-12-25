@@ -72,6 +72,7 @@ def test_a_pull_request_that_waits_for_approval_says_it_is_not_open_yet(campaign
     change = {"kind": "pull-request", "platform": "github", "account": {"id": "acme/site"},
               "target": {"id": "main", "url": "https://github.com/acme/site"},
               "content": {"title": "Server-render the pricing table", "text": "Render it on the server.\n\n```diff\n- a\n+ b\n```"},
+              "outcome": "Let Google read your prices",
               "scheduled_at": "2035-01-01T00:00:00Z"}
     pull_request = publications.save_publication(home, "demo", WORKER, change)
     post = publications.save_publication(home, "demo", WORKER, POST)
@@ -79,7 +80,7 @@ def test_a_pull_request_that_waits_for_approval_says_it_is_not_open_yet(campaign
     [demo] = overview(home)["campaigns"]
     approvals = {item["id"]: item for item in demo["needs_you"]["approvals"]}
     assert approvals[pull_request["id"]]["kind"] == "pull-request"
-    assert approvals[pull_request["id"]]["title"] == "Server-render the pricing table"
+    assert approvals[pull_request["id"]]["title"] == "Let Google read your prices"
     assert approvals[pull_request["id"]]["stage"] == PULL_REQUEST_STAGE
     assert "no pull request exists yet" in PULL_REQUEST_STAGE
     assert approvals[post["id"]]["stage"] == WAITING_STAGE and "title" not in approvals[post["id"]]

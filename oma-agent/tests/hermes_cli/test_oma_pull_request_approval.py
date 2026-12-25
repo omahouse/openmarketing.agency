@@ -26,7 +26,26 @@ def _pull_request(**changes) -> dict:
             "target": {"id": "main", "url": "https://github.com/acme/site"},
             "content": {"title": "Server-render the pricing table",
                         "text": "Render the table on the server so crawlers see it.\n\n```diff\n- 'use client'\n```"},
+            "outcome": "Let Google read your prices",
             "scheduled_at": publications._now(), **changes}
+
+
+def _opened(home: Path, saved: dict) -> dict:
+    """Approve a saved change and record the pull request its publisher opened."""
+    publications.approve_publication(home, "demo", saved["id"], 1, "operator", schedule_version=1)
+    with connect_closing(board="campaign-demo") as conn:
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
+    claim = publications.claim_publication(home, "demo", PUBLISHER, saved["id"], 1)
+    return publications.finish_publication(home, "demo", PUBLISHER, saved["id"], 1, claim["claim_token"],
+                                           {"provider_id": "42", "url": "https://github.com/acme/site/pull/42"})
+
+
+def _merge_card():
+    with connect_closing(board="campaign-demo") as conn:
+        [card] = [task for task in kanban_db.list_tasks(conn) if task.created_by == publications.MERGE_AUTHOR]
+        event = kanban_db.latest_block_event(conn, card.id)
+        assert event is not None
+        return card, json.loads(event["payload"])
 
 
 @pytest.fixture
@@ -73,10 +92,11 @@ def test_a_pull_request_waits_for_a_person_before_the_publisher_opens_it(bundle,
         assert len(merges) == 1
         [merge] = merges
         assert merge.status == "blocked" and merge.block_kind == "needs_input" and merge.assignee == PUBLISHER
-        assert merge.title == "Merge pull request #42" and merge.body and "Only the person merges" in merge.body
+        # The heading is what the change does for them; what to do on GitHub comes after it.
+        assert merge.title == "Let Google read your prices" and merge.body and "Only the person merges" in merge.body
         event = kanban_db.latest_block_event(conn, merge.id)
         assert event is not None and "https://github.com/acme/site/pull/42" in event["payload"]
-        assert json.loads(event["payload"])["options"] == ["I merged it on GitHub", "I will not merge it"]
+        assert json.loads(event["payload"])["options"] == ["Done", "I don't want this"]
     [alert] = [item for item in read_attention(home, "blocker")[0] if item.key[1] == merge.id]
     assert "https://github.com/acme/site/pull/42" in alert.reason and alert.needs_input
 
@@ -125,3 +145,48 @@ def test_a_pull_request_names_its_github_repository_base_branch_and_title(bundle
     home = _campaign(bundle, "approve")
     with pytest.raises(ValueError):
         publications.save_publication(home, "demo", AUTHOR, _pull_request(**changes))
+
+
+@pytest.mark.parametrize("outcome", [None, "   ", "Merge pull request #8", "Merge the docs fix", "Fixes the links from #6", "Open a PR for the docs"])
+def test_a_website_change_needs_a_heading_that_says_its_result(bundle, clock, outcome):
+    home = _campaign(bundle, "approve")
+    draft = {key: value for key, value in _pull_request(outcome=outcome).items() if value is not None}
+    with pytest.raises(ValueError, match="outcome"):
+        publications.save_publication(home, "demo", AUTHOR, draft)
+
+
+@pytest.mark.parametrize("outcome", ["Make the PDF merge page load faster", "Fix the GitHub link in your footer"])
+def test_a_heading_may_name_the_brands_own_subject(bundle, clock, outcome):
+    saved = publications.save_publication(_campaign(bundle, "approve"), "demo", AUTHOR, _pull_request(outcome=outcome))
+    assert saved["outcome"] == outcome
+
+
+def test_only_a_website_change_takes_an_outcome(bundle, clock):
+    home = _campaign(bundle, "approve")
+    with pytest.raises(ValueError):
+        publications.save_publication(home, "demo", AUTHOR, {
+            "kind": "post", "platform": "x", "account": {"id": "acme"}, "content": {"text": "Hello."},
+            "outcome": "Let Google read your prices", "scheduled_at": publications._now()})
+
+
+def test_the_merge_card_says_the_github_step_in_plain_words(bundle, clock):
+    home = _campaign(bundle, "approve")
+    _opened(home, publications.save_publication(home, "demo", AUTHOR, _pull_request()))
+    card, asked = _merge_card()
+    assert asked["reason"] == ("This change is ready on [GitHub](https://github.com/acme/site/pull/42). Open it, check it and press "
+                               "\"Merge pull request\". Then pick \"Done\" here. OMA does not merge it.")
+    # A "Done" on a pull request that is still open asks again, and says so.
+    assert "not on your site yet" in card.body and "it is still open" in card.body
+
+
+def test_a_change_saved_before_outcomes_still_gets_a_plain_heading(bundle, clock, monkeypatch):
+    home = _campaign(bundle, "approve")
+    with monkeypatch.context() as before:
+        before.setattr(publications.website_changes, "outcome_problem", lambda draft: None)
+        old = _pull_request()
+        del old["outcome"]
+        saved = publications.save_publication(home, "demo", AUTHOR, old)
+    _opened(home, saved)
+    card, asked = _merge_card()
+    assert card.title == "A change to your website is ready"
+    assert 'On GitHub it is called "Server-render the pricing table".' in asked["reason"]

@@ -803,7 +803,9 @@ export const publicationWidget: WidgetSource = {
       h("div", { class: "np-fd-post" }, [
         h("header", { class: "np-fd-head" }, [face(me.name, 40), h("div", {}, [h("strong", { text: me.name }),
           h("span", { text: (me.handle ? "@" + me.handle + " · " : "") + platformName(pub.platform) })]), icon("sparkles", 16, 2, "np-fd-more")]),
-        c.title || (view.edit && view.edit.editing && view.edit.title !== undefined) ? titleWords(view, str(c.title)) : null,
+        // A website change leads with what it does for the owner; its title is written for GitHub.
+        pub.outcome ? h("p", { class: "np-fd-title", text: str(pub.outcome) })
+          : c.title || (view.edit && view.edit.editing && view.edit.title !== undefined) ? titleWords(view, str(c.title)) : null,
         words(view, "np-fd-text", 8, "more"),
         media(pub, "np-fd-media")
       ]),

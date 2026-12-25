@@ -356,7 +356,7 @@ test("a waiting draft can be skipped from the chat: Skip sends its revision, the
     state, () => { reads += 1; }, blockActions));
   assert.match(html, /<button type="button" class="apx-soft"><svg[^]*?<\/svg>Skip<\/button>/);
   const skip = drawn.find(({ props }) => typeof props.send === "function" && typeof props.onDone === "function");
-  assert.deepEqual(skip?.props.draft, { id: draftId, revision: 2, platform: "reddit", media: 0, remade: false });
+  assert.deepEqual(skip?.props.draft, { id: draftId, revision: 2, platform: "reddit", media: 0, remade: false, film: false });
   const form = new FormData();
   form.set("operation", "skip");
   await (skip!.props.send as (form: FormData) => Promise<unknown>)(form);
