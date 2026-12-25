@@ -1,6 +1,6 @@
 ---
 name: physical-product-video
-version: 3
+version: 4
 description: >-
   Makes a finished Reel, Short or YouTube video of a physical product from the brand's own photos: you pick
   full-screen scenes and write a few words in a storyboard, one command checks it, cuts the product out, sets
@@ -8,7 +8,7 @@ description: >-
 humanize: false
 ---
 
-# Physical product video (v3)
+# Physical product video (v4)
 
 You choose the scenes and the words. The program does the rest: sets, light, motion, cut-outs, music, effects, cuts on
 the beat, loudness, cover, credits and checks. You write no code and no coordinates.
@@ -61,7 +61,8 @@ Commands run in `terminal`. `<skill>` is this skill's folder, `<brand>` the bran
 5. **Make it.** `... social_video.py make OUT/storyboard.json OUT` takes 1 to 5 minutes (give it a
    `timeout` of 600). It writes `video.mp4`, `cover.jpg`, `CREDITS.md` and prints PASS or FAIL lines.
    For a FAIL, change the storyboard and make it again.
-6. **Look at the result**: the cover and three or four frames (`ffmpeg -ss <seconds> -i OUT/video.mp4 -frames:v 1 frame.jpg`).
+6. **Look at the result**: the cover, then `python3 -I <skill>/scripts/check_video.py OUT/video.mp4 --looks OUT/looks`, which writes
+   `joins-*.jpg` (each change of scene, frame by frame) and `closing.jpg` (the last seconds). Open each one.
    Then hand over the files. If `CREDITS.md` names a line for the caption, pass it on word for word.
 
 ## The storyboard

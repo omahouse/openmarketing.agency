@@ -1,4 +1,4 @@
-/* Settings → Updates: one card with the version, the offer and the update's steps. */
+/* Settings → Updates & backups, the update: one card with the version, the offer and the update's steps. */
 .upd-card { max-width: 52rem; }
 .upd-card code { font-size: 12.5px; overflow-wrap: anywhere; }
 .upd-card .hst-card-top a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

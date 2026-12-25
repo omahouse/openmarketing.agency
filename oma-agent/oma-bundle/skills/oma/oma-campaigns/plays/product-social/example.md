@@ -68,6 +68,7 @@ Mood: acoustic uplifting carefree
 | 3 | Mud wipes off | a cloth wipes the mud away | roll-navy |
 | 4 | 18 litres on your back | in use, on the bike | roll-bike |
 | 5 | Pick your colour | changes from olive to rust to sand | roll-olive, roll-rust, roll-sand |
+Use: beat 4, roll-bike
 Closing: Which one is yours? + hobblestow.example
 ```
 

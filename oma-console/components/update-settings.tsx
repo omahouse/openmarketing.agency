@@ -1,5 +1,5 @@
 /**
- * Settings → Updates: the installed OMA version, a newer one when it is out, and the update itself. The update replaces
+ * Settings → Updates & backups: the installed OMA version, a newer one when it is out, and the update itself. The update replaces
  * the host's services and then this Console, so the page keeps asking through both and reloads into the new version.
  */
 
