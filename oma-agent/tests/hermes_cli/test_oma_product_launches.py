@@ -63,15 +63,19 @@ def launch_campaign(bundle):
 
 def _approve(home, payload):
     saved = publications.save_publication(home, "demo", AUTHOR, payload)
-    approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
+    return saved["id"], _release(home, saved)
+
+
+def _release(home, saved):
+    """The owner approves the saved revision, and the publisher's card starts."""
+    approved = publications.approve_publication(home, "demo", saved["id"], saved["revision"], "operator",
                                                 schedule_version=saved["schedule_version"])
     with connect_closing(board="campaign-demo") as conn:
         # The publisher ends each card after its delivery; one card per profile runs at a time.
         for card in kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER):
             assert kanban_db.complete_task(conn, card.id, summary="Done.", expected_run_id=card.current_run_id)
         dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
-        body = conn.execute("SELECT body FROM tasks WHERE id = ?", (approved["task_id"],)).fetchone()[0]
-    return saved["id"], body
+        return conn.execute("SELECT body FROM tasks WHERE id = ?", (approved["task_id"],)).fetchone()[0]
 
 
 class LaunchBoard:
@@ -349,6 +353,25 @@ def test_the_film_goes_to_youtube_and_its_link_into_the_waiting_page(film_campai
     again = publications.finish_publication(home, "demo", PUBLISHER, film, 1, token, FILM_OUT)
     assert again["status"] == "published" and "launch_page" not in again
     assert publications.get_publication(home, "demo", AUTHOR, page["id"])["revision"] == 2
+
+
+def test_the_owners_own_cut_in_the_films_place_still_gives_the_page_its_link(film_campaign):
+    home, _ = film_campaign
+    from hermes_cli.oma_workspace import previews
+
+    cut = home / "our-cut.mp4"
+    cut.write_bytes(b"\0\0\0\x18ftypmp42")
+    previews.publish("demo", "our-cut", cut, home=home)
+    page = publications.save_publication(home, "demo", AUTHOR, _page_without_film())
+    upload = publications.save_publication(home, "demo", AUTHOR, _upload())
+    ref = {"name": "our-cut", "version": 1, "file": "our-cut.mp4"}
+    edited = publications.edit_publication(home, "demo", upload["id"], 1, "owner", upload["content"]["text"], None, [{"preview": ref}])
+    assert [item["preview"] for item in edited["content"]["media"]] == [ref], "the film's cover went with it"
+    _release(home, edited)
+    token = publications.claim_publication(home, "demo", PUBLISHER, upload["id"], 2)["claim_token"]
+    finished = publications.finish_publication(home, "demo", PUBLISHER, upload["id"], 2, token, FILM_OUT)
+    assert finished["launch_page"]["id"] == page["id"]
+    assert _saved(home, page["id"])[1] == FILM_LINK
 
 
 def test_the_films_card_sets_its_cover_before_the_receipt_hands_the_link_over(film_campaign):

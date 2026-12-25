@@ -41,6 +41,15 @@ def film_item(draft: object) -> dict | None:
     return None
 
 
+def _was_film(directory: Path, publication_id: object) -> bool:
+    """Whether this upload was saved with the launch film. It stays the film's upload when the owner puts their own cut
+    in the film's place, so the launch page still gets its link."""
+    with connect_campaign_data(directory) as conn:
+        rows = conn.execute("SELECT draft FROM publication_revisions WHERE publication_id = ? ORDER BY revision",
+                            (publication_id,)).fetchall() if conn else []
+    return any(film_item(json.loads(row["draft"])) for row in rows)
+
+
 def upload_faults(home: Path, campaign_id: str, draft: dict) -> list[str]:
     """What a launch film's upload still lacks, each with its fix: the cover, which Product Hunt shows until someone
     plays the film, and the credit its music's licence asks for."""
@@ -86,7 +95,8 @@ def _rows(directory: Path, where: str) -> list[sqlite3.Row]:
 def film_link(directory: Path) -> str | None:
     """The watch link of the campaign's launch film, from its newest upload that went out."""
     for row in _rows(directory, "p.status = 'published'"):
-        if film_item(json.loads(row["draft"])) and (link := watch_link(json.loads(row["result"] or "null"))):
+        if ((link := watch_link(json.loads(row["result"] or "null")))
+                and (film_item(json.loads(row["draft"])) or _was_film(directory, row["id"]))):
             return link
     return None
 
@@ -116,11 +126,13 @@ def with_film(directory: Path, draft: Any) -> Any:
 def finish_page(home: Path, campaign_id: str, upload: dict) -> dict | None:
     """Save the launch page that waits for this film again, now with its link, and say where the page stands. None when
     ``upload`` isn't a launch film that went out, or no page waits for one."""
-    if upload.get("status") != "published" or film_item(upload) is None:
+    if upload.get("status") != "published":
         return None
     from hermes_cli.oma_campaigns.publications import PublicationError, _campaign, _now, save_publication
 
     directory, _config = _campaign(home, campaign_id)
+    if film_item(upload) is None and not _was_film(directory, upload.get("id")):
+        return None
     for row in _rows(directory, "p.status = 'draft'"):
         draft = json.loads(row["draft"])
         if _page(draft) is None:

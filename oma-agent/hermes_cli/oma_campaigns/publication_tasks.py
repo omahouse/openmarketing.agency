@@ -264,9 +264,18 @@ def _film_upload_guidance(publication_id: str, revision: int) -> str:
             "OMA puts the link into the launch page itself, so change nothing there. ")
 
 
+def _campaign_files_guidance(publication_id: str, revision: int) -> str:
+    """How media kept in the campaign goes out, on any platform: the owner can put such a file into any post."""
+    return ("Its pictures, videos or documents are files of the campaign (`preview`), which the platform can't open by "
+            "themselves. After claiming, run `hermes --run-module hermes_cli.oma_campaigns.media upload "
+            f"{publication_id} {revision}` and give the platform each item's `url`, or run it with `--files` where the "
+            "platform's tool takes a file. ")
+
+
 def _task_body(publication_id: str, revision: int, *, directory_listing: bool = False, web_listing: bool = False,
                launch_platform: str | None = None, listing_platform: str | None = None, captcha: str = "ask",
-               pull_request: bool = False, badges: str = "wait", film_upload: bool = False) -> str:
+               pull_request: bool = False, badges: str = "wait", film_upload: bool = False,
+               campaign_files: bool = False) -> str:
     command = "hermes --run-module hermes_cli.oma_campaigns.publications"
     intro = f"Publication ID: {publication_id}; revision: {revision}. {PUBLICATION_APPROVAL_GUIDANCE} "
     if pull_request:
@@ -292,7 +301,8 @@ def _task_body(publication_id: str, revision: int, *, directory_listing: bool = 
             "When claim returns a `first_comment`, the approved post has one: publish `content.text` alone, add "
             "`first_comment` under the live post as the channel's rules say, and give finish its `first_comment_id`, or "
             "`first_comment_error` when the platform refuses it. "
-            f"{_film_upload_guidance(publication_id, revision) if film_upload else ''}Before completing this task, run `{command} finish {publication_id} {revision}`. "
+            f"{_film_upload_guidance(publication_id, revision) if film_upload else ''}"
+            f"{_campaign_files_guidance(publication_id, revision) if campaign_files and not film_upload else ''}Before completing this task, run `{command} finish {publication_id} {revision}`. "
             "Pass JSON on stdin with `claim_token` from claim and `result` containing the verified `provider_id` "
             "and optional `url` (plus `note`, one plain sentence for the owner, only when the channel's rules sent "
             "it in another form than approved, and `account` only when it went out from another account than the saved one), or `error` for a definitive blocker or rejection, with `next_step` "

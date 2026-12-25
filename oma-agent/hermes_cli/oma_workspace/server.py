@@ -1770,7 +1770,7 @@ def campaign_publications(root, campaign_id, query="", *, publication_id=None, r
         # Put back what a person rejected or cancelled: it waits for approval again.
         "restore": (pub.restore_publication, {"approver"}, set()),
         "posted": (pub.person_posted, {"revision", "approver"}, {"url"}),
-        "edit": (pub.edit_publication, {"revision", "approver", "text"}, {"title"}),
+        "edit": (pub.edit_publication, {"revision", "approver", "text"}, {"title", "media"}),
         # A blocked delivery: try the same approved copy again (now, or at scheduled_at), or drop it. A drop names the
         # error it answers (result_digest), or the open question of a card that still holds its claim (block_event).
         # `mail` is the owner's answer about a directory's mail OMA left closed: open or confirmed.
@@ -2682,6 +2682,22 @@ def preview_call(function, *args, **kwargs):
         raise WorkspaceError(error.status, str(error)) from None
 
 
+def campaign_file(root, campaign_id, request, *, link=False):
+    """Keep a file the owner uploaded as an asset of the campaign, or (``link``) put one of its pictures online for a
+    form that takes only links."""
+    from hermes_cli.oma_campaigns import media
+    from hermes_cli.oma_campaigns.publications import PublicationError
+
+    if not isinstance(request, dict) or set(request) != ({"name", "version", "file"} if link else {"upload"}):
+        raise WorkspaceError(422, "Invalid campaign file request.")
+    try:
+        if link:
+            return media.public_link(root.parent, campaign_id, **request)
+        return media.add_upload(root.parent, campaign_id, request["upload"])
+    except PublicationError as error:
+        raise WorkspaceError(error.status, str(error)) from None
+
+
 def update_preview(root, campaign, name, request):
     """The owner's delete of a generated asset: one version, or all of them."""
     if not isinstance(request, dict):
@@ -3077,6 +3093,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             return
         approval = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/(approve|unapprove|schedule|post-now|answer|person-done|posted|edit|delete|restore|retry|drop)", self.path)
         preview_asset = re.fullmatch(r"/workspace/previews/([a-z0-9-]{1,64})/([a-z0-9-]{1,64})", self.path)
+        file = re.fullmatch(r"/workspace/campaigns/([a-z0-9-]{1,64})/files(/link)?", self.path)
         live_browser = re.fullmatch(r"/workspace/campaigns/([^/]+)/(?:publications|tasks)/([^/]+)/browser", self.path)
         listing_account = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/account", self.path)
         directory_browser = re.fullmatch(r"/workspace/campaigns/([^/]+)/directory-browser", self.path)
@@ -3090,7 +3107,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
         selection_import = self.path == "/workspace/tool-selections/import"
         task = self.task_path.fullmatch(self.path)
         if not (shared_model or selection_import or approval or connection or sign_in or integrations
-                or task or activity or preview_asset or live_browser or listing_account or directory_browser or app_login) and (
+                or task or activity or preview_asset or file or live_browser or listing_account or directory_browser or app_login) and (
             not path or (path[1] == "agents" and path[3] != "sync")
         ):
             self.reply(404, {"message": "Unknown workspace request."})
@@ -3100,12 +3117,12 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             if (approval or connection or sign_in or integrations or connection_refresh or live_browser
                     or listing_account or directory_browser or app_login) and self.headers.get_content_type() != "application/json":
                 raise WorkspaceError(415, "This update requires a JSON request.")
-            if (task or preview_asset) and self.headers.get_content_type() != "application/json":
+            if (task or preview_asset or file) and self.headers.get_content_type() != "application/json":
                 raise WorkspaceError(415, "Task updates require a JSON request.")
             request = self.read_update(128 * 1024 if approval and approval[3] == "edit"
                                        else 16 * 1024 if approval and approval[3] == "answer"
                                        else 2048 if live_browser or listing_account or directory_browser
-                                       else 1024 if approval or connection_refresh or sign_in
+                                       else 1024 if approval or connection_refresh or sign_in or file
                                        else 4096 if connection or integrations or app_login else 32 * 1024 if task else MAX_FILE_SIZE)
             if integrations:
                 result = update_campaign_integrations(self.server.root, integrations[1], request, self.server.edit_lock)
@@ -3123,6 +3140,9 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                 result = campaign_agent_activity(self.server.root, activity[1], request)
             elif task:
                 result = update_workspace_task(*task.groups(), request)
+            elif file:
+                with self.server.edit_lock:
+                    result = campaign_file(self.server.root, file[1], request, link=bool(file[2]))
             elif preview_asset:
                 with self.server.edit_lock:
                     result = update_preview(self.server.root, *preview_asset.groups(), request)

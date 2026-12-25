@@ -59,7 +59,7 @@ _GONE = "This upload is no longer available. Attach the file again."
 _NO_SPACE = "There isn't enough disk space in the agent workspace for this file."
 _UNSAFE = re.compile(r"[^\w.\- ()]+")
 # Shown in the browser only when the bytes are what the name says; anything else downloads.
-_INLINE = {
+INLINE = {
     "image/png": lambda data: data.startswith(b"\x89PNG\r\n\x1a\n"),
     "image/jpeg": lambda data: data.startswith(b"\xff\xd8\xff"),
     "image/gif": lambda data: data.startswith((b"GIF87a", b"GIF89a")),
@@ -382,17 +382,25 @@ def _record(home: Path, upload_id: str, name: str, size: int, kind: str, area: s
     return {"id": upload_id, "path": str(path), "name": name, "size": size, "type": kind, "received": size}
 
 
-def onboarding_file(home: Path, upload_id: object) -> Path:
-    """The saved path of one onboarding upload; 422 when there is no such upload."""
+def onboarding_file(home: Path, upload_id: object, area: str = "onboarding") -> Path:
+    """The saved path of one onboarding upload, or of one in another ``area``; 422 when there is no such upload."""
     if isinstance(upload_id, str) and UPLOAD_ID.fullmatch(upload_id):
         try:
-            folder = managed_path(home, "oma", "uploads", "onboarding", upload_id)
+            folder = managed_path(home, "oma", "uploads", area, upload_id)
             files = [entry for entry in folder.iterdir() if entry.is_file() and not entry.is_symlink()]
         except (OSError, ValueError):
             files = []
         if len(files) == 1:
             return files[0]
     raise WorkspaceError(422, "An attached file is no longer available. Attach it again.")
+
+
+def uploaded_file(home: Path, upload_id: object) -> Path:
+    """The saved path of a file the owner uploaded, from the chat's files or the ones they gave OMA to keep."""
+    try:
+        return onboarding_file(home, upload_id, "chat")
+    except WorkspaceError:
+        return onboarding_file(home, upload_id)
 
 
 def list_uploads(home: Path) -> dict:
@@ -435,5 +443,5 @@ def read_upload(home: Path, upload_id: str) -> dict:
             raise
         raise missing from None
     guessed = mimetypes.guess_type(path.name)[0] or ""
-    media = guessed if guessed in _INLINE and _INLINE[guessed](content) else DOWNLOAD_TYPE
+    media = guessed if guessed in INLINE and INLINE[guessed](content) else DOWNLOAD_TYPE
     return {"filename": path.name, "mediaType": media, "content": b64encode(content).decode("ascii")}
