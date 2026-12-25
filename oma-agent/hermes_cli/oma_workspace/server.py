@@ -47,9 +47,9 @@ from .blocked_tasks import answer_blocked_task, blocker, task_block_reason
 from .channels import (
     ChannelSettingsError, apply_channels_now, read_channel_settings, reserve_whatsapp_bridge_port, update_channel_settings,
 )
-from .custom_mcp import MCPCheckError, check_tools, toolkit_sign_in_link
+from .custom_mcp import CHECK_KEY, MCPCheckError, check_tools, toolkit_sign_in_link
 from . import integration_bindings as bindings
-from . import claude_sign_in, composio_status, external_mcp, managed_mcp, model_catalog, provider_auth
+from . import claude_sign_in, composio_status, external_mcp, host_keys, managed_mcp, model_catalog, provider_auth
 from . import campaign_instructions, campaign_installs, default_tools, owner_events, owner_time, plan_flow, planned_posts, previews, task_trace, team_state, uploads, wordpress_brand
 from .dashboard import request_local_dashboard
 from .errors import WorkspaceError, reply_with
@@ -1450,9 +1450,9 @@ def update_default_composio_server(document, url, header, credential_revision):
 
 def update_standalone_model(root, request):
     fields = {"revision", "modelId", "provider", "baseUrl"}
-    optional = {"setModelKey", "reasoningEffort", "speed", "composioUrl", "setComposioKey"}
+    optional = {"setModelKey", "reasoningEffort", "speed", "composioUrl", "setComposioKey", "hostKeys"}
     if (not isinstance(request, dict) or request.keys() - optional != fields
-            or ("setModelKey" in request and request["setModelKey"] is not True)
+            or any(request.get(flag, True) is not True for flag in ("setModelKey", "hostKeys"))
             or any(not isinstance(request[field], str) for field in fields)
             or not re.fullmatch(r"[a-f0-9]{64}", request["revision"])
             or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}", request["modelId"])
@@ -1556,6 +1556,8 @@ def update_standalone_model(root, request):
                     except (OSError, WorkspaceError):
                         raise WorkspaceError(409, "Could not restore all settings after a concurrent edit. Reload and check both agents.") from None
                 raise
+            if "hostKeys" in request:
+                host_keys.record(root)
             return {"revisions": revisions}
     except (FileNotFoundError, NotADirectoryError):
         raise WorkspaceError(404, "Both standalone agents must be installed before saving their models.") from None
@@ -2187,7 +2189,12 @@ def query_campaign_composio(root, slugs, *, fresh=False):
     if not error:
         # A no-sign-in toolkit (auth none) runs without a connected account, so it is ready as soon as Composio is.
         connections = {**connections, **composio_no_auth(slugs)}
-    return True, connections, error
+    return True, connections, error and composio_problem(root, error)
+
+
+def composio_problem(root, error):
+    """A failed Composio call in the owner's words. A host's key isn't theirs to check, so they only try again."""
+    return str(error).replace(CHECK_KEY, " Try again in a moment.") if host_keys.supplied(root) else str(error)
 
 
 def composio_labels(root, slugs):
@@ -2213,15 +2220,17 @@ def campaign_tool_sign_in(root, campaign_id, request):
         raise WorkspaceError(409, f"{name} doesn’t connect through Composio.")
     composio, secret = composio_credentials(root)
     if not status["configured"] or not secret:
-        raise WorkspaceError(409, f"Add your Composio key in Settings to connect {name}.")
+        raise WorkspaceError(409, f"{name} can’t be connected yet: your hosting service hasn’t turned on app sign-ins."
+                             if host_keys.supplied(root) else f"Add your Composio key in Settings to connect {name}.")
     if status["connections"].get(slug):
         raise WorkspaceError(409, f"Your {name} account is already signed in. Use it for this campaign.", code="signed_in")
     if not row["connectable"]:
-        raise WorkspaceError(409, f"Composio has no one-click sign-in for {name}. Add your own credentials in Composio.")
+        raise WorkspaceError(409, f"{name} can’t be connected here yet." if host_keys.supplied(root)
+                             else f"Composio has no one-click sign-in for {name}. Add your own credentials in Composio.")
     try:
         return {"url": toolkit_sign_in_link(composio["url"], {composio["header"]: secret}, slug)}
     except MCPCheckError as error:
-        raise WorkspaceError(502, str(error)) from None
+        raise WorkspaceError(502, composio_problem(root, error)) from None
 
 
 def composio_no_auth(slugs):

@@ -2117,6 +2117,27 @@ def test_product_social_links_lead_to_files_and_sections_that_exist():
             assert not anchor or anchor in _markdown_anchors(linked.read_text(encoding="utf-8")), f"{source}: {target}#{anchor}"
 
 
+def test_product_social_has_one_recipe_a_tool_and_limits_for_generated_pictures():
+    """The writer makes them, because it has the connected apps; the maker, who has a terminal, only gets the files. OMA
+    can connect the tool without a sign-in, and every function and the shared guide lead to the play's one recipe."""
+    import hermes_yaml as yaml
+
+    skills = Path(__file__).resolve().parents[2] / "oma-bundle/skills"
+    campaigns = skills / "oma/oma-campaigns"
+    folder = campaigns / "plays/product-social"
+    play = yaml.safe_load((folder / "play.yaml").read_text(encoding="utf-8"))
+    writer = next(role for role in play["roster"] if role["role"] == "writer")
+    assert "makes the generated pictures" in writer["does"] and {"integrations", "vision"} <= set(writer["toolsets"])
+    assert play["limits"]["max_generated_pictures_per_post"] >= 1 and play["limits"]["max_generated_clips_per_video"] >= 1
+
+    recipe = (folder / "rules.md").read_text(encoding="utf-8").split("### Generated pictures and clips\n")[1].split("\n## ")[0]
+    card = (skills / "oma/oma-onboarding/references/cards/campaign.md").read_text(encoding="utf-8")
+    assert "`gemini`" in recipe and "`gemini`" in card and integration_catalog()["gemini"]["instant"] is True
+    readers = [campaigns / "references/video-types.md",
+               *(skills / "functions" / name / "SKILL.md" for name in ("physical-product-video", "digital-product-video", "service-video"))]
+    assert all("rules.md#generated-pictures-and-clips" in reader.read_text(encoding="utf-8") for reader in readers)
+
+
 def test_product_social_runs_without_tiktok_and_its_tiktok_posts_are_ones_oma_saves():
     """TikTok needs the brand's own app and a verified domain, so the play never depends on it. A post built the way
     the rules say (a link on the site, no cover) passes OMA's TikTok check; the preview and cover its other videos

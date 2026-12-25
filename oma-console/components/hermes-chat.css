@@ -81,8 +81,10 @@
   min-height: min(34vh, 18rem);
   max-height: max(16rem, 49vh);
   overflow: auto;
+  scrollbar-width: none;
   padding: 20px 22px;
 }
+.runtime-messages::-webkit-scrollbar { display: none; }
 .runtime-conversation-empty {
   display: flex;
   flex-direction: column;

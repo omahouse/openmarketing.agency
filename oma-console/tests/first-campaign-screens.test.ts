@@ -41,7 +41,7 @@ const row = (id: string, name: string, more: Partial<ToolIntegration> = {}): Too
 const tools = (integrations: ToolIntegration[], connections: Record<string, boolean>, more: Partial<CampaignToolConnections> = {}): CampaignToolConnections =>
   ({ configured: true, revision: "a".repeat(64), connections, integrations, ...more });
 const connect = (setup: Parameters<typeof campaign>[0], initial?: CampaignToolConnections, props: Partial<ComponentProps<typeof ConnectStep>> = {}) =>
-  render(createElement(ConnectStep, { campaign: campaign(setup), initial, revision: "a".repeat(64), retrying: false, onSetUpAgain: noop, onReady: noop, ...props }));
+  render(createElement(ConnectStep, { campaign: campaign(setup), offerChannel: false, initial, revision: "a".repeat(64), retrying: false, onSetUpAgain: noop, onReady: noop, ...props }));
 
 test("OMA suggests the first campaign, and leaves the choice of a later one to the owner", () => {
   const pick = (later: boolean) => render(createElement(PickStep, {
@@ -52,6 +52,15 @@ test("OMA suggests the first campaign, and leaves the choice of a later one to t
   assert.equal(first.match(/>My pick</g)?.length, 1);
   assert.match(text(pick(true)), /^Which one do you want next\? You’ll see the first drafts/);
   assert.doesNotMatch(pick(true), /My pick/);
+});
+
+test("the owner picks from every campaign of the plan at once", () => {
+  const many = Array.from({ length: 8 }, (_, index) => ({ id: `idea-${index}`, name: `Campaign ${index}`, description: "", picked: false }));
+  const html = render(createElement(PickStep, {
+    ideas: many, pick: many[0], chosen: "idea-2", done: false, later: true, revising: false, onChoose: noop, onCustom: noop,
+  }));
+  assert.equal(html.match(/type="radio"/g)?.length, many.length);
+  assert.match(text(html), /Campaign 7 Custom campaign$/, "nothing between the last campaign and a custom one");
 });
 
 test("the setup ends with the running campaign and offers nothing more", () => {
@@ -78,6 +87,15 @@ test("while the plan is written, the apps the campaign always uses can be connec
   }
 });
 
+test("while the plan is written, OMA offers a channel to an owner who has none", () => {
+  const offer = /you can connect a channel, .* and talk to me there\. ?<[^>]*href="\/channels"[^>]*>Connect a channel</;
+  for (const setup of ["planning", "installing"] as const) {
+    assert.match(connect(setup, tools([], {}), { offerChannel: true }), offer);
+    assert.doesNotMatch(connect(setup, tools([], {}), { offerChannel: false }), /channel/, "one is connected");
+  }
+  assert.doesNotMatch(connect("installed", tools([row("gmail", "Gmail")], { gmail: false }), { offerChannel: true }), /channel/, "the plan is there, and so are its tools");
+});
+
 test("connecting everything only makes the campaign ready: the owner starts it", () => {
   const gmail = row("gmail", "Gmail", { binding: { source: "composio" }, explicit: true });
   const waiting = connect("installed", tools([gmail, row("reddit", "Reddit")], { gmail: true, reddit: false }));
@@ -87,4 +105,24 @@ test("connecting everything only makes the campaign ready: the owner starts it",
   const ready = connect("installed", tools([gmail], { gmail: true }));
   assert.match(text(ready), /Everything is connected\. Start the campaign when you’re ready\./);
   assert.doesNotMatch(ready, /Starting|starts on its own|flow-spinner/);
+});
+
+test("on a hosted install, connecting never sends the owner to Composio's key, credentials or wallet", () => {
+  // X has no one-click sign-in, and Gemini runs on Composio Instant.
+  const rows = [row("x", "X", { composio: "twitter", connectable: false }), row("gemini", "Gemini", { composio_instant: true }), row("reddit", "Reddit")];
+  const connections = { twitter: false, gemini: false, reddit: false };
+  const hosted = connect("installed", tools(rows, connections, { hostKeys: true }));
+  assert.match(text(hosted), /X can’t be connected here yet\. Remove it to run this campaign without it\./);
+  assert.doesNotMatch(hosted, /aria-label="Connect: X"/, "there is nothing the owner could press");
+  assert.match(hosted, /aria-label="Remove X from the campaign"/);
+  assert.match(hosted, /aria-label="Connect: Reddit"/);
+  assert.doesNotMatch(hosted, /settings#composio-url|dashboard\.composio|docs\.composio|wallet/i);
+  assert.match(connect("installed", tools(rows, connections)), /aria-label="Connect: X"/, "an owner with a Composio project of their own can add credentials");
+
+  for (const [setup, early] of [["planning", true], ["installed", undefined]] as const) {
+    const without = (hostKeys?: boolean) => connect(setup, tools([row("reddit", "Reddit")], {}, { configured: false, early, hostKeys }));
+    assert.match(text(without(true)), /Your hosting service hasn’t turned on app sign-ins yet\./);
+    assert.doesNotMatch(without(true), /Composio/);
+    assert.match(without(), /href="\/settings#composio-url"[^>]*>Add your Composio key</);
+  }
 });

@@ -29,7 +29,8 @@ export const configureAgentsHelp = `Usage: oma configure-agents --settings-stdin
 Give both built-in agents a model before the owner's first visit, so the Console
 skips agent setup. Read one line of JSON from standard input:
   {"provider", "modelId", "baseUrl", "modelKey", "reasoningEffort"?,
-   "composioUrl"?, "composioKey"?, "composioHeader"?: "x-api-key" | "x-consumer-api-key"}
+   "composioUrl"?, "composioKey"?, "composioHeader"?: "x-api-key" | "x-consumer-api-key",
+   "hostKeys"?: true when the host supplies the keys, so the Console asks the owner for none}
 Used by hosted installs. If the owner already set up the agents, their settings are kept.`;
 
 function parseOptions(args: string[], values: string[], switches: string[], help: string) {

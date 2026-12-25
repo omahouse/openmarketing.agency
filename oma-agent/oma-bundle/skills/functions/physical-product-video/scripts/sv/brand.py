@@ -29,6 +29,21 @@ class Brand:
     mark: Path | None = None
     sets: dict = field(default_factory=dict)  # the colours a set may have
     videos: dict = field(default_factory=dict)  # name -> file, its own footage
+    generated: set = field(default_factory=set)  # the files among them that an image or video tool made
+
+    def add_generated(self, folder):
+        """Put the pictures and clips made for this campaign beside the brand's own, by their file names."""
+        if not folder.is_dir():
+            raise NoBrand(f'There is no folder at {folder}. Set "generated" to the folder with the generated pictures and clips, or leave it out.')
+        for file in sorted(folder.iterdir()):
+            kind = file.suffix.lower()
+            names = self.photos if kind in PICTURES else self.videos if kind in VIDEOS else None
+            if names is None:
+                continue
+            if file.stem in names:
+                raise NoBrand(f"{file} has the same name as {names[file.stem]}. Give it another name.")
+            names[file.stem] = file
+            self.generated.add(file)
 
 
 def rgb(color):

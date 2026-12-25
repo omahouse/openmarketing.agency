@@ -184,6 +184,40 @@ def test_a_missing_or_broken_record_is_explained(tmp_path, text):
         brands.load(folder)
 
 
+def test_generated_pictures_and_clips_are_used_by_name_and_never_credited_as_the_brands_own(tmp_path):
+    """They stay in the campaign's folder: from the brand record, every other campaign would take them for real."""
+    from types import SimpleNamespace
+
+    import social_video
+    from sv import sound
+    record(tmp_path, "name: Tidewell\n" + COLOURS)
+    folder, file = tmp_path / "generated", tmp_path / "storyboard.json"
+    folder.mkdir()
+    for name in ("rainy-street.png", "hands.mp4", "prompts.md"):
+        (folder / name).write_bytes(b"x")
+    data = board(generated="generated", scenes=[
+        {"type": "drop", "photo": "mug-blue", "words": "Rain again?", "seconds": 2.4},
+        {"type": "photo", "photo": "rainy-street", "words": "Take five minutes", "seconds": 2.4},
+        {"type": "slide", "photo": "mug-sand", "words": "Thick walls", "seconds": 2.4},
+        {"type": "clip", "clip": "hands", "words": "Warm hands.", "seconds": 2.2},
+        {"type": "end", "photo": "mug-blue", "words": "Which one is yours?", "seconds": 2.8},
+    ])
+    brand = social_video.brand_of(data, file)
+    made = sb.check(data, brand.photos, brand.sets)
+    assert made.scenes[1].photos == ["rainy-street"] and brand.videos[made.scenes[3].clip] == folder / "hands.mp4"
+
+    said = sound.credits(SimpleNamespace(about={"id": "calm", "title": "Calm"}), [], {}, brand,
+                         [brand.photos["mug-blue"], brand.photos["rainy-street"]], [(brand.videos["hands"], None)])
+    assert "own photos, from the brand record: mug-blue.jpg." in said and "own footage" not in said
+    assert "Generated with AI: rainy-street.png, hands.mp4." in said
+
+    with pytest.raises(brands.NoBrand, match="There is no folder"):
+        social_video.brand_of({**data, "generated": "nowhere"}, file)
+    (folder / "mug-blue.png").write_bytes(b"x")
+    with pytest.raises(brands.NoBrand, match="same name"):
+        social_video.brand_of(data, file)
+
+
 @pytest.mark.parametrize("product", ["#c5e53c", "#565656", "#dcc9b5", "#2e2b52", "#ffffff"])
 def test_every_set_keeps_its_words_readable_and_its_product_apart(tmp_path, product):
     b = brands.load(record(tmp_path, "name: Tidewell\n" + COLOURS))

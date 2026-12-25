@@ -269,4 +269,8 @@ test("the you-post note says why the owner posts it and offers the connection wh
   assert.match(youPostWhy(notConnected), /isn’t connected yet.*Add your .* app in Tools and OMA posts it/);
   assert.equal(youPostConnectHref(notConnected, "founder-posts"), "/campaigns/founder-posts?view=tools");
   assert.match(youPostWhy({ platform: "linkedin", personReason: "not_connected", connect: "composio" }), /Connect .* and OMA posts it/);
+  // Only the hosting service can connect it, so the note offers nothing to set up.
+  const byHost = { ...notConnected, connect: "host" as const };
+  assert.match(youPostWhy(byHost), /isn’t connected yet, so you post this one for now\.$/);
+  assert.equal(youPostConnectHref(byHost, "founder-posts"), "");
 });

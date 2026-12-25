@@ -35,6 +35,7 @@ import { readCampaignCollector, readCampaignObservations } from "../../campaign-
 import { campaignTaskId, readCampaignProgress, readCampaignTaskActivity } from "../../campaign-progress";
 import { readCampaignWork } from "../../campaign-work";
 import { ApiError } from "../../common/api-error";
+import { hostKeysMessage, hostSuppliesKeys } from "../../host-keys";
 import { isProjectSetupComplete, readProjectSetup } from "../../project-setup";
 import { defineTool, McpToolError, refreshConsole, type ToolArea, type ToolContext } from "../registry";
 import { askOwner, destinationUrl } from "./ask-owner";
@@ -358,6 +359,7 @@ async function requireConnectedTools(id: string) {
 /** Ask for a campaign's own model key; the settings (and the first start) wait for it. */
 async function askForCampaignKey(id: string, input: ModelInput, context: ToolContext, start: boolean) {
   await requireSetup(context);
+  if (hostSuppliesKeys()) throw new McpToolError(hostKeysMessage);
   const form = await settingsForm(id, input);
   const campaign = findCampaign(await loadRecords(), id);
   let replaced = campaign.configuration;

@@ -11,6 +11,7 @@ import { catalogError, modelCatalog, speeds, speedsFor, takesApiKey, type ModelC
 import { composioSignInLink, unconnectedTools } from "../campaign-tools-view";
 import type { DirectoryMail } from "../directory-mail";
 import { publicationNoteField } from "../publication-note";
+import { hostKeysMessage, hostSuppliesKeys } from "./host-keys";
 
 export const workspaceId = z.string().max(64).regex(/^[a-z0-9]+(?:[-_][a-z0-9]+|__[a-z0-9]+)*$/);
 const revision = z.string().regex(/^[a-f0-9]{64}$/);
@@ -627,8 +628,11 @@ export async function prepareStandaloneModel(input: unknown, { requireComposio =
   return { update: checked.update, catalog };
 }
 
-/** Save the shared model, pass the key only to the two sync calls, and confirm both profiles. */
-export async function saveStandaloneModel(input: unknown, options: { requireKey?: boolean; requireComposio?: boolean } = {}): Promise<StandaloneModelResult> {
+/**
+ * Save the shared model, pass the key only to the two sync calls, and confirm both profiles. `hostKeys` tells the agent
+ * the hosting service supplies the keys, so it doesn't ask the owner to look after Composio either.
+ */
+export async function saveStandaloneModel(input: unknown, options: { requireKey?: boolean; requireComposio?: boolean; hostKeys?: boolean } = {}): Promise<StandaloneModelResult> {
   const checked = await prepareStandaloneModel(input, { requireComposio: options.requireComposio });
   if (!checked.update) return { error: checked.error };
   const { catalog } = checked;
@@ -640,6 +644,7 @@ export async function saveStandaloneModel(input: unknown, options: { requireKey?
     const { revisions } = standaloneRevisions.parse(await workspaceRequest("/workspace/agents/model", {
       ...settings, ...(composioUrl ? { composioUrl } : {}),
       ...(modelKey ? { setModelKey: true } : {}), ...(header ? { setComposioKey: header } : {}),
+      ...(options.hostKeys ? { hostKeys: true } : {}),
     }, "POST"));
     for (const id of standaloneIds) {
       // Only the default agent gets the Composio MCP server and its key.
@@ -782,7 +787,8 @@ const toolConnections = z.object({
     z.array(toolIntegration).optional(),
   ),
 });
-export type CampaignToolConnections = z.infer<typeof toolConnections>;
+/** `hostKeys`: the hosting service runs Composio with its own key, so its project, wallet and credentials aren't the owner's to set up. */
+export type CampaignToolConnections = z.infer<typeof toolConnections> & { hostKeys?: boolean };
 
 /** Read saved source and per-source readiness; older agents return only the Composio check. */
 export async function readCampaignToolConnections(id: string): Promise<CampaignToolConnections> {
@@ -826,7 +832,7 @@ export async function refreshCampaignToolConnections(id: string, fresh = false):
 function parseCampaignToolConnections(value: unknown): CampaignToolConnections {
   const result = toolConnections.safeParse(value);
   if (!result.success) throw new WorkspaceRequestError(502, "The agent workspace returned invalid tool connections.");
-  return result.data;
+  return hostSuppliesKeys() ? { ...result.data, hostKeys: true } : result.data;
 }
 
 /**
@@ -1326,6 +1332,10 @@ async function applyCampaignConfiguration(
   const current = campaign?.configuration;
   if (!campaign || !current) return { error: "Couldn’t load this campaign’s settings. Check that oma-agent is running." };
   if (current.revision !== settings.revision) return { error: "This campaign changed. Reload its settings and try again." };
+  // Blank fields mean the workspace's model, which the host supplies; a campaign's saved override may stay.
+  const ownModel = Boolean(settings.provider || settings.modelId || settings.baseUrl) && (settings.provider !== current.provider
+    || settings.modelId !== current.modelId || settings.baseUrl !== current.baseUrl);
+  if ((modelKey || ownModel) && hostSuppliesKeys()) return { error: hostKeysMessage };
 
   const install = start && campaign.installationState !== "installed";
   if (start && campaign.lifecycleState === "resumed") {

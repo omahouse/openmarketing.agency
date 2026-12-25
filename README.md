@@ -130,7 +130,7 @@ Each campaign type is a **play**: a tested routine with its own roles, schedule,
     <td width="50%" valign="top">
       <h3>📸 Product and service social</h3>
       <sub><code>product-social</code></sub><br><br>
-      For a product, an app or a service. OMA turns your own photos, files, screens and phone clips into videos, carousels and images for Instagram, TikTok and YouTube. Each video is a different type from the last, has licensed music, and is checked against your real pictures before you see it.<br><br>
+      For a product, an app or a service. OMA turns your own photos, files, screens and phone clips, and pictures it generates, into videos, carousels and images for Instagram, TikTok and YouTube. Each video is a different type from the last, has licensed music, and is checked against your own pictures before you see it.<br><br>
       <sub><b>Formats</b> Reels, Shorts, TikToks, 16:9 videos, carousels and single images</sub>
     </td>
   </tr>
