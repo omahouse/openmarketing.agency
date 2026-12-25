@@ -18,7 +18,7 @@ import { BadgeChoiceCard } from "@/components/badge-choice";
 import { ComposioWalletNote } from "@/components/composio-wallet-note";
 import { Cushion, objects, type HarborTone } from "@/components/design-system";
 import { ToolLogo } from "@/components/tool-logo";
-import { anotherAccount, localAppPreview, needsAppLogin, reuseChoices, runsOnInstant, signInFallback, toolConnected, toolStep, toolVia, toolWay, type ToolWay } from "@/lib/campaign-tools-view";
+import { anotherAccount, localAppPreview, needsAppLogin, reuseChoices, signInFallback, spendsOwnWallet, toolConnected, toolStep, toolVia, toolWay, type ToolWay } from "@/lib/campaign-tools-view";
 import { openComposioSignIn } from "@/lib/open-composio-sign-in";
 import { readToolsLaterCookie, toolsLaterCookieValue } from "@/lib/tools-later";
 import { useCampaignTools } from "@/lib/use-campaign-tools";
@@ -224,9 +224,9 @@ function ConnectCard({ row, status, tone, campaignId, revision, busy, save, sign
     if (step.binding) void choose(step.binding);
     if (step.composio) {
       // Opens its tab inside this click, before any wait, so no pop-up blocker stops it.
-      void openComposioSignIn(() => signIn(campaignId, row.id)).then((result) => {
+      void openComposioSignIn(() => signIn(campaignId, row.id), status.hostKeys).then((result) => {
         if (result.signedIn) void refresh(true);
-        else if (!result.url) setError(signInFallback(result, name));
+        else if (!result.url) setError(signInFallback(result, name, status.hostKeys));
       });
       expectSignIn();
       setSignedOut(true);
@@ -250,7 +250,7 @@ function ConnectCard({ row, status, tone, campaignId, revision, busy, save, sign
         </div>
       )}
       <p className="cnx-caption">{done ? via : choices.length ? choices[0].note : step?.note}</p>
-      {way === "connect" && runsOnInstant(row, status) && !choices.length && <ComposioWalletNote name={name} className="cnx-wallet" />}
+      {way === "connect" && spendsOwnWallet(row, status) && !choices.length && <ComposioWalletNote name={name} className="cnx-wallet" />}
       {done ? (
         <span className="cnx-done ds-cushion" data-tone="white"><Check size={14} strokeWidth={3} aria-hidden="true" />Connected</span>
       ) : choices.length ? <>
@@ -264,7 +264,7 @@ function ConnectCard({ row, status, tone, campaignId, revision, busy, save, sign
           ? <Link className="cnx-again" href={another.href} title={another.label}>Connect another account</Link>
           : <button type="button" className="cnx-again" disabled={saving || busy || !revision} title={another.label}
             onClick={act}>Connect another account</button>)}
-      </> : step?.href ? (
+      </> : step?.unavailable ? null : step?.href ? (
         <Cushion asChild tone="navy" className="cnx-go"><Link href={step.href}>{step.label}</Link></Cushion>
       ) : (
         <Cushion type="button" tone="navy" className="cnx-go" disabled={saving || busy || !revision} onClick={act}>

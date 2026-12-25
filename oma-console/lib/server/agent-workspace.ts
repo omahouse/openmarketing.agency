@@ -617,8 +617,11 @@ export async function prepareStandaloneModel(input: unknown, { requireComposio =
   return { update: checked.update, catalog };
 }
 
-/** Save the shared model, pass the key only to the two sync calls, and confirm both profiles. */
-export async function saveStandaloneModel(input: unknown, options: { requireKey?: boolean; requireComposio?: boolean } = {}): Promise<StandaloneModelResult> {
+/**
+ * Save the shared model, pass the key only to the two sync calls, and confirm both profiles. `hostKeys` tells the agent
+ * the hosting service supplies the keys, so it doesn't ask the owner to look after Composio either.
+ */
+export async function saveStandaloneModel(input: unknown, options: { requireKey?: boolean; requireComposio?: boolean; hostKeys?: boolean } = {}): Promise<StandaloneModelResult> {
   const checked = await prepareStandaloneModel(input, { requireComposio: options.requireComposio });
   if (!checked.update) return { error: checked.error };
   const { catalog } = checked;
@@ -630,6 +633,7 @@ export async function saveStandaloneModel(input: unknown, options: { requireKey?
     const { revisions } = standaloneRevisions.parse(await workspaceRequest("/workspace/agents/model", {
       ...settings, ...(composioUrl ? { composioUrl } : {}),
       ...(modelKey ? { setModelKey: true } : {}), ...(header ? { setComposioKey: header } : {}),
+      ...(options.hostKeys ? { hostKeys: true } : {}),
     }, "POST"));
     for (const id of standaloneIds) {
       // Only the default agent gets the Composio MCP server and its key.
@@ -770,7 +774,7 @@ const toolConnections = z.object({
     z.array(toolIntegration).optional(),
   ),
 });
-/** `hostKeys`: Composio isn't set up, and the hosting service is the one to add it. */
+/** `hostKeys`: the hosting service runs Composio with its own key, so its project, wallet and credentials aren't the owner's to set up. */
 export type CampaignToolConnections = z.infer<typeof toolConnections> & { hostKeys?: boolean };
 
 /** Read saved source and per-source readiness; older agents return only the Composio check. */
@@ -815,8 +819,7 @@ export async function refreshCampaignToolConnections(id: string, fresh = false):
 function parseCampaignToolConnections(value: unknown): CampaignToolConnections {
   const result = toolConnections.safeParse(value);
   if (!result.success) throw new WorkspaceRequestError(502, "The agent workspace returned invalid tool connections.");
-  // Without Composio, only the host can add it: the owner has no key to enter.
-  return !result.data.configured && hostSuppliesKeys() ? { ...result.data, hostKeys: true } : result.data;
+  return hostSuppliesKeys() ? { ...result.data, hostKeys: true } : result.data;
 }
 
 /**

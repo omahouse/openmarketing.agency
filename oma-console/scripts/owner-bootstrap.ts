@@ -93,7 +93,7 @@ async function configureAgents(): Promise<Reply> {
     saved.provider === settings.provider && saved.modelId === settings.modelId && saved.baseUrl === settings.baseUrl)));
   if (owner.done === 1 && !hosts) return models || !hostKeys ? "agents-kept" : "agents-failed";
   const revision = models?.revision;
-  if (!revision || (await saveStandaloneModel({ ...settings, revision }, { requireKey: true })).error) return "agents-failed";
+  if (!revision || (await saveStandaloneModel({ ...settings, revision }, { requireKey: true, hostKeys })).error) return "agents-failed";
   if (hostKeys) recordHostKeys();
   getDb().prepare("UPDATE users SET agent_setup_complete = 1 WHERE id = ?").run(owner.id);
   return "agents-configured";

@@ -250,6 +250,8 @@ test("configure-agents records that the host supplies the keys only when asked t
     const db = new DatabaseSync(join(directory, "oma.sqlite"), { readOnly: true });
     try { assert.equal(db.prepare("SELECT COUNT(*) AS rows FROM host_keys").get()?.rows, hostKeys ? 1 : 0); }
     finally { db.close(); }
+    // The agent is told too, so it asks the owner for no Composio credits or keys.
+    assert.equal((workspace.state.calls[0].body as { hostKeys?: boolean }).hostKeys, hostKeys);
     // A host replaces the keys it supplied; without the flag, a finished setup is left alone.
     workspace.state.calls.length = 0;
     reply(await runAsync(env, "configure-agents", JSON.stringify(settings)), hostKeys ? "agents-configured" : "agents-kept");

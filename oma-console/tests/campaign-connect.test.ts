@@ -100,6 +100,17 @@ test("an Instant tool's card says it runs on the Composio wallet, with links to 
   assert.doesNotMatch(signedIn, /composio-wallet/, "the person's own account runs it");
 });
 
+test("on a hosting service's Composio, no card asks the owner to set Composio up or pay for it", () => {
+  const search: ToolIntegration = { ...base, id: "composio-search", name: "Composio Search", composio: "composio_search", composio_instant: true };
+  const x: ToolIntegration = { ...base, id: "x", name: "X (Twitter)", composio: "twitter", connectable: false };
+  const html = renderConnect({ initial: { ...status([search, x, youtube]), hostKeys: true } });
+  assert.match(html, /<p class="cnx-caption">Composio Search needs no account\.<\/p><button[^>]*>Use Composio Search<\/button>/);
+  // Nothing the owner does connects X here, so its card offers only to remove it.
+  assert.match(html, /<p class="cnx-caption">X \(Twitter\) can’t be connected here yet\. Remove it to run this campaign without it\.<\/p><button type="button" class="cnx-remove"/);
+  assert.match(html, />Sign in with YouTube<\/button>/);
+  assert.doesNotMatch(html, /wallet|Instant|credentials|(dashboard|docs)\.composio\.dev/);
+});
+
 test("remembers each campaign the user continued without its tools", () => {
   assert.deepEqual(toolsLaterCampaigns(undefined), []);
   const first = toolsLaterCookieValue(undefined, "launch");

@@ -16,7 +16,8 @@ export const readyToPost = (item: Delivered) => personPosts(item) && item.status
 /** Before approval, beside the draft. */
 export const youPostNote = "You post this one from your own account once you approve it. OMA doesn’t post it.";
 
-type Why = { platform: string; kind?: string; personReason?: "platform" | "not_connected"; connect?: "composio" | "own_app" };
+/** `connect` is how the platform gets connected: a sign-in, the owner's own developer app, or only the hosting service (`host`). */
+type Why = { platform: string; kind?: string; personReason?: "platform" | "not_connected"; connect?: "composio" | "own_app" | "host" };
 
 /** A change to the owner's own profile: they make it, so its button says so. */
 export const profileChange = (item: { kind?: string }) => item.kind === "profile-update";
@@ -29,6 +30,7 @@ export function youPostWhy(item: Why) {
   const name = platformName(item.platform);
   if (profileChange(item)) return `${name} doesn’t let apps change a profile, so you make this change. OMA checks it afterwards.`;
   if (item.personReason === "platform") return `${name} doesn’t let apps post this, so you post it from your own account once you approve it.`;
+  if (item.personReason === "not_connected" && item.connect === "host") return `${name} isn’t connected yet, so you post this one for now.`;
   if (item.personReason === "not_connected") return item.connect === "own_app"
     ? `${name} isn’t connected yet, so you post this one for now. Add your ${name} app in Tools and OMA posts it.`
     : `${name} isn’t connected yet, so you post this one for now. Connect ${name} and OMA posts it.`;
@@ -37,7 +39,7 @@ export function youPostWhy(item: Why) {
 
 /** Where the owner connects the platform, when connecting it lets OMA post. */
 export const youPostConnectHref = (item: Why, campaignId: string) =>
-  item.personReason === "not_connected" ? `/campaigns/${encodeURIComponent(campaignId)}?view=tools` : "";
+  item.personReason === "not_connected" && item.connect !== "host" ? `/campaigns/${encodeURIComponent(campaignId)}?view=tools` : "";
 
 /** Once approved. */
 export const youPostApproved = "Approved. Post it from your account, then tap “I posted it”.";

@@ -184,9 +184,12 @@ export function toolWay(row: ToolIntegration): ToolWay {
 /**
  * The next step to connect a tool one way: what to tell the user, the button's label, and what it does. A step either
  * goes somewhere (`href`), saves a source (`binding`), opens Composio to sign in (`composio`, after saving Composio as
- * the source when it can be), or checks again (`check`).
+ * the source when it can be), or checks again (`check`). `unavailable`: nothing the person can do connects it this way,
+ * so the note stands alone, with no button.
  */
-export type ToolStep = { note: string; label: string; href?: string; binding?: IntegrationBinding; composio?: boolean; check?: boolean };
+export type ToolStep = {
+  note: string; label?: string; href?: string; binding?: IntegrationBinding; composio?: boolean; check?: boolean; unavailable?: boolean;
+};
 
 /** Composio's guide to connecting a toolkit it has no managed sign-in for, with the person's own credentials. */
 export const customAuthGuide = "https://docs.composio.dev/docs/custom-auth-configs";
@@ -199,16 +202,19 @@ export function toolkitAuthGuide(slug: string | null | undefined) {
 export function toolStep(row: ToolIntegration, status: CampaignToolConnections, campaignId: string, way: ToolWay): ToolStep {
   const name = row.name;
   if (way === "connect") {
-    if (status.hostKeys) return { note: `${name} can’t be connected yet: your hosting service hasn’t turned on app sign-ins.`, label: "Check again", check: true };
+    if (status.hostKeys && !status.configured) return { note: `${name} can’t be connected yet: your hosting service hasn’t turned on app sign-ins.`, label: "Check again", check: true };
     if (!status.configured) return { note: `Add your Composio key in Settings to connect ${name}.`, label: "Open Settings", href: "/settings#composio-url" };
     const signedIn = row.composio ? status.connections[row.composio] === true : false;
     const binding = connectionForSource(row, status, localAppPreview(row), { source: "composio" }) ?? undefined;
     if (signedIn || row.composio_instant) {
       return { note: signedIn ? `Your ${name} account is signed in. Use it for this campaign.`
-        : `${name} runs on Composio Instant: no account needed, each call is paid from your Composio wallet.`,
+        : status.hostKeys ? `${name} needs no account.`
+          : `${name} runs on Composio Instant: no account needed, each call is paid from your Composio wallet.`,
         label: `Use ${name}`, binding };
     }
     if (row.connectable === false) {
+      // The credentials would go in the host's Composio project, which the owner can't open.
+      if (status.hostKeys) return { note: `${name} can’t be connected here yet. Remove it to run this campaign without it.`, unavailable: true };
       return { note: `Composio has no one-click sign-in for ${name}. Add your own ${name} credentials as a custom auth config in Composio, or remove ${name} from this campaign.`,
         label: "Add your own credentials", href: toolkitAuthGuide(row.composio) };
     }
@@ -239,7 +245,8 @@ export function toolVia(row: ToolIntegration, status: CampaignToolConnections) {
   if (binding?.source === "external-mcp") {
     return `Connected through ${row.external_endpoints.find(({ id }) => id === binding.endpoint_id)?.name ?? "an External MCP"}`;
   }
-  return row.composio_instant && status.connections[row.composio ?? ""] !== true ? "Runs on Composio Instant · paid from your Composio wallet" : "Connected through Composio";
+  if (!row.composio_instant || status.connections[row.composio ?? ""] === true) return "Connected through Composio";
+  return status.hostKeys ? "No account needed" : "Runs on Composio Instant · paid from your Composio wallet";
 }
 
 /**
@@ -348,15 +355,21 @@ export function composioSignInLink(value: string) {
     && (url.hostname === "composio.dev" || url.hostname.endsWith(".composio.dev")));
 }
 
-/** What to say when there was no sign-in link and Composio's Apps page opened instead. */
-export function signInFallback(result: ComposioSignIn, name: string) {
-  return result.url || result.signedIn ? undefined
-    : `${result.error ?? "OMA couldn’t get a sign-in link."} Composio’s Apps page opened: choose ${name} there.`;
+/** What to say when there was no sign-in link: Composio's Apps page opened instead, or nothing did on a host's Composio. */
+export function signInFallback(result: ComposioSignIn, name: string, hostKeys = false) {
+  if (result.url || result.signedIn) return;
+  if (hostKeys) return result.error ?? "OMA couldn’t get a sign-in link. Try again in a moment.";
+  return `${result.error ?? "OMA couldn’t get a sign-in link."} Composio’s Apps page opened: choose ${name} there.`;
 }
 
 /** Whether a tool would run on Composio Instant (paid from the wallet) rather than an account the person signed in. */
 export function runsOnInstant(row: ToolIntegration, status: Pick<CampaignToolConnections, "configured" | "connections">) {
   return Boolean(row.composio_instant && row.composio && status.configured && status.connections[row.composio] !== true);
+}
+
+/** Whether to say a tool spends the owner's Composio wallet. On a host's Composio, the wallet is the host's. */
+export function spendsOwnWallet(row: ToolIntegration, status: Pick<CampaignToolConnections, "configured" | "connections" | "hostKeys">) {
+  return !status.hostKeys && runsOnInstant(row, status);
 }
 
 /** How the tool-connections answer names OMA's own Settings among the places a connection is used. */
@@ -402,7 +415,7 @@ export function reuseChoices(
  * a choice), or when it just checks again.
  */
 export function anotherAccount(step: ToolStep | undefined, choices: ReuseChoice[]) {
-  if (!step || step.check || !choices.length) return;
+  if (!step || step.check || step.unavailable || !choices.length) return;
   if (step.binding && !step.composio && choices.some(({ binding }) => sameBinding(binding, step.binding))) return;
   return step;
 }
