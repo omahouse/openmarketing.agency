@@ -1127,8 +1127,10 @@ async function checkFilm(file, lockupS, format = 'launch', silentOk = false, loc
   // the dead-hold gate above replaces the old 40 % gate on still half-seconds; the share stays as a LOOK line
   if (!noPace && stillShare > Number(process.env.CINETIC_CHECK_STILL_LOOK || 0.25)) console.log(`  LOOK       ${pc(stillShare)} of the half-seconds hold still [from ${fmt(slow)} s]: each hold must have something to read (a statement, a result held until read), never a wait`);
   // limits set generously (2.5 s still, 3.5 s sparse): this catches a true freeze or a long stretch of small things, not a slow
-  // creep over a finished state (pixels still change there): judge that by eye with the rubric
-  if (!noPace && stillRun.s > 2.5) fails.push(`a ${stillRun.s.toFixed(1)} s stretch from ${stillRun.at.toFixed(1)} s where almost nothing changes`);
+  // creep over a finished state (pixels still change there): judge that by eye with the rubric. Half a second apart, a line typed on
+  // white and a card that drifts look the same on a small copy of the frame, so the frames themselves have the last word
+  const moves = mdata.frames.filter((x) => x.cells && x.time >= stillRun.at && x.time < stillRun.at + stillRun.s).map((x) => x.cells.some((v) => v > mrep.thresholds.movingCell));
+  if (!noPace && stillRun.s > 2.5 && moves.filter(Boolean).length < moves.length / 2) fails.push(`a ${stillRun.s.toFixed(1)} s stretch from ${stillRun.at.toFixed(1)} s where almost nothing changes`);
   // 37 of 40 references never hold small, sparse frames longer than 3.5 s (a calm frame holds 2-3 s)
   if (sparseRun.s > 3.5) fails.push(`${sparseRun.s.toFixed(1)} s of small, sparse frames from ${sparseRun.at.toFixed(1)} s: a calm frame holds 2-3 s, this long reads as a gap`);
   if ((frames[0] && frames[0].fill < EMPTY_FILL / 4) || longest / FPS >= 1) fails.push(`empty frames: ${frames[0] && frames[0].fill < EMPTY_FILL / 4 ? 'frame 0 is empty' : `${(longest / FPS).toFixed(1)} s of nothing from ${runAt.toFixed(1)} s`}`);

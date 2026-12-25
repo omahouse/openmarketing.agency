@@ -92,11 +92,15 @@ export const nativeCampaignPublication = z.object({
     parent: z.object({ id: z.string().optional(), url: z.string().optional(), title: z.string().optional(),
       author_name: z.string().optional(), author_handle: z.string().optional(), text: z.string().optional(),
       posted_at: z.string().optional(), stats: targetStats.optional() }).optional() }).optional(),
+  // A website change: what gets better once it is live, the heading its owner reads; absent from an older oma-agent.
+  outcome: z.string().optional(),
   target_type: z.string().optional(), rationale: z.string().optional(), checks: z.array(z.string()).optional(),
   author: z.string().optional(),
   // Made again after the owner skipped an earlier draft: why they skipped it. Reasons stay plain strings, so one a newer
   // oma-agent adds never hides the draft.
   remake_of: z.string().optional(), remade_after: z.object({ why: z.array(z.string()), note: z.string().optional() }).optional(),
+  // The launch film's upload to YouTube: it asks whether the owner likes the film.
+  launch_film: z.boolean().optional(),
   approval: z.object({ revision: publicationRevision, source: z.enum(["human", "automatic"]), by: z.string().nullable(), at: z.string() }).nullable(),
   // note: the publisher's one sentence for the owner when it went out in another form than approved.
   result: z.object({ provider_id: z.string(), url: z.string().optional(), published_at: z.string(), note: publicationNoteField })

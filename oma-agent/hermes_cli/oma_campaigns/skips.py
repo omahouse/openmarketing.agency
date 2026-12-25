@@ -10,10 +10,11 @@ The owner may say why, with a few fixed reasons and their own words, or not at a
   all optional. ``remake`` is the owner's "Make a better one": with a reason or their words, the team lead has the
   same work made again once, fixing what they said, and the new draft waits for their OK like any other. It links back
   with ``remake_of`` (``publications.save_publication``), and OMA refuses a second remake of the same draft. A remake
-  the owner skips too is never made again: the idea is left out.
+  the owner skips too is never made again: the idea is left out. The launch film is the exception: a launch has one,
+  so it is made again each time the owner says what to change.
 - ``tell_team_lead`` gives the reason to the campaign's team lead at once, as a card on the campaign board (the way OMA
   hands it a finished task or another campaign's message), or adds it to such a card that hasn't started, so a run of
-  skips makes one run of the team lead.
+  skips makes one run of the team lead. A skipped launch film is always told, since the launch page waits for it.
 - ``owner_skips`` lists the skips since a time and counts how often each reason came back, and how many remakes the
   owner skipped too. The day's learn step and the team lead's ``skips`` command read it, so a reason that repeats
   becomes a change of plan.
@@ -97,6 +98,19 @@ _STEPS = (
     "Never skip, reject or delete a draft yourself; only the owner does. Don't ask the owner about the skip: they can "
     "put it back from History. One skip doesn't change the goals or plan: the daily review weighs the skips that repeat."
 )
+# The launch film's skip carries its own steps: two teammates make it again, and the launch page waits for its link.
+_FILM_AGAIN = (
+    "This is the launch film, and the owner wants it changed. Queue the video maker first: give it the owner's words, "
+    "have it change what they said, keep the rest and publish the `launch-film` preview again. Then the writer saves the "
+    f"upload of the new preview with `{PUBLICATIONS} save --remake-of %s`, and the owner is asked again. The film is made "
+    "again each time the owner says what to change, so \"only once\" below is not about it. When their words say they want "
+    "no film at all, don't make it again: have the writer save the launch page with `without_video: true`."
+)
+_NO_FILM = (
+    "This is the launch film, and the owner didn't ask for another one: the launch goes without a film. Have the writer "
+    "save the launch page with `without_video: true`, so it stops waiting for the film's link. Make no other film, and "
+    "don't ask the owner to upload one or for a link."
+)
 
 
 @dataclass(frozen=True)
@@ -144,9 +158,12 @@ def parse_skip(value: object) -> Skip:
     return Skip(tuple(key for key in REASONS if key in why), note or None, remake)
 
 
-def remake_wanted(skip: Skip, remake_of: str | None) -> Skip:
+def remake_wanted(skip: Skip, remake_of: str | None, *, film: bool = False) -> Skip:
     """The skip as OMA acts on it: a remake only when the owner asked for one and said why, and never of a draft that
-    was itself made again after a skip (its idea is left out)."""
+    was itself made again after a skip (its idea is left out). A launch has one ``film``, so saying what to change is
+    asking for it again, from whichever screen they said it and as often as they do."""
+    if film:
+        return replace(skip, remake=skip.said)
     return replace(skip, remake=False) if skip.remake and (not skip.said or remake_of) else skip
 
 
@@ -232,7 +249,9 @@ def _note(view: dict, skip: Skip) -> str:
         lines.append("Why: they didn't say.")
     if skip.note:
         lines.append(f"Their words:\n{_quoted(skip.note)}")
-    if view.get("remake_of"):
+    if view.get("launch_film"):
+        lines.append(_FILM_AGAIN % view["id"] if skip.remake else _NO_FILM)
+    elif view.get("remake_of"):
         earlier = skip_from(view.get("remade_after") or {}).words()
         lines.append("It was already made again once, after an earlier skip" + (f" ({earlier})" if earlier else "")
                      + ". Leave the idea out: don't make it again.")
@@ -245,11 +264,11 @@ def _note(view: dict, skip: Skip) -> str:
 
 def tell_team_lead(home: Path, config: dict, view: dict, skip: Skip, key: str) -> str | None:
     """The card that carries the owner's reason to the team lead: a new one, or one of these that hasn't started yet.
-    None when the owner gave no reason (unless the draft was already made again once, so its idea is left out) or the
-    campaign has no board. A failure is logged and nothing more: the skip is saved, and the day's learn step still
-    reads it."""
+    None when the owner gave no reason (unless the draft was already made again once, so its idea is left out, or it is
+    the launch film, which the launch page waits for) or the campaign has no board. A failure is logged and nothing
+    more: the skip is saved, and the day's learn step still reads it."""
     board, lead = config.get("kanban_board"), config.get("orchestrator")
-    if not (skip.said or view.get("remake_of")) or not board or not lead:
+    if not (skip.said or view.get("remake_of") or view.get("launch_film")) or not board or not lead:
         return None
     note = _note(view, skip)
     try:

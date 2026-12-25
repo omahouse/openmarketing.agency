@@ -99,12 +99,14 @@ def question(key: tuple) -> dict:
     """What a blocked task asks, for the agent: its title, reason and options."""
     from hermes_cli import kanban_db
     from hermes_cli.kanban_db_connect import connect_closing
+    from hermes_cli.oma_campaigns.browser_reopens import open_ask
     from hermes_cli.oma_workspace.attention import _block_reason, _chat_text
     from hermes_cli.oma_workspace.blocked_tasks import block_options
 
     board, task_id, _event = key
     with connect_closing(board=board) as conn:
-        task, event = kanban_db.get_task(conn, task_id), kanban_db.latest_block_event(conn, task_id)
+        task = kanban_db.get_task(conn, task_id)
+        event = open_ask(conn, task_id) or kanban_db.latest_block_event(conn, task_id)
         if task is None:
             return {}
         return {"title": _chat_text(task.title, 120), "reason": _chat_text(_block_reason(event, task), 500),

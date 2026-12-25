@@ -135,6 +135,7 @@ export function ClaudeSubscriptionGuide({ id, keyField = "below", intro = true, 
   const url = session && claudeSignInUrl(session, local);
   const ready = Boolean(url) && session?.status === "waiting";
   const asksCode = ready && (wantsCode || url === session?.codeUrl);
+  const page = asksCode ? session?.codeUrl : url;
   const progress = PROGRESS[session?.status ?? "starting"] ?? PROGRESS.starting;
   return (
     <div className="claude-guide" id={id}>
@@ -156,6 +157,7 @@ export function ClaudeSubscriptionGuide({ id, keyField = "below", intro = true, 
           </div>
         </div>
         {message && <p className="form-error" role="alert">{message}</p>}
+        {ready && <ClaudePageLink url={page} />}
         {asksCode && (
           <div className="claude-guide-code">
             <label htmlFor={`${id}-code`}>{wantsCode ? "Open the Claude page again, then paste the code it shows" : "Paste the code Claude shows after you sign in"}</label>
@@ -174,7 +176,7 @@ export function ClaudeSubscriptionGuide({ id, keyField = "below", intro = true, 
         <div className="claude-guide-choice">
           {ready && (
             <Button asChild size="sm" variant={opened ? "outline" : "default"}>
-              <a href={asksCode ? session?.codeUrl : url} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)}>
+              <a href={page} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)}>
                 {opened ? "Open the Claude page again" : "Continue to Claude"}
               </a>
             </Button>
@@ -203,22 +205,37 @@ export function ClaudeSubscriptionGuide({ id, keyField = "below", intro = true, 
   );
 }
 
-function Command({ label, command }: { label: string; command: string }) {
+/** Claude's page as text. A tab can open and still not load, which Console can't see, so the link always shows. */
+export function ClaudePageLink({ url }: { url?: string }) {
+  if (!url) return null;
+  return (
+    <div className="claude-guide-link">
+      <p>If the page doesn’t open, copy this link into your browser:</p>
+      <Command label="Link" command={url} name="the Claude link" />
+    </div>
+  );
+}
+
+function Command({ label, command, name = command }: { label: string; command: string; /** What the copy button calls it. */ name?: string }) {
   const [copied, setCopied] = useState(false);
+  const text = useRef<HTMLElement>(null);
   async function copy() {
+    let done = true;
     try {
       await navigator.clipboard.writeText(command);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
     } catch {
-      setCopied(false);
+      // Browsers have no clipboard on plain http. The older way copies the selected text, or at least leaves it selected.
+      if (text.current) window.getSelection()?.selectAllChildren(text.current);
+      done = document.execCommand("copy");
     }
+    setCopied(done);
+    if (done) setTimeout(() => setCopied(false), 2000);
   }
   return (
     <span className="claude-command">
       <span className="claude-command-label">{label}</span>
-      <code>{command}</code>
-      <Button type="button" size="sm" variant="ghost" onClick={copy} aria-label={`Copy ${command}`}>
+      <code ref={text}>{command}</code>
+      <Button type="button" size="sm" variant="ghost" onClick={copy} aria-label={`Copy ${name}`}>
         {copied ? "Copied" : "Copy"}
       </Button>
     </span>

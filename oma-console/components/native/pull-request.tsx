@@ -93,7 +93,7 @@ function State({ opened, size }: { opened: boolean; size: number }) {
 const tileFiles = 2, tileLines = 10;
 
 /**
- * A pull request as a card on a board: its title and state, then the first files it changes with their first lines, or
+ * A pull request as a card on a board: what it does for the owner (or its title) and its state, then the first files it changes with their first lines, or
  * its description when it brings no diff. The Conversation and every file are in its open view.
  */
 export function PullRequestTile({ item }: { item: Item }) {
@@ -102,7 +102,7 @@ export function PullRequestTile({ item }: { item: Item }) {
   return (
     <article className="np np-gh np-ght" aria-label="Preview as a GitHub pull request">
       <header className="np-ght-head">
-        <h3>{item.content.title}{number && <span> #{number}</span>}</h3>
+        <h3>{item.outcome || <>{item.content.title}{number && <span> #{number}</span>}</>}</h3>
         <div><State opened={opened} size={12} />
           <p>{author} wants to merge into <code>{base}</code> from a new branch</p></div>
       </header>

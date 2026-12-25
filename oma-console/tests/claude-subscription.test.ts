@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ClaudeSubscriptionGuide } from "../components/claude-subscription";
+import { ClaudePageLink, ClaudeSubscriptionGuide } from "../components/claude-subscription";
 import { acceptsClaudeToken, keyFieldLabel } from "../components/model-picker";
 import { claudeKeyReference, claudeSignInUrl, onAgentComputer, type ClaudeSignIn } from "../lib/claude-sign-in";
 import type { ModelCatalog } from "../lib/model-catalog";
@@ -53,6 +53,13 @@ test("the Claude guide signs in from Console and keeps the terminal steps as a f
   const signedIn = guide(claudeKeyReference(sessionId));
   assert.match(signedIn, /Signed in with Claude/);
   assert.doesNotMatch(signedIn, /setup-token|claude-sign-in:/);
+});
+
+test("the dialog shows Claude's page as a link to copy, once there is one", () => {
+  const html = renderToStaticMarkup(createElement(ClaudePageLink, { url: waiting.codeUrl }));
+  assert.ok(html.includes(`<code>${waiting.codeUrl}</code>`));
+  assert.match(html, /aria-label="Copy the Claude link"[^>]*>Copy</);
+  assert.equal(renderToStaticMarkup(createElement(ClaudePageLink, { url: "" })), "");
 });
 
 test("a browser on the agent's computer gets the page that finishes by itself, any other one the page with a code", () => {

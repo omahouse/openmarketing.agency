@@ -34,9 +34,10 @@ export function remakeByDefault(why: readonly SkipReason[], note = "") {
 
 /**
  * A draft as Skip needs it: what it is, where it goes, and how many pictures or videos it has. `remade`: the team made
- * it again after an earlier skip, so it isn't made a third time.
+ * it again after an earlier skip, so it isn't made a third time. `film`: the launch film, whose no says what to change;
+ * it is made again each time.
  */
-export type SkippableDraft = { id: string; revision: number; platform: string; media: number; remade?: boolean };
+export type SkippableDraft = { id: string; revision: number; platform: string; media: number; remade?: boolean; film?: boolean };
 
 /** Why the owner skipped the draft this one remakes: their reasons and words, as oma-agent kept them. */
 export type RemadeAfter = { why: SkipReason[]; note: string };
@@ -55,10 +56,13 @@ export function knownReasons(why: readonly string[]): SkipReason[] {
   return skipReasonKeys.filter((key) => why.includes(key));
 }
 
+/** The reasons that say something about a launch film; it goes on YouTube only, whenever the owner says yes. */
+export const filmReasons: readonly SkipReason[] = ["off_brand", "weak_facts", "too_salesy"];
+
 /** The reasons a draft offers, in order. "Not for LinkedIn" names where it goes, and the picture reason shows only
  * when it has a picture or a video. */
-export function skipChoices({ platform, media }: Pick<SkippableDraft, "platform" | "media">) {
-  return skipReasonKeys.filter((key) => key !== "weak_media" || media > 0)
+export function skipChoices({ platform, media, film }: Pick<SkippableDraft, "platform" | "media" | "film">) {
+  return skipReasonKeys.filter((key) => film ? filmReasons.includes(key) : key !== "weak_media" || media > 0)
     .map((key) => ({ key, label: key === "wrong_place" && platform ? `Not for ${platformName(platform)}` : labels[key] }));
 }
 

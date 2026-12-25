@@ -36,6 +36,7 @@ import { campaignTone } from "@/lib/campaign-tone";
 import { approvalPath, approvalsPath, campaignPath } from "@/lib/console-links";
 import { draftAboutPrefix } from "@/lib/draft-chat";
 import { answersSomeone, communityName, draftHeadline, draftShape, shapeLabel, shapeWord, shortText, type DraftShape } from "@/lib/draft-identity";
+import { filmSaveYes, filmYes, isLaunchFilm } from "@/lib/launch-film";
 import { plainWords } from "@/lib/email-html";
 import { lookOf, lookWidth } from "@/lib/look-width";
 import {
@@ -412,7 +413,7 @@ export function DraftEditor({ campaign, item, from, author, hashtags = [] }: {
         {editable && <button type="button" className="de-save" disabled={blocked || !dirty} onClick={save}>
           {busy && saving ? "Saving…" : "Save"}</button>}
         {pending && (direct
-          ? <button type="button" className="de-approve" disabled={blocked} onClick={approve}>Approve</button>
+          ? <button type="button" className="de-approve" disabled={blocked} onClick={approve}>{!isLaunchFilm(item) ? "Approve" : dirty ? filmSaveYes : filmYes}</button>
           : <Link className="de-approve" href={approvalPath(campaign.id, item.id)} title="It has a question left: answer it in Approvals">Approve</Link>)}
         <DeletePublication campaignId={campaign.id} publication={item} verb={pending ? "Delete" : "Cancel"} icon className="de-icon de-delete"
           onDone={() => router.push(back.href)} onError={setError} />

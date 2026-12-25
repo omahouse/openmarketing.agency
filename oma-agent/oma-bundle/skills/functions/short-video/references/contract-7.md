@@ -57,24 +57,28 @@ screen whole and, when asked, the things on it one by one.
   "do": [{"scroll_to": "New decision"}],
   "parts": {"field": {"take": "What was decided?", "blank": true}, "save": "Save decision"}},
  {"id": "saved", "url": "https://tidewell.example/demo", "what": "the decision and the issue it became",
-  "do": [{"type": "Ship it Tuesday", "into": "What was decided?"}, {"click": "Save decision"}, {"wait_ms": 1500}],
+  "do": [{"scroll_to": "New decision"}, {"type": "Ship it Tuesday", "into": "What was decided?"}, {"click": "Save decision"}, {"wait_for": "TID-214"}],
   "parts": {"decision": "Ship it Tuesday", "issue": "TID-214"}}]}
 ```
 
 | In `do`, in order | Does |
 |---|---|
 | `{"scroll_to": "Decided this week"}` | Brings the thing that says this to the top; a number is a place in pixels |
-| `{"click": "Yearly"}` | Presses the button, tab or link that says this |
-| `{"type": "Ship it Tuesday", "into": "What was decided?"}` | Writes in the field with this label or placeholder, in place of what stands there |
-| `{"wait_ms": 4000}` | Waits: for a result, or for an animation to end |
+| `{"click": "Yearly"}` | Presses the button, tab or link that says this; the page stays where it is when that can be seen |
+| `{"type": "Ship it Tuesday", "into": "What was decided?"}` | Writes in the field with this label or placeholder, in place of what stands there; in a drop-down list, picks the line that says this |
+| `{"wait_for": "TID-214"}` | Waits until the page says this, up to a minute: a result that takes its time |
+| `{"wait_ms": 4000}` | Waits this long: for an animation to end |
 
+A thing is named by the words on it. One without words goes by its tip (`title`) or its picture's description (`alt`).
+
+- One page in several states (empty, filled in, done) is several shots, each with the same first `scroll_to` and then the steps that
+  lead to it, as above: a film turns one into the next while the viewer looks, and refuses two between which the page has moved.
 - `parts`: a name for each thing, and the words that stand on it. What is taken is the box round those words (a card, a
   field, a button, a picture), on a clear ground, at up to four times its size on the page. `css=…` names a thing without
   words, there and in `do`.
 - `{"take": …, "blank": true}` takes the words out of its field, and the manifest notes their place and lettering, so a film
   can write there. `"blank": "128 decisions"` takes out just those words: a number a film counts up.
 - `parts SPEC.json SHOT_ID` lists what can be taken on that shot's page, with the words that name each.
-- Every state is a shot of its own, with the steps that lead to it.
 - A shot also takes `viewport` (default `[1280, 800]`), `wait_ms`, and `"dark": true` for the page's dark look.
 - Never sign up, buy or send anything this way. What can't be taken (a page that wants a sign-in, words nobody finds) is named
   at the end with its reason and the rest is kept, so run again with only that.
@@ -92,6 +96,7 @@ for every agent command) and `ffmpeg`; never an installed browser.
 | `assemble SPEC.json OUT.mp4` | A 9:16 short video from cards and clips, H.264, 30 fps, with `cover.jpg` |
 | `vertical FILM.mp4 OUT.mp4` | The 9:16 cut of a 16:9 film |
 | `cover FILM.mp4 OUT.jpg --at SECONDS` | A film's cover, one of its own frames: 1280 x 720, the size of a YouTube thumbnail |
+| `begin SPEC.json FOLDER [--input INPUT.json]` | `launch-film` only: reads the film's lines back in order, names what its story lacks and, once it stands, puts the stage in the film project's folder |
 | `measure FILE…` | Size, duration, codec, frame rate and fingerprint of each file, as JSON |
 | `check SPEC.json OUTDIR [--input INPUT.json] [--seen SEEN.json] [--claims VERDICT.json]` | The gates |
 | `pack SPEC.json INPUT.json` | The claim check's pack for the words on screen |
@@ -104,7 +109,7 @@ for every agent command) and `ffmpeg`; never an installed browser.
 | Real | A capture id not in the manifest; a capture of another site; a blank or near-blank screen or part; a capture not checked for personal data (`pii_checked`); a slide or beat with no capture where the function needs one |
 | Fits the place | Wrong pixel size, count, duration, codec, frame rate or file size for the place it goes; text that runs out of its box |
 | New | A file whose fingerprint matches an asset the campaign already used (`--seen`), or another file of the same set |
-| Its own | `launch-film` only: no `direction` (form, why, idea, look), a look without the brand's accent, or a film its idea does not run through |
+| Its own | `launch-film` only: no `direction` (form, why, idea, look), a look without the brand's accent, a film its idea does not run through, or one without a story (`story.before`, `case`, `after`, `lines`) or whose first line names the product |
 | Seen | `launch-film` only: a cover that isn't the film's own frame, comes from the opening or the end card, or shows nothing large |
 | Honest | Words on screen with a vote ask, a rank promise or "live" before launch; audio without a licence |
 | True | A claim the claim check marks `unsupported` |

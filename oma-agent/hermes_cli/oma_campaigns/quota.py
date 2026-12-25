@@ -140,15 +140,15 @@ def _deliverable(draft: dict) -> str | None:
 def _expired_at(row, draft: dict, now: datetime) -> datetime | None:
     """When a draft that waits for the owner ran out of time, or None while it can still go as it is: a "you post"
     one at its post-by time, any other once its release time is past the grace Approvals gives. A pull request, a
-    listing or a launch has no release time to miss."""
-    from hermes_cli.oma_campaigns.publications import _NO_RELEASE_TIME, _SCHEDULE_GRACE, person_delivery
+    listing, a launch or the launch film has no release time to miss."""
+    from hermes_cli.oma_campaigns.publications import _SCHEDULE_GRACE, has_release_time, person_delivery
 
     if row["status"] != "pending_approval":
         return None
     if person_delivery(draft):
         at = _instant(draft.get("post_by"))
         return at if at is not None and at < now else None
-    if draft.get("kind") in _NO_RELEASE_TIME:
+    if not has_release_time(draft):
         return None
     at = _instant(row["scheduled_at"] if "scheduled_at" in row.keys() else None)
     return at if at is not None and at < now - _SCHEDULE_GRACE else None

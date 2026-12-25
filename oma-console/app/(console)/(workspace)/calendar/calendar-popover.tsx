@@ -18,6 +18,7 @@ import { OmaIcon } from "@/components/oma-icons";
 import { PublicationNote } from "@/components/publication-note";
 import { SkipDraft } from "@/components/skip-draft";
 import { approvalPath } from "@/lib/console-links";
+import { filmQuestion, filmWhen, isLaunchFilm } from "@/lib/launch-film";
 import { asksAboutMail, mailTitle, mailWords } from "@/lib/directory-mail";
 import { sentListing } from "@/lib/publication-labels";
 import { deliveryLabels, deliveryStatus, type DeliveryState } from "@/lib/delivery-state";
@@ -91,6 +92,8 @@ export function PublicationDetails({ item, look, zone, formats, titleId, onClose
   const [unblock, setUnblock] = useState("");
   const status = boardStatus(item);
   const person = personPosts(item);
+  // The launch film goes out whenever the owner says they like it, so it has no time to change.
+  const film = item.status === "pending_approval" && isLaunchFilm(item);
   const when = item.at ? new Date(item.at) : null;
   const delivery = item.deliveryState && !person ? deliveryStatus({ state: item.deliveryState as DeliveryState, at: item.scheduledAt,
     wait: item.platformWait, step: item.personStep, error: item.blockedReason }, (at) => formats.full.format(at)) : null;
@@ -116,13 +119,14 @@ export function PublicationDetails({ item, look, zone, formats, titleId, onClose
   }
   const about = () => `About the ${boardStatus(item) === "blocker" ? "blocked " : ""}${destinationLabel(item)} “${headline(item)}” in ${item.campaignName} (${item.planned ? "planned post" : "publication"} ${item.id}): `;
 
-  const editable = item.scheduleEditable && !person;
+  const editable = item.scheduleEditable && !person && !film;
   const posted = item.basis === "published";
   const previewed = Boolean(item.excerpt) && status !== "blocker" && status !== "planning";
   const slides = useSlides(previewed ? item : { ...item, mediaCount: 0 });
   const aboutMail = asksAboutMail(item.blocked) ? item.blocked : undefined;
   const whenText = person ? posted ? `You posted it${when ? ` · ${fieldWhen(when, formats)}` : ""}`
     : `You post it${item.postBy ? ` · by ${fieldWhen(new Date(item.postBy), formats)}` : ""}`
+    : film ? filmWhen
     : when ? fieldWhen(when, formats)
       : item.basis === "blocked" ? aboutMail ? "When you answer" : "When you try it again" : "As soon as it is approved";
   const account = item.account && !item.account.startsWith("@") && /^[\w.]+$/.test(item.account) ? `@${item.account}` : item.account;
@@ -135,7 +139,7 @@ export function PublicationDetails({ item, look, zone, formats, titleId, onClose
       && <UndoApproval key="undo" campaignId={item.campaignId} id={item.id} revision={item.revision} scheduleVersion={item.scheduleVersion}
         className="cal-menu-item" onDone={onClose} />,
     item.status === "pending_approval" ? <SkipDraft key="skip" draft={{ id: item.id, revision: item.revision, platform: item.platform,
-      media: item.mediaCount, remade: Boolean(item.remadeAfter) }} className="cal-menu-item"
+      media: item.mediaCount, remade: Boolean(item.remadeAfter), film }} className="cal-menu-item"
       send={(form) => updateCampaignPublicationAction(item.campaignId, item.id, {}, form)} onDone={done} />
       : cancellable && canDelete(cancellable) && <DeletePublication key="delete" campaignId={item.campaignId} publication={cancellable}
         className="cal-menu-item" onDone={done} onError={setProblem} />,
@@ -217,6 +221,7 @@ export function PublicationDetails({ item, look, zone, formats, titleId, onClose
       when={when ? `${formats.weekday.format(when)} ${formats.time.format(when)}` : ""} />}
 
     <PublicationNote note={item.note} className="cal-pop-note" />
+    {film && <p className="cal-pop-note">{filmQuestion}</p>}
     {item.status === "pending_approval" && item.remadeAfter && <p className="cal-pop-note">{remadeLine(item.remadeAfter)}</p>}
     {delivery?.detail && status !== "blocker" && <p className="cal-pop-note">{delivery.detail}</p>}
     {item.error && status !== "blocker" && <p className="ds-problem">{item.error}</p>}
@@ -238,7 +243,7 @@ export function PublicationDetails({ item, look, zone, formats, titleId, onClose
         : editable && <button type={changed ? "submit" : "button"} form={changed ? scheduleForm : undefined} className="cal-btn"
           onClick={changed ? undefined : onFold ?? onClose}>Save changes</button>}
       {item.status === "pending_approval" && <Link className="cal-btn" data-tone="ink" href={approvalPath(item.campaignId, item.id)}>
-        <OmaIcon name="check14" />Review and approve</Link>}
+        <OmaIcon name="check14" />{film ? "Watch it and answer" : "Review and approve"}</Link>}
       {person && item.status === "approved" && <Link className="cal-btn" data-tone="ink" href={approvalPath(item.campaignId, item.id)}>Post it yourself</Link>}
       {status === "published" && item.url && <a className="cal-btn" href={item.url} target="_blank" rel="noreferrer">{viewWords(item)} ↗</a>}
     </div>}

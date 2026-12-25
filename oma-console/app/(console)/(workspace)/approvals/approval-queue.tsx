@@ -42,7 +42,7 @@ import { OpenItem } from "./open-item";
 import { PostCard } from "./post-card";
 import { ProfileKitReview } from "./profile-kit-review";
 import {
-  approvesOnCard, boardTabs, channelName, entryKey, isReplyRow, isSubmission, openRow, queueRows, readyToPost, replyItems, rowChannel,
+  approvesWithAll, boardTabs, channelName, entryKey, isReplyRow, isSubmission, openRow, queueRows, readyToPost, replyItems, rowChannel,
   rowSummary, rowText, rowTimes, type Row,
 } from "./queue";
 import { ReplyPost, ReplyRow } from "./replies";
@@ -152,7 +152,7 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
   const visible = section === "posts" ? postRows[tab] : shownReplies;
   const listPath = approvalsPath(chosen === "all" ? undefined : chosen);
   const approvable = now === null ? [] : postRows.approval.filter((row) => row.type === "draft" && !row.linked
-    && approvesOnCard(row.entry.publication, now) && !characterBudget(row.entry.publication)?.over);
+    && approvesWithAll(row.entry.publication, now) && !characterBudget(row.entry.publication)?.over);
 
   // The address bar names what the reviewer opened, so it can be copied and sent to someone. Beside a card's chat it
   // keeps that chat, or the next refresh would bring back an older one.

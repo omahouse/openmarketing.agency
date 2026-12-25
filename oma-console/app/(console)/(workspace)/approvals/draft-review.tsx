@@ -25,6 +25,7 @@ import { useNow } from "@/components/use-now";
 import { goesOutAt, missedTime } from "@/lib/campaign-overview";
 import { draftEditorPath } from "@/lib/console-links";
 import { deliveryStatus } from "@/lib/delivery-state";
+import { filmConnect, filmQuestion, filmYes, isLaunchFilm } from "@/lib/launch-film";
 import { platformName, sentListing } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 import { youPostConnectHref, youPostWhy, youPosted } from "@/lib/you-post";
@@ -53,7 +54,7 @@ function standing(item: CampaignPublication, now: number) {
   const at = item.scheduledAt ? Date.parse(item.scheduledAt) : NaN;
   if (item.status === "published" && item.result?.postedByPerson) return youPosted(name);
   if (readyToPost(item)) return "Approved. It waits for you to post it from your account.";
-  if (item.status === "published") return item.kind === "pull-request" ? "The pull request is open. Review it and merge it on GitHub." : `It went out on ${name}.`;
+  if (item.status === "published") return item.kind === "pull-request" ? "This change is ready on GitHub. Open it, check it and press “Merge pull request”." : `It went out on ${name}.`;
   // Queued, held until its time, going out, or blocked on the owner, as oma-agent reports it.
   if (item.deliveryState && item.delivery !== "person") {
     const { label, detail } = deliveryStatus({ state: item.deliveryState, at: item.scheduledAt, wait: item.platformWait,
@@ -140,6 +141,8 @@ export function DraftReview({ entry, head, by, linked, asked, others = [], onDon
   const accountField = useId();
   const [account, setAccount] = useState("");
   const pending = status === "pending_approval";
+  // The launch film asks whether they like it: a yes has no time to pick, and a no says what to change.
+  const film = pending && isLaunchFilm(publication);
   const choosing = pending && publication.accountChoice === "choose";
   // OMA refused the approval because the release time expired (`schedule_expired`): a new time, or Post now.
   const [expired, setExpired] = useState(false);
@@ -177,11 +180,12 @@ export function DraftReview({ entry, head, by, linked, asked, others = [], onDon
   // post it.
   const editing = canEditCopy(publication) && <Link className="cb wh q-cush" href={draftEditorPath(campaignId, id, "approvals")}>
     <Pencil size={15} aria-hidden="true" />Edit</Link>;
-  const remove = canDelete(publication) && <DeletePublication verb={pending ? "Delete" : "Cancel"} campaignId={campaignId}
+  // The launch film asks whether they like it, so its no is "No, change it" and there is no other way to drop it.
+  const remove = !film && canDelete(publication) && <DeletePublication verb={pending ? "Delete" : "Cancel"} campaignId={campaignId}
     publication={publication} onDone={onDone} onError={setError} />;
   // The owner's no, with why if they say: OMA keeps the reason and tells the team lead.
   const skip = pending && <SkipDraft className="cb wh q-cush" draft={{ id, revision, platform: publication.platform, media: content.media.length,
-    remade: Boolean(publication.remadeAfter) }}
+    remade: Boolean(publication.remadeAfter), film }}
     send={(form) => updateCampaignPublicationAction(campaignId, id, {}, form)} onDone={onDone} />;
   const approve = pending && (publication.needsConnection
     ? <ConnectToApprove item={publication} campaignId={campaignId} className="cb pri q-cush" />
@@ -191,20 +195,23 @@ export function DraftReview({ entry, head, by, linked, asked, others = [], onDon
       <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? "Posting…" : "Post now"}</button>
     : <button type="button" className="cb pri q-cush" disabled={busy || !content.text.trim() || (choosing && !account)}
       onClick={() => run({ operation: "approve", ...(choosing && { account_id: account }) }, () => undefined)}>
-      <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? "Approving…" : now === null ? "Approve" : approveLabel(publication, now)}</button>);
+      <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? "Approving…" : film ? filmYes : now === null ? "Approve" : approveLabel(publication, now)}</button>);
   const undo = !pending && !ready && undoable && <UndoApproval campaignId={campaignId} id={id} revision={publication.revision}
     scheduleVersion={publication.scheduleVersion} onDone={onDone} />;
-  const timing = !person && (pending || publication.scheduleEditable || publication.canPostNow);
+  const timing = !person && !film && (pending || publication.scheduleEditable || publication.canPostNow);
   const acts = Boolean(approve || editing || undo || remove);
 
   return <OpenItem head={head} sheet={<PostSheet campaignId={campaignId} item={publication} />}
     dock={(timing || acts || error || notice) && <>
+      {film && <p className="ap-note">{publication.needsConnection ? filmConnect : filmQuestion}</p>}
       {timing && <Timing item={publication} busy={busy} run={run} late={late} />}
       {acts && <div className="ap-acts">{approve}{editing}{undo}{remove}{skip}</div>}
       {error && <p role="alert" className="ds-problem">{error}</p>}
       {notice && <p role="status" className="ap-note">{notice}</p>}
     </>}>
     {by}
+    {/* What a website change does for them comes first; the preview beside it shows it as GitHub will. */}
+    {publication.outcome && <h2 className="q-h">{publication.outcome}</h2>}
     {linked && <p className="ap-standing" role="status">{now !== null && standing(publication, now)}
       {publication.result?.url && <> <a href={publication.result.url} target="_blank" rel="noreferrer">
         {sentListing(publication) ? "See what OMA sent" : `View it on ${platformName(publication.platform)}`}{" "}

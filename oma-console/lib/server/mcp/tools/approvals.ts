@@ -299,7 +299,8 @@ const approvePublication = defineTool({
   description: "Approve a draft waiting for approval at the exact revision you reviewed; OMA's publisher then sends it to "
     + "the network at its release time (or at once when it has none). Pass `schedule_version` as read. When the draft's "
     + "`accountChoice` is \"choose\", pass `account_id` from its `accountOptions`. If oma-agent answers code "
-    + "`schedule_expired`, pick a new time with schedule_publication or use post_publication_now.",
+    + "`schedule_expired`, pick a new time with schedule_publication or use post_publication_now. A draft with "
+    + "`launchFilm` is a launch film: approve it only when the person has watched it and said they like it.",
   access: "write",
   destructive: true,
   openWorld: true,
@@ -491,7 +492,8 @@ const skipPublication = defineTool({
   title: "Skip publication",
   description: "Turn down a draft waiting for approval so it never goes out, optionally saying why so OMA's team learns, and "
     + "optionally asking the team to make a better one (`remake`, only with a reason). It can be put back with "
-    + "restore_publication.",
+    + "restore_publication. For a launch film (`launchFilm`), a reason or a note has the film changed and asked about "
+    + "again, each time; without one the launch goes on without a film.",
   access: "write",
   destructive: true,
   input: {

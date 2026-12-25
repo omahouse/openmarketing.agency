@@ -197,19 +197,20 @@ test("a task's box says whether OMA needs an answer or a hand, and links the one
   const ask = (options: string[], extra: Partial<BlockedTask> = {}) => ({ ...blockedTask("t9", "2035-01-01T06:00:00+00:00", options), ...extra });
   const html = (task: BlockedTask) => render(createElement(ApprovalQueue, { groups: [], blocked: { items: [task], more: 0 } })).match(/<article class="apx-card"[^]*<\/footer>/)?.[0] ?? "";
   assert.equal(askHeading(ask(["Missa", "Someone else"])), "OMA needs an answer");
-  assert.equal(askHeading(ask(["I merged it on GitHub", "I will not merge it"])), "OMA needs you", "answers in their own voice say what they did");
+  assert.equal(askHeading(ask(["Done", "I don't want this"])), "OMA needs you", "answers in their own voice are about a step of theirs");
   assert.equal(askHeading(ask([], { summary: "Add the badge, then reply here." })), "OMA needs you");
   assert.equal(askHeading(ask([], { stopped: true })), "OMA paused this");
 
   assert.match(html(ask(["Missa", "Someone else"])), />Skip<\/button><button type="submit"/, "a question can be skipped");
-  assert.doesNotMatch(html(ask(["I merged it on GitHub", "I will not merge it"])), />Skip<\/button>/, "a step has its own way out");
+  assert.doesNotMatch(html(ask(["Done", "I don't want this"])), />Skip<\/button>/, "a step has its own way out");
   assert.doesNotMatch(html(ask(["Use /pricing", "Skip the comparison"])), />Skip<\/button>/, "and so has a question that offers one");
 
   const pull = "https://github.com/acme/site/pull/15";
   assert.equal(taskLink({ summary: "Review it and merge it.", details: `Merge ${pull}.` })?.href, pull, "without the full stop after it");
   assert.equal(taskLink({ summary: `See ${pull} and https://acme.com/a` }), null, "two pages: neither is the one it is about");
   assert.equal(taskLink({ summary: "See https://oma.example/previews/launch/kit?version=1" }), null, "OMA's own previews show in the open view");
-  assert.match(html(ask([], { summary: `Merge ${pull}` })), /<a class="apx-need-row" href="https:\/\/github\.com\/acme\/site\/pull\/15"[^]*?<span>github\.com\/acme\/site\/pull\/15<\/span>/);
+  assert.match(html(ask([], { summary: `Merge ${pull}` })), /<a class="apx-need-row" href="https:\/\/github\.com\/acme\/site\/pull\/15"[^]*?<span>Open on GitHub<\/span>/);
+  assert.match(html(ask([], { summary: "See https://github.com/acme/site/issues/4" })), /<span>github\.com\/acme\/site\/issues\/4<\/span>/, "any other page by its address");
 
   const step = { ...ask([]), browserStep: { reason: "Solve the check.", url: "https://acme.com", askedAt: "2035-01-01T06:00:00+00:00" } } as unknown as BlockedTask;
   assert.match(html(step), />Open browser<\/button>/, "a step in the publisher's browser opens it");

@@ -7,6 +7,7 @@ Usage:
   python3 -I launch_assets.py assemble SPEC.json OUT.mp4   a 9:16 short video from cards and clips, and cover.jpg
   python3 -I launch_assets.py vertical FILM.mp4 OUT.mp4    the 9:16 cut of a 16:9 film
   python3 -I launch_assets.py cover FILM.mp4 OUT.jpg --at SECONDS   the film's cover, one of its own frames
+  python3 -I launch_assets.py begin SPEC.json FOLDER [--input INPUT.json]   a launch film's lines read back, and its stage once the story stands
   python3 -I launch_assets.py measure FILE...              size, duration, codec, frame rate, fingerprint (JSON)
   python3 -I launch_assets.py check SPEC.json OUTDIR [--input INPUT.json] [--seen SEEN.json] [--claims VERDICT.json] [--json]
   python3 -I launch_assets.py pack SPEC.json INPUT.json    the claim check's pack for the words on screen
@@ -186,10 +187,11 @@ def probe_video(path):
     return out
 
 
-def gray(path, w, h):
-    """The first frame as w x h grey bytes."""
+def gray(path, w, h, ground=None):
+    """The first frame as w x h grey bytes; one with a clear ground, laid on `ground` first."""
+    lay = f"format=rgba,split[a][b];[a]drawbox=c={ground}@1:t=fill:replace=1[g];[g][b]overlay=format=auto," if ground else ""
     r = subprocess.run([ffmpeg(), "-v", "error", "-i", path, "-frames:v", "1", "-vf",
-                        f"scale={w}:{h}:flags=area,format=gray", "-f", "rawvideo", "-"],
+                        f"{lay}scale={w}:{h}:flags=area,format=gray", "-f", "rawvideo", "-"],
                        capture_output=True, timeout=60)
     return r.stdout if len(r.stdout) == w * h else None
 
@@ -206,9 +208,9 @@ def fingerprint(path):
     return f"{bits:064x}"
 
 
-def spread(path):
+def spread(path, ground=None):
     """Standard deviation of a 32 x 32 grey copy: near 0 is a blank or one-colour screen."""
-    px = gray(path, 32, 32)
+    px = gray(path, 32, 32, ground)
     if px is None:
         return None
     mean = sum(px) / len(px)
@@ -237,17 +239,22 @@ def measure(path):
 
 # What a page is asked, in the words a person reads on it ("Accept", "Generation modes") or as "css=…".
 PAGE_JS = r"""
-const seen = (e) => {
+const there = (e) => {
   const r = e.getBoundingClientRect(), s = getComputedStyle(e);
-  return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.05;
+  return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none';
 };
-const every = (q) => {
+const seen = (e) => there(e) && Number(getComputedStyle(e).opacity) > 0.05;
+/** Everything on the page that `q` names. `faint`: what is still to fade in as well. */
+const every = (q, faint) => {
   const roots = [document]; // open shadow roots too: some consent tools live in one
   for (let i = 0; i < roots.length; i++) roots[i].querySelectorAll('*').forEach((e) => e.shadowRoot && roots.push(e.shadowRoot));
-  return roots.flatMap((r) => [...r.querySelectorAll(q)]).filter(seen);
+  return roots.flatMap((r) => [...r.querySelectorAll(q)]).filter((e) => (faint ? there(e) : seen(e)));
 };
 const tidy = (t) => (t ?? '').replace(/\s+/g, ' ').trim();
-const says = (e) => [e.innerText, e.value, e.getAttribute('aria-label'), e.getAttribute('placeholder')].filter((t) => typeof t === 'string').map(tidy).filter(Boolean);
+const worded = (all) => all.filter((t) => typeof t === 'string').map(tidy).filter(Boolean);
+const says = (e) => worded([e.innerText, e.value, e.getAttribute('aria-label'), e.getAttribute('placeholder')]);
+/** What a thing is called that doesn't say it in words: the tip of an icon's button, the description of a picture in it. */
+const called = (e) => worded([e.getAttribute('title'), e.getAttribute('alt'), ...[...e.querySelectorAll('img[alt], svg title')].slice(0, 3).map((x) => x.getAttribute('alt') ?? x.textContent)]);
 const pinned = (e) => {
   for (; e && e !== document.documentElement; e = e.parentElement ?? e.getRootNode().host) if (/fixed|sticky/.test(getComputedStyle(e).position)) return e;
   return null;
@@ -268,28 +275,51 @@ const banner = (press, tried = []) => {
   }
   return every('iframe').some((f) => /consent|cookie|sp_message/i.test(`${f.id} ${f.title} ${f.name} ${f.src}`)) ? { button: null } : null;
 };
-/** The smallest thing that says `what`, or the first that css=… names. `among`: the things to look through, each with its words.
- *  `here`: when several say it, one that is on the screen now. */
-const heard = (q) => every(q).map((e) => [e, says(e).map((t) => t.toLowerCase())]);
-const find = (what, among, here) => {
-  if (what.startsWith('css=')) return every(what.slice(4))[0];
+/** The smallest thing that says `what`, else that is called it, or the first that css=… names. `among`: the things to look through, each
+ *  with its words. `here`: when several say it, one that is on the screen now. */
+const heard = (q, faint) => every(q, faint).map((e) => [e, says(e).map((t) => t.toLowerCase())]);
+const find = (what, among, here, faint) => {
+  if (what.startsWith('css=')) return every(what.slice(4), faint)[0];
   const want = tidy(what).toLowerCase();
-  const hit = (same) => among.filter(([, words]) => words.some((t) => (same ? t === want : t.includes(want)))).map(([e]) => e);
-  const all = hit(true).length ? hit(true) : hit(false);
+  const hit = (all, same) => all.filter(([, words]) => words.some((t) => (same ? t === want : t.includes(want)))).map(([e]) => e);
+  const hits = (all) => { const exact = hit(all, true); return exact.length ? exact : hit(all, false); };
+  const told = hits(among), all = told.length ? told : hits(among.map(([e]) => [e, called(e).map((t) => t.toLowerCase())]));
   const near = all.filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; });
   return (here && near.length ? near : all).sort((a, b) => tidy(a.innerText).length - tidy(b.innerText).length || (a.contains(b) ? 1 : b.contains(a) ? -1 : 0))[0];
 };
-/** Bring something into view and say where its middle is. To press or type into: a control; to look at: anything, near the top. */
+const CONTROLS = 'button, a, input, textarea, select, label, summary, [role], [onclick], [contenteditable]';
+/** Can it be seen, whole and with nothing over its middle? */
+const inView = (e) => {
+  const r = e.getBoundingClientRect(), on = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+  return r.top >= 0 && r.bottom <= innerHeight && on && (e.contains(on) || on.contains(e));
+};
+/** Bring something into view and say where its middle is. To press or type into: a control, and the page stays where it is when the
+ *  control can be seen, so a film can turn the page before the press into the page after it. To look at: anything, near the top, also
+ *  what only fades in once it is reached. */
 const place = (what, press) => {
-  const e = find(what, heard(press ? 'button, a, input, textarea, select, label, summary, [role], [onclick], [contenteditable]' : '*'), press);
+  const e = find(what, heard(press ? CONTROLS : '*'), press) ?? (press ? null : find(what, heard('*', true), false, true));
   if (!e) return null;
-  e.scrollIntoView({ block: press ? 'center' : 'start', behavior: 'instant' });
+  if (!press || !inView(e)) e.scrollIntoView({ block: press ? 'center' : 'start', behavior: 'instant' });
   if (!press) {
     const bar = pinned(document.elementFromPoint(innerWidth / 2, 4)); // a header that stays would cover it
     window.scrollBy({ top: -(48 + (bar ? bar.getBoundingClientRect().bottom : 0)), behavior: 'instant' });
   }
   const r = e.getBoundingClientRect();
   return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+};
+/** Pick a line of a drop-down list, named by its label or by what it shows now. Null: `what` is no list. `has`: the lines there are,
+ *  none of which says `want`. */
+const pick = (what, want) => {
+  const e = find(what, heard(CONTROLS), true) ?? find(what, heard('select', true), true, true);
+  const list = e?.control ?? e;
+  if (!list?.matches('select')) return null;
+  const line = (o) => tidy(o.label || o.text), said = tidy(want).toLowerCase(), all = [...list.options];
+  const one = all.find((o) => line(o).toLowerCase() === said) ?? all.find((o) => said && line(o).toLowerCase().includes(said));
+  if (!one) return { has: all.map(line) };
+  if (!inView(list)) list.scrollIntoView({ block: 'center', behavior: 'instant' });
+  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'selectedIndex').set.call(list, one.index);
+  for (const kind of ['input', 'change']) list.dispatchEvent(new Event(kind, { bubbles: true }));
+  return { picked: line(one) };
 };
 /** Does it paint a box of its own: a card, a field, a button, a picture? */
 const clear = (c) => /^(transparent|rgba\(.+, 0\))$/.test(c);
@@ -314,6 +344,16 @@ const groundFor = (e) => {
   let at = e.parentElement;
   while (at && alpha(getComputedStyle(at).backgroundColor) < 1) at = at.parentElement;
   return `[data-part] { background: linear-gradient(${s.backgroundColor}, ${s.backgroundColor}), ${at ? getComputedStyle(at).backgroundColor : '#fff'} !important }`;
+};
+/** The colour a part stands on, for a film that moves it on its page. None where that is no one colour. */
+const behind = (e) => {
+  const up = (x) => x.parentElement ?? x.getRootNode().host;
+  for (let at = up(e); at; at = up(at)) {
+    const s = getComputedStyle(at), full = alpha(s.backgroundColor);
+    if (s.backgroundImage !== 'none' || (full > 0 && full < 1)) return null;
+    if (full === 1) return s.backgroundColor;
+  }
+  return 'rgb(255, 255, 255)';
 };
 /** How round its corners show, its own or those of the box of its size that cuts it. None for a thing that is no filled box. */
 const roundOf = (e) => {
@@ -371,7 +411,7 @@ const empty = (e, which) => {
 const alone = (what, blank) => {
   const e = partOf(what, heard('*'));
   if (!e) return null;
-  const stood = boxed(e.getBoundingClientRect()), ground = groundFor(e), out = blank ? empty(e, blank) : [];
+  const stood = boxed(e.getBoundingClientRect()), ground = groundFor(e), on = behind(e), out = blank ? empty(e, blank) : [];
   if (!out) return { missing: true };
   const style = document.head.appendChild(document.createElement('style'));
   style.dataset.partStyle = '';
@@ -389,7 +429,7 @@ const alone = (what, blank) => {
     at.parentElement.dataset.partWay = '';
   }
   e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-  return { stood, words: tidy(says(e).join(' ')).slice(0, 160), blank: out };
+  return { stood, words: tidy(says(e).join(' ')).slice(0, 160), blank: out, on };
 };
 /** Where the part is now, and how many of its own pixels a picture of it has: words and shapes are sharp at any size, a photo is not. */
 const cut = () => {
@@ -424,7 +464,7 @@ const parts = () => {
     .filter(([e, r]) => ((r.width >= 40 && r.height >= 24) || (r.height >= 14 && e.matches('button, input, select, [role=button]'))) && r.bottom > 20 && r.top < innerHeight - 20 && r.width * r.height < innerWidth * innerHeight * 0.85);
   const same = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.width - b.width) + Math.abs(a.height - b.height) < 12;
   const name = (e) => {
-    const lines = [...says(e), ...(e.innerText ?? '').split('\n').map(tidy)].filter((t) => t.length > 1 && t.length < 60);
+    const lines = [...says(e), ...(e.innerText ?? '').split('\n').map(tidy), ...called(e)].filter((t) => t.length > 1 && t.length < 60);
     return lines.find((t) => partOf(t, among) === e) ?? `css=${css(e)}`;
   };
   return on.filter(([, r], i) => !on.slice(0, i).some(([, b]) => same(r, b))).sort(([, a], [, b]) => b.width * b.height - a.width * a.height).slice(0, 45).map(([e, r]) => {
@@ -433,9 +473,12 @@ const parts = () => {
     return { name: names[0], w: Math.round(r.width), h: Math.round(r.height), words: tidy(says(e)[0]).slice(0, 70), tag: e.tagName.toLowerCase() };
   });
 };
+/** The headings of the whole page, from its top: what `scroll_to` can bring up. */
+const headings = () => [...new Set(every('h1, h2, h3', true).map((e) => tidy(e.innerText)).filter((t) => t && t.length < 80))].slice(0, 40);
 """
 SIGN_IN_RE = re.compile(r"(^|/)(log-?in|sign-?in|sign-?up|auth|register)(/|$)", re.I)
 BANNER_WAIT = 6  # seconds: a site's cookie banner often comes a while after its page
+RESULT_WAIT = 60  # seconds: a product at work may take its time
 
 
 class PageError(Exception):
@@ -575,17 +618,28 @@ class Tab:
         return pressed
 
     def do(self, step):
-        """One thing a visitor does: click, scroll_to, type (into) or wait_ms."""
-        kind = next((k for k in ("click", "scroll_to", "type", "wait_ms") if k in step), None)
+        """One thing a visitor does: click, scroll_to, type (into), wait_for or wait_ms."""
+        kind = next((k for k in ("click", "scroll_to", "type", "wait_for", "wait_ms") if k in step), None)
         if not kind or (kind == "type" and not step.get("into")):
-            raise PageError(f"unknown step {json.dumps(step)}: use click, scroll_to, type with into, or wait_ms")
+            raise PageError(f"unknown step {json.dumps(step)}: use click, scroll_to, type with into, wait_for or wait_ms")
         value = step["into"] if kind == "type" else step[kind]
         if kind == "wait_ms":
             time.sleep(int(value) / 1000)
             return
+        if kind == "wait_for":
+            end = time.monotonic() + RESULT_WAIT
+            while not self.js(f"Boolean(find({json.dumps(str(value))}, heard('*')))"):
+                if time.monotonic() > end:
+                    raise PageError(f"nothing on the page said {value!r} within {RESULT_WAIT} seconds")
+                time.sleep(0.5)
+            time.sleep(0.8)
+            return
+        picked = self.js(f"pick({json.dumps(str(value))}, {json.dumps(str(step['type']))})") if kind == "type" else None
+        if picked and "has" in picked:
+            raise PageError(f"the list {value!r} has no {step['type']!r}: it has {', '.join(picked['has'][:20])}")
         if kind == "scroll_to" and isinstance(value, (int, float)):
             self.js(f"window.scrollTo({{ top: {value}, behavior: 'instant' }})")
-        else:
+        elif not picked:
             at = self.js(f"place({json.dumps(str(value))}, {json.dumps(kind != 'scroll_to')})")
             if not at:
                 raise PageError(f"nothing on the page says {value!r}, for the step {json.dumps(step)}")
@@ -690,9 +744,12 @@ def cmd_parts(spec_path, shot_id):
             take(tab, shot, site, None, set())
             for p in tab.js("parts()"):
                 print(f"{p['w']:5} x {p['h']:<5} {p['tag']:9} {json.dumps(p['name'], ensure_ascii=False)}" + (f"   says: {p['words']}" if p["name"].startswith("css=") and p["words"] else ""))
+            there = tab.js("headings()")
     except PageError as e:
         fail(f"{e}")
     print("Name the ones you want in the shot's `parts`: {\"its id\": \"the words or css= above\"}.")
+    if there:
+        print("This is what stands on the screen now. The headings of the whole page, for `scroll_to`: " + "; ".join(json.dumps(t, ensure_ascii=False) for t in there))
 
 
 def cmd_capture(spec_path, outdir):
@@ -721,7 +778,8 @@ def cmd_capture(spec_path, outdir):
                 except PageError as e:
                     missed.append(f"{shot['id']}: {e}")
                     continue
-                keep(shot["id"], out, shot, kind="screen", what=shot.get("what"))
+                stands = tab.js("({ page: location.origin + location.pathname, scrolled: Math.round(scrollY * 2) })")  # as its picture shows it
+                keep(shot["id"], out, shot, kind="screen", what=shot.get("what"), **stands)
                 print("; ".join([f"{shot['id']}: {out} {image_size(out)[1]}", *notes]))
                 for name, want in (shot.get("parts") or {}).items():
                     what, blank = (want.get("take"), want.get("blank")) if isinstance(want, dict) else (want, None)
@@ -734,10 +792,12 @@ def cmd_capture(spec_path, outdir):
                         missed.append(f"{name}: {e}")
                         continue
                     stood = {k: round(v * 2) for k, v in got["stood"].items()}  # in the screen's own pixels, twice the page's
-                    keep(name, out, shot, kind="part", what=what, of=shot["id"], box=stood, says=got["words"], radius=got["radius"], text=got["text"],
+                    keep(name, out, shot, kind="part", what=what, of=shot["id"], box=stood, ground=got["on"], says=got["words"], radius=got["radius"], text=got["text"],
                          **({"blank": got["blank"]} if got["blank"] else {}))
                     w, h = image_size(out)[1] or (0, 0)
                     reads = f", its words read from {int(24 * w / got['text']) + 1} px" if got["text"] else ""
+                    if got["radius"] is None and got["on"]:
+                        reads += f", on a clear ground (it stands on {got['on']} on its page)"
                     print(f"  {name}: {out} {w} x {h}: sharp up to {int(w * 1.15)} px wide in a film{reads}; says: {got['words'][:80]}")
                     for b in got["blank"]:
                         print(f"    taken out: {b['words'][:60]!r}, {b['size']} px letters in {b['w']:.0f} x {b['h']:.0f} px")
@@ -1215,12 +1275,13 @@ def gate_capture(g, spec, outdir, shots, manifest):
             if info.get("codec") != "h264" or (info.get("seconds") or 0) < 2:
                 g.F("place", cid, f"a clip must be H.264 and 2 seconds or longer: {info.get('codec')}, {info.get('seconds')} s")
         elif s.get("kind") == "part":
-            if not s.get("blank") and (spread(s["path"]) or 0) < 1:
+            # black letters on a clear ground show on white, white ones on black
+            if not s.get("blank") and max(spread(s["path"], on) or 0 for on in ("black", "white")) < 1:
                 g.F("real", cid, "blank: this part did not draw (wait longer, or name the thing round it)")
         else:
             if (info.get("width") or 0) < 2000:
                 g.F("place", cid, f"{info.get('width')} px wide; capture at twice the scale (2,000 px or more)")
-            if (spread(s["path"]) or 0) < 8:
+            if (spread(s["path"]) or 0) < 5:  # a sparse page that did draw has 6 or more
                 g.F("real", cid, "blank or nearly one colour: the page did not draw (wait longer, or sign in)")
         if not s.get("pii_checked"):
             g.F("real", cid, "not checked for personal data: look at it, then set pii_checked")
@@ -1356,6 +1417,48 @@ def check_direction(g, spec, brand):
     if len(beats) >= 4 and not (on[0] and any(on[-2:]) and sum(on[1:-1]) >= 2):
         g.F("own", "beats", f"{d.get('carried_by') or 'the object of the idea'} opens the film, comes back twice and closes it: "
                             "mark `carries` on the beats that show it (the first, two between, one of the last two)")
+    return check_story(g, d, (brand or {}).get("name"))
+
+
+def check_story(g, direction, name):
+    """The words come before the pictures: the viewer's own moment, what the film follows, that moment again. How it is told stays
+    the maker's; a film with none of the three was a list of what the product has, and a stranger forgets a list."""
+    story = direction.get("story") if isinstance(direction.get("story"), dict) else {}
+    for key, least, what in (("before", 4, "the moment the film opens on, before the product: one the viewer knows"),
+                             ("case", 2, "the one real thing the film follows from there to the end (an error, an order, a brief, a drawn petal)"),
+                             ("after", 4, "that first moment again, changed")):
+        if len(str(story.get(key) or "").split()) < least:
+            g.F("own", "direction", f"story.{key} says {what} (references/forms.md § Write the lines first)")
+    lines = [line for line in (" ".join(str(x).split()) for x in story.get("lines") or []) if line] if isinstance(story.get("lines"), list) else []
+    if len(lines) < 6:
+        g.F("own", "direction", "story.lines is the list of the film's own lines, in order, from its first moment to the offer: write them before any picture")
+    # written as the brand writes it: a plain word it took for its name ("who keeps tally?") may open the film
+    elif name and re.search(rf"(?<!\w){re.escape(str(name))}(?!\w)", lines[0]):
+        g.F("own", "direction", f"the first line, {lines[0]!r}, names {name}, and a stranger doesn't care yet who that is: open on their own "
+                                f"moment (story.before), and name {name} between 2 and 8 seconds in")
+    return lines
+
+
+def cmd_begin(spec_path, folder, input_path=None):
+    """The start of a film: its lines read back as a stranger hears them, what its story lacks and, once it stands, the stage to
+    build it on. An agent told only in prose to plan first builds the film and writes a plan that describes it."""
+    templates = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "templates")
+    if not os.path.exists(os.path.join(templates, "stage.tsx")):
+        fail("`begin` starts a launch film: run launch-film's own copy of this program.")
+    spec, g = load(spec_path), Gates()
+    lines = check_direction(g, spec, load(input_path).get("brand") if input_path else None)
+    if lines:
+        print("\n".join(["What a stranger hears, in order:\n", *(f"  {line}" for line in lines),
+                         "\nRead it aloud. Is it one story about one case, or a list of what the product has?"]))
+    if g.fails:
+        print("\n".join([*g.fails, f"FAIL ({len(g.fails)}): the stage comes once the story stands"]))
+        return 1
+    os.makedirs(folder, exist_ok=True)
+    for name in ("stage.tsx", "forms.tsx"):
+        shutil.copy(os.path.join(templates, name), os.path.join(folder, name))
+    print(f"PASS: stage.tsx and forms.tsx are in {os.path.abspath(folder)}. The worked film of your form: "
+          f"{os.path.join(templates, 'films', spec['direction']['form'] + '.tsx')}")
+    return 0
 
 
 def tallest(mask, w, h):
@@ -1567,7 +1670,13 @@ def main():
     p.add_argument("film")
     p.add_argument("out")
     p.add_argument("--at", type=float, required=True)
+    p = sub.add_parser("begin")
+    p.add_argument("spec")
+    p.add_argument("folder")
+    p.add_argument("--input")
     a = ap.parse_args()
+    if a.cmd == "begin":
+        return cmd_begin(a.spec, a.folder, a.input)
     if a.cmd == "capture":
         cmd_capture(a.spec, a.outdir)
     elif a.cmd == "parts":

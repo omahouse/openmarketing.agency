@@ -1,6 +1,6 @@
 ---
 name: product-capture
-version: 3
+version: 5
 contract: 7
 description: >-
   Captures the brand's live product into a captures manifest that every launch image and video draws from: real screens,
@@ -10,7 +10,7 @@ description: >-
 humanize: false
 ---
 
-# Product capture (v3)
+# Product capture (v5)
 
 Read `references/contract-7.md` first. It defines the input, the capture spec, the programs and the gates.
 
@@ -21,16 +21,24 @@ The gallery, social cards, short videos and the film may show only what is in it
 ## What to capture
 
 A gallery slide shows a screen. A film shows the product **at work**: somebody writes in a field, presses a button, and the
-result comes. For that it needs those things themselves, each one alone and in every state it goes through. Made from
-pictures of whole pages, a film is a camera moving over pages on which nothing happens.
+result comes. For that it needs the page in every state it goes through, and the things on it by themselves: the field, the button,
+the result. From one picture of each page, a film is a camera moving over pages on which nothing happens.
 
-1. **The main job, in parts, in the order it happens** (10 to 20 parts):
+**One case, all the way through.** The film follows one real example from start to end: one brief, one order, one error, with its
+own name and numbers. Choose it first, write it into the spec as `case`, and take everything on that same example: what goes in,
+what comes out, and then each feature as it happens to it (changed, shared, sent, finished). Six features on six examples make a
+list, and a film of a list tells nothing.
+
+1. **The main job, in the order it happens.** The page after each thing a hand does (empty, the word typed, the line ticked, working,
+   done), every one a shot of its own at the same size, and scrolled to the same place by the same first step: a film turns one into
+   the next while the viewer looks. A page that has moved in between jumps, and a press nobody took makes a result that comes from
+   nowhere. With them, the things on it by themselves (10 to 20 parts):
    - what goes in: the field, emptied (`blank`), and the file, choice or setting that goes with it;
    - the press: the button, and what shows while the product works;
    - what comes out: each result by itself (a slide, a row, a card, a picture), the best four to eight;
    - what a hand changes next: the control, and the result before and after;
    - what it ends as: the file, the message, the page other people see.
-2. **Each other feature the launch is about**: its screen, and three to six parts that show it happening.
+2. **Each other feature the launch is about**, happening to the case: its page before the hand and after it, and three to six parts.
 3. **The screens**: the main result first, then setup and the offer page.
 
 Look for the job on the public pages first: a playground, a live demo, a template gallery, the docs.
@@ -68,13 +76,13 @@ Look for the job on the public pages first: a playground, a live demo, a templat
 ## Spec sample
 
 ```json
-{"function": "product-capture", "version": 3, "contract": 7, "status": "ok", "needs": [],
- "site": "https://tidewell.example", "captures": "captures/manifest.json",
+{"function": "product-capture", "version": 5, "contract": 7, "status": "ok", "needs": [],
+ "site": "https://tidewell.example", "captures": "captures/manifest.json", "case": "\"Ship it Tuesday\", decided on Monday, now TID-214",
  "shots": [{"id": "ask", "url": "https://tidewell.example/demo", "what": "where a decision is written down",
             "do": [{"scroll_to": "New decision"}],
             "parts": {"field": {"take": "What was decided?", "blank": true}, "save": "Save decision"}},
            {"id": "saved", "url": "https://tidewell.example/demo", "what": "the decision and the issue it became",
-            "do": [{"type": "Ship it Tuesday", "into": "What was decided?"}, {"click": "Save decision"}, {"wait_ms": 1500}],
+            "do": [{"scroll_to": "New decision"}, {"type": "Ship it Tuesday", "into": "What was decided?"}, {"click": "Save decision"}, {"wait_for": "TID-214"}],
             "parts": {"decision": "Ship it Tuesday", "issue": "TID-214"}},
            {"id": "pricing", "url": "https://tidewell.example/pricing", "what": "pricing"}]}
 ```

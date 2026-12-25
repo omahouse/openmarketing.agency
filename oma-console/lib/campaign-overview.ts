@@ -7,6 +7,7 @@ import type { BlockQuestion } from "./block-questions";
 import { asksAboutMail, mailTitle, mailWords } from "./directory-mail";
 import { answersSomeone, draftHeadline, draftPlace, draftShape } from "./draft-identity";
 import { agentRole } from "./onboarding-progress";
+import { isLaunchFilm, type Film } from "./launch-film";
 import { platformName, sentListing, sentListingLine } from "./publication-labels";
 import type { CampaignPublication } from "./server/agent-publications";
 import type { TeamStateItem } from "./server/agent-workspace";
@@ -39,6 +40,9 @@ const deliverySteps: Record<string, string> = {
   "Launch product": "Launch the approved product", "Open pull request": "Open the approved pull request",
 };
 
+/** How OMA titled the card that asks the owner to merge a website change before each change had its own heading. */
+const oldMergeCard = /^Merge pull request #\d+$/;
+
 /** The ID of the publication a delivery card is for, from the card's title; undefined for any other task. */
 export function deliveryCardPublication(title: string) {
   return deliveryCard.exec(title.trim())?.[2];
@@ -49,6 +53,7 @@ export function deliveryCardPublication(title: string) {
  * for its step when the post can't be read; IDs stay in the technical details. Other titles stay as the agent wrote them.
  */
 export function taskTitle(title: string, publication?: CampaignPublication | null) {
+  if (oldMergeCard.test(title.trim())) return "A change to your website is ready";
   const card = deliveryCard.exec(title.trim());
   if (!card) return title;
   return publication ? draftHeadline(publication) : deliverySteps[card[1]];
@@ -299,11 +304,12 @@ export function wasDueAt(at: Date, now = new Date()) {
   return `on ${monthDay.format(at)} at ${time}`;
 }
 
-/** A pull request, a directory listing or a launch has no release time to miss: approved after its time, it goes out
- * at once, and oma-agent approves it as it is (`_NO_RELEASE_TIME`). Any other draft's time can pass while it waits. */
-export function hasReleaseTime(item: Parameters<typeof draftShape>[0]) {
+/** A pull request, a directory listing, a launch or the launch film has no release time to miss: approved after its
+ * time, it goes out at once, and oma-agent approves it as it is (`has_release_time`). Any other draft's time can pass
+ * while it waits. */
+export function hasReleaseTime(item: Parameters<typeof draftShape>[0] & Film) {
   const shape = draftShape(item);
-  return shape !== "listing" && shape !== "launch" && shape !== "pull-request";
+  return shape !== "listing" && shape !== "launch" && shape !== "pull-request" && !isLaunchFilm(item);
 }
 
 /**

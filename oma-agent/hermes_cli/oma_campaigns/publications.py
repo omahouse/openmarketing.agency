@@ -23,6 +23,7 @@ from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing, write_txn
 from hermes_cli.oma_campaigns import (
     account_choice, directory_ledger, launch_film, platform_rules, product_analytics, reply_targets,
+    website_changes,
 )
 from hermes_cli.oma_campaigns.directory_catalog import directory_names, get_directory, has_captcha
 from hermes_cli.oma_campaigns.directory_routes import DIRECTORY_ROUTES
@@ -32,12 +33,12 @@ from hermes_cli.oma_campaigns.launch_catalog import (
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _status
 from hermes_cli.oma_campaigns.kickoff import campaign_play
 from hermes_cli.oma_campaigns.publication_tasks import (
-    FINAL_STEPS, MAX_DELIVERY_WAITS, MERGED_ON_GITHUB, NEXT_STEPS, NOT_MERGING, _merge_body, _task_body,
+    FINAL_STEPS, MAX_DELIVERY_WAITS, NEXT_STEPS, _task_body,
 )
 from hermes_cli.oma_campaigns.quota import unnamed_deliverable
 from hermes_cli.oma_campaigns.schema import validate_record
 from hermes_cli.oma_campaigns.skips import (
-    log_skip, parse_skip, remake_wanted, skip_from, stop_kind, stored_skip, tell_team_lead,
+    Skip, log_skip, parse_skip, remake_wanted, skip_from, stop_kind, stored_skip, tell_team_lead,
 )
 from hermes_cli.oma_campaigns.source import DEFAULT_CAMPAIGN_MODE, campaign_role_id, read_mapping
 from hermes_cli.oma_campaigns.storage import campaign_data_exists, connect_campaign_data
@@ -133,9 +134,14 @@ def _waiting(scheduled_at: str | None) -> bool:
 
 
 SCHEDULE_EXPIRED = "schedule_expired"
-# A pull request, a directory listing or a launch has no release time to miss: approved after its time, it goes out
-# at once. The Console's missedTime and scheduleExpired say the same, so its Approve is never refused for the time.
 _NO_RELEASE_TIME = SUBMISSION_KINDS | {PULL_REQUEST_KIND}
+
+
+def has_release_time(draft: dict) -> bool:
+    """Whether the draft can miss its time. A pull request, a directory listing, a launch and the launch film can't:
+    approved after its time, it goes out at once. The Console's missedTime and scheduleExpired say the same, so its
+    Approve is never refused for the time."""
+    return draft.get("kind") not in _NO_RELEASE_TIME and launch_film.film_item(draft) is None
 
 
 def _check_not_expired(scheduled_at: str | None) -> None:
@@ -259,6 +265,8 @@ def _view(row: sqlite3.Row) -> dict:
         "approval": approval if row["approved_at"] else None,
         "result": result,
         **({"directory_terms_url": _directory_terms(draft)} if _directory_terms(draft) else {}),
+        # The launch film's upload: wherever the owner sees it, it asks whether they like the film.
+        **({"launch_film": True} if launch_film.film_item(draft) else {}),
         **({"directory_captcha": captcha} if (captcha := _directory_captcha(draft)) else {}),
         **({"person_step": step} if (step := _person_step(row)) else {}),
         # What a reply answers (a post, a comment, a message or a review), whenever OMA can tell. The saved target
@@ -368,8 +376,9 @@ def _with_delivery(config: dict, view: dict) -> dict:
 
 
 def _needs_person(draft: dict) -> bool:
-    """A person approves this draft in every campaign mode: directory terms to accept, or a product launch."""
-    return bool(_directory_terms(draft)) or draft.get("kind") == LAUNCH_KIND
+    """A person approves this draft in every campaign mode: directory terms to accept, a product launch, or the launch
+    film, which goes on the owner's own channel only once they said they like it."""
+    return bool(_directory_terms(draft)) or draft.get("kind") == LAUNCH_KIND or launch_film.film_item(draft) is not None
 
 
 def _approves_itself(config: dict, draft: dict) -> bool:
@@ -584,6 +593,7 @@ def _calendar_item(campaign_id: str, config: dict, view: dict) -> dict:
                                       "result_digest") if view.get(key)},
         **({"person_step": view["person_step"].get("reason")} if view.get("person_step") else {}),
         **({"remade_after": view["remade_after"]} if view.get("remade_after") else {}),
+        **({"launch_film": True} if view.get("launch_film") else {}),
         # A directory listing that went out: only sent until a check finds it live.
         **({"listing_state": view["listing_state"]} if view.get("listing_state") else {}),
         "schedule_editable": bool(view.get("schedule_editable")),
@@ -865,7 +875,8 @@ def _with_own_id(value: object, publication_id: str) -> object:
 
 def _remake_source(conn: sqlite3.Connection, skipped_id: object) -> str:
     """The owner's skip a new draft makes good (``Skip.record``), refused unless the owner asked for a better one, it
-    still stands and nothing was made from it yet: a skipped draft is made again once."""
+    still stands and nothing was made from it yet: a skipped draft is made again once, and the launch film each time
+    the owner says what to change (``remake_wanted``)."""
     if not isinstance(skipped_id, str) or not _ID.fullmatch(skipped_id):
         raise PublicationError(422, "--remake-of takes the ID of the draft the owner skipped, from the team lead's card.")
     stop = conn.execute("SELECT * FROM stopped_publications WHERE id = ? ORDER BY seq DESC LIMIT 1",
@@ -876,7 +887,7 @@ def _remake_source(conn: sqlite3.Connection, skipped_id: object) -> str:
     if stop["restored_at"] is not None or conn.execute("SELECT 1 FROM publications WHERE id = ?", (skipped_id,)).fetchone():
         raise PublicationError(409, "The owner put the skipped draft back, so it waits for them again. Don't make it "
                                     "again.")
-    if json.loads(stop["publication"]).get("remake_of"):
+    if json.loads(stop["publication"]).get("remake_of") and not skip.remake:
         raise PublicationError(409, "This draft was already made again after an earlier skip, and the owner skipped it "
                                     "too. Leave the idea out.")
     if not skip.remake:
@@ -915,7 +926,7 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         draft = {**draft, "content": _with_own_id(draft["content"], item_id)}
     payload, ready, warnings = _prepare_draft(draft)
     # The play's quota counts drafts by their deliverable, so a paced play's draft must name it.
-    if problem := unnamed_deliverable(home, config, draft):
+    if problem := unnamed_deliverable(home, config, draft) or website_changes.outcome_problem(draft):
         raise PublicationError(422, problem)
     _check_opening(directory, config, scheduled_at, publication_id)
     if isinstance(draft, dict):
@@ -1042,9 +1053,9 @@ def approve_publication(home: Path, campaign_id: str, publication_id: str, revis
         if (post_now or require_pending) and row["status"] != "pending_approval":
             raise PublicationError(409, "This publication is no longer awaiting approval.")
         # One the owner makes or posts themselves (a profile change, a "you post" reply) is never sent by OMA, so it
-        # has no release time to miss: the owner's "I'll do it" is the whole approval. Nor has one of _NO_RELEASE_TIME.
+        # has no release time to miss: the owner's "I'll do it" is the whole approval. Others have none either.
         draft = json.loads(row["draft"])
-        if (row["status"] == "pending_approval" and not post_now and draft.get("kind") not in _NO_RELEASE_TIME
+        if (row["status"] == "pending_approval" and not post_now and has_release_time(draft)
                 and not person_sends(config, draft)):
             _check_not_expired(_schedule(row))
         if row["status"] == "pending_approval" or (row["status"] == "approved" and row["approved_by"] is None):
@@ -1052,7 +1063,10 @@ def approve_publication(home: Path, campaign_id: str, publication_id: str, revis
             at = _now()
             conn.execute("UPDATE publications SET status = 'approved', approved_by = ?, approved_at = ?, updated_at = ? WHERE id = ?",
                          (approver, at, at, publication_id))
-            if post_now:
+            # The launch film goes up on this yes, whatever later time it was saved with. Only a time the platform
+            # named still holds it.
+            film = launch_film.film_item(draft) is not None and not _column(row, "retry_reason")
+            if post_now or (film and _waiting(_schedule(row))):
                 _store_schedule(conn, publication_id, None)
         elif row["approved_by"] is None:
             raise PublicationError(409, "The publication is no longer awaiting approval.")
@@ -1259,8 +1273,13 @@ def delete_publication(home: Path, campaign_id: str, publication_id: str, revisi
             raise PublicationError(409, "This publication is already going out or went out, so it can't be deleted.")
         if owner_skip is not None and row["status"] != "pending_approval":
             raise PublicationError(409, "Only a draft that waits for your OK can be skipped. Refresh to see where it is.")
+        stopped = _view(row)
+        film = bool(stopped.get("launch_film"))
+        if film and reason:
+            # They stopped the film after their yes and said why: that is what to change, like any other no to it.
+            owner_skip = Skip(note=reason.strip())
         if owner_skip is not None:
-            owner_skip = remake_wanted(owner_skip, _column(row, "remake_of"))
+            owner_skip = remake_wanted(owner_skip, _column(row, "remake_of"), film=film)
         if row["task_id"] and config.get("kanban_board"):
             with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=config["kanban_board"]) as board:
                 card = kanban_db.get_task(board, row["task_id"])
@@ -1268,7 +1287,6 @@ def delete_publication(home: Path, campaign_id: str, publication_id: str, revisi
                     kanban_db.archive_task(board, row["task_id"])
                 if card:  # Put back and approved again, the same revision queues a fresh card.
                     kanban_db.free_publication_key(board, row["task_id"])
-        skipped = _view(row) if reason or owner_skip else None
         words = owner_skip.words() if owner_skip else reason.strip() if reason else None
         saved = {key: row[key] for key in row.keys() if key != "draft"}
         stop = conn.execute(
@@ -1278,10 +1296,11 @@ def delete_publication(home: Path, campaign_id: str, publication_id: str, revisi
              row["draft"], owner_skip.record() if owner_skip else None)).lastrowid
         conn.execute("DELETE FROM publication_revisions WHERE publication_id = ?", (publication_id,))
         conn.execute("DELETE FROM publications WHERE id = ?", (publication_id,))
-    if skipped:
-        log_skip(directory, skipped, words, approver, _now(), owner_skip)
-    if owner_skip is not None:
-        tell_team_lead(home, config, skipped, owner_skip, f"{publication_id}:{stop}")
+    if reason or owner_skip:
+        log_skip(directory, stopped, words, approver, _now(), owner_skip)
+    # The launch page waits for the film's link, so the team lead hears of every no to the film, a plain Delete too.
+    if owner_skip is not None or film:
+        tell_team_lead(home, config, stopped, owner_skip or Skip(), f"{publication_id}:{stop}")
     _LOG.info("Publication %s of campaign %s stopped by %s.", publication_id, campaign_id, approver)
     return {"id": publication_id, "revision": revision, "deleted": True,
             "stopped": stop_kind(row["status"], reason, owner_skip),
@@ -1393,39 +1412,6 @@ def _check_new_launch(directory: Path, platform: str) -> None:
         if draft.get("kind") == LAUNCH_KIND and draft.get("platform") == platform:
             raise PublicationError(409, f"This campaign already has a {get_launch(platform)['name']} launch "
                                         f"({row['id']}). Revise that one instead of drafting another.")
-
-
-def _ask_to_merge(home: Path, config: dict, view: dict) -> None:
-    """Tell the person their pull request is open and waits for their review and merge on GitHub."""
-    result = view.get("result") or {}
-    url = result.get("url")
-    if view.get("kind") != PULL_REQUEST_KIND or view.get("status") != "published" or not url:
-        return
-    publisher, board = _publisher(home, config)
-    number, repository = result["provider_id"], view["account"]["id"]
-    reason = (f"Pull request open: {url}. Review it and merge it on GitHub, then pick \"{MERGED_ON_GITHUB}\". "
-              "OMA does not merge it.")
-    with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
-        task_id = kanban_db.create_task(
-            conn, board=board, assignee=publisher, created_by=MERGE_AUTHOR,
-            title=f"Merge pull request #{number.lstrip('#')}", body=_merge_body(number, repository, url),
-            user_summary="Review the pull request and merge it on GitHub. OMA does not merge it.",
-            idempotency_key=f"oma-pull-request-merge:{view['id']}", initial_status="blocked", workspace_kind="scratch",
-        )
-        # Give the parked card its question, so the blocker alert and the Overview show the link. Not as a comment:
-        # a pull request link in a comment holds the card back from the publisher (the dispatcher's active_pr guard).
-        # Only while it is parked: a receipt recorded twice finds the first card, which the person may have answered.
-        if kanban_db.get_task(conn, task_id).status == "blocked":
-            kanban_db.block_task(conn, task_id, kind="needs_input", reason=reason,
-                                 options=[MERGED_ON_GITHUB, NOT_MERGING])
-
-
-def _try_ask_to_merge(home: Path, config: dict, view: dict) -> None:
-    try:
-        _ask_to_merge(home, config, view)
-    except (PublicationError, OSError, sqlite3.Error, ValueError):
-        # The receipt is recorded; the merge question is a notification on top of it.
-        _LOG.warning("Could not ask for a merge decision on publication %s.", view.get("id"))
 
 
 def release_connection_holds(home: Path, campaign_id: str) -> list[str]:
@@ -1629,7 +1615,8 @@ def retry_publication(home: Path, campaign_id: str, agent_id: str, publication_i
                       token: str, retry_at: str, reason: str) -> dict:
     """The platform said to wait. A post or reply goes out again by itself when the wait is short or the campaign
     approves its own posts: after a short break later than ``retry_at`` (``_cooldown_until``), up to
-    ``MAX_COOLDOWN_WAITS`` times; otherwise at ``retry_at``, up to ``MAX_DELIVERY_WAITS`` times. A longer wait goes
+    ``MAX_COOLDOWN_WAITS`` times; otherwise at ``retry_at``, up to ``MAX_DELIVERY_WAITS`` times. The launch film's yes
+    is for the film and not for a time, so it goes out again by itself that way too. Any other longer wait goes
     back to Approvals with the reason and ``retry_at`` as its new time, so the person approves it again or picks
     another time. Either way it gets a new revision and card, and the
     publisher completes its own card. A directory listing or launch holds its own card instead, or, when the
@@ -1660,7 +1647,9 @@ def retry_publication(home: Path, campaign_id: str, agent_id: str, publication_i
             named = datetime.fromisoformat(at)
             short = named <= now + SHORT_WAIT
             limit = MAX_COOLDOWN_WAITS if short else MAX_DELIVERY_WAITS
-            again = (automatic or short) and waits <= limit
+            # The owner's yes to the launch film is not for a time, so it stands through a longer wait too.
+            film = launch_film.film_item(json.loads(row["draft"])) is not None
+            again = (automatic or short or film) and waits <= limit
             if automatic and not again:
                 raise PublicationError(409, f"This publication already waited {limit} times. Finish it "
                                             "with an error and a next step.")
@@ -1779,7 +1768,7 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
             replayed = None
         view = replayed or _view(_row(conn, publication_id))
     # An open pull request asks the person to merge it; idempotent on a replayed receipt.
-    _try_ask_to_merge(home, config, view)
+    website_changes.ask_to_merge(home, config, view)
     # The launch film is on YouTube: the launch page that waits for its link gets it, and goes to Approvals once whole.
     page = launch_film.finish_page(home, campaign_id, view)
     launch_page = {"launch_page": page} if page else {}
@@ -2449,12 +2438,22 @@ def active_browser_step(home: Path, campaign_id: str, task_id: str) -> dict | No
     return step
 
 
-def waiting_browser_steps(home: Path, campaign_id: str, since: datetime) -> list[dict]:
-    """The steps asked after ``since`` that a blocked publisher card still waits on."""
-    directory, _ = _campaign(home, campaign_id)
-    recent = [task_id for task_id, step in _browser_steps(directory).items()
-              if isinstance(step, dict) and datetime.fromisoformat(str(step.get("asked_at"))) >= since]
-    return [step for step in (active_browser_step(home, campaign_id, task_id) for task_id in recent) if step]
+def open_browser_steps(home: Path, campaign_id: str, since: datetime) -> list[dict]:
+    """The steps asked after ``since`` whose card isn't finished, each with its ``task_id`` and ``board``.
+
+    ``waits`` is true while the card is blocked on the step, and false once it runs again and uses the page itself.
+    """
+    directory, config = _campaign(home, campaign_id)
+    _, board = _publisher(home, config)
+    steps = []
+    for task_id, step in _browser_steps(directory).items():
+        if not isinstance(step, dict) or datetime.fromisoformat(str(step.get("asked_at"))) < since:
+            continue
+        waits = active_browser_step(home, campaign_id, task_id) is not None
+        card = None if waits else _publisher_card(home, board, task_id)[0]
+        if waits or (card is not None and card[1] in ("ready", "running")):
+            steps.append({**step, "task_id": task_id, "board": board, "waits": waits})
+    return steps
 
 
 def _input() -> dict:
@@ -2476,8 +2475,9 @@ def main(argv=None) -> int:
                "Choose one connected destination as account per save; OMA refuses a save without one. "
                "To publish to more than one account, submit a separate publication for each. Replies also require a target. "
                "A pull request is kind pull-request on platform github: account {id: owner/repo}, target {id: base "
-               "branch, url: the repository page}, content.title the pull request title and content.text its "
-               "description with the exact change. OMA opens it only after approval. "
+               "branch, url: the repository page}, content.title the pull request title, content.text its "
+               "description with the exact change, and outcome what gets better once it is live, in one short plain "
+               "line: the heading the owner reads. OMA opens it only after approval. "
                "delivery person: the owner posts it from their own account (OMA never posts it); no connected account "
                "is needed, post_by says until when it is worth posting, and the owner taps \"I posted it\" in "
                "Approvals.")
