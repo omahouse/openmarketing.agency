@@ -44,6 +44,28 @@ from pathlib import Path
 
 MARKER = ".hermes-baked-pycache"
 
+# Run by the staged interpreter: a pyc's file name carries the tag of the interpreter that
+# wrote it, so the Python running the build (3.12 on a release runner) can neither find the
+# staged interpreter's pycs nor judge syntax only the staged one accepts.
+_LOOSE_AUDIT = """\
+import json, sys
+from importlib.util import cache_from_source
+from pathlib import Path
+missing, unparseable = [], 0
+for path in Path(sys.argv[1]).rglob('*.py'):
+    if '__pycache__' in path.parts or Path(cache_from_source(path)).exists():
+        continue
+    try:
+        compile(path.read_bytes(), str(path), 'exec')
+    except SyntaxError:
+        # Deliberately invalid test fixtures ship in the snapshot; they
+        # can never be imported, so no pyc is expected.
+        unparseable += 1
+    else:
+        missing.append(str(path))
+print(json.dumps([missing, unparseable]))
+"""
+
 # Run by the staged interpreter: the magic number, the marshal format and the grammar
 # an archived module must satisfy are those of the interpreter that will import it.
 _HPKG_AUDIT = """\
@@ -130,22 +152,15 @@ def _import_roots(root: Path, python: Path, code: Path) -> list[Path]:
 
 def _uncovered(root: Path, python: Path) -> tuple[list[Path], int]:
     """Parseable .py files without a pyc (loose files and ``*.hpkg`` archives), plus unparseable skips."""
-    from importlib.util import cache_from_source
-    missing: list[Path] = []
-    unparseable = 0
-    for path in root.rglob("*.py"):
-        if "__pycache__" in path.parts:
-            continue
-        if Path(cache_from_source(path)).exists():
-            continue
-        try:
-            compile(path.read_bytes(), str(path), "exec")
-        except SyntaxError:
-            # Deliberately invalid test fixtures ship in the snapshot; they
-            # can never be imported, so no pyc is expected.
-            unparseable += 1
-        else:
-            missing.append(path)
+    proc = subprocess.run(
+        [str(python), "-I", "-B", "-c", _LOOSE_AUDIT, str(root)],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        check=False, timeout=10 * 60, stdin=subprocess.DEVNULL,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"bytecode audit of {root} failed under {python}: {proc.stderr}")
+    loose, unparseable = json.loads(proc.stdout)
+    missing = [Path(path) for path in loose]
     for archive in sorted(root.glob("*.hpkg")):
         if not archive.is_file():
             continue

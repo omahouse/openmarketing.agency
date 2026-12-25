@@ -368,6 +368,15 @@ export function nativeStack(dir: string, project: string, checkout = false) {
     } while (performance.now() < deadline);
     throw new Error(`Camofox is not reachable at 127.0.0.1:${camofox}; check local Docker loopback port forwarding.`);
   }
+  /** Whether a running agent answers. Right after it starts, a busy host can miss one short probe, so ask again for a while. */
+  async function answers(agent: ReturnType<typeof withAgent>) {
+    const deadline = performance.now() + 60_000;
+    while (!(await agent.readiness()).ready) {
+      if (performance.now() >= deadline) return false;
+      await Bun.sleep(1_000);
+    }
+    return true;
+  }
   async function start(manifest: RuntimeArtifacts, pin: NativePin, targets: readonly StackTarget[], scope: StartupScope = 'stack',
     beforeConsole?: () => void) {
     prepareStaticDir(pin);
@@ -398,7 +407,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
       if (current) {
         if (current.phase !== 'ready') throw new Error('OMA agent is not ready. Run oma doctor or oma restart agent.');
         ({ credentialsChanged: changed } = await agent.setup());
-        if (!(await agent.readiness()).ready) throw new Error('OMA agent is not ready. Run oma doctor or oma restart agent.');
+        if (!(await answers(agent))) throw new Error('OMA agent is not ready. Run oma doctor or oma restart agent.');
       } else {
         await assertNoUnmanagedAgent(manifest.version, pin);
         const logDir = join(oma, 'logs');
@@ -407,7 +416,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
       }
     }
     if (targets.includes('console') || (changed && containers().some(s => s.Service === 'console' && active(s.State)))) {
-      if (!(await agent.readiness()).ready) throw new Error('Start the OMA agent first.');
+      if (!(targets.includes('agent') ? await answers(agent) : (await agent.readiness()).ready)) throw new Error('Start the OMA agent first.');
       beforeConsole?.();
       progress('Starting the console and checking its authenticated agent connections');
       upContainer('console', changed);
@@ -741,6 +750,21 @@ export function nativeStack(dir: string, project: string, checkout = false) {
       const pin: NativePin = { schema: 1, agentUser, identity, consoleIdentity, settings, dev: beforePin?.dev ?? args.dev,
         ...(process.platform === 'darwin' ? { docker: hostDocker().pin } : {}) };
       const prior = current?.version;
+      // Snapshots copy the Agent's data and releases take about 2 GiB each; without this, upgrades fill the disk.
+      const removeLeftovers = async (version: string, pin: NativePin, keep?: string[]) => {
+        try { pruneNativeSnapshots(oma); }
+        catch (error) { warning(`Could not prune old upgrade snapshots in .oma/backups: ${error instanceof Error ? error.message : String(error)}`); }
+        if (!keep) return;
+        try {
+          await removeOldReleases(oma, keep, {
+            inUse: versions => withAgent(version, pin).releasesInUse(versions),
+            // Another installation on this host can run the same Console version.
+            removeImage: ref => { if (!docker(['container', 'ls', '-aq', '--filter', `ancestor=${ref}`]).trim()) docker(['image', 'rm', ref]); },
+          });
+        } catch (error) { warning(`Could not remove old releases in .oma/agent-runtime: ${error instanceof Error ? error.message : String(error)}`); }
+      };
+      // A failed upgrade leaves its release behind too, so make room before the next one needs it.
+      const makeRoom = async (target: string) => { if (current && beforePin) await removeLeftovers(current.version, beforePin, [current.version, target]); };
       const stage = async (manifest: NativeManifest, archive: string, images?: string) => {
         signal?.throwIfAborted();
         if (current && command === 'install') {
@@ -751,6 +775,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
           if (current && !args.requested && !args.bundle) return null;
           throw new Error(`Native upgrade must be newer than installed OMA ${prior}.`);
         }
+        if (args.bundle) await makeRoom(manifest.version);
         return stageRelease(manifest, archive, { platform, identity, images, offline: Boolean(args.bundle), signal });
       };
       const activate = async (staged: Awaited<ReturnType<typeof stage>>) => {
@@ -829,18 +854,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
           releaseRelay?.();
           if (liveCopy) discardLiveCopy(liveCopy);
         }
-        // Each snapshot copies the Agent's data; without pruning, upgrades fill the disk.
-        try { pruneNativeSnapshots(oma); }
-        catch (error) { warning(`Could not prune old upgrade snapshots in .oma/backups: ${error instanceof Error ? error.message : String(error)}`); }
-        if (prior) {
-          try {
-            await removeOldReleases(oma, [prior, manifest.version], {
-              inUse: versions => withAgent(manifest.version, pin).releasesInUse(versions),
-              // Another installation on this host can run the same Console version.
-              removeImage: ref => { if (!docker(['container', 'ls', '-aq', '--filter', `ancestor=${ref}`]).trim()) docker(['image', 'rm', ref]); },
-            });
-          } catch (error) { warning(`Could not remove old releases in .oma/agent-runtime: ${error instanceof Error ? error.message : String(error)}`); }
-        }
+        await removeLeftovers(manifest.version, pin, prior ? [prior, manifest.version] : undefined);
         return { version: manifest.version, changed: true };
       };
       onStage?.('downloading');
@@ -856,6 +870,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
       const { version } = selected;
       if (current && !args.requested && compare(version, current.version) <= 0) return { version: current.version, changed: false };
       if (prior && compare(version, prior) <= 0) throw new Error(`Native upgrade must be newer than installed OMA ${prior}.`);
+      await makeRoom(version);
       return activate(await fetchRelease(selected, { platform, request, signal }, stage));
     }));
   }
