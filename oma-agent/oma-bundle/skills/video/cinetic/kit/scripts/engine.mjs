@@ -194,9 +194,12 @@ export async function openFilm(folder, { gl, browser: own, timeout } = {}) {
     await browser.close();
     server.close();
   };
-  if (!(await page.evaluate(() => 'film' in window))) {
+  // its element has the id `film`, which a browser also puts there: only the film itself can be opened
+  if (!(await page.evaluate(() => typeof window.film?.open === 'function'))) {
     await close();
-    throw new FilmError(early[0] ?? 'the film did not start');
+    return ask(async () => {
+      throw new Error(early[0] ?? 'the film did not start');
+    });
   }
   return {
     close,
