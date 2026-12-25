@@ -58,12 +58,12 @@ export function InstructionsStep({ campaign, text, maxLength = 4000, done, onCha
                 <Dialog.Root open={open} onOpenChange={setOpen}>
                   <Dialog.Trigger className="fc-expand"><Maximize2 size={14} strokeWidth={1.4} aria-hidden="true" />Expand</Dialog.Trigger>
                   <Dialog.Portal>
-                    <Dialog.Overlay className="plan-graph-scrim" />
-                    <Dialog.Content className="plan-graph-dialog fc-rules-dialog" aria-describedby={undefined}>
-                      <div className="plan-graph-dialog-head">
+                    <Dialog.Overlay className="plan-outline-scrim" />
+                    <Dialog.Content className="plan-outline-dialog fc-rules-dialog" aria-describedby={undefined}>
+                      <div className="plan-outline-dialog-head">
                         <div><Dialog.Title>Your instructions</Dialog.Title></div>
                         {count}
-                        <Dialog.Close className="plan-graph-dialog-close" aria-label="Close"><X size={16} strokeWidth={2.2} aria-hidden="true" /></Dialog.Close>
+                        <Dialog.Close className="plan-outline-dialog-close" aria-label="Close"><X size={16} strokeWidth={2.2} aria-hidden="true" /></Dialog.Close>
                       </div>
                       <label className="sr-only" htmlFor={`${id}-large`}>Your instructions</label>
                       <Lines id={`${id}-large`} text={text} tall onChange={onChange} />

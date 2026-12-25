@@ -18,7 +18,7 @@ import { badgeChoices, BadgeOptions, badgeQuestion } from "@/components/badge-ch
 import { CampaignToolPicker } from "@/components/campaign-tool-picker";
 import { ComposioWalletNote } from "@/components/composio-wallet-note";
 import { Cushion, HarborDialog } from "@/components/design-system";
-import { PlanDialog, type PlanDrawing } from "@/components/plan-graph";
+import { PlanDialog, type PlanDrawing } from "@/components/plan-outline";
 import { SectionSkeleton } from "@/components/skeleton-parts";
 import { ToolLogo } from "@/components/tool-logo";
 import {

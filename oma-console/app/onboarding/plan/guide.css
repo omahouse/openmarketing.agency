@@ -1,7 +1,7 @@
 /*
  * The setup chat (Onboarding Flow V2): the sea low along the bottom, the chat in a 640 column over it, and OMA's steps in
- * the chat. Sizes are the design's at 1440 × 788. The chat itself is styled in components/hermes-chat.css and the plan's
- * drawing in components/plan-graph.css.
+ * the chat. Sizes are the design's at 1440 × 788. The chat itself is styled in components/hermes-chat.css and the plan in
+ * components/plan-outline.css.
  */
 
 .fc-page { position: relative; height: 100dvh; overflow: hidden; background: #fff; color: #14232e; }
