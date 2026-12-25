@@ -12,7 +12,7 @@ import { createElement, type ComponentType } from "react";
 import { renderToReadableStream } from "react-dom/server";
 
 import { CampaignChatContext, type CampaignChat } from "../components/campaign-chat-context";
-import { campaignsSetUp, sessionDone } from "../lib/first-session";
+import { campaignsUnderway, sessionDone } from "../lib/first-session";
 import type { OnboardingPhase } from "../lib/onboarding-progress";
 
 const require = createRequire(import.meta.url);
@@ -49,6 +49,8 @@ const plan = ["product-social", "technical-seo"];
 
 type World = {
   phase?: OnboardingPhase; campaigns?: Saved[]; problem?: string; marks?: Record<string, string>; skipped?: boolean;
+  /** The campaigns picked from the plan; an agent from before picking names none. */
+  picked?: string[];
   /** A messaging channel is connected already. */
   connected?: boolean;
   /** oma-agent can't be reached. */
@@ -56,14 +58,15 @@ type World = {
 };
 
 /** Stubs the workspace the chat is read from; says how often it was asked where onboarding stands. */
-function stubWorkspace(t: TestContext, { phase = "saved", campaigns = plan.map((id) => saved(id)), problem = "", marks = {}, skipped, connected, down }: World) {
+function stubWorkspace(t: TestContext, { phase = "saved", campaigns = plan.map((id) => saved(id)), problem = "", marks = {}, skipped, picked = [], connected, down }: World) {
   const seen = { asked: 0, marks };
   const records = { campaigns, brands: [] };
   stub(t, "../lib/server/onboarding-progress.ts", {
     readOnboarding: async () => {
       seen.asked++;
       if (down) throw new real.workspace.WorkspaceRequestError(503, "Couldn’t reach the agent workspace.");
-      return { progress: { phase, campaignIds: plan, brandName: null, steps: [], launch: { steps: [], problem } }, records, campaignIds: plan };
+      return { progress: { phase, campaignIds: plan, setup: picked.map((campaignId, index) => ({ campaignId, card: `campaign-${index + 1}`, state: "installed" })),
+        brandName: null, steps: [], launch: { steps: [], problem } }, records, campaignIds: plan };
     },
   });
   stub(t, "../lib/server/project-setup.ts", { readProjectSetup: () => ({ setup: { status: skipped ? "skipped" : "done" } }) });
@@ -117,7 +120,7 @@ const comet = /chat-notify-comet/;
 for (const [where, panel] of Object.entries(surfaces)) {
   test(`${where}, the channel offer's edge moves while onboarding runs, and once it is over the offer stays and stands still`, async (t) => {
     await t.test("a campaign is still being set up", async (t) => {
-      stubWorkspace(t, { phase: "launching", campaigns: [saved(plan[0]), saved(plan[1], "draft")] });
+      stubWorkspace(t, { phase: "launching", campaigns: plan.map((id) => saved(id, "draft")) });
       const html = await renderChat(t, panel);
       assert.match(html, offer);
       assert.match(html, comet);
@@ -146,8 +149,10 @@ test("onboarding is over for the chat exactly when Home's column stops showing i
     ["the research runs", { phase: "researching", campaigns: [] }, true],
     ["the plan waits to be confirmed", { phase: "review", campaigns: plan.map((id) => saved(id, "draft")) }, true],
     ["the campaigns are being set up", { phase: "launching", campaigns: plan.map((id) => saved(id, "draft")) }, true],
-    ["all installed, the last steps still running", { phase: "launching" }, true],
-    ["setup stopped before a campaign was installed", { phase: "launching", problem: "This step stopped.", campaigns: [saved(plan[0]), saved(plan[1], "draft")] }, true],
+    ["one is set up, and another one still is being", { phase: "launching", campaigns: [saved(plan[0]), saved(plan[1], "draft")] }, false],
+    ["the picked campaign is set up, and the other is an idea", { picked: [plan[0]], campaigns: [saved(plan[0]), saved(plan[1], "draft")] }, false],
+    ["the picked campaign is being set up", { phase: "launching", picked: [plan[1]], campaigns: [saved(plan[0]), saved(plan[1], "draft")] }, true],
+    ["setup stopped before a campaign was installed", { phase: "launching", problem: "This step stopped.", campaigns: plan.map((id) => saved(id, "draft")) }, true],
     // Installed later from its own page: the board still says setup failed, and Home already shows the campaigns.
     ["setup stopped, and the campaign was installed since", { phase: "launching", problem: "This step stopped." }, false],
     ["every campaign is set up", {}, false],
@@ -158,7 +163,7 @@ test("onboarding is over for the chat exactly when Home's column stops showing i
       stubWorkspace(t, world);
       const { onboardingUnderway, readFirstSession } = loadServer(t);
       const session = await readFirstSession("owner", { refresh: false });
-      assert.equal(!(sessionDone(session) || campaignsSetUp(session)), underway, "Home's column");
+      assert.equal(!(sessionDone(session) || campaignsUnderway(session)), underway, "Home's column");
       assert.equal(await onboardingUnderway("owner"), underway, "the chat");
     });
   }
@@ -167,7 +172,7 @@ test("onboarding is over for the chat exactly when Home's column stops showing i
 test("onboarding's end is kept, so the chat beside every page asks oma-agent only until then", async (t) => {
   await t.test("asked while it runs, and once more to see it end", async (t) => {
     const marks = {};
-    const running = stubWorkspace(t, { phase: "launching", marks });
+    const running = stubWorkspace(t, { phase: "launching", marks, campaigns: plan.map((id) => saved(id, "draft")) });
     const { onboardingUnderway } = loadServer(t);
     assert.equal(await onboardingUnderway("owner"), true);
     assert.equal(await onboardingUnderway("owner"), true);
