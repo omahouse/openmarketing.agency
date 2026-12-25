@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.oma_campaigns import publications
+from hermes_cli.oma_campaigns import draft_edits, publications
 from tests.hermes_cli import test_oma_draft_skip as skip_tests
 from tests.hermes_cli.test_oma_draft_skip import ACCOUNT, AUTHOR
 
@@ -19,7 +19,7 @@ def _edit(home: Path, draft: dict, text: str) -> dict:
 
 
 def _edits(home: Path, since: str | None = None, limit: int = 10) -> dict:
-    return publications.edited_publications(home, "demo", AUTHOR, since, limit)
+    return draft_edits.read_edits(home, "demo", AUTHOR, since, limit)
 
 
 def test_an_edit_shows_the_changed_lines_and_the_text_as_the_owner_left_it(home, clock):
@@ -72,14 +72,19 @@ def test_a_draft_the_owner_edited_and_then_skipped_is_no_example(home, clock):
     edited = _edit(home, _save(home, "Agent words here."), "Owner words here.")
     _skip(home, edited, {})
     assert _edits(home)["count"] == 0
-    publications.restore_publication(home, "demo", edited["id"], "user-1")
+    restored = publications.restore_publication(home, "demo", edited["id"], "user-1")
     assert _edits(home)["count"] == 0, "put back, it holds only the revision it was stopped at"
+
+    again = _edit(home, restored, "Owner words, once more.")
+    _edit(home, again, "Owner words, final.")
+    assert [edit["changes"] for edit in _edits(home)["edits"]] == [
+        [{"was": "Owner words here.", "now": "Owner words, final."}]], "an edit after that counts from the restored words"
 
 
 def test_an_agent_reads_the_edits_of_its_own_campaign_only(home, clock, monkeypatch, capsys):
     _edit(home, _save(home, "Agent words here."), "Owner words here.")
     monkeypatch.setenv("HERMES_HOME", str(home / "profiles" / AUTHOR))
-    assert publications.main(["edits", "--limit", "5"]) == 0
+    assert draft_edits.main(["--limit", "5"]) == 0
     assert json.loads(capsys.readouterr().out)["edits"][0]["text"] == "Owner words here."
     with pytest.raises(publications.PublicationError, match="does not belong"):
-        publications.edited_publications(home, "demo", "other__writer", None, 10)
+        draft_edits.read_edits(home, "demo", "other__writer")

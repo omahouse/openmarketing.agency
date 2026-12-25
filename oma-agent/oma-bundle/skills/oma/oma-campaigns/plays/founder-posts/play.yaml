@@ -100,7 +100,7 @@ jobs:
       - "Saved results since last week (analytics-read): post_result, post_visits, post_signups, post_clicks, form_answers_posts"
       - Leads from the comment desk log, and the ones that still wait for the founder
       - Each post's result as a ratio to the account median, by platform and job, from review.py
-      - "The founder's edits since the last review (`publications edits --since`), sorted into voice.md, corrected material and limits (rules, The founder's voice)"
+      - "The founder's edits since the last review (`draft_edits --since`), sorted into voice.md, corrected material and limits (rules, The founder's voice)"
     max_items: 40
 
 kpis:

@@ -27,7 +27,6 @@ from hermes_cli.oma_campaigns import (
 )
 from hermes_cli.oma_campaigns.directory_catalog import directory_names, get_directory, has_captcha
 from hermes_cli.oma_campaigns.directory_routes import DIRECTORY_ROUTES
-from hermes_cli.oma_campaigns.draft_edits import owner_edits, record_edit
 from hermes_cli.oma_campaigns.launch_catalog import (
     LAUNCH_KIND, LISTING_KIND, SUBMISSION_KINDS, browser_launch, get_launch,
 )
@@ -39,7 +38,7 @@ from hermes_cli.oma_campaigns.publication_tasks import (
 from hermes_cli.oma_campaigns.quota import unnamed_deliverable
 from hermes_cli.oma_campaigns.schema import validate_record
 from hermes_cli.oma_campaigns.skips import (
-    Skip, log_skip, parse_skip, remake_wanted, since_time, skip_from, stop_kind, stored_skip, tell_team_lead,
+    Skip, log_skip, parse_skip, remake_wanted, skip_from, stop_kind, stored_skip, tell_team_lead,
 )
 from hermes_cli.oma_campaigns.source import DEFAULT_CAMPAIGN_MODE, campaign_role_id, read_mapping
 from hermes_cli.oma_campaigns.storage import campaign_data_exists, connect_campaign_data
@@ -706,14 +705,6 @@ def get_publication(home: Path, campaign_id: str, agent_id: str, publication_id:
         return _view(_row(conn, publication_id))
 
 
-def edited_publications(home: Path, campaign_id: str, agent_id: str, since: str | None, limit: int) -> dict:
-    """The drafts whose words the owner changed, newest first: what a writer reads before it writes again."""
-    directory, config = _campaign(home, campaign_id)
-    if agent_id not in config["agents"]:
-        raise PublicationError(403, "The agent does not belong to this campaign.")
-    return owner_edits(directory, since_time(since), limit=limit)
-
-
 def stopped_publication(home: Path, campaign_id: str, agent_id: str, publication_id: str) -> dict:
     """A publication a person stopped, as it was when they did: what a teammate reads to make a skipped draft again.
     ``status`` says how it stopped (``skipped``, ``rejected`` or ``cancelled``), ``skip`` why the owner skipped it and
@@ -1220,8 +1211,10 @@ def edit_publication(home: Path, campaign_id: str, publication_id: str, revision
         raise PublicationError(422, f"A title is at most {_MAX_EDIT_TITLE} characters.")
     if not campaign_data_exists(directory):
         raise PublicationError(404, "Publication not found.")
+    from .draft_edits import edited_draft, record_edit  # it imports this module, as media does
+
     with connect_campaign_data(directory) as conn:
-        draft = _edited_draft(_row(conn, publication_id), revision, text, title, media)
+        draft = edited_draft(_row(conn, publication_id), revision, text, title, media)
     try:
         payload, _ready, warnings = _prepare_draft(draft, reviewer=True)
         if media is not None:
@@ -1241,7 +1234,7 @@ def edit_publication(home: Path, campaign_id: str, publication_id: str, revision
     with connect_campaign_data(directory, write=True) as conn:
         row = _row(conn, publication_id)
         # The checks ran outside the write lock: the draft must still be the one they checked.
-        if _edited_draft(row, revision, text, title, media) != draft:
+        if edited_draft(row, revision, text, title, media) != draft:
             raise PublicationError(409, "This publication changed while you edited it. Refresh and try again.")
         updated, at = row["revision"] + 1, _now()
         conn.execute("UPDATE publications SET revision = ?, updated_at = ? WHERE id = ?", (updated, at, publication_id))
@@ -1359,34 +1352,6 @@ def restore_publication(home: Path, campaign_id: str, publication_id: str, appro
         view = _view(_row(conn, publication_id))
     _LOG.info("Publication %s of campaign %s put back by %s.", publication_id, campaign_id, approver)
     return view
-
-
-def _edited_draft(row: sqlite3.Row, revision: int, text: str, title: str | None, media: list | None = None) -> dict:
-    """The draft of *row* with the reviewer's wording and media, refused when it is stale, no longer pending or
-    unchanged."""
-    _check_revision(row, revision)
-    draft = json.loads(row["draft"])
-    # A person may still change their own words after approval, until they post it.
-    if row["status"] != "pending_approval" and not (row["status"] == "approved" and person_delivery(draft)):
-        raise PublicationError(409, "This publication is no longer awaiting approval.")
-    content = {**draft["content"], "text": text.strip()}
-    if title is not None:
-        if title.strip():
-            content["title"] = title.strip()
-        elif draft["kind"] in SUBMISSION_KINDS:
-            raise PublicationError(422, "Name the product before saving.")
-        else:
-            content.pop("title", None)
-    if media is not None:
-        from .media import edited_media
-
-        content["media"] = edited_media(draft, media)
-        if not content["media"] and not draft["content"].get("media"):
-            content = {key: value for key, value in content.items() if key != "media" or key in draft["content"]}
-    if content == draft["content"]:
-        raise PublicationError(422, "Change the wording before saving." if media is None else "Change something before saving.")
-    # The writer's checks were for their own words, not the reviewer's.
-    return {**{key: value for key, value in draft.items() if key != "checks"}, "content": content}
 
 
 def _routed_listing(draft: dict) -> bool:
@@ -2501,12 +2466,6 @@ def main(argv=None) -> int:
                       "calendar. Save it with the planned post's go-live time as scheduled_at.")
     commands.add_parser("show", help="Read a saved publication or draft by ID, or one the owner skipped "
                         "(status skipped, with why)").add_argument("id")
-    edits = commands.add_parser("edits", help="Read what the owner changed in the words of drafts, newest first: the "
-                                "passages as they were and as they are now (changes), and the whole text as the owner "
-                                "left it (text)")
-    edits.add_argument("--since", help="Only edits after this time, as an ISO-8601 timestamp with a UTC offset")
-    edits.add_argument("--limit", type=int, default=10, choices=range(1, 51), metavar="1-50",
-                       help="How many edits to read (default 10)")
     calendar = commands.add_parser("calendar", help="List this campaign's publications and planned posts by time, from now")
     calendar.add_argument("--days", type=int, required=True, choices=range(1, 63), metavar="1-62",
                           help="How many days ahead to read")
@@ -2542,8 +2501,6 @@ def main(argv=None) -> int:
                 if error.status != 404:
                     raise
                 result = stopped_publication(*scope, args.id)
-        elif args.command == "edits":
-            result = edited_publications(*scope, args.since, args.limit)
         elif args.command == "calendar":
             start = datetime.fromisoformat(_now())
             result = calendar_publications(scope[0], start.isoformat(), (start + timedelta(days=args.days)).isoformat(),

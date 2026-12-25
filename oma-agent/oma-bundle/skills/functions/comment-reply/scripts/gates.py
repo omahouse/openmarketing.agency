@@ -333,7 +333,7 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
             if name and re.search(rf"\b{re.escape(name)}\b", joined, re.I):
                 F("honest", lab, f"names {name!r}, which needs the founder's approval")
         for topic in (inp.get("limits") or {}).get("no_topics") or []:
-            if topic and re.search(rf"\b{re.escape(topic)}\b", joined, re.I):
+            if topic and re.search(rf"(?<!\w){re.escape(topic)}(?!\w)", joined, re.I):
                 F("honest", lab, f"writes about {topic!r}, which the founder keeps out of public posts")
         # Voice: the person's own samples. A page has no voice of its own to compare with.
         samples = [s for s in (inp.get("voice") or {}).get("samples") or [] if isinstance(s, str) and s.strip()]
@@ -488,6 +488,8 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
             for c in d.get("claims") or []:
                 if c.get("n") not in seen:
                     W("true", f"{lab} claim {c.get('n')}", "the claim check did not judge this claim")
+            if (inp.get("limits") or {}).get("no_topics") and "off_limits" not in v:
+                F("honest", lab, "the claim check did not say if the draft touches a topic the founder keeps out")
             for o in v.get("off_limits") or []:
                 F("honest", lab, f"claim check: writes about {o.get('topic')!r}, which the founder keeps out of public posts: {o.get('text')!r}")
             for u in v.get("unlisted") or []:

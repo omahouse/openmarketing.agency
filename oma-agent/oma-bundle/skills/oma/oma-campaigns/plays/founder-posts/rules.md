@@ -69,8 +69,8 @@ A second card, next to the first intake, asks what stays true for months. Title 
 ```
 
 - **Samples are the founder's words.** Their own posts and messages count, and drafts they rewrote before they went out. A draft they approved unchanged is OMA's wording: never a sample, or the posts drift toward OMA's voice.
-- **Edits.** `hermes --run-module hermes_cli.oma_campaigns.publications edits` lists the drafts whose words the founder changed: `changes` (each passage as it was and as it is now) and `text` (the whole draft as they left it). The writer runs it before each writing job and passes on the changes from posts and replies as `voice.edits`, newest first, at most 10. So a change counts from the next draft on.
-- **In the Monday review** the orchestrator reads the week's edits (`edits --since <the last review>`) and sorts each change:
+- **Edits.** `hermes --run-module hermes_cli.oma_campaigns.draft_edits` lists the drafts whose words the founder changed: `changes` (each passage as it was and as it is now) and `text` (the whole draft as they left it). The writer runs it before each writing job and passes on the changes from posts and replies as `voice.edits`, newest first, at most 10. So a change counts from the next draft on.
+- **In the Monday review** the orchestrator reads the week's edits (`--since <the last review>`) and sorts each change:
   - *Wording* (a word, an opening, a length, a sign-off) that the founder changed the same way twice, or explained once: one line under "From the founder's edits". One that contradicts an older line replaces it.
   - *A fact* (a number, a name, a date, what the product does): correct the material item it came from. It is not a habit.
   - *A topic or a name taken out*: ask the founder nothing; leave it out of the drafts that still wait, and add it to the limits when they said why or took it out twice.

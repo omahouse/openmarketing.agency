@@ -39,8 +39,7 @@ def _link_fails(fails):
     return [f for f in fails if "does not allow links" in f]
 
 
-@pytest.mark.parametrize("shared", ["scripts/gates.py", "scripts/claimcheck.py", "references/contract-2.md",
-                                    "references/claim-check.md"])
+@pytest.mark.parametrize("shared", ["scripts/gates.py", "references/contract-2.md", "references/claim-check.md"])
 def test_copies_stay_identical(shared):
     digests = {hashlib.sha256((p.parents[1] / shared).read_bytes()).hexdigest() for p in COPIES}
     assert len(digests) == 1
@@ -200,10 +199,15 @@ def test_a_topic_the_founder_keeps_out_fails_by_word_and_by_the_claim_checks_rea
                            "off_limits": [{"text": "We closed our seed round.", "topic": "funding"}]} for label in "AB"]}
     assert any("seed round" in fail and "keeps out" in fail
                for fail in _voice(text, [], limits=limits, verdict=verdict)[0])
+    silent = {"drafts": [{key: value for key, value in draft.items() if key != "off_limits"} for draft in verdict["drafts"]]}
+    assert any("did not say" in fail for fail in _voice(text, [], limits=limits, verdict=silent)[0])
+    assert not any("did not say" in fail for fail in _voice(text, [], verdict=silent)[0]), "no topics, nothing to say"
+    assert any("'C++'" in fail for fail in _voice("Acme runs C++ in Docker.", [], limits={"no_topics": ["C++"]})[0])
 
 
-def test_the_claim_checker_gets_the_topics_only_when_there_are_some():
-    spec = importlib.util.spec_from_file_location("social_claimcheck", COPIES[0].with_name("claimcheck.py"))
+@pytest.mark.parametrize("copy", COPIES, ids=lambda path: path.parents[1].name)
+def test_the_claim_checker_gets_the_topics_only_when_there_are_some(copy):
+    spec = importlib.util.spec_from_file_location("social_claimcheck", copy.with_name("claimcheck.py"))
     claimcheck = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(claimcheck)
     out = {"function": "linkedin-post", "drafts": []}
