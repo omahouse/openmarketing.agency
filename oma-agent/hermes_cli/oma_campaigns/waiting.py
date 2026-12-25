@@ -23,11 +23,12 @@ PULL_REQUEST_STAGE = ("A change that waits for the owner's approval: OMA opens t
 
 def _approvals(home: Path, campaign_id: str) -> list[dict]:
     from hermes_cli.oma_campaigns.publications import PULL_REQUEST_KIND, list_publications
+    from hermes_cli.oma_campaigns.website_changes import owner_title
     from hermes_cli.oma_workspace.links import approval_path, link
 
     items = list_publications(home, campaign_id, limit=_PAGE)["publications"]
     return [{"id": item["id"], "kind": item.get("kind"), "channel": item.get("channel") or item.get("platform"),
-             **({"title": title} if (title := str((item.get("content") or {}).get("title") or "")[:140]) else {}),
+             **({"title": title} if (title := owner_title(item)[:140]) else {}),
              "stage": PULL_REQUEST_STAGE if item.get("kind") == PULL_REQUEST_KIND else WAITING_STAGE,
              "go_live": item.get("scheduled_at"), "text": str((item.get("content") or {}).get("text") or "")[:280],
              "url": link(approval_path(campaign_id, item["id"]), home)}

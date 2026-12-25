@@ -286,13 +286,14 @@ _KINDS = {"directory-listing": "listing", "pull-request": "website change", "pro
 
 
 def _line(draft: dict, zone: ZoneInfo) -> str:
+    from hermes_cli.oma_campaigns.website_changes import owner_title
     from hermes_cli.oma_workspace.attention import _chat_text
 
     platform = _chat_text(draft.get("platform"), 64).replace("_", " ").replace("-", " ").title()
     at = _at(draft)
     when = f"{at.astimezone(zone):%a %H:%M}" if draft["kind"] == "post" and at else ""
     content = draft.get("content") or {}
-    words = _chat_text(content.get("title") or content.get("text"), 161)
+    words = _chat_text(owner_title(draft) or content.get("text"), 161)
     words = words[:160].rstrip() + "…" if len(words) > 160 else words
     terms = draft.get("directory_terms_url")
     head = " · ".join(filter(None, (" ".join(filter(None, (platform, _KINDS.get(draft["kind"], "")))), when,

@@ -29,6 +29,7 @@ from hermes_cli.oma_campaigns.publications import (
     _SELECT, FROM_A_PERSON, PublicationError, _campaign, _view, with_listing_states)
 from hermes_cli.oma_campaigns.skips import stop_kind, stored_skip
 from hermes_cli.oma_campaigns.storage import connect_campaign_data
+from hermes_cli.oma_campaigns.website_changes import owner_title
 from hermes_cli.sqlite_safe_read import connect_tracked
 
 DEFAULT_LIMIT = 50
@@ -80,7 +81,7 @@ def _publication(view: dict, status: str) -> dict:
         "id": view["id"], "revision": view["revision"], "status": status, "kind": view.get("kind"),
         "platform": view.get("platform"),
         "account": {key: account[key] for key in ("id", "name", "handle") if account.get(key)} or None,
-        "title": content.get("title") or None, "excerpt": (content.get("text") or "")[:_EXCERPT] or None,
+        "title": owner_title(view) or None, "excerpt": (content.get("text") or "")[:_EXCERPT] or None,
         "url": result.get("url") if isinstance(result, dict) else None,
         "schedule_version": view.get("schedule_version", 0),
     }
