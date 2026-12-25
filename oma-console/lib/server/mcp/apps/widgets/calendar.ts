@@ -385,11 +385,11 @@ export const calendarWidget: WidgetSource = {
   var WORDS = [
     [/\\bai\\b.*(search|answer|citation)|\\b[ag]eo\\b|citation|llm/i, "AEO"], [/technical|site health|crawl|index/i, "Tech SEO"],
     [/\\babm\\b|named account/i, "ABM"], [/\\bvs\\b|comparison pages?|alternatives to/i, "VS"], [/tutorial|\\bdocs\\b|developer/i, "Docs"],
-    [/\\bpr\\b|authority|backlink|outreach|press/i, "PR"], [/social|community/i, "Social"], [/launch|release/i, "Launch"],
+    [/\\bpr\\b|authority|backlink|outreach|press/i, "PR"], [/social|community|founder posts/i, "Social"], [/launch|release/i, "Launch"],
     [/recruit|hiring|talent/i, "Recruit"], [/email|newsletter|nurture/i, "Email"], [/director|listing/i, "Listings"],
     [/discord/i, "Discord"], [/\\bseo\\b|search|content|commercial page/i, "SEO"], [/\\bads?\\b|paid|ppc/i, "Ads"], [/video|youtube/i, "Video"]
   ];
-  var WORD_TONES = { SEO: "mint", AEO: "sky", Social: "lemon", ABM: "peach", Docs: "lilac", Launch: "coral", Email: "pink", VS: "beige" };
+  var WORD_TONES = { SEO: "mint", AEO: "sky", Social: "lemon", ABM: "peach", Docs: "lilac", Launch: "coral", Email: "pink", VS: "beige", Listings: "sky" };
   var SPARE = ["lilac", "coral", "pink", "beige"];
   function campaignWord(name) {
     for (var i = 0; i < WORDS.length; i += 1) if (WORDS[i][0].test(name)) return WORDS[i][1];
@@ -588,6 +588,12 @@ export const calendarWidget: WidgetSource = {
     var sub = st === "planning" ? str(item.campaignName) : [account, str(item.campaignName)].filter(Boolean).join(" · ");
     var reason = str(item.blockedReason) || str(item.error) || (O.isObject(item.blocked) ? str(item.blocked.error) : "");
     var detail = delivery && delivery.detail && reason && delivery.detail.indexOf(reason) === 0 ? delivery.detail.slice(reason.length).trim() : delivery && delivery.detail;
+    if (st === "blocker" && O.isObject(item.blocked) && item.blocked.nextStep === "sender_mismatch") {
+      reason = "Is this mail really from " + platformName(str(item.platform)) + "?";
+      detail = "OMA did not open it. Open it in Approvals to answer.";
+    }
+    // Agents write Markdown; a card's one line shows the words only.
+    reason = reason.replace(/\\*\\*|\\u0060/g, "");
     var approval = item.status !== "draft" ? O.consoleLink("/approvals/" + encodeURIComponent(str(item.campaignId)) + "/" + encodeURIComponent(str(item.id))) : "";
     var about = "About the " + (st === "blocker" ? "blocked " : "") + destinationLabel(item) + " “" + headline(item) + "” in " + str(item.campaignName) + " (" + (item.planned ? "planned post " : "publication ") + str(item.id) + "): ";
     var note = notes[key];

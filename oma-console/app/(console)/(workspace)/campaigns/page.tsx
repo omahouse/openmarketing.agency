@@ -71,7 +71,7 @@ async function Campaigns() {
       status: campaignLifecycleLabel(campaign),
       installed: campaign.installationState === "installed",
       revision: campaign.configuration?.revision,
-      blocked: Boolean(campaign.integrationConfigInvalid),
+      blocked: Boolean(campaign.integrationConfigInvalid), setup: campaign.setup,
       kanban: await readCampaignKanbanStatus(campaign),
       agentCount: agentIds.length, team, ...toolsOf?.get(campaign.id), playbook: playbook && { id: playbook.id, name: playbook.name },
       brand: brand && { id: brand.id, name: brand.name },

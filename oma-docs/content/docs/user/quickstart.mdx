@@ -31,39 +31,71 @@ Install it with any one of these.
 
 **From npm.** npm, pnpm, Yarn and Bun need Node.js 18 or later on `PATH`. Deno doesn't:
 
-```sh title="npm"
+<Tabs items={['npm', 'pnpm', 'Yarn 1', 'Bun', 'Deno']}>
+<Tab value="npm">
+
+```sh
 npm install -g openmarketing.agency
 ```
 
-```sh title="pnpm"
+</Tab>
+<Tab value="pnpm">
+
+```sh
 pnpm add -g openmarketing.agency
 ```
 
-```sh title="Yarn 1 (classic)"
+</Tab>
+<Tab value="Yarn 1">
+
+```sh
 yarn global add openmarketing.agency
 ```
 
-```sh title="Bun"
+</Tab>
+<Tab value="Bun">
+
+```sh
 bun add -g openmarketing.agency
 ```
 
-```sh title="Deno"
+</Tab>
+<Tab value="Deno">
+
+```sh
 deno install -g -A -n oma npm:openmarketing.agency
 ```
 
+</Tab>
+</Tabs>
+
 **From PyPI:**
 
-```sh title="pipx"
+<Tabs items={['pipx', 'uv', 'pip']}>
+<Tab value="pipx">
+
+```sh
 pipx install openmarketing.agency
 ```
 
-```sh title="uv"
+</Tab>
+<Tab value="uv">
+
+```sh
 uv tool install openmarketing.agency
 ```
 
-```sh title="pip (inside a virtual environment)"
+</Tab>
+<Tab value="pip">
+
+Inside a virtual environment:
+
+```sh
 pip install openmarketing.agency
 ```
+
+</Tab>
+</Tabs>
 
 **As a standalone download:** [download a release](/docs/user/install#download-a-standalone-release), check it, then run `./oma cli install`.
 
@@ -111,8 +143,8 @@ Open `http://localhost:3000` in a browser on the same machine.
 1. Create your account. An installation has a single account. The password needs at least 10 characters and at most 72 bytes, with an uppercase letter, a lowercase letter, a number and a symbol.
 2. Set up the agents: choose your model provider and model, enter the HTTPS base URL and your API key, and choose a reasoning effort. Then enter your Composio API key under **Composio tools**.
 3. Paste your website or GitHub repo link. OMA starts its research, and you can follow it on the progress page.
-4. Review the playbook and the draft campaigns, then select **Confirm plan**.
-5. Campaigns start paused. Connect the tools each campaign needs, then select **Resume campaign**.
+4. When the plan is ready, select **Next: pick campaigns** and pick the one you want first. OMA suggests one. The others stay in your plan, and you can start them later.
+5. OMA takes you through four steps: the campaign's plan, its agents, your instructions and its tools. Once its tools are connected, select **Start campaign**. Nothing goes out until you approve it.
 
 </Step>
 </Steps>

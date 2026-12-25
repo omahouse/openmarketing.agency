@@ -3,41 +3,47 @@
 
 Usage (with the Hermes environment's Python):
   board.py start <home> [--url URL | --description-file F] [--file PATH ...] [--synthesis-model MODEL]
-  board.py confirm <home> [--leave-out ID ...]  drop unticked campaigns, then add the deferred stage; campaigns stay paused
+  board.py setup <home> <campaign-id>    the user picked this campaign: confirm the plan and set it up; the others stay ideas
+  board.py confirm <home> [--leave-out ID ...]  set up the whole plan at once, without the unticked campaigns; they stay paused
   board.py competitors <home>            the user asked for competitor research: add that stage
   board.py ads <home>                    the user asked for ads: the brand's, and the researched competitors'
-  board.py revise <home> --request-file F  before confirming, the user asked for changes: add a plan revision card
+  board.py revise <home> --request-file F  before the first pick, the user asked for changes: add a plan revision card
+  board.py steer <home> <campaign-id> --request-file F  the user asked for something while this campaign's plan is written
   board.py status <home>
 Run by the cards:
   board.py brief <home> <card-key>       a slot card prints its instructions once its target is known
   board.py slots <home>                  the discovery card checks the index and records each slot's target
   board.py campaigns <home> <plan.yaml>  the playbook card saves its campaigns, with their agents, as drafts
   board.py merge-config <home> <file>    merge a YAML fragment into oma/brand/config.yaml under a lock
-  board.py provision <home> [--when-ready]  install the enriched campaigns paused (run by the cron job)
+  board.py provision <home> [--when-ready]  install each picked campaign paused once its card is done (run by the cron job)
 
 ``start`` creates the first stage: brand core, market, the search foundation, the brand's own posts
 (its ad libraries recorded as deferred), and the playbook, which also names the campaigns and their agents and saves them
-as drafts. Onboarding then waits for the user's confirmation. ``confirm``, run from the onboarding
-session, adds screenshots and assets, the design system, a playbook refresh, and one card per campaign
-that enriches the draft with full agent definitions; the campaigns are then installed paused. Two
-stages run only when the user asks: ``competitors`` adds discovery, profiles of the top five direct
-competitors, their posts, and the landscape; ``ads`` collects the brand's ads and, when competitor
-research is on the board, the five competitors' ads and a landscape update with them.
+as drafts. Beside it, ``start`` creates what a campaign's plan needs: screenshots and assets, the design
+system, a playbook refresh, and one campaign card for the campaign the plan puts first, which OMA suggests.
+Onboarding then waits for the user to pick a campaign. ``setup`` confirms the plan and adds the picked
+campaign's card, unless the one prepared ahead is for it; the card enriches the draft with full agent
+definitions, and the campaign is then installed paused. ``revise`` prepares the suggestion again from the
+changed plan. The campaigns not picked stay in the plan as drafts, and ``setup`` takes one of them any time
+later. ``confirm`` does the same for the whole plan at once. Two stages run only when the user asks:
+``competitors`` adds discovery, profiles of the top five direct competitors, their posts, and the landscape;
+``ads`` collects the brand's ads and, when competitor research is on the board, the five competitors' ads
+and a landscape update with them.
 
 Card workers cannot change the board (Kanban fences the commands a worker runs), so a card whose
 target comes from an earlier card is a fixed slot: its body tells the worker to run ``brief``, which
 renders the instructions from what the earlier cards saved, or says the slot is empty so the worker
-completes it at once. Installing a campaign creates its board, so ``confirm`` also registers a
-script-only cron job that runs ``provision --when-ready`` every ten minutes; once every campaign card is
-done it installs the campaigns paused and removes itself. Every card is a fresh worker that finishes with its
+completes it at once. Installing a campaign creates its board, so ``setup`` and ``confirm`` also register a
+script-only cron job that runs ``provision --when-ready`` every ten minutes; it installs each picked campaign paused
+once that campaign's card is done, and removes itself after the last. Every card is a fresh worker that finishes with its
 stage's check; cards carry idempotency keys, so each command is safe to run again.
 """
 
 from __future__ import annotations
 
 import argparse
-from contextlib import nullcontext
-from dataclasses import dataclass, field
+from contextlib import contextmanager, nullcontext
+from dataclasses import dataclass, field, replace
 import datetime as dt
 import json
 import os
@@ -91,7 +97,7 @@ sys.exit(runpy.run_path({board!r})["main"](["provision", {home!r}, "--when-ready
 
 
 MAX_CANDIDATES, COMPETITORS = 30, 5  # the competitor stage; its landscape card validates with --full 5 --light 0
-CAMPAIGN_SLOTS = 5  # campaigns a proposal may hold, and campaign cards confirm always adds
+CAMPAIGN_SLOTS = 5  # campaigns a proposal may hold
 MAX_CAMPAIGN_SLOTS = 7  # a comprehensive search program may hold this many
 
 
@@ -217,7 +223,7 @@ def first_stage(source: str) -> list[Spec]:
 
 
 def revisions(count: int) -> list[Spec]:
-    """Plan revisions the user asked for before confirming, each after the one before it."""
+    """Plan revisions the user asked for before picking a campaign, each after the one before it."""
     return [Spec(f"plan-revision-{n}", f"Strategy: revise the plan ({n})", "plan-revision",
                  ("playbook",) if n == 1 else ("playbook", f"plan-revision-{n - 1}"), ("oma-playbook", "oma-campaigns"),
                  values={"revision": n, "feedback": FEEDBACK},
@@ -225,13 +231,46 @@ def revisions(count: int) -> list[Spec]:
             for n in range(1, count + 1)]
 
 
-def campaign_slots(state: dict) -> int:
-    """Campaign cards for this plan: five, or one per campaign of a larger comprehensive search program."""
-    return max(CAMPAIGN_SLOTS, min(MAX_CAMPAIGN_SLOTS, len(state.get("campaigns") or [])))
+def _briefs(state: dict) -> list[dict]:
+    """What each campaign card writes, in card order: ``campaign-1`` is the first entry. Each belongs to one revision of
+    the plan, and a dropped one has no card any more. A plan an older OMA confirmed has no list; its cards follow the
+    plan's order."""
+    if "briefs" in state:
+        return list(state["briefs"] or [])
+    return [{"campaign": cid, "revision": int(state.get("revisions") or 0)} for cid in state.get("campaigns") or []]
 
 
-def confirmed_stage(slots: int = CAMPAIGN_SLOTS) -> list[Spec]:
-    """The stage ``confirm`` adds; its parents include cards of the first stage."""
+def _setups(state: dict) -> list[dict]:
+    """The campaigns the user asked to set up, in that order, each with the card that writes it. An older OMA confirmed
+    the whole plan at once."""
+    if "setup" in state:
+        return list(state["setup"] or [])
+    plan = (state.get("campaigns") or []) if state.get("confirmed_at") else []
+    return [{"campaign": cid, "card": f"campaign-{n}"} for n, cid in enumerate(plan, 1)]
+
+
+def _pick(state: dict, ids: list[str]) -> dict:
+    """The state with these campaigns being set up too. A card that wrote a campaign from the plan as it is now is kept;
+    a plan revised since then asks for a new one. Picking a campaign whose installation failed tries it again."""
+    revision = int(state.get("revisions") or 0)
+    setups = _setups(state)
+    briefs = _briefs(state) if state.get("confirmed_at") else list(state.get("briefs") or [])
+    for cid in ids:
+        if any(entry["campaign"] == cid for entry in setups):
+            continue
+        current = {"campaign": cid, "revision": revision}
+        if current not in briefs:
+            briefs.append(current)
+        setups.append({"campaign": cid, "card": f"campaign-{briefs.index(current) + 1}"})
+    state = {**state, "setup": setups, "briefs": briefs}
+    if "provisioned" in state:
+        state["provisioned"] = {cid: result for cid, result in (state["provisioned"] or {}).items()
+                                if result == "installed" or cid not in ids}
+    return state
+
+
+def look_stage() -> list[Spec]:
+    """The brand's look, and the playbook updated with it, which every campaign card reads."""
     return [
         Spec("visuals", "Brand: screenshots and visual assets", "visuals", ("brand-core",), ("oma-brand",),
              user_summary="Capture screenshots and collect reusable brand assets for future marketing work."),
@@ -240,11 +279,15 @@ def confirmed_stage(slots: int = CAMPAIGN_SLOTS) -> list[Spec]:
         Spec("playbook-refresh", "Strategy: playbook refresh", "playbook-refresh", ("playbook", "design-system"),
              ("oma-playbook",),
              user_summary="Update the marketing playbook with the design guidelines and any additional research."),
-        *(Spec(f"campaign-{n}", f"Campaign {n}: agents and plan", "campaign", ("playbook-refresh",),
-               ("oma-campaigns", "oma-agents"), slot=("campaign", n),
-               user_summary=f"If campaign {n} was recommended, turn its draft into a plan and define each agent's role.")
-          for n in range(1, slots + 1)),
     ]
+
+
+def campaign_card(n: int, revision: int = 0) -> Spec:
+    """The nth campaign to plan, from this revision of the plan; ``brief`` tells its worker which campaign that is."""
+    return Spec(f"campaign-{n}", f"Campaign {n}: agents and plan", "campaign",
+                ("playbook-refresh", *((f"plan-revision-{revision}",) if revision else ())),
+                ("oma-campaigns", "oma-agents"), slot=("campaign", n),
+                user_summary=f"Turn the draft of campaign {n} into a plan and define each agent's role.")
 
 
 PROFILES = tuple(f"competitor-{n}" for n in range(1, COMPETITORS + 1))
@@ -292,7 +335,9 @@ def requested(state: dict) -> list[Spec]:
     """Every card the requested stages call for, parents first."""
     specs = first_stage(source_text(state))
     specs += revisions(int(state.get("revisions") or 0))
-    specs += confirmed_stage(campaign_slots(state)) if state.get("confirmed_at") else []
+    if "briefs" in state or state.get("confirmed_at"):  # an older OMA added these only once the plan was confirmed
+        specs += look_stage()
+        specs += [campaign_card(n, entry["revision"]) for n, entry in enumerate(_briefs(state), 1) if not entry.get("dropped")]
     specs += competitor_research() if state.get("competitors_at") else []
     specs += own_ads() if state.get("ads_at") else []
     specs += competitor_ads() if state.get("competitor_ads_at") else []
@@ -396,12 +441,14 @@ def start(graph: Graph, url: str | None = None, description: str | None = None, 
     if _started(state) and any(state.get(key) != given.get(key) for key in ("url", "description", "files")):
         raise SystemExit("ERROR: this board already belongs to another onboarding link, description or files")
     graph.model = state.get("synthesis_model") or graph.model
-    state = {**state, **given, **({"synthesis_model": graph.model} if graph.model else {})}
+    # The first campaign card is prepared for whichever campaign the plan puts first; the playbook card names it.
+    ahead = {} if _started(state) else {"briefs": [{"campaign": None, "revision": 0}]}
+    state = {**state, **ahead, **given, **({"synthesis_model": graph.model} if graph.model else {})}
     _dump(graph.state_path, state)
     _run_hermes(graph, "kanban", "boards", "create", BOARD, "--name", "Onboarding",
                 "--description", "Brand research, strategy and campaign setup, one stage per card")
-    _create_all(graph, first_stage(source_text(state)), existing)
-    return {"board": BOARD, "cards": graph.created, "next": "waits for the user's confirmation (board.py confirm)"}
+    _create_all(graph, requested(state), existing)
+    return {"board": BOARD, "cards": graph.created, "next": "waits for the user to pick a campaign (board.py setup)"}
 
 
 def _read_description(path: Path | None) -> str | None:
@@ -458,7 +505,22 @@ def _recover_review(graph: Graph) -> dict:
     return {"url": url, "campaigns": ids}
 
 
-def _leave_out(graph: Graph, state: dict, ids: list[str]) -> dict:
+def _drop_prepared(graph: Graph, state: dict, existing: dict[str, dict], left_out: list[str] | None = None) -> dict:
+    """Stop the campaign cards prepared ahead that are not done: all of them when the plan changes, or those of the
+    campaigns that leave it. Their entry stays, so the numbers of the other cards don't change."""
+    briefs = list(state.get("briefs") or [])
+    for n, entry in enumerate(briefs, 1):
+        card = existing.get(f"campaign-{n}")
+        if entry.get("dropped") or (card and card["status"] == "done") or (left_out is not None and entry["campaign"] not in left_out):
+            continue
+        if card:
+            _run_hermes(graph, "kanban", "--board", BOARD, "archive", card["id"])
+            del existing[f"campaign-{n}"]
+        briefs[n - 1] = {**entry, "dropped": True}
+    return {**state, "briefs": briefs} if "briefs" in state else state
+
+
+def _leave_out(graph: Graph, state: dict, existing: dict[str, dict], ids: list[str]) -> dict:
     """Take the campaigns the user unticked out of the plan, and delete their drafts, before setup starts."""
     plan = list(state.get("campaigns") or [])
     left = [cid for cid in plan if cid in set(ids)]
@@ -480,15 +542,13 @@ def _leave_out(graph: Graph, state: dict, ids: list[str]) -> dict:
         except OSError:
             pass  # Something else lives beside the draft; leave the folder.
     execution = {cid: scope for cid, scope in (state.get("campaign_execution") or {}).items() if cid not in left}
-    state = {**state, "campaigns": kept, "campaign_execution": execution}
+    state = {**_drop_prepared(graph, state, existing, left), "campaigns": kept, "campaign_execution": execution}
     _dump(graph.state_path, state)
     return state
 
 
-def confirm(graph: Graph, leave_out: list[str] | None = None) -> dict:
-    """On the user's confirmation: the campaigns they unticked leave the plan, the deferred stage joins the board,
-    and provisioning is scheduled."""
-    existing = _ours(graph)
+def _reviewed(graph: Graph, existing: dict[str, dict]) -> dict:
+    """The saved plan, once the user can act on it: research done, no revision running, campaigns drafted."""
     if not _first_done(existing):
         raise SystemExit("ERROR: wait for all first stage cards to finish before confirming")
     state = _load(graph.state_path)
@@ -498,14 +558,69 @@ def confirm(graph: Graph, leave_out: list[str] | None = None) -> dict:
         raise SystemExit("ERROR: wait for the plan revision to finish before confirming")
     if not state.get("campaigns"):
         raise SystemExit("ERROR: the playbook card has not saved the campaign plan")
-    state = _leave_out(graph, state, leave_out or [])
-    cards = _extend(graph, state, existing, "confirmed_at")
+    return state
+
+
+def _set_up(graph: Graph, state: dict, existing: dict[str, dict], ids: list[str]) -> dict:
+    cards = _extend(graph, _pick(state, ids), existing, "confirmed_at")
     return {"board": BOARD, "cards": cards, "provisioning_job": _schedule_provisioning(graph),
             "next": "Campaigns are installed paused. Connect any needed tools before manually resuming them."}
 
 
+def setup(graph: Graph, cid: str) -> dict:
+    """The user picked this campaign. The first pick confirms the plan; the campaigns not picked stay in it as ideas."""
+    existing = _ours(graph)
+    state = _reviewed(graph, existing)
+    if cid not in state["campaigns"]:
+        raise SystemExit(f"ERROR: `{cid}` is not in the plan; pick one of {', '.join(state['campaigns'])}")
+    return _set_up(graph, state, existing, [cid])
+
+
+def confirm(graph: Graph, leave_out: list[str] | None = None) -> dict:
+    """The whole plan at once: the campaigns the user unticked leave it, and every other one is set up."""
+    existing = _ours(graph)
+    state = _leave_out(graph, _reviewed(graph, existing), existing, leave_out or [])
+    return _set_up(graph, state, existing, list(state["campaigns"]))
+
+
+def _request(path: Path) -> tuple[str, str]:
+    """Who asked, and their words, from the file the request was saved in."""
+    try:
+        request = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"ERROR: cannot read the change request: {exc}") from None
+    author, text = (request.get(key) if isinstance(request, dict) else None for key in ("author", "text"))
+    if not (isinstance(text, str) and text.strip() and len(text) <= REQUEST_LIMIT and isinstance(author, str)):
+        raise SystemExit(f"ERROR: the change request needs an author and up to {REQUEST_LIMIT} characters of text")
+    return " ".join(author.split())[:128] or "someone", text.strip()
+
+
+def _plan_card(state: dict, cid: str) -> str | None:
+    """The card that writes this campaign's plan: the one its setup uses, or the one prepared ahead for an idea."""
+    ahead = [{"campaign": entry["campaign"], "card": f"campaign-{n}"}
+             for n, entry in enumerate(state.get("briefs") or [], 1) if not entry.get("dropped")]
+    return next((entry["card"] for entry in [*_setups(state), *reversed(ahead)] if entry["campaign"] == cid), None)
+
+
+def steer(graph: Graph, cid: str, request_file: Path) -> dict:
+    """Pass on what the user asked for while a campaign's plan is written, as a comment on its card. A running worker gets
+    it at once and a waiting one when it starts; a worker skips notes of its own profile, so this one is the owner's."""
+    author, text = _request(request_file)
+    state = _load(graph.state_path)
+    if not state.get("confirmed_at"):
+        raise SystemExit("ERROR: the user hasn't picked a campaign yet; change the plan with board.py revise")
+    card = _ours(graph).get(_plan_card(state, cid) or "")
+    if card is None or card["status"] == "done":
+        raise SystemExit(f"ERROR: no card is writing the plan of `{cid}` now; change the campaign itself with the "
+                         "oma-campaigns skill, and leave it stopped")
+    _run_hermes(graph, "kanban", "--board", BOARD, "comment", card["id"], "--author", f"{author} (owner)",
+                "--user-summary", "What you asked for in this campaign's plan", "--", text)
+    return {"board": BOARD, "card": card["id"], "next": "the campaign's plan follows the request"}
+
+
 def revise(graph: Graph, request_file: Path) -> dict:
-    """Before confirmation: save the user's requested changes and add a card that applies them to the plan."""
+    """Before the user picks a campaign: save their requested changes and add a card that applies them to the plan. The
+    campaign prepared ahead is prepared again from the changed plan."""
     existing = _ours(graph)
     if not _first_done(existing):
         raise SystemExit("ERROR: wait for all first stage cards to finish before changing the plan")
@@ -516,24 +631,26 @@ def revise(graph: Graph, request_file: Path) -> dict:
         raise SystemExit("ERROR: the plan is already confirmed; change the campaigns in OMA")
     if not _revisions_done(existing, state):
         raise SystemExit("ERROR: a plan revision is already running; send more changes once it finishes")
-    try:
-        request = json.loads(request_file.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        raise SystemExit(f"ERROR: cannot read the change request: {exc}") from None
-    author, text = (request.get(key) if isinstance(request, dict) else None for key in ("author", "text"))
-    if not (isinstance(text, str) and text.strip() and len(text) <= REQUEST_LIMIT and isinstance(author, str)):
-        raise SystemExit(f"ERROR: the change request needs an author and up to {REQUEST_LIMIT} characters of text")
+    author, text = _request(request_file)
     count = int(state.get("revisions") or 0) + 1
     now = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
-    author = " ".join(author.split())[:128] or "someone"
     with (graph.brand / FEEDBACK).open("a", encoding="utf-8") as handle:
-        handle.write(f"## Revision {count}\n\nRequested by {author} on {now}.\n\n{text.strip()}\n\n")
-    state = {**state, "revisions": count}
+        handle.write(f"## Revision {count}\n\nRequested by {author} on {now}.\n\n{text}\n\n")
+    state = {**_drop_prepared(graph, state, existing), "revisions": count}
+    if "briefs" in state:  # the revision card saves the campaigns again, and with them the one the plan now puts first
+        state["briefs"] = [*state["briefs"], {"campaign": (state.get("campaigns") or [None])[0], "revision": count}]
     _dump(graph.state_path, state)
     graph.model = graph.model or state.get("synthesis_model")
-    _create_all(graph, requested(state), existing)
+    # The playbook refresh edits the playbook too: one that is about to run goes first, and a later one follows.
+    key, refresh = f"plan-revision-{count}", existing.get("playbook-refresh", {"status": "done"})
+    first = refresh["status"] in ("ready", "running")
+    _create_all(graph, [replace(spec, parents=(*spec.parents, "playbook-refresh")) if first and spec.key == key else spec
+                        for spec in requested(state)], existing)
+    if not first and refresh["status"] != "done":
+        revision = next(card["id"] for card in graph.created if card["key"] == key)
+        _run_hermes(graph, "kanban", "--board", BOARD, "link", revision, refresh["id"])
     return {"board": BOARD, "cards": [card for card in graph.created if card["key"] not in existing],
-            "next": "the plan is revised; review it again before confirming (board.py confirm)"}
+            "next": "the plan is revised; the user reviews it again before picking a campaign (board.py setup)"}
 
 
 def competitors(graph: Graph) -> dict:
@@ -549,9 +666,9 @@ def ads(graph: Graph) -> dict:
 
 
 def _schedule_provisioning(graph: Graph) -> str:
-    """A no-agent cron job runs ``provision`` outside the card fence; it ends itself after one attempt."""
+    """A no-agent cron job runs ``provision`` outside the card fence; it ends itself once each pick had its attempt."""
     state = _load(graph.state_path)
-    if state.get("provisioning_job") or "provisioned" in state:
+    if state.get("provisioning_job") or not _untried(state):
         return state.get("provisioning_job", "")
     scripts = graph.home / "scripts"
     scripts.mkdir(parents=True, exist_ok=True)
@@ -627,9 +744,12 @@ def _resolve_creatives(graph: Graph, n: int) -> tuple[dict | None, str]:
 
 def _resolve_campaign(graph: Graph, n: int) -> tuple[dict | None, str]:
     state = _load(graph.state_path)
-    entry, why = _nth(list(state.get("campaigns") or []), n, "playbook's campaign")
-    if entry is None:
+    brief, why = _nth(_briefs(state), n, "campaign setup")
+    if brief is None:
         return None, why
+    entry = brief["campaign"]
+    if not entry:
+        return None, "the plan names no campaign yet"
     saved = _load(graph.home / "oma" / "campaigns" / entry / "config.yaml")
     if saved.get("installation_state") == "installed":
         return None, f"`{entry}` already has an installed campaign definition and team"
@@ -657,7 +777,9 @@ RESOLVERS = {"profile": _resolve_profile, "creatives": _resolve_creatives, "camp
 
 def brief(graph: Graph, key: str) -> str:
     """The instructions of card *key*, rendered from what the earlier cards saved."""
-    every = first_stage(source_text(_load(graph.state_path))) + confirmed_stage(MAX_CAMPAIGN_SLOTS) + competitor_research() + own_ads() + competitor_ads()
+    state = _load(graph.state_path)
+    cards = [campaign_card(n) for n in range(1, max(MAX_CAMPAIGN_SLOTS, len(_briefs(state))) + 1)]
+    every = first_stage(source_text(state)) + look_stage() + cards + competitor_research() + own_ads() + competitor_ads()
     spec = next((s for s in every if s.key == key), None)
     if spec is None:
         raise SystemExit(f"ERROR: no onboarding card has the key {key!r}")
@@ -853,6 +975,10 @@ def campaigns(graph: Graph, plan_path: Path, *, require_seo_coverage: bool = Fal
                  for c in plan if "execution" in c}
     state = _load(graph.state_path)
     state.update(campaigns=[c["id"] for c in plan], campaign_execution=execution)
+    if not state.get("confirmed_at"):
+        for entry in state.get("briefs") or []:  # the card prepared ahead plans the campaign OMA suggests: the first one
+            if entry["revision"] == int(state.get("revisions") or 0):
+                entry["campaign"] = plan[0]["id"]
     if "seo" in proposal:
         state["seo_coverage"] = proposal["seo"]
     else:
@@ -944,33 +1070,68 @@ def _install(graph: Graph, cid: str) -> dict:
             "integrations": status.get("integrations", []), **({"error": error} if error else {})}
 
 
+def _untried(state: dict) -> list[dict]:
+    """The picked campaigns whose installation was not attempted yet."""
+    return [entry for entry in _setups(state) if entry["campaign"] not in (state.get("provisioned") or {})]
+
+
+@contextmanager
+def _installing(graph: Graph, wait: bool):
+    """Only one run installs at a time: a second one would take a campaign that is being installed for a broken one.
+    The job and Workspace both run this, so the later one leaves the work to the other."""
+    try:
+        import fcntl
+    except ImportError:  # not on Windows
+        yield True
+        return
+    with graph.state_path.with_name(".onboarding-install.lock").open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        except BlockingIOError:
+            yield False
+        else:
+            yield True
+
+
 def provision(graph: Graph, when_ready: bool) -> dict:
-    """Install campaigns paused once their setup cards finish."""
+    with _installing(graph, wait=not when_ready) as mine:
+        return _provision(graph, when_ready) if mine else {"waiting": ["another run is installing"]}
+
+
+def _provision(graph: Graph, when_ready: bool) -> dict:
+    """Install each picked campaign paused once its own card is done; one still being planned holds up no other."""
     state = _load(graph.state_path)
-    if when_ready and "provisioned" in state:
+    # The job tries each campaign once; run by hand, every picked campaign is checked again.
+    entries = _untried(state) if when_ready else _setups(state)
+    if not entries:
+        if not when_ready:
+            raise SystemExit("ERROR: not ready to provision; no campaign was picked yet (board.py setup)")
         _end_job(graph)
-        return {"provisioned": state["provisioned"]}
-    statuses = {key: card["status"] for key, card in _ours(graph).items()}
-    open_designs = sorted(spec.title for spec in confirmed_stage(campaign_slots(state))
-                          if spec.template == "campaign" and statuses.get(spec.key) != "done")
-    ids = list(state.get("campaigns") or [])
-    if open_designs or not ids:
-        waiting = open_designs or ["the playbook card's campaigns (board.py campaigns)"]
+        return {"provisioned": state.get("provisioned") or {}}
+    cards = _ours(graph)
+    done = {key for key, card in cards.items() if card["status"] == "done"}
+    waiting = [cards.get(entry["card"], {}).get("title", entry["card"]) for entry in entries if entry["card"] not in done]
+    ready = [entry["campaign"] for entry in entries if entry["card"] in done]
+    if not ready:
         if when_ready:
             return {"waiting": waiting}
         raise SystemExit(f"ERROR: not ready to provision; waiting for {', '.join(waiting)}")
-    results = [_install(graph, cid) for cid in ids]
-    provisioned = {r["id"]: r["lifecycle"] or "unknown" if r["state"] == "installed" and "error" in r else r["state"]
-                   for r in results}
+    results = [_install(graph, cid) for cid in ready]
+    state = _load(graph.state_path)
+    provisioned = {**(state.get("provisioned") or {}), **{
+        r["id"]: r["lifecycle"] or "unknown" if r["state"] == "installed" and "error" in r else r["state"] for r in results}}
     # An installed campaign whose sync failed reads as its lifecycle ("paused"), so keep the reason beside it.
-    errors = {r["id"]: r["error"] for r in results if "error" in r}
-    _dump(graph.state_path, {**_load(graph.state_path), "provisioned": provisioned, "provision_errors": errors})
-    _end_job(graph)
-    return {"campaigns": results, "complete": all(state == "installed" for state in provisioned.values())}
+    errors = {**{cid: error for cid, error in (state.get("provision_errors") or {}).items() if cid not in ready},
+              **{r["id"]: r["error"] for r in results if "error" in r}}
+    _dump(graph.state_path, {**state, "provisioned": provisioned, "provision_errors": errors})
+    if not waiting:
+        _end_job(graph)
+    return {"campaigns": results, **({"waiting": waiting} if waiting else {}),
+            "complete": not waiting and all(result == "installed" for result in provisioned.values())}
 
 
 def _end_job(graph: Graph) -> None:
-    """One attempt is enough: ``status`` reports a failure, and the onboarding session reruns ``provision``."""
+    """One attempt per campaign is enough: ``status`` reports a failure, and the onboarding session reruns ``provision``."""
     state = _load(graph.state_path)
     job = state.pop("provisioning_job", None)
     if job:
@@ -1031,7 +1192,8 @@ def status(graph: Graph) -> dict:
             "awaiting_confirmation": (_first_done(existing) and _revisions_done(existing, state)
                                       and not state.get("confirmed_at")),
             "revisions": int(state.get("revisions") or 0),
-            "campaigns": state.get("campaigns", []), "provisioned": state.get("provisioned", {}),
+            "campaigns": state.get("campaigns", []), "setup": [entry["campaign"] for entry in _setups(state)],
+            "provisioned": state.get("provisioned", {}),
             "provision_errors": state.get("provision_errors", {})}
 
 
@@ -1040,6 +1202,8 @@ COMMANDS = {
     "start": ((("--url", {}), ("--description-file", {"type": Path}), ("--file", {"action": "append", "default": []}),
                ("--synthesis-model", {})),
               lambda graph, args: start(graph, args.url, _read_description(args.description_file), args.file)),
+    "setup": ((("campaign", {"help": "The ID of the campaign the user picked"}),),
+              lambda graph, args: setup(graph, args.campaign)),
     "confirm": ((("--keep-paused", {"action": "store_true", "help": "Require paused setup (also the default)"}),
                  ("--leave-out", {"action": "append", "default": [], "help": "A campaign ID the user unticked"})),
                 lambda graph, args: confirm(graph, args.leave_out)),
@@ -1047,6 +1211,9 @@ COMMANDS = {
     "ads": ((), lambda graph, args: ads(graph)),
     "revise": ((("--request-file", {"type": Path, "required": True}),),
                lambda graph, args: revise(graph, args.request_file)),
+    "steer": ((("campaign", {"help": "The ID of the campaign whose plan is being written"}),
+               ("--request-file", {"type": Path, "required": True})),
+              lambda graph, args: steer(graph, args.campaign, args.request_file)),
     "brief": ((("key", {}),), lambda graph, args: brief(graph, args.key)),
     "slots": ((), lambda graph, args: slots(graph)),
     "campaigns": ((("plan", {"type": Path}), ("--require-seo-coverage", {"action": "store_true"})),

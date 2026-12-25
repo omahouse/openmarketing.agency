@@ -84,9 +84,9 @@ def test_short_lines_and_links_do_not_count_as_repeats():
     assert not [f for f in fails if "FAIL fresh" in f]
 
 
-def _post_with_comment(fn, body, comment, link_allowed=True):
+def _post_with_comment(fn, body, comment, link_allowed=True, **brief):
     inp = {"brand": {"name": "Acme"}, "account": {"platform": "x" if fn == "x-post" else "linkedin"},
-           "brief": {"link_allowed": link_allowed, "material_ids": ["m1"], "utm_campaign": "founder-posts"},
+           "brief": {"link_allowed": link_allowed, "material_ids": ["m1"], "link": LINK, **brief},
            "material": [{"id": "m1", "kind": "product", "text": "Acme runs in Docker.", "permission": True}], "limits": {}}
     pages = [{"n": n, "role": "cover" if n == 1 else "point", "headline": "Acme", "body": "It runs in Docker."}
              for n in range(1, 6)]
@@ -98,21 +98,37 @@ def _post_with_comment(fn, body, comment, link_allowed=True):
     return [fail for fail in gates.check(inp, out)[0] if "link" in fail or "comment" in fail]
 
 
-GUIDE = "The guide: https://acme.example/docs?utm_campaign=founder-posts"
+LINK = "https://acme.example/docs?ref=docker-li"
+GUIDE = f"Two sites on one server? The guide covers that too. {LINK}"
 
 
 @pytest.mark.parametrize("fn", ["x-post", "linkedin-post", "linkedin-carousel"])
 def test_an_allowed_link_goes_in_the_first_comment(fn):
     assert _post_with_comment(fn, "Acme runs in Docker.", GUIDE) == []
-    untagged = _post_with_comment(fn, "Acme runs in Docker.", "The guide: https://acme.example/docs")
-    assert any("without utm_campaign" in fail for fail in untagged)
+    other = _post_with_comment(fn, "Acme runs in Docker.", GUIDE.replace("docker-li", "docker-x"))
+    assert any("is not the brief's link" in fail for fail in other)
+    tagged = _post_with_comment(fn, "Acme runs in Docker.", GUIDE.replace("?ref=", "?utm_source=x&utm_content="))
+    assert any("tracking tags that readers see" in fail for fail in tagged)
     assert any("does not allow links" in fail for fail in _post_with_comment(fn, "Acme runs in Docker.", GUIDE, False))
 
 
-@pytest.mark.parametrize("fn", ["x-post", "linkedin-carousel"])
+@pytest.mark.parametrize("fn", ["x-post", "linkedin-post", "linkedin-carousel"])
 def test_an_allowed_link_stays_out_of_the_post_itself(fn):
     fails = _post_with_comment(fn, f"Acme runs in Docker.\n{GUIDE}", "")
     assert any("it goes in first_comment" in fail for fail in fails)
+
+
+def test_a_brief_can_put_a_linkedin_link_in_the_post():
+    in_post = f"Acme runs in Docker.\n\nThe guide: {LINK}"
+    assert _post_with_comment("linkedin-post", in_post, "", link_place="post") == []
+    both = _post_with_comment("linkedin-post", in_post, GUIDE, link_place="post")
+    assert any("last line of the post" in fail for fail in both)
+
+
+@pytest.mark.parametrize("fn", ["linkedin-post", "linkedin-carousel"])
+def test_a_linkedin_comment_is_more_than_a_label_and_a_link(fn):
+    bare = _post_with_comment(fn, "Acme runs in Docker.", f"The guide: {LINK}")
+    assert any("something the reader can use" in fail for fail in bare)
 
 
 def test_a_linkedin_first_comment_fits_its_limit():

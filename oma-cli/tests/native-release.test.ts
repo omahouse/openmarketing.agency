@@ -218,6 +218,31 @@ test('published bundle download reports bytes before staging the verified payloa
   } finally { output.mockRestore(); }
 }), extractionTestTimeout);
 
+test('archives download in pieces, so a slow disk never leaves a whole bundle in memory', async () => fixture(async runtimeDir => {
+  const piece = 16 * 1024 * 1024;
+  const payload = Buffer.alloc(2 * piece + 5, 'agent');
+  const source = registry();
+  const manifest = parse({ ...source, agent: { ...source.agent, [platform]: agent(platform, hash(payload)) } });
+  const correct = (first: number, last: number) => ({ body: payload.subarray(first, last + 1), range: `bytes ${first}-${last}/${payload.length}` });
+  let answer = correct;
+  const ranges: string[] = [];
+  const request = (async (_url: string, init?: RequestInit) => {
+    const range = new Headers(init?.headers).get('range')!;
+    ranges.push(range);
+    const [first, last] = range.slice('bytes='.length).split('-').map(Number);
+    const { body, range: sent } = answer(first, Math.min(last, payload.length - 1));
+    return new Response(body, { status: 206, headers: { 'Content-Range': sent } });
+  }) as typeof fetch;
+  const download = () => withNativeAgentDownload(manifest, platform, runtimeDir, file => hash(readFileSync(file)), request, r2Base);
+  expect(await download()).toBe(hash(payload));
+  expect(ranges).toEqual([`bytes=0-${piece - 1}`, `bytes=${piece}-${2 * piece - 1}`, `bytes=${2 * piece}-${3 * piece - 1}`]);
+  answer = () => correct(0, piece - 1); // The same piece again, instead of the next one.
+  await expect(download()).rejects.toThrow(/range/);
+  answer = (first, last) => ({ ...correct(first, last), body: payload.subarray(first, last) });
+  await expect(download()).rejects.toThrow(/Incomplete/);
+  expect(readdirSync(runtimeDir)).toEqual([]);
+}), extractionTestTimeout);
+
 test('bundled Console verification returns the Docker image ID only when it proves the pinned configuration', async () => fixture(async (_runtimeDir, _pack, dir) => {
   const archive = join(dir, 'images.tar');
   const expected = `sha256:${digest}`;

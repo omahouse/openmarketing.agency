@@ -1,4 +1,4 @@
-/** Reads oma-agent's onboarding board with the workspace records it fills, and confirms the first stage. */
+/** Reads oma-agent's onboarding board with the workspace records it fills, and sets up the campaigns the user picks. */
 
 import { z } from "zod";
 
@@ -51,8 +51,11 @@ const searchRecord = z.object({
   }).nullable(),
 });
 const board = z.object({
-  state: z.enum(["missing", "ready"]), cards: z.array(card).max(200), campaignIds: z.array(workspaceId).max(5),
+  state: z.enum(["missing", "ready"]), cards: z.array(card).max(200), campaignIds: z.array(workspaceId).max(12),
   confirmed: z.boolean(), provisioningComplete: z.boolean(), provisioningFailed: z.boolean(),
+  setup: z.array(z.object({
+    campaignId: workspaceId, card: z.string().max(64), state: z.enum(["planning", "blocked", "installing", "installed", "failed"]),
+  })).max(12).optional(),
 });
 const pausedConfirmation = board.extend({ confirmed: z.literal(true), startCampaigns: z.literal(false) });
 
@@ -285,7 +288,26 @@ export async function confirmOnboarding(leaveOut: string[] = []) {
   }
 }
 
-/** Sends the user's requested changes to the plan. oma-agent revises it before it can be confirmed. */
+/**
+ * Sets up one campaign of the plan, without starting it: its team lead writes its own plan and OMA installs it. The
+ * first pick confirms the plan, and the campaigns not picked stay in it as ideas. Picking one again after its setup
+ * stopped tries it again.
+ */
+export async function setUpCampaign(campaignId: string) {
+  let reply;
+  try {
+    reply = await workspaceRequest("/workspace/onboarding/setup", { campaignId }, "POST");
+  } catch (error) {
+    if (!(error instanceof WorkspaceRequestError) || error.status !== 404) throw error;
+    throw new WorkspaceRequestError(404, "Update OMA Agent to set up one campaign at a time.");
+  }
+  const saved = board.safeParse(reply);
+  if (!saved.success || !saved.data.setup?.some((entry) => entry.campaignId === campaignId)) {
+    throw new WorkspaceRequestError(502, "oma-agent didn’t confirm the campaign. Reload and try again.");
+  }
+}
+
+/** Sends the user's requested changes to the plan. oma-agent revises it before a campaign can be picked. */
 export async function requestOnboardingChanges(text: string) {
   await workspaceRequest("/workspace/onboarding/changes", { text }, "POST");
 }

@@ -19,10 +19,10 @@ A merge into `main` is not a release. Only a pushed tag publishes.
 [`oma/versions.yaml`](https://github.com/useoma/openmarketing.agency/blob/main/oma/versions.yaml) holds the build and release pins:
 
 ```yaml
-version: "0.2.25"
+version: "0.3.1"
 components:
   oma-cli:
-    version: "0.2.10"
+    version: "0.3.1"
   camofox:
     image: ghcr.io/jo-inc/camofox-browser@sha256:...
 build_images:
@@ -50,17 +50,23 @@ So a CLI version bump changes two files: `oma-cli/package.json` and `components.
 <Steps>
 <Step>
 
-Set `version` in `oma/versions.yaml` to the new stack version and run `bash oma/build.sh check vX.Y.Z`.
+### Set the stack version
+
+Set `version` in `oma/versions.yaml` to the new stack version. Then run `bash oma/build.sh check vX.Y.Z`: the workflow runs the same check and stops if the tag and the file differ.
 
 </Step>
 <Step>
 
-Merge the change to `main`.
+### Merge the change
+
+Merge it to `main`. The tag must point at a commit that has the new version.
 
 </Step>
 <Step>
 
-Tag that commit and push the tag:
+### Tag the merged commit
+
+Pushing the tag starts the release:
 
 ```sh
 git tag vX.Y.Z
@@ -82,17 +88,23 @@ The tag runs [`release.yml`](https://github.com/useoma/openmarketing.agency/blob
 <Steps>
 <Step>
 
+### Set the CLI version
+
 Set `version` in `oma-cli/package.json` and `components.oma-cli.version` in `oma/versions.yaml` to the same new version. Run `bash oma/build.sh check` to confirm they match.
 
 </Step>
 <Step>
 
-Merge the change to `main`.
+### Merge the change
+
+Merge it to `main`. The tag must point at a commit that has both version changes.
 
 </Step>
 <Step>
 
-Tag and push:
+### Tag the merged commit
+
+Pushing the tag starts the release:
 
 ```sh
 git tag oma-cli-vX.Y.Z
@@ -102,7 +114,14 @@ git push origin oma-cli-vX.Y.Z
 </Step>
 </Steps>
 
-The tag runs [`release-cli.yml`](https://github.com/useoma/openmarketing.agency/blob/main/.github/workflows/release-cli.yml) builds on `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15-intel` and `macos-15`. On each it checks the tag against `package.json`, runs `bun run typecheck` and `bun test`, builds `dist/oma`, checks `oma --version`, and packs `oma-cli-vX.Y.Z-<os>-<arch>.tar.gz` with `oma`, `LICENSE` and `LICENSE.omactl`. The release job writes `SHA256SUMS`, runs `python3 oma/publish-release.py cli X.Y.Z assets`, and creates a GitHub Release with `--latest=false`, so a CLI release never becomes the repository's Latest release. Its `npm` and `pypi` jobs publish the same binaries as the `openmarketing.agency` packages; see [Packages](/docs/developer/packages). The three publish jobs are independent, so a failed one can be rerun alone.
+The tag runs [`release-cli.yml`](https://github.com/useoma/openmarketing.agency/blob/main/.github/workflows/release-cli.yml):
+
+1. **build** runs on `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15-intel` and `macos-15`. On each it checks the tag against `package.json`, runs `bun run typecheck` and `bun test`, builds `dist/oma`, checks `oma --version`, and packs `oma-cli-vX.Y.Z-<os>-<arch>.tar.gz` with `oma`, `LICENSE` and `LICENSE.omactl`.
+2. **release** writes `SHA256SUMS`, runs `python3 oma/publish-release.py cli X.Y.Z assets`, and creates a GitHub Release with `--latest=false`, so a CLI release never becomes the repository's Latest release.
+3. **readme** renders the package README and uploads its images to R2.
+4. **npm** and **pypi** publish the same binaries as the `openmarketing.agency` packages; see [Packages](/docs/developer/packages).
+
+The `release`, `npm` and `pypi` jobs are independent, so a failed one can be rerun alone.
 
 ## Where releases go
 

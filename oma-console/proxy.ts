@@ -100,6 +100,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       && pathname !== "/api/apps" && !pathname.startsWith("/api/apps/") && pathname !== "/api/external-mcps"
       && pathname !== "/api/settings/console-domain" && pathname !== "/api/settings/hosting"
       && pathname !== "/api/settings/default-tools" && pathname !== "/api/settings/mcp-keys" && pathname !== "/api/settings/analytics"
+      && pathname !== "/api/settings/updates" && pathname !== "/api/settings/backups"
       && pathname !== "/api/incidents" && !pathname.startsWith("/api/incidents/") && pathname !== "/api/approvals/waiting") {
     // These endpoints return their own JSON 401 after checking the session.
     const loginUrl = new URL("/login", request.url);
@@ -108,6 +109,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     response = NextResponse.redirect(loginUrl);
   } else if (pathname === "/settings/console") {
     response = NextResponse.redirect(new URL("/settings/hosting", request.url));
+  } else if (pathname === "/settings/backups") {
+    // Backups joined Updates on one page.
+    response = NextResponse.redirect(new URL(`/settings/updates${request.nextUrl.search}`, request.url));
   } else if (pathname === "/settings/channels") {
     // Channels left Settings for its own place in the rail; old links (and agent messages) still land there.
     response = NextResponse.redirect(new URL(`/channels${request.nextUrl.search}`, request.url));

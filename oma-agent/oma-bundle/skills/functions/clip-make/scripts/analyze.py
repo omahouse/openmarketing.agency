@@ -25,6 +25,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pages import is_on, place, runs  # noqa: E402
+
 ap = argparse.ArgumentParser()
 ap.add_argument("src"); ap.add_argument("out")
 ap.add_argument("--fps", type=float, default=2.0)
@@ -54,7 +57,7 @@ y_lo = int(SH * 0.62)                              # burned-in captions are look
 heat = np.zeros((SH, SW), np.float32)              # how often each pixel changes
 mean = np.zeros((SH, SW), np.float32)              # the average picture: people blur in it, the edges of their windows do not
 grad_sum = np.zeros((SH - y_lo, SW), np.float32); grad_diff = np.zeros_like(grad_sum)
-prev = prev_grad = None
+prev = prev_grad = None; page, page_at = place(a.src, (W, H), DUR), []      # a page that the show lays over a corner while people talk about it
 while True:
     buf = proc.stdout.read(size)
     if len(buf) < size:
@@ -64,6 +67,8 @@ while True:
     _, found = det.detect(frame)
     found_all.append(sorted(([float(v) for v in r[:4]] for r in found), key=lambda b: -b[2] * b[3])[:6] if found is not None else [])
     gray = cv2.GaussianBlur(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), (5, 5), 0)
+    if page and is_on(gray, page, (W, H)):
+        page_at.append(times[-1])
     grad = cv2.morphologyEx(gray[y_lo:], cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)).astype(np.float32)
     grad_sum += grad; mean += gray
     boxes = []
@@ -204,10 +209,11 @@ for t, found, boxes in zip(times, found_all, parts) if not facecam and not duo e
 from scenedetect import ContentDetector, detect  # noqa: E402
 shots = [round(s.seconds if hasattr(s, "seconds") else s.get_seconds(), 2) for s, _ in detect(a.src, ContentDetector(threshold=27.0))][1:]
 
+pages = runs(page_at, page, list(zip(times, faces)), 1 / a.fps) if head >= 0.3 and not duo and not facecam else []
 json.dump({
     "source": Path(a.src).name, "size": [W, H], "duration": round(DUR, 2), "fps": a.fps,
     "facecam": facecam, "facecam_zone": zone, "head": round(head, 2), "duo": duo, "stage": stage,
-    "caption_band": caption_band, "shots": shots, "faces": [[t, src(b) if b else None] for t, b in zip(times, faces)],
+    "caption_band": caption_band, "pages": pages, "shots": shots, "faces": [[t, src(b) if b else None] for t, b in zip(times, faces)],
     "people": [[t, [src(b) for b in found[:3] if b[2] * b[3] >= 0.6 * LARGE]] for t, found in zip(times, found_all)],      # every large face, the largest first
     "pairs": pairs, "alone": alone, "activity": activity, "moved": moved,
 }, open(a.out, "w"))

@@ -1,14 +1,15 @@
 ---
 name: physical-product-video
-version: 3
+version: 5
 description: >-
-  Makes a finished Reel, Short or YouTube video of a physical product from the brand's own photos: you pick
-  full-screen scenes and write a few words in a storyboard, one command checks it, cuts the product out, sets
-  the cuts to licensed music, renders, and writes the cover and credits. It does not post.
+  Makes a finished Reel, Short or YouTube video of a physical product from the brand's own photos, with
+  generated pictures and clips around it: you pick full-screen scenes and write a few words in a storyboard,
+  one command checks it, cuts the product out, sets the cuts to licensed music, renders, and writes the cover
+  and credits. It does not post.
 humanize: false
 ---
 
-# Physical product video (v3)
+# Physical product video (v5)
 
 You choose the scenes and the words. The program does the rest: sets, light, motion, cut-outs, music, effects, cuts on
 the beat, loudness, cover, credits and checks. You write no code and no coordinates.
@@ -32,7 +33,7 @@ The type is the idea of the whole video; the scenes below are its parts. Never t
 | `inside` | assets, scenes or a carousel | What fits in it, or what is in the box, one thing at a time, at its true size | Photos of the things, sizes from the record | Single things |
 | `tour` | assets, `cinetic` | One camera move past the range, each product in its own colour, its name large behind it, with a different close view for each | 3 to 5 clean photos | Fewer than 3 products |
 | `how-to` | clips or assets, scenes | The question, the steps in order, the right result | The steps in the record; clips or a photo of each | What nobody asks |
-| `in-use` | clips, scenes | A small story: before, picking it up, using it, the good moment. The brand's own clips are at least half of it. | 3 or more clips of the product in use | Stock footage alone: it becomes two different ads |
+| `in-use` | clips, scenes | A small story: before, picking it up, using it, the good moment. The brand's own clips are at least half of it. | 3 or more clips of the product in use | Stock or generated footage alone: it becomes two different ads |
 | `made` | clips or assets, scenes | Hands and tools at work, step by step, then the finished piece | Real pictures of the real steps | Guessing how it is made |
 | `story-2d` | 2d, `cinetic` | A drawn scene that changes with each version or use, with the product drawn true | A drawing sheet that passes | A product people have to see to believe |
 | `model-3d` | 3d, `cinetic` | The product as a model: turned, opened, taken apart or poured, in one or two camera moves | Photos from the front and the side; checked facts for every part shown | Soft, furry or very detailed products |
@@ -51,6 +52,7 @@ Commands run in `terminal`. `<skill>` is this skill's folder, `<brand>` the bran
 
 1. **See the photos.** `python3 -I <skill>/scripts/social_video.py photos <brand> --out OUT/photos.jpg`, then open the
    picture with `vision_analyze`. The list says what each photo can do. Use only these names.
+   When the script names generated pictures, add `--generated <folder>`: they are in the list too.
 2. **Read the script** you were given. If there is none, write the message first: one idea, only facts from the brand
    record. Turn each beat into one scene. Keep the script's words and order; where they are too long for a scene,
    shorten them without changing what they claim.
@@ -61,7 +63,8 @@ Commands run in `terminal`. `<skill>` is this skill's folder, `<brand>` the bran
 5. **Make it.** `... social_video.py make OUT/storyboard.json OUT` takes 1 to 5 minutes (give it a
    `timeout` of 600). It writes `video.mp4`, `cover.jpg`, `CREDITS.md` and prints PASS or FAIL lines.
    For a FAIL, change the storyboard and make it again.
-6. **Look at the result**: the cover and three or four frames (`ffmpeg -ss <seconds> -i OUT/video.mp4 -frames:v 1 frame.jpg`).
+6. **Look at the result**: the cover, then `python3 -I <skill>/scripts/check_video.py OUT/video.mp4 --looks OUT/looks`, which writes
+   `joins-*.jpg` (each change of scene, frame by frame) and `closing.jpg` (the last seconds). Open each one.
    Then hand over the files. If `CREDITS.md` names a line for the caption, pass it on word for word.
 
 ## The storyboard
@@ -70,6 +73,7 @@ Commands run in `terminal`. `<skill>` is this skill's folder, `<brand>` the bran
 |---|---|
 | `format` | `reel`, `short` or `youtube` |
 | `brand` | the brand record's folder; colours, font, mark and photos come from there |
+| `generated` | only when there are any: the folder with the generated pictures and clips. Use them by their file names, like the brand's own |
 | `music` | 2 or 3 mood words (`"warm acoustic relaxed"`), or a track id from `social_video.py music "<mood words>"` |
 | `scenes` | the scenes in order; the last one is `end` |
 
@@ -85,7 +89,7 @@ Every scene has `type`, `photo` (one name, or a list; a `clip` has `clip`), `wor
 | `duo` | two products come in from opposite edges | a pair, two ranges | 2 photos |
 | `pile` | products drop in until the frame is full | the whole range | 1 to 6 photos, no `more` |
 | `photo` | a whole photo, its layers moving apart | people, places, product in use | 1 photo, any kind |
-| `clip` | real footage fills the frame | somebody using the product, life around it | `clip` instead of `photo`; `start`, `focus` |
+| `clip` | footage fills the frame | somebody using the product, life around it | `clip` instead of `photo`; `start`, `focus` |
 | `snap` | the small parts on the product fly in and snap on | charms, buttons, add-ons | 1 photo listed with parts |
 | `word` | one huge word, the product in front of it and behind it | the word to remember | `words` up to 11 letters |
 | `split` | two halves, each growing in turn | this or that | 2 photos, 2 `labels`, no `more` |
@@ -115,13 +119,13 @@ Every scene has `type`, `photo` (one name, or a list; a `clip` has `clip`), `wor
 
 ## People in the video
 
-An ad feels alive when somebody uses the product. `clip` puts real footage in any format: ad, Reel, Short or YouTube video.
+An ad feels alive when somebody uses the product. `clip` puts footage in any format: ad, Reel, Short or YouTube video.
 
 ```json
 {"type": "clip", "clip": "walking", "start": 3, "focus": 0.6, "words": "Out the door.", "seconds": 2.2}
 ```
 
-`clip` is the name of one of the brand's own videos (its `videos` folder), or the path of a video file. `start` is the second where the
+`clip` is the name of one of the brand's own videos (its `videos` folder) or of a generated clip, or the path of a video file. `start` is the second where the
 scene begins. `focus` is the part of a wide clip that stays in a tall frame: 0 left, 0.5 middle, 1 right. The clip's own sound is not used.
 
 1. **See the clips:** `... social_video.py clips <brand> --out OUT/clips.jpg` (or give it files), then open the picture. Read what happens
@@ -132,13 +136,15 @@ scene begins. `focus` is the part of a wide clip that stays in a tall frame: 0 l
 Where people come from, best first:
 
 - **The brand's own clips and photos of somebody using the product.** Give this moment the longest scene.
+- **Generated pictures and clips** of life around the product: a place, hands, somebody at work or on the way. The tool has never seen the product, so the product
+  is in the scene before or after, not in these. How they are made: [Generated pictures and clips](../../oma/oma-campaigns/plays/product-social/rules.md#generated-pictures-and-clips).
 - **Free stock footage** for life around the product. Fetch it with Cinetic: `node kit/scripts/assets.mjs search "<words>" --kind video --people
   --out stock.json`, then `get "#1" --from stock.json --to OUT/clips`. This keeps the licence record; without one the clip is refused.
   - Nobody in it may seem to wear, use, own or recommend the product. When you sell shoes, do not show their shoes. No claim about the
     product on their picture.
   - The licence does not clear the people, brands or landmarks in a clip. Take clips where no face, logo or famous place can be recognised:
     hands, feet, somebody from behind.
-- Never make up a person or a customer.
+- Nobody generated, and nobody in stock footage, is called a customer.
 
 ## What makes it good
 

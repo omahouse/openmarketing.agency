@@ -19,6 +19,10 @@ export type AgentActivity = {
   setup: AgentRunProgress | { status: "not_sent" | "unavailable" | "connection_lost" } | null;
 };
 
+/** What an OMA command in the agent's terminal does, so the chat can say it. The command itself never leaves the server. */
+export const omaSteps = ["brand", "campaign", "post", "task", "team", "overview", "analytics", "settings", "tools", "preview", "read"] as const;
+export type OmaStep = (typeof omaSteps)[number];
+
 /**
  * One tool step. `app` marks a call oma-agent kept an MCP App view for (`lib/server/mcp-apps.ts`); a saved step names
  * the visible message that came after it in `before`, so its view shows ahead of that reply.
@@ -27,6 +31,7 @@ export type ChatToolCall = {
   id?: string;
   name: string;
   status: "running" | "completed" | "failed" | "recorded";
+  step?: OmaStep;
   app?: true;
   before?: string;
 };

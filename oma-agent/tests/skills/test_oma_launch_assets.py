@@ -11,7 +11,10 @@ import runpy
 import shutil
 import subprocess
 import sys
+import threading
+from contextlib import contextmanager
 from datetime import date, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -401,11 +404,168 @@ def test_rendered_cards_and_short_video_use_omas_chromium_and_pass_their_gates(t
     assert run.returncode == 2 and "does not fit" in run.stderr
 
 
+@contextmanager
+def _web_site(pages):
+    """A small web site on this machine: each path's page, or the path it sends a visitor on to. Gives its address."""
+    class Site(BaseHTTPRequestHandler):
+        def do_GET(self):
+            page = pages.get(self.path, "")
+            self.send_response(302 if page.startswith("/") else 200)
+            if page.startswith("/"):
+                self.send_header("Location", page)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(page.encode())
+
+        def log_message(self, format, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def _colour(path):
+    """The one colour a picture averages to."""
+    run = subprocess.run([FFMPEG or "ffmpeg", "-v", "error", "-i", str(path), "-vf", "scale=1:1:flags=area", "-pix_fmt", "rgb24",
+                          "-f", "rawvideo", "-"], capture_output=True, check=True, timeout=60)
+    return max(zip(run.stdout, ("red", "green", "blue"), strict=True))[1] if max(run.stdout) > 60 else "black"
+
+
+@needs_ffmpeg
+@pytest.mark.platforms("posix")
+def test_a_capture_shows_the_page_as_a_visitor_sees_it(tmp_path):
+    chromium = _chromium()
+    if not chromium:
+        pytest.skip("OMA's Chromium is not installed")
+    page = "<body style='margin:0;background:#1030d0;color:#fff'>"
+    # A late red banner over the whole page, as consent tools show it: "Accept all" would leave the page black, and either
+    # way a red "Cookie settings" stays behind.
+    banner = """<script>if (!document.cookie.includes('asked=1')) setTimeout(() => {
+      const over = (words) => Object.assign(document.body.appendChild(document.createElement('div')),
+        { innerHTML: words, style: 'position:fixed;inset:0;background:#e01010' });
+      const b = over('<p>We use cookies to improve your visit.</p><button>Accept all</button> <button>Only necessary</button>');
+      const [all, few] = b.querySelectorAll('button');
+      all.onclick = () => { document.body.style.background = '#000'; b.remove(); };
+      few.onclick = () => { document.cookie = 'asked=1; path=/'; b.remove(); over('<button>Cookie settings</button>'); };
+    }, 900)</script>"""
+    pages = {"/": page + "<ol><li value=3>Tidewell</li></ol><style>@media (prefers-color-scheme: dark) {body {background:#000 !important}}</style>" + banner,
+             "/pricing": page + "<button onclick=\"document.body.style.background='#10c030'\">Yearly</button>" + banner,
+             "/tour": page + "<header style='position:fixed;top:0;width:100%;height:60px'>Tidewell</header>"
+                             "<div style='height:3000px'></div><section style='height:2000px;background:#10c030'>"
+                             "<h2 style='margin:0'>Decided this week</h2></section>" + banner,
+             "/ask": page + "<input placeholder='What was decided?' oninput=\"if (this.value === 'Ship it') "
+                            "document.body.style.background='#10c030'\">" + banner,
+             "/app": "/login", "/login": page + "<h1>Sign in</h1>"}
+    with _web_site(pages) as site:
+        shots = [{"id": "home", "url": f"{site}/", "do": [{"scroll_to": "Tidewell"}]},
+                 {"id": "dark", "url": f"{site}/", "dark": True},
+                 {"id": "pricing", "url": f"{site}/pricing", "do": [{"click": "Yearly"}]},
+                 {"id": "app", "url": f"{site}/app"},
+                 {"id": "weekly", "url": f"{site}/pricing", "do": [{"click": "Weekly"}]},
+                 {"id": "tour", "url": f"{site}/tour", "do": [{"scroll_to": "Decided this week"}]},
+                 {"id": "ask", "url": f"{site}/ask", "do": [{"type": "Ship it", "into": "What was decided?"}, {"wait_ms": 100}]}]
+        spec = tmp_path / "shots.json"
+        spec.write_text(json.dumps({"site": site, "shots": [{"wait_ms": 200, "viewport": [1200, 750], **s} for s in shots]}))
+        run = _run(TOOL, "capture", spec, tmp_path / "captures", env={**os.environ, "CHROME_PATH": chromium})
+    cap = tmp_path / "captures"
+    taken = {s["id"]: s for s in json.loads((cap / "manifest.json").read_text())["shots"]}
+    assert {i: _colour(cap / s["file"]) for i, s in taken.items()} == {
+        "home": "blue", "dark": "black", "pricing": "green", "tour": "green", "ask": "green"}
+    assert all((s["width"], s["height"], s["pii_checked"]) == (2400, 1500, False) for s in taken.values())
+    assert 'closed the cookie banner with "Only necessary"' in run.stdout
+    # The two that can't be taken are named with their reason, and cost no other page its picture.
+    assert run.returncode == 1 and "2 of 7 not taken" in run.stderr
+    assert re.search(r"app: .*needs a sign-in", run.stderr)
+    assert "weekly: nothing on the page says 'Weekly'" in run.stderr
+
+
+def _look(path, x, y, w=1, h=1):
+    """What a piece of a picture averages to: red, green, blue, and how solid it is."""
+    run = subprocess.run([FFMPEG or "ffmpeg", "-v", "error", "-i", str(path), "-vf", f"format=rgba,crop={w}:{h}:{x}:{y},scale=1:1:flags=area",
+                          "-pix_fmt", "rgba", "-f", "rawvideo", "-"], capture_output=True, check=True, timeout=60)
+    return tuple(run.stdout)
+
+
+@needs_ffmpeg
+@pytest.mark.platforms("posix")
+def test_a_page_is_taken_apart_for_a_film(tmp_path):
+    """A film shows the product at work: it needs the field, the button and the result by themselves, and a field to write in."""
+    chromium = _chromium()
+    if not chromium:
+        pytest.skip("OMA's Chromium is not installed")
+    env = {**os.environ, "CHROME_PATH": chromium}
+    page = """<body style='margin:0;background:#1030d0'><main style='padding:60px'>
+      <section style='position:relative;width:400px;height:240px;border-radius:24px;background:#10c030'>
+        <textarea placeholder='What was decided?' style='position:absolute;left:20px;top:40px;width:360px;height:90px;padding:10px;
+          box-sizing:border-box;border:0;background:none;color:#e01010;font:500 20px/30px sans-serif'>Hold it</textarea>
+        <b style='position:absolute;left:20px;top:180px;color:#fff'>128 decisions</b></section>
+      <button style='margin-top:40px' onclick="this.textContent = document.querySelector('textarea').value">Save</button></main>"""
+    with _web_site({"/": page}) as site:
+        shots = [{"id": "ask", "url": f"{site}/", "parts": {
+                     "card": "128 decisions", "field": {"take": "css=section", "blank": True},
+                     "count": {"take": "css=section", "blank": "128 decisions"},
+                     "gone": "Weekly", "hard": {"take": "Save", "blank": True}}},
+                 {"id": "saved", "url": f"{site}/", "do": [{"type": "Ship it", "into": "What was decided?"}, {"click": "Save"}],
+                  "parts": {"button": "css=button"}}]
+        spec = tmp_path / "shots.json"
+        spec.write_text(json.dumps({"function": "product-capture", "version": 3, "contract": 7, "status": "ok", "site": site,
+                                    "captures": "captures/manifest.json", "shots": shots}))
+        offers = _run(TOOL, "parts", spec, "ask", env=env)
+        run = _run(TOOL, "capture", spec, tmp_path / "captures", env=env)
+    assert offers.returncode == 0 and '"128 decisions"' in offers.stdout and '"Save"' in offers.stdout, offers.stdout + offers.stderr
+    # What can't be taken is named with its reason, and costs nothing else.
+    assert run.returncode == 1 and "2 of 8 not taken" in run.stderr, run.stderr
+    assert "gone: nothing on the page says 'Weekly'" in run.stderr and "hard: 'Save' has no field to empty" in run.stderr
+    cap = tmp_path / "captures"
+    manifest = json.loads((cap / "manifest.json").read_text())
+    taken = {s["id"]: s for s in manifest["shots"]}
+    assert {i: s["kind"] for i, s in taken.items()} == {
+        "ask": "screen", "card": "part", "field": "part", "count": "part", "saved": "screen", "button": "part"}
+    # Alone, four times its size on the page, and clear outside its round corners.
+    assert [taken["card"][k] for k in ("width", "height", "radius", "of")] == [1600, 960, 96, "ask"]
+    assert _look(cap / "card.png", 4, 4)[3] == 0
+    red, green, _, solid = _look(cap / "card.png", 800, 20)
+    assert green > 150 > red and solid == 255
+    # The field's words are gone from the picture; where they stood and how they were set is in the manifest.
+    place = (120, 200, 280, 120)
+    assert _look(cap / "card.png", *place)[0] > 30 > _look(cap / "field.png", *place)[0]
+    [words] = taken["field"]["blank"]
+    assert [words[k] for k in ("words", "x", "y", "w", "h", "line", "size", "weight", "color", "field")] == [
+        "Hold it", 120, 200, 1360, 280, 120, 80, 500, "rgb(224, 16, 16)", True]
+    # Named words alone: the number goes, the field keeps what stands in it.
+    assert _look(cap / "count.png", *place)[0] > 30 and [w["words"] for w in taken["count"]["blank"]] == ["128 decisions"]
+    assert _look(cap / "card.png", 84, 724, 200, 60)[2] > 60 > _look(cap / "count.png", 84, 724, 200, 60)[2]
+    assert taken["button"]["says"] == "Ship it"  # typed in place of what stood there, not after it
+    manifest["shots"] = [{**s, "pii_checked": True} for s in manifest["shots"]]
+    (cap / "manifest.json").write_text(json.dumps(manifest))
+    verdict = _check(spec, cap)
+    assert verdict["pass"], verdict["fails"]
+
+
 def test_render_refuses_without_omas_chromium(tmp_path):
     env = {k: v for k, v in os.environ.items() if k != "CHROME_PATH"}
     spec = _spec(tmp_path, "s", function="social-visual", platform="x", cards=[{"n": 1, "headline": "Hi"}])
     run = _run(TOOL, "render", spec, tmp_path / "out", env=env)
     assert run.returncode == 1 and "CHROME_PATH is not set" in run.stderr
+
+
+@pytest.mark.platforms("posix")
+def test_a_machine_without_chromium_is_told_how_to_get_it(tmp_path):
+    stub = tmp_path / "chromium"  # what CHROME_PATH names there: a script that refuses and names the fix
+    stub.write_text("#!/bin/sh\necho 'Chromium is not installed: run `hermes pm install chromium`.' >&2\nexit 1\n", encoding="utf-8")
+    stub.chmod(0o755)
+    env = {**os.environ, "CHROME_PATH": str(stub)}
+    shots = tmp_path / "capture.json"
+    shots.write_text(json.dumps({"site": "https://acme.test", "shots": [{"id": "s1", "url": "https://acme.test/"}]}), encoding="utf-8")
+    cards = _spec(tmp_path, "s", function="social-visual", platform="x", cards=[{"n": 1, "headline": "Hi"}])
+    for command, source in (("capture", shots), ("render", cards)):
+        run = _run(TOOL, command, source, tmp_path / command, env=env)
+        assert run.returncode == 1 and "hermes pm install chromium" in run.stderr, run.stderr
 
 
 def _board(start="2026-10-19", eighth=None):

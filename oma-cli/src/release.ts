@@ -3,7 +3,6 @@ import { createHash } from 'node:crypto';
 import { chmodSync, closeSync, constants, createReadStream, createWriteStream, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 
 import { basename, dirname, join, resolve } from 'node:path';
-import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
 import { selectExtractorPython } from './host-python';
@@ -325,23 +324,47 @@ async function publishedBundleChecksum(url: string, asset: string, request: type
   return checksum;
 }
 
-async function downloadArchive(response: Response, destination: string, asset: string, signal: AbortSignal) {
-  const body = response.body;
-  if (!response.ok || !body) throw new Error(`Could not download ${asset} (R2 HTTP ${response.status}).`);
-  const size = Number(response.headers.get('content-length'));
-  // Fetch exposes decoded bytes; an encoded wire size can't be used for a percent.
-  const encoding = response.headers.get('content-encoding');
-  const total = Number.isSafeInteger(size) && size > 0 && (!encoding || encoding === 'identity') ? size : undefined;
-  await trackProgress(async report => {
-    let received = 0;
+const pieceSize = 16 * 1024 * 1024;
+
+/**
+ * Fetches an archive in pieces. Bun keeps receiving a body while the disk catches up, so a single request for a
+ * stack bundle can take gigabytes of memory; now at most one piece waits. A server without ranges sends it whole.
+ */
+async function* archivePieces(url: string, asset: string, signal: AbortSignal, request: typeof fetch,
+  report: (received: number, total?: number) => void) {
+  let received = 0, total: number | undefined;
+  do {
+    const response = await request(url, { signal, redirect: 'error', headers: { Range: `bytes=${received}-${received + pieceSize - 1}` } });
+    if (!response.ok || !response.body) throw new Error(`Could not download ${asset} (R2 HTTP ${response.status}).`);
+    let end: number | undefined;
+    if (response.status === 206) {
+      const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('content-range') ?? '')?.slice(1).map(Number);
+      if (!range || range[0] !== received || range[1] < received || range[1] >= range[2] || range[2] !== (total ?? range[2])) {
+        throw new Error(`Invalid download range for ${asset}.`);
+      }
+      end = range[1] + 1;
+      total = range[2];
+    } else {
+      if (received) throw new Error(`Invalid download range for ${asset}.`);
+      const size = Number(response.headers.get('content-length'));
+      // Fetch exposes decoded bytes; an encoded wire size can't be used for a percent.
+      const encoding = response.headers.get('content-encoding');
+      total = Number.isSafeInteger(size) && size > 0 && (!encoding || encoding === 'identity') ? size : undefined;
+    }
     report(received, total);
-    const meter = new Transform({ transform(bytes: Buffer, _encoding, next) {
+    for await (const bytes of response.body) {
       received += bytes.length;
       report(received, total);
-      next(null, bytes);
-    } });
-    await pipeline(body, meter, createWriteStream(destination, { flags: 'wx', mode: 0o600 }), { signal });
-  });
+      yield bytes;
+    }
+    if (end === undefined) return;
+    if (received !== end) throw new Error(`Incomplete download of ${asset}.`);
+  } while (received < total!);
+}
+
+async function downloadArchive(url: string, destination: string, asset: string, signal: AbortSignal, request: typeof fetch) {
+  await trackProgress(report => pipeline(archivePieces(url, asset, signal, request, report),
+    createWriteStream(destination, { flags: 'wx', mode: 0o600 }), { signal }));
 }
 
 export async function withNativeBundleDownload<T>(version: string, platform: string, runtimeDir: string,
@@ -355,8 +378,7 @@ export async function withNativeBundleDownload<T>(version: string, platform: str
     const snapshot = join(scratch, 'bundle.tar.gz');
     // Full stack bundles are several GB; unlike the checksum, allow a sizable download window.
     const signal = AbortSignal.timeout(30 * 60_000);
-    const response = await request(url, { signal, redirect: 'error' });
-    await downloadArchive(response, snapshot, asset, signal);
+    await downloadArchive(url, snapshot, asset, signal, request);
     progress('Verifying and unpacking the stack bundle');
     const { manifest, files } = await trackProgress(() => unpackNativeBundle(snapshot, scratch, checksum, selected, asset, version));
     return await use(manifest, files);
@@ -371,8 +393,7 @@ export async function withNativeAgentDownload<T>(manifest: NativeManifest, platf
   try {
     const archive = join(scratch, artifact.asset);
     const signal = AbortSignal.timeout(180_000);
-    const response = await request(releaseUrl('stack', manifest.version, artifact.asset, base), { signal, redirect: 'error' });
-    await downloadArchive(response, archive, artifact.asset, signal);
+    await downloadArchive(releaseUrl('stack', manifest.version, artifact.asset, base), archive, artifact.asset, signal, request);
     await verifyHash(archive, artifact.sha256, artifact.asset);
     return await use(archive);
   } finally { rmSync(scratch, { recursive: true, force: true }); }

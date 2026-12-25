@@ -2,20 +2,23 @@
 
 "use client";
 
-import { createContext, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { CircleAlert, LogOut, Menu, MessageSquare, PanelLeft, X } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { CircleAlert, CircleArrowUp, LogOut, Menu, MessageSquare, PanelLeft, X } from "lucide-react";
 
 import { logoutAction } from "@/app/actions/auth";
 import { PreviewModal } from "@/components/preview-modal";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { AskOmaContext, ChatEditingContext, ChatScopeContext, type AskOma, type ChatEditing } from "@/components/ask-oma";
+import { AskOmaContext, ChatEditingContext, ChatScopeContext, StartChatContext, type AskOma, type ChatEditing, type StartChat } from "@/components/ask-oma";
 import { CampaignChatContext, type CampaignChat, type ChatAbout } from "@/components/campaign-chat-context";
 import { Cushion, objects, Sea } from "@/components/design-system";
 import { OmaIcon, type OmaIconName } from "@/components/oma-icons";
 import { OmaLogo } from "@/components/oma-logo";
+import { ChatSkeleton } from "@/components/skeleton-parts";
+import { UpdatePrompt } from "@/components/update-prompt";
 import { useApprovalsWaiting } from "@/components/use-approvals-waiting";
+import { useOmaUpdate } from "@/components/use-oma-update";
 import { chatMinimizedCookieValue, chatPageHref, chatPagePath } from "@/lib/chat-panel";
 import { helpIssueUrl, isDraftEditorPath } from "@/lib/console-links";
 import { greetingName } from "@/lib/greeting-name";
@@ -33,7 +36,7 @@ const sideChat: CampaignChat = {
 /** The sidebar's icons, drawn as in the design: 22px line glyphs, the current page's in ink. */
 const drawn: Record<RailId, OmaIconName> = {
   home: "railChat", campaigns: "railCampaigns", approvals: "railApprovals", calendar: "railCalendar", brand: "railBrand",
-  channels: "railMention", settings: "railSettings",
+  channels: "railMention", "api-keys": "railKey", settings: "railSettings",
 };
 
 function RailGlyph({ id, waiting }: { id: RailId; waiting?: boolean }) {
@@ -158,6 +161,7 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
   }
   const active = railDestinationOf(pathname);
   const approvalsWaiting = useApprovalsWaiting(pathname);
+  const update = useOmaUpdate();
   // Beside a page the chat is a panel that greets the person on that page and goes to its own page or folds away; on
   // its own page it takes the screen.
   const expandHref = chatPage || editor ? undefined : chatPageHref(pathname, search, selectedChat ?? null);
@@ -170,6 +174,19 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
     document.cookie = chatMinimizedCookieValue(false);
     setMobilePane({ pathname, chat: true });
   }, [pathname]);
+  // A new, empty chat for something on the page, such as an open card in Approvals. The old chat makes room at once.
+  const router = useRouter();
+  const [starting, startTransition] = useTransition();
+  const startChat = useCallback<StartChat>((path) => {
+    const url = new URL(path ?? window.location.href, window.location.origin);
+    setMinimized(false);
+    document.cookie = chatMinimizedCookieValue(false);
+    setMobilePane({ pathname: url.pathname, chat: true });
+    if (path === undefined) return;
+    url.searchParams.set("chat", "new");
+    setAbout(undefined);
+    startTransition(() => router.replace(url.pathname + url.search, { scroll: false }));
+  }, [router]);
   // What the page says the chat is about, such as the campaign on its own page.
   const [scope, setScope] = useState<string>();
   // What an editor beside the chat works on, such as a post's caption, while the editor is open.
@@ -221,6 +238,12 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
         <div className="rail-group rail-foot">
           <p className="rail-title">{setup.title}</p>
           {setup.items.map(item)}
+          {/* Only while a newer OMA is out, or its update runs. */}
+          {update && <Link className="rail-item rail-update" href="/settings/updates" onNavigate={close && (() => close("/settings/updates"))}
+            title={update.updating ? `Updating to OMA ${update.to}` : `OMA ${update.to} is available`}>
+            <span className="rail-icon"><CircleArrowUp size={22} strokeWidth={1.6} aria-hidden="true" /></span>
+            <span className="rail-label">{update.updating ? "Updating OMA…" : "Update OMA"}</span>
+          </Link>}
           {/* Need help? opens a new issue on OMA's GitHub repository, in a new tab. */}
           <a className="rail-item" href={helpIssueUrl} target="_blank" rel="noreferrer" title="Need help? Open a GitHub issue">
             <span className="rail-icon"><OmaIcon name="railHelp" /></span><span className="rail-label">Need help?</span>
@@ -234,6 +257,8 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
   return (
     <div className="workbench" data-sidebar-open={sidebarOpen || undefined} data-chat-open={chatOpen} data-chat-minimized={hasConversation && folded}
       data-chat-page={hasConversation && chatPage || undefined} data-editor={editor || undefined}>
+      {/* Never over a draft's editor: it waits until the person leaves it. */}
+      {update && !update.updating && !editor && <UpdatePrompt key={update.to} from={update.from} to={update.to} onUpdatesPage={pathname === "/settings/updates"} />}
       {/* The calm sea along the bottom of every page, its lighthouse at the right, under a pale sky. */}
       <Sea horizon={36} calm className="workbench-sea" />
       {!editor && <>
@@ -277,7 +302,8 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
         <main id="main-content" tabIndex={-1} className={hasConversation ? "workbench-content" : "workbench-single"}>
           <div className="workbench-main"><AskOmaContext.Provider value={hasConversation && !chatPage ? ask : null}>
             <ChatScopeContext.Provider value={setScope}><ChatEditingContext.Provider value={hasConversation && !chatPage ? setEditing : null}>
-              {children}</ChatEditingContext.Provider></ChatScopeContext.Provider></AskOmaContext.Provider></div>
+              <StartChatContext.Provider value={hasConversation && !chatPage ? startChat : null}>
+                {children}</StartChatContext.Provider></ChatEditingContext.Provider></ChatScopeContext.Provider></AskOmaContext.Provider></div>
           {hasConversation && <aside id="workspace-conversation" className="workbench-chat" aria-label="Workspace conversation">
             {/* Desktop only, while the chat is folded away: the launcher that brings it back. The chat stays mounted. */}
             {!chatPage && !editor && minimized && <button type="button" className="workbench-chat-fold" aria-controls="workspace-conversation-body"
@@ -289,7 +315,7 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
               </span>
             </button>}
             <div id="workspace-conversation-body" className="workbench-chat-body">
-              <CampaignChatContext.Provider value={chatContext}>{conversation}</CampaignChatContext.Provider>
+              <CampaignChatContext.Provider value={chatContext}>{starting ? <ChatSkeleton /> : conversation}</CampaignChatContext.Provider>
             </div>
           </aside>}
         </main>

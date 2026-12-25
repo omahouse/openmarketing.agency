@@ -1,0 +1,22 @@
+---
+/** A screenshot, shown at most at its natural width. */
+interface Props {
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+}
+
+const { src, alt, width, height } = Astro.props;
+---
+
+<img class="screenshot" src={src} alt={alt} width={width} height={height} loading="lazy" decoding="async" style={`max-width: min(100%, ${width}px)`} />
+
+<style>
+  .screenshot {
+    width: 100%;
+    margin-block: 1.5rem;
+    border: 1px solid var(--oma-border);
+    border-radius: 0.95rem;
+  }
+</style>

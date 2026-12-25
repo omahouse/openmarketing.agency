@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import base64
 import json
+import sqlite3
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -317,7 +319,7 @@ class _CamofoxTab(_Camofox):
         self._post("mouse-wheel", {"deltaY": dy})
 
     def touch(self) -> None:
-        # Camofox closes a tab after five idle minutes; a screenshot does not count, a script call does.
+        # Camofox closes a tab nobody uses (30 minutes in OMA); a screenshot does not count, a script call does.
         self._post("evaluate", {"expression": "document.readyState"})
 
     def screen(self) -> dict:
@@ -391,6 +393,65 @@ def keep_open(home: Path, campaign_id: str, step: dict) -> bool:
         return True
     _touched[key] = time.monotonic()
     return True
+
+
+# A card asked in the evening still has its page in the morning.
+_KEEP_ASKED_FOR = timedelta(days=1)
+# The pages kept over all campaigns. One page takes up to half a gigabyte, and past its memory limit Camofox restarts
+# and closes every page, the agents' own too: more pages kept would lose more than they save.
+_KEEP_ASKED_PAGES = 3
+# The kept pages the last look found closed: (campaign, card, when it asked).
+_closed: set[tuple[str, str, str]] = set()
+
+
+def keep_asked_pages_open(home: Path) -> None:
+    """Keep the pages behind the blocked publisher cards asked last open until the person comes to them.
+
+    The card's run ended when it asked, so no agent uses the page meanwhile and Camofox would close it as idle: the
+    person then finds it gone each time they open the card. A page that closed anyway (the browser restarted) is opened
+    again by its card's next run. A listing's own step needs none of this: its run waits.
+    """
+    since, waiting = datetime.now(UTC) - _KEEP_ASKED_FOR, []
+    for path in (home / "oma" / "campaigns").glob(f"*/{publications.BROWSER_STEPS}"):
+        campaign_id = path.parent.name
+        try:
+            steps = publications.open_browser_steps(home, campaign_id, since)
+        except (OSError, ValueError, sqlite3.Error):
+            continue  # one campaign's unreadable record never costs another its page
+        if steps and not real_browser(home, campaign_id):
+            waiting += [(step["asked_at"], campaign_id, step) for step in steps]
+    closed = {}
+    # A card that runs again keeps its place: else each page opened again would let an older card's page in, in turns.
+    for _, campaign_id, step in sorted(waiting, key=lambda item: item[0], reverse=True)[:_KEEP_ASKED_PAGES]:
+        if not step["waits"]:
+            continue
+        try:
+            with _tab(home, campaign_id, step) as tab:
+                tab.touch()
+        except LiveBrowserError as exc:
+            if exc.gone:
+                closed[campaign_id, step["task_id"], step["asked_at"]] = step["board"]
+        except (OSError, TimeoutError):
+            return  # the browser doesn't answer, and every campaign shares it
+    # Only at the second look: a person who has the card open sees the page close within seconds, and Approvals then
+    # has it opened again in the window they look at.
+    again = [(board, key[1]) for key, board in closed.items() if key in _closed]
+    _closed.clear()
+    _closed.update(closed)
+    if again:
+        _open_again(home, again)
+
+
+def _open_again(home: Path, cards: list[tuple[str, str]]) -> None:
+    from hermes_cli.kanban_db_connect import connect_closing
+    from hermes_cli.oma_campaigns.browser_reopens import reopen
+    from hermes_cli.oma_workspace.model_budget import read_model_budget
+
+    if read_model_budget(home)[0]:
+        return  # no run can start: the cards would leave Approvals and not come back
+    for board, task_id in cards:
+        with connect_closing(board=board) as conn:
+            reopen(conn, task_id)
 
 
 def view(home: Path, campaign_id: str, publication_id: str) -> dict:

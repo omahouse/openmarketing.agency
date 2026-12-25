@@ -4,14 +4,14 @@ import assert from "node:assert/strict";
 import Module, { createRequire } from "node:module";
 import { test } from "node:test";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { createElement, type ReactElement } from "react";
+import { createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
-  approveLabel, approvedLine, approvesOnCard, boardTabs, cardWhen, headLine, heldOnReviewer, missedTimeLine, plainWords, queueRows,
+  approveLabel, approvedLine, approvesOnCard, boardTabs, cardWhen, headLine, heldOnReviewer, missedTimeLine, openRow, plainWords, queueRows,
   replyItems, rowSummary, rowTimes, sameTimeAhead, taskKey, type Row,
 } from "../app/(console)/(workspace)/approvals/queue";
-import { AskOmaContext } from "../components/ask-oma";
+import { AskOmaContext, StartChatContext } from "../components/ask-oma";
 import { fileAsk } from "../lib/block-questions";
 import { missedTime } from "../lib/campaign-overview";
 import { draftEditorPath } from "../lib/console-links";
@@ -37,6 +37,8 @@ for (const [path, exports] of Object.entries<Record<string, unknown>>({
   stub.loaded = true;
   require.cache[resolved] = stub;
 }
+const { PublicationBlocker } = require("../app/(console)/(workspace)/approvals/blockers.tsx") as
+  typeof import("../app/(console)/(workspace)/approvals/blockers");
 const { ApprovalQueue } = require("../app/(console)/(workspace)/approvals/approval-queue.tsx") as
   typeof import("../app/(console)/(workspace)/approvals/approval-queue");
 const { DraftEditor } = require("../components/draft-editor.tsx") as typeof import("../components/draft-editor");
@@ -92,6 +94,20 @@ const blockedTask = (id: string, createdAt: string, options: string[]): BlockedT
   summary: "Which logo should the launch post use?", stopped: false, reason: "Which logo should the launch post use?",
   createdAt: Date.parse(createdAt) / 1000, comments: [], commentsOmitted: 0,
   campaign: { id: "launch", name: "Product Launch" }, block: { event: 4, options },
+});
+
+test("an open card has a chat icon where the page has a chat, and leaves the chat free once it is about the card", () => {
+  const blocked = { items: [blockedTask("t9", "2035-01-01T06:00:00+00:00", ["Blue", "Red"])], more: 0 };
+  const groups = [{ id: "launch", name: "Product Launch", skipped: 0, items: [xReply, publication("p1", "pending_approval", "Our launch is live")] }];
+  const card = (props: Partial<Parameters<typeof ApprovalQueue>[0]>, chat = true) => render(createElement(StartChatContext.Provider,
+    { value: chat ? () => {} : null }, createElement(ApprovalQueue, { groups, blocked, ...props }))).match(/<aside[^]*<\/aside>/)?.[0] ?? "";
+  const task = { focusTask: "campaign-launch/t9" };
+  for (const opened of [task, ...["x1", "p1"].map((publicationId) => ({ initial: { campaignId: "launch", publicationId } }))]) {
+    assert.match(card(opened), /aria-label="Ask OMA about this"/);
+    assert.doesNotMatch(card(opened, false), /Ask OMA about this/);
+  }
+  assert.match(card(task), /aria-modal="true"/);
+  assert.match(card({ ...task, chat: true }), /data-beside="true" role="dialog" aria-modal="false"/);
 });
 
 test("a blocked task's card reads its words as its review does, offers the files it hands over, and takes uploads it asks for", () => {
@@ -180,19 +196,20 @@ test("a task's box says whether OMA needs an answer or a hand, and links the one
   const ask = (options: string[], extra: Partial<BlockedTask> = {}) => ({ ...blockedTask("t9", "2035-01-01T06:00:00+00:00", options), ...extra });
   const html = (task: BlockedTask) => render(createElement(ApprovalQueue, { groups: [], blocked: { items: [task], more: 0 } })).match(/<article class="apx-card"[^]*<\/footer>/)?.[0] ?? "";
   assert.equal(askHeading(ask(["Missa", "Someone else"])), "OMA needs an answer");
-  assert.equal(askHeading(ask(["I merged it on GitHub", "I will not merge it"])), "OMA needs you", "answers in their own voice say what they did");
+  assert.equal(askHeading(ask(["Done", "I don't want this"])), "OMA needs you", "answers in their own voice are about a step of theirs");
   assert.equal(askHeading(ask([], { summary: "Add the badge, then reply here." })), "OMA needs you");
   assert.equal(askHeading(ask([], { stopped: true })), "OMA paused this");
 
   assert.match(html(ask(["Missa", "Someone else"])), />Skip<\/button><button type="submit"/, "a question can be skipped");
-  assert.doesNotMatch(html(ask(["I merged it on GitHub", "I will not merge it"])), />Skip<\/button>/, "a step has its own way out");
+  assert.doesNotMatch(html(ask(["Done", "I don't want this"])), />Skip<\/button>/, "a step has its own way out");
   assert.doesNotMatch(html(ask(["Use /pricing", "Skip the comparison"])), />Skip<\/button>/, "and so has a question that offers one");
 
   const pull = "https://github.com/acme/site/pull/15";
   assert.equal(taskLink({ summary: "Review it and merge it.", details: `Merge ${pull}.` })?.href, pull, "without the full stop after it");
   assert.equal(taskLink({ summary: `See ${pull} and https://acme.com/a` }), null, "two pages: neither is the one it is about");
   assert.equal(taskLink({ summary: "See https://oma.example/previews/launch/kit?version=1" }), null, "OMA's own previews show in the open view");
-  assert.match(html(ask([], { summary: `Merge ${pull}` })), /<a class="apx-need-row" href="https:\/\/github\.com\/acme\/site\/pull\/15"[^]*?<span>github\.com\/acme\/site\/pull\/15<\/span>/);
+  assert.match(html(ask([], { summary: `Merge ${pull}` })), /<a class="apx-need-row" href="https:\/\/github\.com\/acme\/site\/pull\/15"[^]*?<span>Open on GitHub<\/span>/);
+  assert.match(html(ask([], { summary: "See https://github.com/acme/site/issues/4" })), /<span>github\.com\/acme\/site\/issues\/4<\/span>/, "any other page by its address");
 
   const step = { ...ask([]), browserStep: { reason: "Solve the check.", url: "https://acme.com", askedAt: "2035-01-01T06:00:00+00:00" } } as unknown as BlockedTask;
   assert.match(html(step), />Open browser<\/button>/, "a step in the publisher's browser opens it");
@@ -351,6 +368,18 @@ test("draws a blocked task's Markdown as links, bold and numbered steps, not as 
   assert.match(step, /<div role="status"><strong>Needs you:<\/strong> Tick <strong>I&#x27;m not a robot<\/strong> on <a href="https:\/\/saas\.test\/submit" target="_blank" rel="noopener noreferrer nofollow">the form<\/a>\.<\/div>/);
 });
 
+test("a card whose closed page OMA opens again keeps its window until OMA asks again", () => {
+  const row = (event: number): Row => queueRows([], [{ ...blockedTask("t4", "2035-01-01T06:00:00+00:00", []), block: { event, options: [] } }]).blockers[0];
+  const [first, again] = [row(1), row(2)];
+  assert.deepEqual(openRow([first], first.key, undefined), { row: first, waits: false });
+  // OMA got the answer "open it again", so the card left the list: without this the window closes on the person.
+  assert.deepEqual(openRow([], first.key, first), { row: first, waits: true });
+  assert.deepEqual(openRow([again], first.key, first), { row: again, waits: false }, "back with a new question, it shows that one");
+  // Any other card that leaves the list, and a window the person closed, stay closed.
+  assert.deepEqual(openRow([], first.key, undefined), { row: undefined, waits: false });
+  assert.deepEqual(openRow([], undefined, first), { row: undefined, waits: false });
+});
+
 test("folds the task as written and its whole thread under the question, each comment's summary and full text visible", () => {
   const task: BlockedTask = { ...blockedTask("t3", "2035-01-01T06:00:00+00:00", ["Use the blue logo"]),
     body: "Pick a logo for the **launch post**.", bodySummary: "Choose the launch post's logo.",
@@ -421,6 +450,21 @@ test("opens a draft's own link drawn as its platform shows it, with its checks, 
     "an approved post that hasn't gone out can still be taken back");
 });
 
+test("a held publication's parts have keys of their own, so a redraw never adds a second form", () => {
+  const item = publication("listing", "approved", "Listing copy", { platform: "toolhub", kind: "directory-listing",
+    needsPassword: { message: "Toolhub already has an account." },
+    needsInput: { message: "Toolhub needs the funding facts.", questions: ["Total funding", "Funding rounds"] },
+    blocked: { digest: "d1", nextStep: "needs_input", error: "The form asks for the funding." } });
+  let drawn: ReactElement<{ children: ReactNode }> | undefined;
+  // Static rendering never redraws, so this reads the keys React would match the parts by.
+  const Probe = () => drawn = PublicationBlocker({ entry: { campaignId: "seo", campaignName: "Listings", publication: item },
+    head: null, onDone: () => {} });
+  render(createElement(Probe));
+  const keys = [drawn!.props.children].flat().filter(isValidElement).map(({ key }) => key).filter((key) => key !== null);
+  assert.ok(keys.length >= 3, "the password, the questions and the retry row");
+  assert.deepEqual(keys, [...new Set(keys)]);
+});
+
 test("asks for what a held publication needs: answers, a browser step, a password or an account", () => {
   const listing = publication("listing", "failed", "Listing copy", { platform: "tracxn-com", kind: "directory-listing",
     account: { id: "listings@product.example", displayName: "", handle: "", avatar: "" } });
@@ -446,11 +490,33 @@ test("asks for what a held publication needs: answers, a browser step, a passwor
   assert.match(locked, /AZN8 needs its password<\/h2>/);
   assert.match(locked, /AZN8 password/);
 
-  const mismatch = open({ ...listing, status: "approved", platform: "toolhub", blocked: { digest: "d1", nextStep: "sender_mismatch",
-    error: "Toolhub: the confirmation mail came from hello@mailbrand.io at 14:05, not from toolhub.com, so OMA didn’t open it." } });
+  // A mail OMA didn't open: one short question with the owner's answers as buttons. What the agent wrote stays in the
+  // technical details, and a mail that looks fake can't be opened from here.
+  const aboutMail = (why?: string, where: { inbox?: string; link?: string } = {}) => open({ ...listing, status: "approved", platform: "toolhub", blocked: { digest: "d1",
+    nextStep: "sender_mismatch", error: "**Toolhub**: DMARC failed for hello@mailbrand.io.",
+    ...(why && { mail: { from: "hello@mailbrand.io", receivedAt: "2035-01-01T08:20:00.000Z", why, ...where } }) } });
+  const answers = (html: string) => [...html.matchAll(/class="q-o"[^]*?<strong>([^<]*)<\/strong>/g)].map(([, label]) => label);
+  const mismatch = aboutMail("other_sender");
   assert.match(mismatch, /Is this mail really from Toolhub\?<\/h2>/);
-  assert.match(mismatch, /came from hello@mailbrand\.io at 14:05[^<]*OMA opens only mail from the directory’s own site\. If you know this sender/);
-  assert.match(mismatch, />Try again now<\/button>[^]*?Drop it<\/button>/, "the owner decides: try again or drop it");
+  assert.match(mismatch, /OMA is not sure who sent it, so OMA did not open it\.<\/p>[^]*?From <b>hello@mailbrand\.io<\/b>/);
+  assert.deepEqual(answers(mismatch), ["Yes, open it", "No, stop this listing", "I confirmed it myself"]);
+  assert.doesNotMatch(mismatch.slice(0, mismatch.indexOf("Technical details")), /DMARC|Try again|Drop it/);
+  assert.match(aboutMail("fake"), /This mail looks fake\. OMA did not open it\./);
+  assert.deepEqual(answers(aboutMail("fake")), ["No, stop this listing", "I confirmed it myself"]);
+  assert.match(aboutMail("no_link"), /Please confirm your Toolhub account<\/h2>/);
+  assert.deepEqual(answers(aboutMail("no_link")), ["I confirmed it myself", "Stop this listing"]);
+  assert.deepEqual(answers(aboutMail()), ["Look again", "No, stop this listing", "I confirmed it myself"], "an older card");
+  // The owner can look at the mail first: one link on Gmail, else the mailbox to look in, also on an older card.
+  const gmail = "https://mail.google.com/mail/?authuser=maker%40gmail.com#search/in%3Aanywhere+rfc822msgid%3Aa%40mailbrand.io";
+  const linked = aboutMail("other_sender", { inbox: "maker@gmail.com", link: gmail });
+  assert.ok(linked.includes(`href="${gmail}" target="_blank" rel="noopener noreferrer">See this mail in Gmail<svg`));
+  assert.doesNotMatch(linked, /Look for it in/);
+  assert.match(aboutMail("other_sender", { inbox: "listings@demo.example" }), /Look for it in listings@demo\.example\. Look in Spam too\./);
+  assert.match(aboutMail(), /Look for it in listings@product\.example\. Look in Spam too\./);
+
+  // Agents write Markdown: a blocked delivery shows it as such.
+  assert.match(open({ ...listing, status: "approved", platform: "toolhub", blocked: { digest: "d1", nextStep: "manual",
+    error: "**Sign in** to Toolhub first." } }), /<strong>Sign in<\/strong> to Toolhub first\./);
 
   // The owner chose to add directory badges themselves: the card shows the code, ready to copy, and asks for a retry.
   const code = [{ label: "presenton.ai footer", code: '<a href="https://toolhub.example/t/demo">Featured on Toolhub</a>' }];
@@ -765,6 +831,26 @@ test("a failed sign-in check waits in Blockers with the form that saves another 
   const task = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [blockedTask("t6", "2035-01-01T06:00:00+00:00", [])], more: 0 },
     appLogins: { launch: login }, focusTask: "campaign-launch/t6" }));
   assert.doesNotMatch(task, /app-login-fix/);
+});
+
+test("a task that waits for a test account has the form on its card and in its open view", () => {
+  const waits: BlockedTask = { ...blockedTask("t7", "2035-01-01T06:00:00+00:00", []), title: "Save a test account",
+    summary: "OMA needs a test account for app.tallyloop.example.\n\nUse one with sample data, not your own.",
+    block: { event: 7, options: [], appLogin: true },
+    appLogin: { url: "https://app.tallyloop.example", why: "", noSignIn: false, saved: null } };
+  const queue = { groups: [], blocked: { items: [waits, blockedTask("t8", "2035-01-01T06:00:00+00:00", [])], more: 0 } };
+  const forms = (html: string) => html.split('class="app-login-form"').length - 1;
+  const card = render(createElement(ApprovalQueue, queue));
+  assert.equal(forms(card), 1, "only the card that waits for it");
+  assert.match(card, /<p class="apx-need-tag"><i aria-hidden="true"><\/i>OMA needs you<\/p><h3>Save a test account<\/h3>/);
+  assert.match(card, /name="url" value="https:\/\/app\.tallyloop\.example"/);
+  assert.match(card, />Save account<.*>It opens without a sign-in</);
+
+  const open = render(createElement(ApprovalQueue, { ...queue, focusTask: "campaign-launch/t7" }));
+  assert.equal(forms(open), 2);
+  const view = open.slice(open.indexOf('<h2 class="q-h">'));
+  assert.match(view, /class="app-login-form".*>It opens without a sign-in<.*>Skip it</);
+  assert.doesNotMatch(view, />Done</, "saving the account is the done");
 });
 
 test("a publisher's delivery card that asks the owner can always be stopped, whatever answers it offers", () => {

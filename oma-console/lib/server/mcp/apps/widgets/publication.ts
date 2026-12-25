@@ -490,10 +490,10 @@ export const publicationWidget: WidgetSource = {
   // ---- A campaign's colour (lib/campaign-tone.ts, app/onboarding/campaign-look.ts).
   var WORDS = [[/\bai\b.*(search|answer|citation)|\b[ag]eo\b|citation|llm/i, "AEO"], [/technical|site health|crawl|index/i, "Tech SEO"],
     [/\babm\b|named account/i, "ABM"], [/\bvs\b|comparison pages?|alternatives to/i, "VS"], [/tutorial|\bdocs\b|developer/i, "Docs"],
-    [/\bpr\b|authority|backlink|outreach|press/i, "PR"], [/social|community/i, "Social"], [/launch|release/i, "Launch"],
+    [/\bpr\b|authority|backlink|outreach|press/i, "PR"], [/social|community|founder posts/i, "Social"], [/launch|release/i, "Launch"],
     [/recruit|hiring|talent/i, "Recruit"], [/email|newsletter|nurture/i, "Email"], [/director|listing/i, "Listings"], [/discord/i, "Discord"],
     [/\bseo\b|search|content|commercial page/i, "SEO"], [/\bads?\b|paid|ppc/i, "Ads"], [/video|youtube/i, "Video"]];
-  var WORD_TONES = { SEO: "mint", AEO: "sky", Social: "lemon", ABM: "peach", Docs: "lilac", Launch: "coral", Email: "pink", VS: "beige" };
+  var WORD_TONES = { SEO: "mint", AEO: "sky", Social: "lemon", ABM: "peach", Docs: "lilac", Launch: "coral", Email: "pink", VS: "beige", Listings: "sky" };
   var SPARE = ["lilac", "coral", "pink", "beige"];
   function hash(text) {
     var value = 0x811c9dc5;
@@ -792,7 +792,9 @@ export const publicationWidget: WidgetSource = {
       h("div", { class: "np-fd-post" }, [
         h("header", { class: "np-fd-head" }, [face(me.name, 40), h("div", {}, [h("strong", { text: me.name }),
           h("span", { text: (me.handle ? "@" + me.handle + " · " : "") + platformName(pub.platform) })]), icon("sparkles", 16, 2, "np-fd-more")]),
-        c.title || (view.edit && view.edit.editing && view.edit.title !== undefined) ? titleWords(view, str(c.title)) : null,
+        // A website change leads with what it does for the owner; its title is written for GitHub.
+        pub.outcome ? h("p", { class: "np-fd-title", text: str(pub.outcome) })
+          : c.title || (view.edit && view.edit.editing && view.edit.title !== undefined) ? titleWords(view, str(c.title)) : null,
         words(view, "np-fd-text", 8, "more"),
         media(pub, "np-fd-media")
       ]),
@@ -1054,9 +1056,23 @@ export const publicationWidget: WidgetSource = {
     wait_for_message: "It can go out once the person sends a new message.",
     revise: "The platform refused the words or the media, so it needs a new version.",
     reconnect: "The account, its permissions or the app’s access need fixing in the campaign’s Tools.",
-    sender_mismatch: "OMA opens only mail from the directory’s own site. If you know this sender, open the mail and confirm the account yourself, then press Try again now. If not, drop it.",
     add_badge: "Add the code below to your site, then press Try again now. OMA checks it is there before it submits."
   };
+  // A directory's mail OMA didn't open (lib/directory-mail.ts): the owner says whether it is real, in Console.
+  function mailWords(blocked) {
+    var why = O.isObject(blocked.mail) ? str(blocked.mail.why) : "";
+    var words = why === "fake" ? "This mail looks fake. OMA did not open it. If you look at it, don’t click anything in it."
+      : why === "no_link" ? "OMA found no safe link in this mail. Open the mail and confirm the account yourself."
+        : "OMA is not sure who sent it, so OMA did not open it.";
+    return words + (why ? " From " + str(blocked.mail.from) + "." : "");
+  }
+  function mailLink(pub) {
+    var mail = O.isObject(pub.blocked.mail) ? pub.blocked.mail : {};
+    var inbox = str(mail.inbox) || str(account(pub).id);
+    return mail.link ? h("p", { class: "q-p" }, [h("a", { href: "#", onClick: function (event) { event.preventDefault(); O.openLink(mail.link); } },
+      ["See this mail in Gmail ", icon("arrowUpRight", 13, 2)])])
+      : inbox ? h("p", { class: "q-p", text: "Look for it in " + inbox + ". Look in Spam too." }) : null;
+  }
   function held(pub) {
     if (pub.skipped || pub.alreadyListed) return false;
     return Boolean(pub.needsInput || pub.needsPassword || pub.personStep || pub.blocked)
@@ -1069,7 +1085,9 @@ export const publicationWidget: WidgetSource = {
     if (pub.needsPassword) return name + " needs its password";
     if (pub.needsInput) return name + " has questions about your brand";
     if (pub.personStep) return name + " needs you in the publisher’s browser";
-    if (blocked && blocked.nextStep === "sender_mismatch") return "Is this mail really from " + name + "?";
+    if (blocked && blocked.nextStep === "sender_mismatch") {
+      return O.isObject(blocked.mail) && blocked.mail.why === "no_link" ? "Please confirm your " + name + " account" : "Is this mail really from " + name + "?";
+    }
     if (blocked && blocked.nextStep === "add_badge") return "Add the " + name + " badge to your site";
     if (blocked) return isSubmission(pub) ? "Couldn’t list on " + name + " yet" : "The " + word + " for " + name + " is blocked";
     return isSubmission(pub) ? "Couldn’t list on " + name : "The " + word + " for " + name + " didn’t go out";
@@ -1083,15 +1101,16 @@ export const publicationWidget: WidgetSource = {
       : pub.needsInput ? "The " + directory + " form asks for details about your brand that nobody has given yet."
         : pub.personStep ? "The publisher is stuck on a check in its browser tab. Do that one step here and it carries on."
           : issue ? [str(issue.error), issue.nextStep && NEXT_STEPS[issue.nextStep]].filter(Boolean).join(" ")
-            : blocked && blocked.nextStep === "sender_mismatch" ? str(blocked.error) + " " + NEXT_STEPS.sender_mismatch
+            : blocked && blocked.nextStep === "sender_mismatch" ? mailWords(blocked)
               : blocked && blocked.nextStep === "add_badge" ? NEXT_STEPS.add_badge
-                : blocked ? str(blocked.error) : str(pub.blockedReason);
+                : plain(blocked ? blocked.error : pub.blockedReason);
     var now = Date.now();
     var fix = pub.needsPassword || pub.needsInput || pub.personStep || blocked;
     return h("section", { class: "ap-d rb-review", "data-type": "issue", "aria-label": "Needs you" }, [
       detailHead(mark(pub.platform, 22), isSubmission(pub) ? directory : place(pub), "Needs you", str(pub.campaignName)),
       h("h2", { class: "q-h", text: issueTitle(pub) }),
-      explain ? h("div", { class: "ap-waiting" }, [h("b", { text: "WAITING ON YOU" }), h("p", { class: "q-p", text: explain })]) : null,
+      explain ? h("div", { class: "ap-waiting" }, [h("b", { text: "WAITING ON YOU" }), h("p", { class: "q-p", text: explain }),
+        blocked && blocked.nextStep === "sender_mismatch" ? mailLink(pub) : null]) : null,
       issue && !isSubmission(pub) && !blocked ? preview(pub, { key: key, text: str(content(pub).text), cut: shortened(pub), edit: null }) : null,
       timing(pub, key, now),
       formOf(key).mode === "skip" && pub.status === "pending_approval" ? skipPanel(pub, key) : null,
@@ -1111,6 +1130,7 @@ export const publicationWidget: WidgetSource = {
   }
   function answerIcon(text) {
     if (/sign ?in|log ?in|password|key/i.test(text)) return "keyRound";
+    if (/^I confirmed\b/i.test(text)) return "check";
     if (/\bupload|\bmyself\b/i.test(text)) return "upload";
     if (/connect|plug|install/i.test(text)) return "plug";
     if (/budget|raise|spend|\$|€|£|pay/i.test(text)) return "coins";

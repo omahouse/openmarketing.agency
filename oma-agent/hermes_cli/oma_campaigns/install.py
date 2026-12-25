@@ -580,7 +580,9 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         "title, ending in a question mark (“Does the Team plan have a minimum number of seats?”, never “Confirm the "
         "Team plan's minimum seats”), a first line saying what OMA found and what the answer changes, and each "
         "likely complete answer as a one-click `options` label (“There is no minimum”); an answer that needs their "
-        "own words, a number, a link or files goes in `questions` instead, and they can always type another. Leave "
+        "own words, a number, a link or files goes in `questions` instead, and they can always type another. A card "
+        "about a change to their website is titled with what the change does for them (“Keep your demo site out of "
+        "search engines”), never “Merge pull request #2”: what to do on GitHub comes after it, in the text. Leave "
         "error codes, tool names and IDs out of those lines; add them last under Details. Use linked "
         "dependencies for routine waits, and keep independent work moving. Do not bypass permissions or workflow gates.\n\n"
     )
@@ -699,6 +701,9 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         "`posted_at` when you read them. Give every draft a `rationale`: one or two plain sentences that tell the "
         "reviewer why it says what it says. In `checks`, list up to six short phrases that are true of this draft, such "
         "as \"Says we make it\" or \"Fits the subreddit's rules\". "
+        "A pull request also needs an `outcome`: what gets better once the change is live, in one short line a child "
+        "could read, such as \"Make 9 old docs links work again\". It is the heading the owner reads, so leave out "
+        "\"pull request\", \"merge\" and numbers like #8. "
         "Do not send it directly or create your own publishing task; "
         "OMA handles the handoff. A missing or ambiguous destination blocks the handoff, not the save. If you cannot resolve it, "
         "omit the unresolved fields, save the content as a draft, and flag what's missing on the task. Do not guess the "
@@ -710,8 +715,10 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         "text, as a publication that names the live URL, the same way as a new post.\n\n"
         "A change to the brand's own site or repository never undoes what the site keeps on purpose: a plan or "
         "section hidden in the code, a feature turned off, a note such as \"intentionally hidden\". When a fix needs "
-        "that, ask the owner first with a question card. When they said yes, start the change's title with that "
-        "choice (\"Shows the hidden Starter plan again: ...\"), so the approval names what it decides.\n\n"
+        "that, ask the owner first with a question card. When they said yes, start the change's title and "
+        "`outcome` with that choice (\"Shows the hidden Starter plan again: ...\"), so the approval names what it decides.\n\n"
+        "A link that people see, in a post, a comment, a video description or a profile, carries one short name and no "
+        "tracking tags. Read `references/tracked-links.md` in `oma-campaigns` before you write one.\n\n"
         "If your tools include `oma-shlink`, a post, a video description and a profile link carry a short link to the "
         f"brand's own site, tagged `{campaign_id}`, so the campaign can count its clicks. Read "
         "`channels/short_links.md` in `oma-campaigns` before you make one: it says which content keeps the full link "
@@ -895,7 +902,14 @@ def _unconnectable_tools(config: dict) -> list[str]:
 
 
 def install(home: Path, campaign_id: str) -> dict:
-    """Provision a legacy saved definition without starting it."""
+    """Provision a saved definition without starting it. A campaign of the onboarding plan needs its own plan first."""
+    from hermes_cli.oma_workspace.errors import WorkspaceError
+    from hermes_cli.oma_workspace.onboarding import require_plan
+
+    try:
+        require_plan(home, campaign_id)
+    except WorkspaceError as error:
+        raise ValueError(str(error)) from None
     return _install(home, campaign_id)
 
 

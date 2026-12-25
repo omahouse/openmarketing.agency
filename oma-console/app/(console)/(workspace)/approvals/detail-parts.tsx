@@ -6,6 +6,7 @@ import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { CrewAvatar } from "@/components/design-system";
+import { OmaIcon } from "@/components/oma-icons";
 
 export type Pager = { index: number; total: number; move: (step: number) => void };
 
@@ -29,6 +30,12 @@ export function DetailHead({ mark, place, kind, campaign, pager, children }: {
       </span>}
     </div>
   );
+}
+
+/** Opens a new chat about the open card, beside it. */
+export function CardChatButton({ onClick }: { onClick: () => void }) {
+  return <button type="button" className="apx-chat" aria-label="Ask OMA about this" title="Ask OMA about this" onClick={onClick}>
+    <OmaIcon name="message" width={18} height={18} /></button>;
 }
 
 /** Who wrote or asked it, and when, in words: "Responder · u/kdelta commented 5 hours ago". */

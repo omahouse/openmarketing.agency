@@ -9,12 +9,16 @@ cards already created.
 
 from datetime import UTC, datetime
 from functools import lru_cache
+from hashlib import sha256
+import json
 import re
 from pathlib import Path
+import sqlite3
 
 from agent.runtime_scope import bind_profile_scope
 from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing
+from hermes_cli.oma_campaigns.plan_hold import open_instructions, open_review
 from hermes_cli.oma_campaigns.source import kickoff_owner
 
 AUTHOR = "oma-kickoff"
@@ -46,19 +50,63 @@ def _parents(item: dict, number: int, created: list[str]) -> tuple[str, ...]:
 
 
 def queue_kickoff(home: Path, campaign: dict, board: str) -> dict:
-    """Queue the kickoff tasks and return the campaign record with the marker the caller saves."""
+    """Queue the kickoff tasks and return the campaign record with the marker the caller saves. The caller queues the
+    owner's instructions first, since the tasks wait only for a card that is already on the board."""
     if not pending(campaign):
         return campaign
     campaign_id = campaign["id"]
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
-        created: list[str] = []
-        for number, item in enumerate(campaign["kickoff"], 1):
-            created.append(kanban_db.create_task(
-                conn, board=board, assignee=kickoff_owner(campaign_id, item["owner"]), created_by=AUTHOR,
-                title=_title(item), body=item["task"].strip(), workspace_kind="scratch",
-                parents=_parents(item, number, created),
-                idempotency_key=f"{AUTHOR}:{campaign_id}:{number}"))
+        instructions = open_instructions(conn, campaign["orchestrator"])
+        _create(conn, campaign, board, key=f"{AUTHOR}:{campaign_id}", first=(instructions,) if instructions else ())
     return {**campaign, "kickoff_queued_at": datetime.now(UTC).isoformat()}
+
+
+def _create(conn: sqlite3.Connection, campaign: dict, board: str, *, key: str, first: tuple[str, ...] = ()) -> None:
+    """Put the kickoff on the board; tasks that wait for no other task wait for *first*."""
+    created: list[str] = []
+    for number, item in enumerate(campaign["kickoff"], 1):
+        created.append(kanban_db.create_task(
+            conn, board=board, assignee=kickoff_owner(campaign["id"], item["owner"]), created_by=AUTHOR,
+            title=_title(item), body=item["task"].strip(), workspace_kind="scratch",
+            parents=_parents(item, number, created) or first,
+            idempotency_key=f"{key}:{number}"))
+
+
+def _held(conn: sqlite3.Connection, campaign: dict) -> tuple[str, list[str]] | None:
+    """The open plan review and the kickoff cards that wait for it, or None once any of them started."""
+    review = open_review(conn, campaign["orchestrator"])
+    cards = [task for task in kanban_db.list_tasks(conn) if task.created_by == AUTHOR]
+    if review is None or not cards or any(task.status != "todo" for task in cards):
+        return None
+    return review, [task.id for task in cards]
+
+
+def waiting(home: Path, campaign: dict) -> list[dict] | None:
+    """The kickoff tasks the open plan review may still rewrite."""
+    board = campaign.get("kanban_board")
+    if not board or not campaign.get("kickoff") or campaign.get("installation_state") != "installed":
+        return None
+    with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
+        return campaign["kickoff"] if _held(conn, campaign) else None
+
+
+def replace_waiting(home: Path, campaign: dict) -> None:
+    """Put the campaign's rewritten kickoff on the board in place of the cards that still wait for the review."""
+    board = campaign["kanban_board"]
+    edition = sha256(json.dumps(campaign["kickoff"], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+    with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
+        held = _held(conn, campaign)
+        if held is None:
+            raise ValueError("The first tasks already started. Change their cards on the board instead.")
+        review, old = held
+        # Archiving a card lets go the ones that wait for it, so each one waits for the review first.
+        for task_id in old:
+            kanban_db.link_tasks(conn, review, task_id, inherit_notifications=False)
+        for task_id in old:
+            kanban_db.archive_task(conn, task_id)
+        instructions = open_instructions(conn, campaign["orchestrator"])
+        _create(conn, campaign, board, key=f"{AUTHOR}:{campaign['id']}:{edition}",
+                first=(review, instructions) if instructions else (review,))
 
 
 def play_dir(home: Path, play_id: str) -> Path | None:
@@ -88,24 +136,51 @@ def campaign_play(home: Path, config: dict) -> str | None:
 
 
 @lru_cache(maxsize=64)
-def _notice(path: Path, _modified: int) -> str:
+def _read_play(path: Path, _modified: int) -> dict:
     from hermes_cli.oma_campaigns.source import read_mapping
 
-    notice = read_mapping(path).get("notice")
-    return " ".join(notice.split()) if isinstance(notice, str) else ""
+    return read_mapping(path)
 
 
-def play_notice(home: Path, config: dict) -> str:
-    """What the owner must know before they start this campaign: its play's ``notice``, or an empty string.
-    A play that can't be read has no notice, so it never hides the campaign itself."""
+def _play(home: Path, config: dict) -> dict:
+    """The play this campaign was made from. One that can't be read is empty, so it never hides the campaign itself."""
     play_id = campaign_play(home, config)
     folder = play_dir(home, play_id) if play_id else None
     if folder is None:
-        return ""
+        return {}
     try:
-        return _notice(folder / "play.yaml", (folder / "play.yaml").stat().st_mtime_ns)
+        return _read_play(folder / "play.yaml", (folder / "play.yaml").stat().st_mtime_ns)
     except (OSError, ValueError):
-        return ""
+        return {}
+
+
+def play_notice(home: Path, config: dict) -> str:
+    """What the owner must know before they start this campaign: its play's ``notice``, or an empty string."""
+    notice = _play(home, config).get("notice")
+    return " ".join(notice.split()) if isinstance(notice, str) else ""
+
+
+def play_flow(home: Path, config: dict) -> dict | None:
+    """The short plan of the campaign's play, which stands in for the campaign's own until that is written."""
+    flow = _play(home, config).get("flow")
+    return flow if isinstance(flow, dict) else None
+
+
+# Channels whose app has another name in the tool catalog.
+_CHANNEL_APPS = {"inbox": "gmail", "product_hunt": "product-hunt-mcp", "search_console": "google-search-console"}
+
+
+def play_tools(home: Path, config: dict) -> list[str]:
+    """The apps every campaign of this play signs in to, so the owner can connect them before the campaign's own plan
+    names all its tools. A channel the brand has an app of its choice for, such as its blog, waits for that plan."""
+    from hermes_cli.oma_campaigns.integrations import connectable, integration_catalog
+
+    requires = _play(home, config).get("requires")
+    core = [item.get("channel") for item in (requires if isinstance(requires, list) else [])
+            if isinstance(item, dict) and not item.get("optional")]
+    catalog = integration_catalog()
+    apps = dict.fromkeys(_CHANNEL_APPS.get(channel, channel) for channel in core if isinstance(channel, str))
+    return [app for app in apps if (row := catalog.get(app)) and row.get("composio") and connectable(row)]
 
 
 def play_kickoff(home: Path, play_id: str) -> list[dict]:

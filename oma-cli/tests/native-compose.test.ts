@@ -171,6 +171,15 @@ test('installed macOS Compose keeps production mode and publishes only the Conso
   expect(JSON.stringify(services.console)).not.toMatch(/provision\.key|connector-private|docker\.sock/);
 }));
 
+test('OMA\'s browser may use more memory where Docker has it', () => fixture(() => {
+  const settings = resolveNativeSettings({});
+  const limit = (dockerMemory?: string) => JSON.parse(nativeComposeSpec({ consoleImage, camofox, uid: 1000, gid: 1000, settings,
+    dockerMemory })).services.camofox.environment.BROWSER_RSS_RESTART_THRESHOLD_MB;
+  // A 16 GB server reports a little less, and so does an 8 GB one.
+  expect(limit('16764633088\n')).toBe('4096');
+  for (const memory of ['8203788288\n', '', undefined]) expect(limit(memory)).toBe('3072');
+}));
+
 test('containers get a log limit with Docker\'s json-file driver only', () => fixture(() => {
   const settings = resolveNativeSettings({ ingress: { mode: 'tunnel' } });
   const logging = (logDriver?: string) => {

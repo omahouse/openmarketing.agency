@@ -536,7 +536,12 @@ async def test_alert_chat_answers_console_prompts_fixes_incidents_and_confirms_o
     assert note.author == "Ana (telegram)" and "smallest fix" in note.body
     assert "does not apply" in (await act("telegram", group, "Ana", "approve", codes["incident"])).message
 
-    # The onboarding plan: changes start a revision; confirming runs the same confirmation as OMA.
+    # The onboarding plan: changes start a revision; confirming sets up the campaign OMA put first.
+    for name, text in (("brand/.onboarding.yaml", "campaigns: [listings, seo]\n"),
+                       ("campaigns/listings/config.yaml", "id: listings\nname: Directory listings\n")):
+        path = home / "oma" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
     calls = []
 
     def fake_run(_home, action, *args):
@@ -553,7 +558,7 @@ async def test_alert_chat_answers_console_prompts_fixes_incidents_and_confirms_o
     assert calls == [("revise", {"author": "Ana (telegram)", "text": "Lead with Reddit instead of TikTok."})]
     confirmed = await act("telegram", group, "Ana", "confirm", codes["input"])
     assert confirmed.ok and confirmed.final and confirmed.message.startswith("✅ Plan confirmed by Ana (telegram).")
-    assert calls[-1] == ("confirm", ["--keep-paused"])
+    assert "setting up Directory listings first" in confirmed.message and calls[-1] == ("setup", ["listings"])
     refused = await act("telegram", "-100999", "Ana", "confirm", codes["input"])
     assert not refused.ok and "not set up" in refused.message
 

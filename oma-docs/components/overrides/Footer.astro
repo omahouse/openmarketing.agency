@@ -1,0 +1,161 @@
+---
+/** The foot of a page: edit it, or go to the one before or after. */
+import Icon from '../Icon.astro';
+
+const { editUrl, entry, pagination } = Astro.locals.starlightRoute;
+const { prev, next } = pagination;
+const repository = 'https://github.com/useoma/openmarketing.agency';
+const doc = entry.id.startsWith('docs/');
+---
+
+<footer>
+  {
+    doc && (
+      <div class="help">
+        <p>Something unclear or out of date?</p>
+        <div>
+          {editUrl && (
+            <a href={editUrl.href}>
+              <Icon name="pencil" size={14} /> Edit this page
+            </a>
+          )}
+          <a href={`${repository}/issues/new?labels=documentation&title=${encodeURIComponent(`Docs: ${entry.data.title}`)}`}>
+            <Icon name="message-circle" size={14} /> Report a problem
+          </a>
+        </div>
+      </div>
+    )
+  }
+  {
+    doc && (prev || next) && (
+      <nav aria-label="Previous and next page">
+        {prev && (
+          <a href={prev.href} rel="prev">
+            <span><Icon name="arrow-left" size={14} /> Previous</span>
+            <strong>{prev.label}</strong>
+          </a>
+        )}
+        {next && (
+          <a href={next.href} rel="next">
+            <span>Next <Icon name="arrow-right" size={14} /></span>
+            <strong>{next.label}</strong>
+          </a>
+        )}
+      </nav>
+    )
+  }
+  <div class="site">
+    <p>OMA is open source under the <a href={`${repository}/blob/main/LICENSE`}>Apache License 2.0</a>.</p>
+    <ul>
+      <li><a href={repository}>GitHub</a></li>
+      <li><a href="/docs/developer">Contribute</a></li>
+      <li><a href="/docs/user/privacy">Privacy</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul>
+  </div>
+</footer>
+
+<style>
+  footer {
+    margin-top: 4rem;
+    font-size: 0.9063rem;
+  }
+
+  .help {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    color: var(--oma-muted);
+  }
+  .help div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .help a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    border: 1px solid var(--oma-border);
+    border-radius: 0.65rem;
+    background: var(--oma-surface);
+    padding: 0.35rem 0.8rem;
+    color: var(--oma-body);
+    font-weight: 500;
+    text-decoration: none;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .help a:hover {
+    border-color: var(--oma-border-strong);
+    color: var(--oma-ink);
+  }
+
+  nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+    gap: 0.9rem;
+    margin-top: 1.75rem;
+  }
+  nav a {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    border: 1px solid var(--oma-border);
+    border-radius: 1rem;
+    background: var(--oma-surface);
+    padding: 0.95rem 1.15rem;
+    text-decoration: none;
+    transition: border-color 0.2s, box-shadow 0.2s, translate 0.2s var(--oma-out);
+  }
+  nav a:hover {
+    border-color: var(--oma-accent-line);
+    box-shadow: var(--oma-shadow);
+    translate: 0 -2px;
+  }
+  nav span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--oma-muted);
+    font-size: 0.8125rem;
+  }
+  nav strong {
+    color: var(--oma-ink);
+    font-size: 1.0313rem;
+    font-weight: 650;
+  }
+  [rel='next'] {
+    align-items: flex-end;
+    text-align: end;
+  }
+
+  .site {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.75rem 2rem;
+    margin-top: 3rem;
+    border-top: 1px solid var(--oma-border);
+    padding-block: 1.5rem 2rem;
+    color: var(--oma-faint);
+    font-size: 0.8438rem;
+  }
+  .site a {
+    color: var(--oma-muted);
+    text-decoration: none;
+  }
+  .site a:hover {
+    color: var(--oma-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .site ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.4rem;
+    padding: 0;
+    list-style: none;
+  }
+</style>

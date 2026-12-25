@@ -56,7 +56,7 @@ here.
 | cli | `POSTHOG_PROJECT_KEY` in `oma-cli/src/product-analytics.ts` | Compiled into the `oma` binary | `OMA_POSTHOG_KEY` when it runs |
 | agent | `POSTHOG_PROJECT_KEY` in `oma-agent/hermes_cli/oma_campaigns/product_analytics.py` | Read from the source when it runs | `OMA_POSTHOG_KEY` when it runs |
 | console | `POSTHOG_PROJECT_KEY` in `oma-console/lib/product-analytics.ts` | Built in by `next build` | `OMA_POSTHOG_KEY` when it runs, for server events only. Browser events always use the constant |
-| docs | `POSTHOG_KEY` in `oma-docs/components/analytics.tsx` | Built in by the docs build | `NEXT_PUBLIC_POSTHOG_KEY` at build time |
+| docs | `POSTHOG_KEY` in `oma-docs/lib/analytics.ts` | Built in by the docs build | `PUBLIC_POSTHOG_KEY` at build time |
 | landing | `POSTHOG_KEY` in `src/components/Analytics.tsx` of `oma-landing` | Built in by the site build | `NEXT_PUBLIC_POSTHOG_KEY` at build time |
 
 To move OMA to another project, change all five. The project ID (`836393`) isn't in the code: PostHog works the project out
@@ -77,7 +77,7 @@ What a person does with OMA, in order, and the event that shows it. For "did the
 | Research runs | `agent_task_finished` with `board = onboarding`, one for each `step` |
 | Reads the research and the plan | `onboarding_research_finished`, `onboarding_report_opened`, `$pageview` of `/onboarding/plan` |
 | Changes the plan | `onboarding_plan_change_requested`, `onboarding_plan_steered` |
-| Confirms it, and the campaigns are set up | `onboarding_plan_confirmed`, `campaign_created`, `onboarding_finished` |
+| Picks the first campaign, and it is set up | `onboarding_plan_confirmed`, `campaign_created`, `onboarding_finished` |
 | Connects tools and channels | `tool_sign_in_started`, `tool_connected`, `channel_connected`, `app_changed` |
 | Starts a campaign | `campaign_started`, or `campaign_start_refused` |
 | Plans posts on the calendar | `planned_post_added`, `planned_post_changed` |
@@ -118,7 +118,7 @@ What a person does with OMA, in order, and the event that shows it. For "did the
 | [`onboarding_plan_steered`](#campaigns-and-tasks) | agent | Guidance while the plan was being revised | none |
 | [`record_edited`, `file_uploaded`, `asset_deleted`, `wordpress_brand_applied`](#campaigns-and-tasks) | agent | Brand material and files | see the section |
 | [`agent_task_finished`](#agent_task_finished) | agent | An agent's run of a task ended | role, outcome, duration, model, tokens and cost |
-| [`onboarding_research_finished`, `onboarding_finished`](#onboarding_research_finished-and-onboarding_finished) | agent | The plan is ready; the campaigns are set up | `campaigns`, `outcome`, `revisions` |
+| [`onboarding_research_finished`, `onboarding_finished`](#onboarding_research_finished-and-onboarding_finished) | agent | The plan is ready; the campaigns picked first are set up | `campaigns`, `outcome`, `revisions` |
 | [`installation_active`](#installation_active) | agent | Once a day while OMA runs | campaigns, drafts, channels, tools, model |
 | [`ai_usage_daily`](#ai_usage_daily) | agent | Once a day for each model used | `provider`, `model`, tokens and cost |
 | [`owner_registered`](#account-and-chat) | console (server) | The owner account was created in the Console | `source` |
@@ -131,7 +131,7 @@ What a person does with OMA, in order, and the event that shows it. For "did the
 | [`onboarding_report_opened`](#onboarding) | console (browser) | A research report was opened | `report` |
 | [`onboarding_skipped`](#onboarding) | console (server) | Project setup was skipped | none |
 | [`onboarding_plan_change_requested`](#onboarding) | console (server) | Changes to the plan were asked for | `files` |
-| [`onboarding_plan_confirmed`](#onboarding) | console (server) | The plan was confirmed | `campaigns_left_out` |
+| [`onboarding_plan_confirmed`](#onboarding) | console (server) | The first campaign was picked, which confirms the plan | `campaigns_left_out` |
 | [`mcp_tool_called`](#ai-clients-and-settings) | console (server) | Claude, ChatGPT or another AI client used an OMA tool | `tool`, `access`, `outcome`, `duration_ms` |
 | [`mcp_key_created`, `mcp_key_revoked`, `mcp_connection_approved`, `mcp_connection_revoked`, `mcp_server_switched`](#ai-clients-and-settings) | console (server) | Settings → AI clients | `can_write`, `expires`, `enabled` |
 | [`hosting_changed`, `console_url_changed`, `maintenance_switched`](#ai-clients-and-settings) | console (server) | Hosting and Maintenance settings | `action`, `mode`, `enabled` |
@@ -432,7 +432,7 @@ From `provider` on, the properties are missing when the run's session wasn't fou
 | Event | Property | Meaning |
 | --- | --- | --- |
 | `onboarding_research_finished` | `campaigns` | All research is done and the plan can be read, with this many campaigns |
-| `onboarding_finished` | `campaigns`, `revisions` | The confirmed campaigns were set up, after this many changes to the plan |
+| `onboarding_finished` | `campaigns`, `revisions` | Every campaign picked so far was set up, this many, after this many changes to the plan. Sent once; campaigns picked later don't send it again |
 | | `outcome` | `success` or `failure`. A failed setup that works later sends both |
 
 ### `installation_active`
@@ -485,7 +485,7 @@ and clicks, described under [What posthog-js adds in the browser](#what-posthog-
 | `onboarding_question_answered` | none | The agent asked something during setup and got an answer |
 | `onboarding_report_opened` | `report`: `brand`, `market`, `search`, `posts` or `playbook` | The full report behind a research card was opened. Sent by the browser |
 | `onboarding_plan_change_requested` | `files`: integer | How many files came with the request |
-| `onboarding_plan_confirmed` | `campaigns_left_out`: integer | How many proposed campaigns were unticked |
+| `onboarding_plan_confirmed` | `campaigns_left_out`: integer | How many proposed campaigns stayed ideas |
 
 The agent sends the rest of onboarding: [`onboarding_plan_steered`](#campaigns-and-tasks),
 [`onboarding_research_finished` and `onboarding_finished`](#onboarding_research_finished-and-onboarding_finished).
@@ -552,7 +552,7 @@ Console never records: `disable_session_recording` is set and it never loads Pos
 
 ## Landing page and docs events
 
-Code: `src/components/Analytics.tsx` in the `oma-landing` repo, and `oma-docs/components/analytics.tsx`.
+Code: `src/components/Analytics.tsx` in the `oma-landing` repo, and `oma-docs/lib/analytics.ts`.
 
 `install_command_copied` is the only event of our own here. Its `manager` is the tab that was open: `npm`, `pnpm`, `bun`,
 `pipx` or `uv`. The rest are the browser events below. Both sites send only from a production build.

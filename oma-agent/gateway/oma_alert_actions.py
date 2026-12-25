@@ -422,6 +422,7 @@ def _task(home: Path, record: dict, actor: str, action: str, body: str) -> Actio
     from agent.runtime_scope import bind_profile_scope
     from hermes_cli import kanban_db
     from hermes_cli.kanban_db_connect import connect_closing
+    from hermes_cli.oma_campaigns.browser_reopens import current_ask
 
     board, task_id, block_event_id = record["key"]
     with bind_profile_scope(home, hydrate_secrets=False):
@@ -431,6 +432,7 @@ def _task(home: Path, record: dict, actor: str, action: str, body: str) -> Actio
             task = kanban_db.get_task(conn, task_id)
             if task is None or task.status == "archived":
                 return ActionResult(False, "This task no longer exists.", final=True)
+            block_event_id = current_ask(conn, task_id, block_event_id)
             if action == "comment":
                 return _answer_task(conn, task_id, block_event_id, actor, body[:_COMMENT_LIMIT].strip())
             if task.status != "blocked":
@@ -468,7 +470,7 @@ def _onboarding(home: Path, record: dict, actor: str, action: str, body: str) ->
     from agent.runtime_scope import bind_profile_scope
     from hermes_cli.oma_workspace.attention import read_attention
     from hermes_cli.oma_workspace.errors import WorkspaceError
-    from hermes_cli.oma_workspace.onboarding import confirm_onboarding, onboarding_progress, request_plan_changes
+    from hermes_cli.oma_workspace.onboarding import onboarding_progress, request_plan_changes, setup_suggested_campaign
 
     try:
         with bind_profile_scope(home, hydrate_secrets=False):
@@ -478,9 +480,9 @@ def _onboarding(home: Path, record: dict, actor: str, action: str, body: str) ->
             if list(record["key"]) not in [list(key) for key in current]:
                 return ActionResult(False, "The plan changed after this alert. Use the latest plan alert.", final=True)
             if action == "confirm":
-                confirm_onboarding(home)
-                return ActionResult(True, f"✅ Plan confirmed by {actor}. OMA is setting up the campaigns; they "
-                                          "stay paused until you resume them.", final=True)
+                first = setup_suggested_campaign(home)
+                return ActionResult(True, f"✅ Plan confirmed by {actor}. OMA is setting up {first} first. Open OMA to see its "
+                                          "plan, connect its tools and start it; the other campaigns wait until you pick them.", final=True)
             request_plan_changes(home, actor, body)
     except WorkspaceError as exc:
         return ActionResult(False, str(exc))

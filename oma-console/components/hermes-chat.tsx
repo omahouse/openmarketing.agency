@@ -16,11 +16,12 @@ import {
 } from "@/lib/chat-attachments";
 import { splitAbout } from "@/lib/chat-about";
 import { liveChatTimeline } from "@/lib/chat-live-timeline";
+import { placeSteps } from "@/lib/first-campaign";
 import { splitAppContext, withAppContext, type AppContextEntry } from "@/lib/mcp-app-context";
 import { splitReply } from "@/lib/reply-program";
 import type { CampaignChanges } from "@/lib/server/agent-workspace";
 import { AgentActivity } from "./agent-activity";
-import { CampaignChatContext } from "./campaign-chat-context";
+import { CampaignChatContext, type ChatGuide } from "./campaign-chat-context";
 import { ChatMessageText } from "./chat-message-text";
 import { ChatProgress } from "./chat-progress";
 import { useChatRunEvents, useChatSessionActivity } from "./chat-session-activity";
@@ -38,6 +39,7 @@ import "./native-preview.css";
 import "./task-thread.css";
 // A reply opens Approvals' own cards, so it carries their styles.
 import "@/app/(console)/(workspace)/approvals/approvals.css";
+import "@/components/app-login.css";
 import "./publication-editor.css";
 import "./reply-blocks.css";
 import { CrewAvatar, CrewStack, Cushion, logos, objects } from "@/components/design-system";
@@ -128,6 +130,14 @@ function MessageBody({ text, user }: { text: string; user: boolean }) {
   </>;
 }
 
+/** A step the page leads the person through: the words of the press that opened it, then OMA's message. */
+function GuideMessage({ step: { said, body }, from }: { step: ChatGuide["thread"][number]; from: string }) {
+  return <>
+    {said && <div className="runtime-message from-user"><strong>You</strong><ChatMessageText text={said} /></div>}
+    <div className="runtime-message chat-guide-step"><strong>{from}</strong>{body}</div>
+  </>;
+}
+
 /** Requests an empty workspace chat offers to start from, each with its mark; one press sends it. */
 export const startingRequests = [
   { text: "Which campaign should I start first?", icon: "play" }, { text: "Summarise this week’s results", icon: "chart" },
@@ -203,6 +213,10 @@ export function HermesChat({
   // draft named as the chat opens, as the draft editor does, shows at once.
   const panel = useContext(CampaignChatContext);
   const side = panel?.side;
+  // A page may lead the person through steps in here (`ChatGuide`): its messages, and the step's main button in the box.
+  const guide = panel?.guide;
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { if (guide?.focus) box.current?.focus(); }, [guide?.focus]);
   // The saved chats: in the panel they take its place, on the chat page they drop down under their button.
   const [listing, setListing] = useState(false);
   const historySearch = useRef<HTMLInputElement>(null);
@@ -293,6 +307,8 @@ export function HermesChat({
   const timeline = liveChatTimeline([...older.filter(({ id }) => !recentIds.has(id)), ...(recent ?? [])],
     live?.updates ?? [], guidance.filter((item) => item.handle === handle));
   const messages = timeline.messages;
+  const steps = placeSteps(guide?.thread ?? [], messages);
+  const onItsWay = pending && messages.findLast(({ role }) => role === "user")?.text !== pending.text;
   // A reply's follow-up chips send their words as the next message, only when a new message could be sent now.
   const ask = canSend && !handle && !uploading ? (text: string) => void send(text) : undefined;
   // An app view's `ui/message` goes the same way, and is refused while a turn runs.
@@ -310,18 +326,64 @@ export function HermesChat({
     onMessage={appMessage} onModelContext={keepAppContext} />;
   const trailingApps = [...savedApps.filter(({ before }) => !before || !shownIds.has(before)), ...liveApps];
 
+  // Steps are followed while they wait for something, so a chat with steps stays put until there is something new to read.
+  const guided = Boolean(guide);
+  const readTo = useRef<string | undefined>(undefined);
+  const newest = [older.length, recent?.length, recent?.at(-1)?.id, pending?.id, prompt?.id, guidance.length, live?.updates.length].join(":");
   useEffect(() => {
     const log = transcript.current;
-    if (log) {
-      log.scrollTop = log.scrollHeight - (scrollDistanceFromEnd.current ?? 0);
-      scrollDistanceFromEnd.current = undefined;
-    }
-  }, [older, recent, pending, prompt, guidance, live]);
+    const same = readTo.current === newest;
+    readTo.current = newest;
+    if (!log || (guided && same)) return;
+    log.scrollTop = log.scrollHeight - (scrollDistanceFromEnd.current ?? 0);
+    scrollDistanceFromEnd.current = undefined;
+  }, [older, recent, pending, prompt, guidance, live, guided, newest]);
 
   // A page that is the conversation scrolls itself, not the transcript. It opens at the latest message, as a chat does,
   // then brings each new message into view; a refresh leaves it where it is.
   const agentName = panel?.agentName ?? "OMA";
   const faceSize = panel?.page ? 40 : 28;
+  // A step opens at the top of the chat, under the words that led to it when both fit, however short it is.
+  const openedStep = guide?.thread.at(-1)?.key;
+  const seenStep = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const log = transcript.current;
+    const step = [...log?.querySelectorAll<HTMLElement>(".chat-guide-step") ?? []].at(-1);
+    if (!log || !step || !openedStep) return;
+    const opening = seenStep.current === undefined;
+    seenStep.current = openedStep;
+    // Opened again later, a chat that went on after the step stays at its latest message.
+    if (opening && step !== log.lastElementChild) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const top = (element: HTMLElement) => element.offsetTop - (element.offsetParent === log ? 0 : log.offsetTop);
+    const show = (still: boolean) => {
+      const before = step.previousElementSibling;
+      const end = top(step) + step.offsetHeight + 22;
+      const said = before instanceof HTMLElement && before.classList.contains("from-user") ? top(before) - 9 : undefined;
+      const start = Math.max(0, said !== undefined && end - said <= log.clientHeight ? said : top(step) - 22);
+      log.style.setProperty("--chat-room", `${Math.max(0, start + log.clientHeight - end)}px`);
+      log.scrollTo({ top: start, behavior: still ? "auto" : "smooth" });
+    };
+    show(opening || calm);
+    // What a step waited for can arrive and make it taller: it stays in view until the person scrolls away themselves.
+    const sizes = () => `${step.offsetHeight} ${log.clientHeight}`;
+    let size = sizes();
+    const observer = new ResizeObserver(() => {
+      if (sizes() === size || step !== log.lastElementChild) return;
+      size = sizes();
+      show(calm);
+    });
+    observer.observe(step);
+    observer.observe(log);
+    const away = () => observer.disconnect();
+    log.addEventListener("wheel", away, { passive: true });
+    log.addEventListener("touchmove", away, { passive: true });
+    return () => {
+      away();
+      log.removeEventListener("wheel", away);
+      log.removeEventListener("touchmove", away);
+    };
+  }, [openedStep]);
   const shown = messages.length + timeline.items.length + (pending ? 1 : 0);
   const shownBefore = useRef<number | null>(null);
   useEffect(() => {
@@ -422,7 +484,7 @@ export function HermesChat({
 
   function openChat(id: string) {
     setListing(false);
-    const url = new URL(window.location.href);
+    const url = new URL(side?.chatsHref ?? window.location.href, window.location.href);
     url.searchParams.set("chat", id);
     startTransition(() => router.push(url.pathname + url.search + url.hash, { scroll: false }));
   }
@@ -471,10 +533,12 @@ export function HermesChat({
       window.history.replaceState(null, "", url);
     }
     const told = retry ? [] : Object.entries(appContext);
-    const words = chip && !retry ? `${chip.prefix}\n\n${text}` : text;
+    const about = chip?.prefix ?? guide?.prefix;
+    const words = about && !retry ? `${about}\n\n${text}` : text;
     const turn = retry && pending ? pending
       : { id: crypto.randomUUID(), text: withAppContext(words, told.map(([, entry]) => entry), maxChatMessageLength) };
     setEditing(undefined);
+    guide?.onSend?.();
     setPending(turn);
     setMessage("");
     const sentFiles = retry ? [] : files;
@@ -601,9 +665,10 @@ export function HermesChat({
         <h2 id={headingId}>{side.mode === "panel" && listing ? "Chat history" : panel.heading ?? "Ask OMA"}</h2>
         <span className="sr-only" role="status">{status.ready ? "Connected" : "Offline"}</span>
         <span className="chat-side-actions">
-          {!(side.mode === "panel" && listing) && <>
-            <button type="button" className="chat-side-button" aria-label="New chat" title="New chat" disabled={!canStartNew}
-              onClick={() => openChat("new")}><OmaIcon name="newChat" /></button>
+          {guide?.aside}
+          {!(side.mode === "panel" && listing) && side.chatsHref !== "" && <>
+            {!guide && <button type="button" className="chat-side-button" aria-label="New chat" title="New chat" disabled={!canStartNew}
+              onClick={() => openChat("new")}><OmaIcon name="newChat" /></button>}
             <button type="button" className="chat-side-button" aria-label="Chat history" title="Chat history"
               aria-expanded={listing} aria-controls={headingId + "-history"} onClick={() => setListing((open) => !open)}>
               <OmaIcon name="history" /></button>
@@ -670,14 +735,14 @@ export function HermesChat({
             <CrewAvatar role={panel.intro.from.role} size={28} title="" className="runtime-message-face" />
             <strong>{panel.intro.from.name}</strong><MessageBody text={panel.intro.text} user={false} />
           </div>}
-          {side && !messages.length && !pending && !handle && !history.error && !history.active?.isProjectSetup && (
+          {side && !guide && !messages.length && !pending && !handle && !history.error && !history.active?.isProjectSetup && (
             <div className="chat-greeting">
               <div className="chat-greeting-words">
                 <h3>{side.mode === "page" ? `What should we work on${side.name ? `, ${side.name}` : ""}?` : side.name ? `Hi ${side.name}` : "Hi there"}</h3>
-                {side.mode === "panel" && <p>What can I help with{side.page ? ` on ${side.page}` : ""}?</p>}
+                {side.mode === "panel" && <p>{held?.start?.text ?? `What can I help with${side.page ? ` on ${side.page}` : ""}?`}</p>}
               </div>
               <ul className="chat-greeting-requests" aria-label="Start with">
-                {(campaignId ? campaignRequests : startingRequests).map(({ text, icon }) => <li key={text}>
+                {(held?.start?.requests ?? (campaignId ? campaignRequests : startingRequests)).map(({ text, icon }) => <li key={text}>
                   <button type="button" disabled={!ask} onClick={() => ask?.(text)}>
                     <OmaIcon name={icon} /><span>{text}</span><OmaIcon name="chevron" className="chat-greeting-go" />
                   </button>
@@ -694,14 +759,15 @@ export function HermesChat({
             </div>
           )}
           {messages.map(({ id, role, text }) => <Fragment key={id}>
+            {steps.before(id).map((step) => <GuideMessage key={step.key} step={step} from={agentName} />)}
             {savedApps.filter(({ before }) => before === id).map(appFrame)}
             <div className={"runtime-message" + (role === "user" ? " from-user" : role === "notification" ? " from-notification" : "")}>
               {panel && !side && role === "assistant" && <CrewAvatar role="lead" size={faceSize} title={agentName} className="runtime-message-face" />}
               <strong>{role === "user" ? "You" : role === "notification" ? "Update" : agentName}</strong><MessageBody text={text} user={role === "user"} />
             </div>
           </Fragment>)}
-          {pending && messages.findLast(({ role }) => role === "user")?.text !== pending.text &&
-            <div className="runtime-message from-user"><strong>You</strong><MessageBody text={pending.text} user /></div>}
+          {steps.now.map((step) => <GuideMessage key={step.key} step={step} from={agentName} />)}
+          {onItsWay && <div className="runtime-message from-user"><strong>You</strong><MessageBody text={pending.text} user /></div>}
           {timeline.items.map((item) => item.kind === "guidance"
             ? <div key={item.id} className="runtime-message from-user"><strong>You</strong><MessageBody text={item.text} user /></div>
             : item.message && !messages.some(({ text }) => text === item.message) &&
@@ -712,6 +778,7 @@ export function HermesChat({
             <strong>Subagent {status}</strong>{label && <p>{label}</p>}
           </div>)}
           {trailingApps.map(appFrame)}
+          {steps.last.map((step) => <GuideMessage key={step.key} step={step} from={agentName} />)}
         </div>
         </ReplyBlocksProvider>
       </>}</AgentActivity>
@@ -768,15 +835,15 @@ export function HermesChat({
         {/* The suggestions and the box, together: a page that is the conversation keeps them at the bottom of the screen. */}
         <div className="chat-dock">
         {/* Until a messaging channel is connected, over the box: on the chat's own page, on Home and in the side chat. */}
-        {(side?.mode || panel?.page) && notifyChannels && !handle && <div className="chat-notify">
+        {(side?.mode || panel?.page) && notifyChannels && !handle && (!guide || guide.notify) && <div className="chat-notify">
           <span className="chat-notify-apps" aria-hidden="true">
             {(["discord", "whatsapp", "telegram", "slack"] as const).map((app) => <span key={app} data-app={app}>
               {/* eslint-disable-next-line @next/next/no-img-element -- a channel's mark from public/ */}
               <img src={logos[app].src ?? undefined} alt="" />
             </span>)}
           </span>
-          <p>Get pinged when something needs your OK</p>
-          <Link className="chat-notify-go" href="/channels">Set up Channel →</Link>
+          <p>{guide?.notify?.words ?? "Get pinged when something needs your OK"}</p>
+          {guide?.notify?.go ?? <Link className="chat-notify-go" href="/channels">Set up Channel →</Link>}
           {/* Until onboarding is over, a comet of the channels' colours runs round the edge, Slack's pink at its head. */}
           {onboarding && <svg className="chat-notify-comet" aria-hidden="true">
             {["discord", "telegram", "whatsapp", "slack"].map((app) => <rect key={app} data-app={app} width="100%" height="100%" rx="12"
@@ -819,8 +886,10 @@ export function HermesChat({
               {side ? <OmaIcon name={side.mode === "page" ? "clipDiagonal" : "clip"} />
                 : <Paperclip size={17} strokeWidth={2.2} aria-hidden="true" />}
             </button>
-            <textarea id={headingId + "-message"} value={message} onChange={(event) => setMessage(event.target.value)}
+            <textarea id={headingId + "-message"} ref={box} value={message} onChange={(event) => setMessage(event.target.value)}
+              onBlur={() => { if (!message.trim()) guide?.onLeave?.(); }}
               onKeyDown={(event) => {
+                if (event.key === "Escape" && !message.trim()) guide?.onLeave?.();
                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   submit();
@@ -831,17 +900,21 @@ export function HermesChat({
                 event.preventDefault();
                 attach(event.clipboardData.files);
               }}
-              placeholder={handle ? "Steer this turn…" : side?.mode === "page" ? "Ask anything, or tell me what to change"
-                : panel?.placeholder ?? (held ? "Tell OMA what to change…" : editing ? "What should change?" : `Ask ${panel?.agentName ?? (panel ? "the agents" : agentName)} anything`)}
+              placeholder={handle ? "Steer this turn…" : guide?.placeholder ?? (side?.mode === "page" ? "Ask anything, or tell me what to change"
+                : panel?.placeholder ?? (held ? held.start?.hint ?? "Tell OMA what to change…" : editing ? "What should change?" : `Ask ${panel?.agentName ?? (panel ? "the agents" : agentName)} anything`))}
               maxLength={maxChatMessageLength} rows={side ? (side.mode === "page" ? 2 : 1) : compact ? 2 : panel?.page ? 1 : panel ? 3 : 1}
-              required={!attached.length} disabled={navigating} autoFocus={Boolean(editing)} />
-            <Cushion className="chat-compose-send" tone={canSend && !uploading && (message.trim() || attached.length) ? "navy" : "idle"}
+              required={!attached.length} disabled={navigating} autoFocus={Boolean(editing || (held?.start && !history.active))} />
+            {guide?.action && !message.trim() && !files.length && !handle ? <Cushion key="guide" type="button" tone="navy" className="chat-guide-go"
+              disabled={guide.action.disabled || guide.action.busy || sending} aria-busy={guide.action.busy || undefined}
+              onClick={() => guide.action?.press(steps.sent + (onItsWay ? 1 : 0))}>
+              {guide.action.busy && <span className="ds-ring" style={{ "--ring-size": "16px" } as CSSProperties} aria-hidden="true" />}{guide.action.label}
+            </Cushion> : <Cushion key="send" className="chat-compose-send" tone={canSend && !uploading && (message.trim() || attached.length) ? "navy" : "idle"}
               disabled={!canSend || uploading || !(message.trim() || attached.length)}
               aria-label={steering ? "Steering…" : handle ? "Steer" : campaignId ? "Send" : "Send message"}
               title={handle ? "Steer this turn" : "Send"}>
               {steering || sending ? <span className="ds-ring" style={{ "--ring-size": "16px" } as CSSProperties} aria-hidden="true" />
                 : side ? <OmaIcon name="send" width={16} height={16} /> : <Send size={17} strokeWidth={2.2} aria-hidden="true" />}
-            </Cushion>
+            </Cushion>}
           </div>
           {!side && <p className="chat-compose-hint"><kbd className="ds-kbd">Enter</kbd> to send · <kbd className="ds-kbd">Shift</kbd> + <kbd className="ds-kbd">Enter</kbd> for a new line · drop or paste files to attach them</p>}
         </form>

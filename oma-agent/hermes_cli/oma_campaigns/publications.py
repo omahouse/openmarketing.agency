@@ -23,6 +23,7 @@ from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing, write_txn
 from hermes_cli.oma_campaigns import (
     account_choice, directory_ledger, launch_film, platform_rules, product_analytics, reply_targets,
+    website_changes,
 )
 from hermes_cli.oma_campaigns.directory_catalog import directory_names, get_directory, has_captcha
 from hermes_cli.oma_campaigns.directory_routes import DIRECTORY_ROUTES
@@ -32,7 +33,7 @@ from hermes_cli.oma_campaigns.launch_catalog import (
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _status
 from hermes_cli.oma_campaigns.kickoff import campaign_play
 from hermes_cli.oma_campaigns.publication_tasks import (
-    FINAL_STEPS, MAX_DELIVERY_WAITS, MERGED_ON_GITHUB, NEXT_STEPS, NOT_MERGING, _merge_body, _task_body,
+    FINAL_STEPS, MAX_DELIVERY_WAITS, NEXT_STEPS, _task_body,
 )
 from hermes_cli.oma_campaigns.quota import unnamed_deliverable
 from hermes_cli.oma_campaigns.schema import validate_record
@@ -577,6 +578,7 @@ def _calendar_item(campaign_id: str, config: dict, view: dict) -> dict:
         "media_count": len(content.get("media") or []),
         "approval_source": (view.get("approval") or {}).get("source"),
         "url": result.get("url"), "error": result.get("error"), "next_step": result.get("next_step"),
+        **({"mail": result["mail"]} if result.get("mail") else {}),
         # The publisher's sentence for the owner when it went out in another form than approved.
         **({"note": result["note"]} if result.get("note") else {}),
         **{key: view[key] for key in ("delivery_waits", "wait_reason", "delivery_state", "blocked_reason",
@@ -913,7 +915,7 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         draft = {**draft, "content": _with_own_id(draft["content"], item_id)}
     payload, ready, warnings = _prepare_draft(draft)
     # The play's quota counts drafts by their deliverable, so a paced play's draft must name it.
-    if problem := unnamed_deliverable(home, config, draft):
+    if problem := unnamed_deliverable(home, config, draft) or website_changes.outcome_problem(draft):
         raise PublicationError(422, problem)
     _check_opening(directory, config, scheduled_at, publication_id)
     if isinstance(draft, dict):
@@ -1380,39 +1382,6 @@ def _check_new_launch(directory: Path, platform: str) -> None:
                                         f"({row['id']}). Revise that one instead of drafting another.")
 
 
-def _ask_to_merge(home: Path, config: dict, view: dict) -> None:
-    """Tell the person their pull request is open and waits for their review and merge on GitHub."""
-    result = view.get("result") or {}
-    url = result.get("url")
-    if view.get("kind") != PULL_REQUEST_KIND or view.get("status") != "published" or not url:
-        return
-    publisher, board = _publisher(home, config)
-    number, repository = result["provider_id"], view["account"]["id"]
-    reason = (f"Pull request open: {url}. Review it and merge it on GitHub, then pick \"{MERGED_ON_GITHUB}\". "
-              "OMA does not merge it.")
-    with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
-        task_id = kanban_db.create_task(
-            conn, board=board, assignee=publisher, created_by=MERGE_AUTHOR,
-            title=f"Merge pull request #{number.lstrip('#')}", body=_merge_body(number, repository, url),
-            user_summary="Review the pull request and merge it on GitHub. OMA does not merge it.",
-            idempotency_key=f"oma-pull-request-merge:{view['id']}", initial_status="blocked", workspace_kind="scratch",
-        )
-        # Give the parked card its question, so the blocker alert and the Overview show the link. Not as a comment:
-        # a pull request link in a comment holds the card back from the publisher (the dispatcher's active_pr guard).
-        # Only while it is parked: a receipt recorded twice finds the first card, which the person may have answered.
-        if kanban_db.get_task(conn, task_id).status == "blocked":
-            kanban_db.block_task(conn, task_id, kind="needs_input", reason=reason,
-                                 options=[MERGED_ON_GITHUB, NOT_MERGING])
-
-
-def _try_ask_to_merge(home: Path, config: dict, view: dict) -> None:
-    try:
-        _ask_to_merge(home, config, view)
-    except (PublicationError, OSError, sqlite3.Error, ValueError):
-        # The receipt is recorded; the merge question is a notification on top of it.
-        _LOG.warning("Could not ask for a merge decision on publication %s.", view.get("id"))
-
-
 def release_connection_holds(home: Path, campaign_id: str) -> list[str]:
     """Approve and queue the drafts that waited only for their platform's connection, now that it is there. The current
     revision is approved only when OMA would approve it itself right now (same mode, connected), so nothing a person
@@ -1749,6 +1718,13 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
                                                 "on the card first, or record the error without dropped.")
                 result = {**recorded, "dropped_by": owner, "dropped_at": at}
             result = {**result, "published_at": at} if status == "published" else result
+            if result.get("next_step") == "sender_mismatch":
+                from .directory_web import mail_question
+
+                # Who sent the mail, when, and why it stayed closed: Approvals asks the owner with these facts.
+                draft = _view(row)
+                if mail := mail_question(home, str(draft["platform"]), _listing_mailbox(draft)):
+                    result = {**result, "mail": mail}
             # Keep only the digest on a settled claim so a receipt can be replayed, but the token cannot be read back.
             conn.execute("UPDATE publications SET status = ?, claim_token = ?, result = ?, updated_at = ? WHERE id = ?",
                          (status, receipt_key, json.dumps(result), at, publication_id))
@@ -1756,7 +1732,7 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
             replayed = None
         view = replayed or _view(_row(conn, publication_id))
     # An open pull request asks the person to merge it; idempotent on a replayed receipt.
-    _try_ask_to_merge(home, config, view)
+    website_changes.ask_to_merge(home, config, view)
     # The launch film is on YouTube: the launch page that waits for its link gets it, and goes to Approvals once whole.
     page = launch_film.finish_page(home, campaign_id, view)
     launch_page = {"launch_page": page} if page else {}
@@ -1789,7 +1765,7 @@ def _check_first_comment(draft: dict, result: dict) -> None:
 _WITH_RECEIPT = {"account", "first_comment_id", "first_comment_error"}
 _ACCOUNT_KEYS = ("account", "account_options", "account_choice")
 # What OMA adds to a recorded result: the publish time, and who dropped a blocked delivery.
-_RECORDED = ("published_at", "dropped_by", "dropped_at")
+_RECORDED = ("published_at", "dropped_by", "dropped_at", "mail")
 
 
 def retryable(result: dict) -> bool:
@@ -2344,7 +2320,7 @@ def active_person_step(home: Path, campaign_id: str, publication_id: str) -> dic
 # A step in the publisher's browser on a card that delivers no publication yet: signing up on a directory to read
 # the form behind its sign-in, or making the account a listing needs. Kept beside the campaign's data by card.
 TASK_ID = re.compile(r"t_[0-9a-f]{8}")
-_BROWSER_STEPS = "browser-steps.json"
+BROWSER_STEPS = "browser-steps.json"
 
 
 def _publisher_card(home: Path, board: str, task_id: str):
@@ -2359,7 +2335,7 @@ def _publisher_card(home: Path, board: str, task_id: str):
 
 def _browser_steps(directory: Path) -> dict:
     try:
-        steps = json.loads((directory / _BROWSER_STEPS).read_text(encoding="utf-8"))
+        steps = json.loads((directory / BROWSER_STEPS).read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
     return steps if isinstance(steps, dict) else {}
@@ -2391,9 +2367,9 @@ def ask_browser_step(home: Path, campaign_id: str, agent_id: str, task_id: str, 
     step = {"kind": "captcha", "url": url, "reason": reason.strip(), "asked_at": _now(), "run_id": run_id}
     steps = {key: value for key, value in _browser_steps(directory).items() if TASK_ID.fullmatch(key)}
     steps[task_id] = step
-    temporary = directory / f".{_BROWSER_STEPS}.{uuid4().hex}"
+    temporary = directory / f".{BROWSER_STEPS}.{uuid4().hex}"
     temporary.write_text(json.dumps(steps), encoding="utf-8")
-    os.replace(temporary, directory / _BROWSER_STEPS)
+    os.replace(temporary, directory / BROWSER_STEPS)
     _close_finished_tabs(home, campaign_id, directory, config, url)
     # A solved check lasts about two minutes and this card resumes later than that, so the person finishes the page's
     # own button too (Create account, Sign up): OMA clicking it on its next run comes too late.
@@ -2402,8 +2378,9 @@ def ask_browser_step(home: Path, campaign_id: str, agent_id: str, task_id: str, 
              "answer Done. OMA does the rest itself: the email, signing in and the form.")
     return {"status": "asked", "block_card": {"tool": "kanban_block", "task_id": task_id, "reason": block},
             "message": "Block your card now with kanban_block, using block_card's task_id and reason, and end this "
-                       "run. Leave the tab open. The person presses the form's own button right after the check (a "
-                       "solved check expires before your next run), so never tell them you will click it. When the "
+                       "run. Leave the tab open: OMA keeps the page there for the person, and opens it again when it is "
+                       "gone, so never tell them to hurry. The person presses the form's own button right after the "
+                       "check (a solved check expires before your next run), so never tell them you will click it. When the "
                        "card resumes, open the same page in your browser again (the session keeps its cookies), see "
                        "where it is, and carry on yourself: confirm an email from the listing inbox, finish signing "
                        "in, read the form."}
@@ -2425,6 +2402,24 @@ def active_browser_step(home: Path, campaign_id: str, task_id: str) -> dict | No
     return step
 
 
+def open_browser_steps(home: Path, campaign_id: str, since: datetime) -> list[dict]:
+    """The steps asked after ``since`` whose card isn't finished, each with its ``task_id`` and ``board``.
+
+    ``waits`` is true while the card is blocked on the step, and false once it runs again and uses the page itself.
+    """
+    directory, config = _campaign(home, campaign_id)
+    _, board = _publisher(home, config)
+    steps = []
+    for task_id, step in _browser_steps(directory).items():
+        if not isinstance(step, dict) or datetime.fromisoformat(str(step.get("asked_at"))) < since:
+            continue
+        waits = active_browser_step(home, campaign_id, task_id) is not None
+        card = None if waits else _publisher_card(home, board, task_id)[0]
+        if waits or (card is not None and card[1] in ("ready", "running")):
+            steps.append({**step, "task_id": task_id, "board": board, "waits": waits})
+    return steps
+
+
 def _input() -> dict:
     payload = sys.stdin.buffer.read(_MAX_DRAFT_BYTES + 1)
     if len(payload) > _MAX_DRAFT_BYTES:
@@ -2444,8 +2439,9 @@ def main(argv=None) -> int:
                "Choose one connected destination as account per save; OMA refuses a save without one. "
                "To publish to more than one account, submit a separate publication for each. Replies also require a target. "
                "A pull request is kind pull-request on platform github: account {id: owner/repo}, target {id: base "
-               "branch, url: the repository page}, content.title the pull request title and content.text its "
-               "description with the exact change. OMA opens it only after approval. "
+               "branch, url: the repository page}, content.title the pull request title, content.text its "
+               "description with the exact change, and outcome what gets better once it is live, in one short plain "
+               "line: the heading the owner reads. OMA opens it only after approval. "
                "delivery person: the owner posts it from their own account (OMA never posts it); no connected account "
                "is needed, post_by says until when it is worth posting, and the owner taps \"I posted it\" in "
                "Approvals.")

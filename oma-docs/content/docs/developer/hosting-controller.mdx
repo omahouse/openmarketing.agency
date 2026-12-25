@@ -31,7 +31,7 @@ Run each command from the installation directory, as the installation's administ
 | 3 | `sudo oma tunnel start --output json` | Starts the connector and checks it. Returns `{"state":"ready"}`. Publishes nothing. |
 | 4 | `sudo oma register --email EMAIL --password-stdin --output json` | Creates the first Console owner. Returns `{"registered":true}`. |
 | 4b | `sudo oma configure-agents --settings-stdin --output json` | Optional. Gives both agents a model so the owner skips agent setup. See [configure-agents](#configure-agents). |
-| 5 | `sudo oma console provision --output json` | Applies the reserved Console URL, asks the controller to publish it, and requests routes for app aliases. Returns `consoleUrl` and `status` (`pending` or `live`). |
+| 5 | `sudo oma console provision --output json` | Applies the reserved Console URL, asks the controller to publish it, and requests routes for app aliases. Returns `consoleUrl` and `status` (`pending` or `live`), plus `appPublication` with its own `hostnames` and `status` when there are app aliases to publish. |
 
 `oma hosting enroll` reads at most 4,096 bytes from stdin and strips one trailing newline. It refuses a TTY on stdin.
 
@@ -57,7 +57,7 @@ This enrolls and then queues a detached worker (`oma _hosting-managed-apply`) th
  "hostKeys": true}
 ```
 
-`provider`, `modelId`, `baseUrl` and `modelKey` are required. `baseUrl` must be HTTPS. `composioHeader` is `x-api-key` or `x-consumer-api-key`. `hostKeys` (`true` or `false`) is for a host that supplies the keys itself: the Console then asks the owner for no model or Composio key, and keeps the host's model. With it, the host can run the command again to replace the keys it supplied, as long as the agents still use its model. Other keys are refused. The input limit is 4,096 bytes.
+`provider`, `modelId`, `baseUrl` and `modelKey` are required. `baseUrl` must be HTTPS. `composioHeader` is `x-api-key` or `x-consumer-api-key`. `hostKeys` (`true` or `false`) is for a host that supplies the keys itself: the Console then asks the owner for no model or Composio key, and keeps the host's model. Composio's project and wallet are then the host's too: OMA doesn't ask the owner to turn on Instant, add credits or enter their own app credentials in Composio, and a tool that needs such credentials says it can't be connected yet. With it, the host can run the command again to replace the keys it supplied, as long as the agents still use its model. Other keys are refused. The input limit is 4,096 bytes.
 
 | Output | Meaning |
 | --- | --- |

@@ -1,6 +1,6 @@
 ---
 name: x-thread
-version: 2
+version: 3
 contract: 2
 description: >-
   Makes one X thread for a software company or its founder, from named inputs: brand, account,
@@ -9,7 +9,7 @@ description: >-
 humanize: false
 ---
 
-# X thread (v2)
+# X thread (v3)
 
 Read `references/contract-2.md` first. It defines the input, the output, the Truth rule, the jobs, the angles and the gates.
 Output field: each draft has `posts` (a list of strings, in order) in place of `text`.
@@ -28,7 +28,7 @@ If the named items hold one fact or one opinion, the thread is wrong. Return `ne
 4. Write post 1 after you list the units, so that it holds the best of them (see "Post 1" below).
 5. Write one unit in each later post. Start each with its label ("1/", "2.", or a short section word). One idea, with one concrete value from the material, 120 to 280 characters. Two units that say the same thing become one post.
 6. Put proof where the claim is: a number next to its source and conditions ("on 40 test databases, 2026-11"). A thread that claims a result says one honest limit, when the material holds one.
-7. Last one or two posts: the link (only if allowed), and one ask at most ("try it", "the template is in the docs").
+7. Last one or two posts: the link (`brief.link` as it is, only if allowed), and one ask at most ("try it", "the template is in the docs").
 8. Write draft B: the same units, a different post 1 (another opening form) and, where it helps, another order.
 9. Write `claims` for each draft: one entry for each fact or opinion in any post, with the ids that hold it. Read each claim against its item: the same number, the same group, no stronger word. Change or delete a sentence that the item does not hold.
 10. Check every gate and rule. Fix a failure and check again. Pick the draft with the stronger post 1. Return the JSON only.
@@ -114,7 +114,7 @@ Why it fails: post 1 promises and says nothing; posts 2 and 3 have no fact; the 
 
 ```json
 {
-  "function": "x-thread", "version": 2, "contract": 2, "status": "ok", "needs": [],
+  "function": "x-thread", "version": 3, "contract": 2, "status": "ok", "needs": [],
   "drafts": [
     {"label": "A", "posts": ["Set up a café rota that follows your till, in 18 minutes (median). 5 steps ↓", "1/ Connect the till. Square and SumUp work today.", "…"],
      "uses": ["m11"],

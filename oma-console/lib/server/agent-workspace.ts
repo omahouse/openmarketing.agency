@@ -9,6 +9,7 @@ import { z } from "zod";
 import { catalogError, modelCatalog, speeds, speedsFor, takesApiKey, type ModelCatalog } from "../model-catalog";
 
 import { composioSignInLink, unconnectedTools } from "../campaign-tools-view";
+import type { DirectoryMail } from "../directory-mail";
 import { publicationNoteField } from "../publication-note";
 import { hostKeysMessage, hostSuppliesKeys } from "./host-keys";
 
@@ -39,6 +40,10 @@ const targetStats = z.object({ score: targetCount, comments: targetCount, shares
 export const deliveryStates = ["queued", "held", "going_out", "blocked"] as const;
 /** Where a directory listing that went out stands: sent (the directory may still review it) or live. */
 export const listingState = z.enum(["sent", "live"]);
+/** A directory's mail OMA didn't open: who sent it, when, why it stayed closed, and where the owner finds it. */
+export const directoryMail = z.object({ from: z.string(), received_at: z.number().int().positive(), why: z.string(),
+  inbox: z.string().optional(), link: z.url({ protocol: /^https$/ }).optional().catch(undefined) })
+  .transform(({ received_at, ...mail }): DirectoryMail => ({ ...mail, receivedAt: new Date(received_at * 1000).toISOString() }));
 export const nativeCampaignPublication = z.object({
   id: publicationId, revision: publicationRevision,
   status: z.enum(["pending_approval", "approved", "publishing", "published", "failed"]),
@@ -87,6 +92,8 @@ export const nativeCampaignPublication = z.object({
     parent: z.object({ id: z.string().optional(), url: z.string().optional(), title: z.string().optional(),
       author_name: z.string().optional(), author_handle: z.string().optional(), text: z.string().optional(),
       posted_at: z.string().optional(), stats: targetStats.optional() }).optional() }).optional(),
+  // A website change: what gets better once it is live, the heading its owner reads; absent from an older oma-agent.
+  outcome: z.string().optional(),
   target_type: z.string().optional(), rationale: z.string().optional(), checks: z.array(z.string()).optional(),
   author: z.string().optional(),
   // Made again after the owner skipped an earlier draft: why they skipped it. Reasons stay plain strings, so one a newer
@@ -99,7 +106,7 @@ export const nativeCampaignPublication = z.object({
     .or(z.object({ posted_by: z.literal("person"), by: z.string(), url: z.string().optional(), published_at: z.string() }))
     .or(z.object({ error: z.string(), next_step: z.enum(["manual", "wait_for_message", "revise", "reconnect", "already_listed",
       "needs_input", "account_password", "paid_only", "sign_in_only", "site_broken", "captcha_only", "sender_mismatch",
-      "add_badge", "badge_only"]).optional(), questions: z.array(z.string()).optional(),
+      "add_badge", "badge_only"]).optional(), questions: z.array(z.string()).optional(), mail: directoryMail.optional(),
       // The owner dropped this delivery after its card was blocked: it is final.
       dropped_by: z.string().optional() }))
     .nullable(),
@@ -187,6 +194,10 @@ const campaign = record.extend({
   goals: strings, plans: strings, board: z.string(),
   /** The plan's short flow, as the team lead saved it; read with `readSavedPlanFlow`, which refuses a malformed one. */
   flow: z.unknown().optional(),
+  /** The short flow of the campaign's play, sent only until the campaign has its own. */
+  playFlow: z.unknown().optional(),
+  /** How far the setup of a campaign of the onboarding plan is, until it first runs. An `idea`, which nobody picked yet, has no plan of its own. */
+  setup: z.enum(["idea", "planning", "blocked", "installing", "failed", "installed"]).optional().catch(undefined),
   /** What the team lead learned running the campaign: its `learnings.md`, as Markdown. */
   learnings: z.string().optional(),
   /**
@@ -617,8 +628,11 @@ export async function prepareStandaloneModel(input: unknown, { requireComposio =
   return { update: checked.update, catalog };
 }
 
-/** Save the shared model, pass the key only to the two sync calls, and confirm both profiles. */
-export async function saveStandaloneModel(input: unknown, options: { requireKey?: boolean; requireComposio?: boolean } = {}): Promise<StandaloneModelResult> {
+/**
+ * Save the shared model, pass the key only to the two sync calls, and confirm both profiles. `hostKeys` tells the agent
+ * the hosting service supplies the keys, so it doesn't ask the owner to look after Composio either.
+ */
+export async function saveStandaloneModel(input: unknown, options: { requireKey?: boolean; requireComposio?: boolean; hostKeys?: boolean } = {}): Promise<StandaloneModelResult> {
   const checked = await prepareStandaloneModel(input, { requireComposio: options.requireComposio });
   if (!checked.update) return { error: checked.error };
   const { catalog } = checked;
@@ -630,6 +644,7 @@ export async function saveStandaloneModel(input: unknown, options: { requireKey?
     const { revisions } = standaloneRevisions.parse(await workspaceRequest("/workspace/agents/model", {
       ...settings, ...(composioUrl ? { composioUrl } : {}),
       ...(modelKey ? { setModelKey: true } : {}), ...(header ? { setComposioKey: header } : {}),
+      ...(options.hostKeys ? { hostKeys: true } : {}),
     }, "POST"));
     for (const id of standaloneIds) {
       // Only the default agent gets the Composio MCP server and its key.
@@ -760,6 +775,8 @@ const toolConnections = z.object({
   configured: z.boolean(), connections: z.record(toolkitSlug, z.boolean().nullable()),
   instant: z.record(toolkitSlug, z.boolean()).optional(),
   revision: revision.optional(),
+  // The campaign's own plan is still being written: these are the apps its play always uses, to sign in to meanwhile.
+  early: z.boolean().optional(),
   // Older agents send none; a shape this Console doesn't know leaves the reuse choices out, never the tools.
   elsewhere: z.array(elsewhereTool).max(256).optional().catch(undefined),
   // Old Agents included undeclared recommendations; do not render them or treat them as required for start.
@@ -770,7 +787,7 @@ const toolConnections = z.object({
     z.array(toolIntegration).optional(),
   ),
 });
-/** `hostKeys`: Composio isn't set up, and the hosting service is the one to add it. */
+/** `hostKeys`: the hosting service runs Composio with its own key, so its project, wallet and credentials aren't the owner's to set up. */
 export type CampaignToolConnections = z.infer<typeof toolConnections> & { hostKeys?: boolean };
 
 /** Read saved source and per-source readiness; older agents return only the Composio check. */
@@ -815,8 +832,7 @@ export async function refreshCampaignToolConnections(id: string, fresh = false):
 function parseCampaignToolConnections(value: unknown): CampaignToolConnections {
   const result = toolConnections.safeParse(value);
   if (!result.success) throw new WorkspaceRequestError(502, "The agent workspace returned invalid tool connections.");
-  // Without Composio, only the host can add it: the owner has no key to enter.
-  return !result.data.configured && hostSuppliesKeys() ? { ...result.data, hostKeys: true } : result.data;
+  return hostSuppliesKeys() ? { ...result.data, hostKeys: true } : result.data;
 }
 
 /**

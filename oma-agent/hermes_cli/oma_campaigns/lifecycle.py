@@ -22,6 +22,7 @@ from hermes_cli.oma_campaigns.kickoff import queue_kickoff
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _install_lock, _status, ensure_analyst
 from hermes_cli.oma_campaigns.instructions import queue_if_pending as queue_instructions
 from hermes_cli.oma_campaigns.plan_flow_card import ask_for_flow
+from hermes_cli.oma_campaigns.plan_hold import hold_work
 from hermes_cli.oma_campaigns.plan_review import on_resume as review_plan_on_resume
 from hermes_cli.oma_campaigns.role_jobs import AWAITING_ACTIVATION
 from hermes_cli.oma_campaigns.schema import validate_record
@@ -280,19 +281,22 @@ def set_lifecycle(home: Path, campaign_id: str, target: str) -> dict:
         # start, also a role job that has not run yet or that a plan change made again.
         has_kickoff = bool(config.get("kickoff"))
         first_start = kickoff_pending(config)
+        # Tools the owner changed before this start: the team lead updates the plan first, and all else waits for it.
+        config = review_plan_on_resume(home, config, status["kanban_board"])
+        # A draft had no board when the owner saved its instructions, so its first start queues the team lead's card.
+        # The first tasks wait for it, so it comes before them.
+        queue_instructions(home, config, status["kanban_board"])
         config = queue_kickoff(home, config, status["kanban_board"])
         if first_start:
             from hermes_cli.oma_campaigns.app_logins import queue_check_at_start
 
             queue_check_at_start(home, config)
+        ask_for_flow(home, config, status["kanban_board"])
+        held = hold_work(home, config, status["kanban_board"])
         if mode != "control":
             if mode in ("yolo", "approve"):
                 _activate_new_jobs(profiles)
-            _prepare_recurring_jobs(profiles, first_runs=not has_kickoff)
-        config = review_plan_on_resume(home, config, status["kanban_board"])
-        # A draft had no board when the owner saved its instructions, so its first start queues the team lead's card.
-        queue_instructions(home, config, status["kanban_board"])
-        ask_for_flow(home, config, status["kanban_board"])
+            _prepare_recurring_jobs(profiles, first_runs=not has_kickoff and not held)
         atomic_config_write(path, {**config, "lifecycle_state": "resumed"})
         from hermes_cli.oma_campaigns.watchers_cron import start_watchers
 

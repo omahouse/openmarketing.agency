@@ -31,7 +31,8 @@ everything in its control: the page, the people who already know the brand, the 
    `started`: the day people were told stays. When `day_changed` names a new day, save it and say why in the review;
    the writer puts it in the launch page, and the social campaigns get a share.
 2. **Make:** every public word with a pinned writing function, every image and video with a pinned asset function (see
-   "Calling a function"). The designer and the video maker draw only from the captures manifest.
+   "Calling a function"). The designer and the video maker draw only from the captures manifest; a part the film still
+   needs is taken from the brand's public pages and added to it.
 3. **Approve:** a person approves every launch page, with its gallery, in every mode. The film's YouTube upload, the
    email and the badge follow the campaign's OMA approval mode ("Approvals").
 4. **Schedule (end of week 1):** `ready.py` stage `schedule`, then the publisher submits the launch for its day.
@@ -134,7 +135,7 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 ## Assets
 | Asset | Spec | Function |
 |---|---|---|
-| Captures | 2,000 px wide or more, the brand's own pages, checked for personal data | `product-capture` |
+| Captures | The main job in parts, and screens 2,000 px wide or more; the brand's own pages, checked for personal data | `product-capture` |
 | Thumbnail | 240 x 240; an animated GIF works; 3 MB at most | `ph-gallery` |
 | Gallery | 1270 x 760, 4 to 8; slide 1 the product working | `ph-gallery` |
 | Launch film | 1920 x 1080, 40 to 75 seconds; its form, idea and look chosen for this product (`direction` in the spec), never a headline-and-card tour; a stranger learns what it is, who it is for, four or more things it does and the offer; H.264, with `CREDITS.md`; on YouTube 12 hours before launch ("The film on YouTube") | `launch-film` |
@@ -205,9 +206,10 @@ it to the brand's channel itself, whatever other campaigns the brand runs there:
 2. **The upload (writer, the day the film passes its gates and claim check):** the orchestrator queues it at once.
    Save a `post` publication for `youtube`, due now and without `--planned`, so the owner is asked at once and not in
    the daily approval round, like this [example](../../references/product-launches.md#product-hunt-launch-film): the
-   title is the page's name and tagline, the description the page's own description, the product's link, and the
-   credits the licences in `CREDITS.md` ask for, and the media are `film.mp4` and `cover.jpg` from the newest
-   `launch-film` preview. OMA refuses it without the cover or those credits, and says what to add.
+   title is the page's name and tagline, the description the page's own description, the product's link with
+   the name `?ref=launch-film-yt` ([links that people see](../../references/tracked-links.md)), and the credits the
+   licences in `CREDITS.md` ask for, and the media are `film.mp4` and `cover.jpg` from the newest `launch-film`
+   preview. OMA refuses it without the cover or those credits, and says what to add.
 3. **Approval:** the owner plays the film in Approvals and approves it there, under the campaign's mode. When YouTube
    isn't connected, save the draft all the same, with the brand's channel or name as `account`: its Approve button
    leads the owner to connect YouTube. Open no card for it, and nothing else waits meanwhile.

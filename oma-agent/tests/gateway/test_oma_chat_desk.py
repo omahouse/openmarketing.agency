@@ -1,15 +1,21 @@
 """Blocked tasks go to the owner's chat agent as one group; code keeps the limits, the summary and the safety net."""
 
+import asyncio
 from datetime import datetime
 import time
 
+from aiohttp import web
+from aiohttp.test_utils import TestClient, TestServer
 import pytest
 
 from gateway import oma_chat_desk, session_automation
+from gateway.config import Platform
+from gateway.oma_chat_delivery import WAKE_TEXT
 from gateway.oma_notifications import OmaNotifications
 from gateway.platforms.base import SendResult
 from gateway.platforms.event import MessageEvent
-from gateway.session_context import _SESSION_TURN_EVENT, get_session_env
+from gateway.session_context import _SESSION_TURN_EVENT, clear_session_vars, get_session_env, set_session_vars
+from gateway.session_results import execution_result
 from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.oma_campaigns.owner_posts import owner_chat_actor
@@ -20,6 +26,7 @@ from tests.gateway.test_automation_notification_category import _native_owner
 from tests.gateway.test_oma_notifications import (  # workspace and its bundle are fixtures
     USER, _telegram_runner, bundle, configure, workspace,
 )
+from tests.waiting import async_wait_until
 
 __all__ = ["bundle", "workspace"]
 
@@ -213,3 +220,37 @@ def test_a_turn_oma_started_has_no_owner_in_it(workspace, monkeypatch):
     with pytest.raises(ValueError, match="not the owner"):
         owner_chat_actor()
     assert preferences.main(["quiet", "off"]) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("path", "headers", "body", "automatic"), [
+    ("/v1/runs", {"X-OMA-Console-Run": "1"}, {"input": "make it short"}, ""),
+    ("/v1/runs", {}, {"input": WAKE_TEXT}, "1"),
+    ("/v1/chat/completions", {}, {"messages": [{"role": "user", "content": "[kanban] Board updated."}]}, "1"),
+])
+async def test_only_a_message_written_in_the_console_has_the_owner_in_it(api, owner, monkeypatch, path, headers, body,
+                                                                         automatic):
+    """Every turn of the API server runs ``internal``, so the Console's own mark tells a person from a wake."""
+    api._api_key = "fixture-gateway-key"
+    owner.runner.adapters = {Platform.API_SERVER: api}
+    seen = []
+
+    async def handle(event):
+        tokens = set_session_vars(platform="api_server", turn_event=event)
+        try:
+            seen.append((event.internal, get_session_env("HERMES_SESSION_AUTOMATIC")))
+        finally:
+            clear_session_vars(tokens)
+        execution_result.get()["result"] = {"final_response": "done"}
+        return "done"
+
+    owner.runner._handle_message = handle
+    app = web.Application()
+    app.router.add_post("/v1/runs", api._handle_runs)
+    app.router.add_post("/v1/chat/completions", api._handle_chat_completions)
+    async with TestClient(TestServer(app)) as client:
+        response = await client.post(path, json=body, headers={"Authorization": "Bearer fixture-gateway-key", **headers})
+        assert response.status in (200, 202), await response.text()
+        await async_wait_until(lambda: seen, timeout=10, what="the turn to run")
+        await asyncio.gather(*api._active_run_tasks.values())
+    assert seen == [(True, automatic)]

@@ -212,6 +212,11 @@ _SNAPSHOTS: tuple[tuple[str, Optional[str], str, dict], ...] = (
     ("anthropic", _ANTHROPIC_URL, "anthropic-pricing-2026-11", {
         ("claude-fable-5-2", "claude-mythos-5-2"): _FABLE_5_2,
     }),
+    # Opus 5.6 keeps the Opus 5.5 rates; Sonnet 5.6 cache hits are 0.05x input.
+    ("anthropic", _ANTHROPIC_URL, "anthropic-pricing-2026-12", {
+        "claude-opus-5-6": _OPUS_5_5,
+        "claude-sonnet-5-6": ("2.00", "10.00", "0.10", "2.50"),
+    }),
     ("openai", "https://openai.com/api/pricing/", "openai-pricing-2026-03-16", {
         "gpt-4o": ("2.50", "10.00", "1.25"), "gpt-4o-mini": ("0.15", "0.60", "0.075"),
         "gpt-4.1": ("2.00", "8.00", "0.50"), "gpt-4.1-mini": ("0.40", "1.60", "0.10"),
@@ -262,6 +267,9 @@ _SNAPSHOTS: tuple[tuple[str, Optional[str], str, dict], ...] = (
     }),
     ("bedrock", _BEDROCK_URL, "anthropic-list-2026-11", {
         "anthropic.claude-fable-5-2": _FABLE_5_2,
+    }),
+    ("bedrock", _BEDROCK_URL, "anthropic-list-2026-12", {
+        "anthropic.claude-opus-5-6": _OPUS_5_5,
     }),
     ("bedrock", _BEDROCK_URL, "bedrock-pricing-2026-06", {"anthropic.claude-sonnet-5": _SONNET}),
     ("bedrock", _BEDROCK_URL, "bedrock-pricing-2026-04", {

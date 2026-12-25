@@ -53,7 +53,7 @@ function standing(item: CampaignPublication, now: number) {
   const at = item.scheduledAt ? Date.parse(item.scheduledAt) : NaN;
   if (item.status === "published" && item.result?.postedByPerson) return youPosted(name);
   if (readyToPost(item)) return "Approved. It waits for you to post it from your account.";
-  if (item.status === "published") return item.kind === "pull-request" ? "The pull request is open. Review it and merge it on GitHub." : `It went out on ${name}.`;
+  if (item.status === "published") return item.kind === "pull-request" ? "This change is ready on GitHub. Open it, check it and press “Merge pull request”." : `It went out on ${name}.`;
   // Queued, held until its time, going out, or blocked on the owner, as oma-agent reports it.
   if (item.deliveryState && item.delivery !== "person") {
     const { label, detail } = deliveryStatus({ state: item.deliveryState, at: item.scheduledAt, wait: item.platformWait,
@@ -210,6 +210,8 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
     {pending && person && <p className="ap-note">{youPostWhy(publication)}{youPostConnectHref(publication, campaignId)
       && <> <Link href={youPostConnectHref(publication, campaignId)}>Connect {platformName(publication.platform)}</Link></>}</p>}
     {editable && <p className="ap-hint"><Pencil size={13} strokeWidth={2.4} aria-hidden="true" />Click the text to correct it</p>}
+    {/* What a website change does for them comes first; the preview below shows it as GitHub will. */}
+    {publication.outcome && <h2 className="q-h">{publication.outcome}</h2>}
     <BrandMarks campaign={campaignId}><NativePreview item={shown} edit={editable ? { setText, setTitle } : undefined} /></BrandMarks>
 
     {(budget || titles) && <div className="nchecks" aria-label="Length">

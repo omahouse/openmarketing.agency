@@ -9,10 +9,13 @@
 //   <Stage>     the root: the look, the grounds the film moves through, and the checks. A failed check names its fix.
 //   <Say>       the words: any place, any size, several ways to arrive. Statements, captions, big results.
 //   <Screen>    the product's real screen (a 2x capture), sharp, the camera moving between regions of it.
+//   <Piece>     one real part of the product by itself (its field, its button, a result), large on the film's own ground: placed,
+//               moved, pressed, changed. <InPlace> writes in it where its own words stood. capturesOf() reads the captures.
 //   <Product>   a component rebuilt at its own size from the capture, the camera moving between regions of it.
 //   <Cursor>    someone using it: travels, rests, clicks. <Type> writes into a field, <Count> counts, <Arrive> brings a row
 //               in, <Mark> highlights, <Ring> points at a region of a screen.
 //   <Part>      a scene of your own, its sounds and changes kept in the checks.
+//   <OwnMotion> the product's own CSS motion (an icon, a loader, a switch), played by the film's clock.
 //   <Lockup>    the end card: mark, name, address and offer, held.
 //   <Score>     the music bed and every sound the blocks placed. Last inside <Stage>.
 //   forms.tsx   the set pieces each form is built from (Ask, Flight, Talk, Rapid, Wall, Sheet, Lift, Wires).
@@ -49,6 +52,7 @@ const drawnIn = (stack: string) => (OWN_FACES.has(firstFace(stack)) ? stack : (S
 export const useBrandFont = (family: string, file: string, weight?: string) => {
   OWN_FACES.add(family.toLowerCase());
   const [handle] = React.useState(() => delayRender(`font ${family}`));
+  const [, arrived] = React.useState(false);
   React.useEffect(() => {
     fetch(staticFile(file))
       .then((r) => r.arrayBuffer())
@@ -65,6 +69,7 @@ export const useBrandFont = (family: string, file: string, weight?: string) => {
       })
       .then((loaded) => {
         (document.fonts as unknown as { add: (f: FontFace) => void }).add(loaded);
+        arrived(true); // the film draws once more, and <Stage> measures its words in the brand's own lettering
         continueRender(handle);
       })
       .catch(() =>
@@ -246,13 +251,19 @@ export const useMove = (...ats: number[]) => {
   for (const a of ats) if (!reg.moves.includes(a)) reg.moves.push(a);
 };
 
+/** Inside a <Part>, which drifts and comes forward as one: how large it has grown by its end (1 when it is `still`), 0 outside one.
+ *  What stands in it does not drift by itself as well. */
+const InScene = React.createContext(0);
+/** px on the frame for one px of the picture a block lies on, where it is known. */
+const UnitContext = React.createContext(1);
+
 /**
  * A scene of your own, on screen from `from` to `to` (it cuts in and out; animate inside it). Outside its time it stays
  * mounted and hidden, so the clicks, keys and changes inside it keep their sounds and count in the checks: use it in
  * place of `if (f < from) return null`. The whole scene drifts and pushes in slowly, as the stage's own shots do, so a hold
  * is never a dead stop; `still` turns that off, for a scene whose own camera already moves or one that must sit exactly on
  * what is under it. `over`: it lies over another shot on purpose (a panel, a clock). `box`: the part of the frame it takes,
- * when it stands beside a shot.
+ * when it stands beside a shot; it tells the checks and places nothing, so position what is inside in the film's own px.
  */
 export const Part: React.FC<{ from: number; to: number; does?: string; box?: Box; over?: boolean; still?: boolean; children: React.ReactNode }> = ({ from, to, does, box, over, still, children }) => {
   const f = useCurrentFrame();
@@ -266,7 +277,78 @@ export const Part: React.FC<{ from: number; to: number; does?: string; box?: Box
   const push = Math.min(0.012, 0.05 / Math.max(1, (to - from) / fps));
   const idle = live(f, { fps, drift: l.pace.drift * 0.55, push, start: from, roll: l.pace.roll * 0.5, seed: from + 3 });
   const life = still ? undefined : `translate(${idle.x}px, ${idle.y}px) rotate(${idle.rotate}deg) scale(${1.025 * idle.scale})`;
-  return <AbsoluteFill style={f >= from && f < to ? { transform: life } : { display: 'none' }}>{children}</AbsoluteFill>;
+  return (
+    <AbsoluteFill style={f >= from && f < to ? { transform: life } : { display: 'none' }}>
+      <InScene.Provider value={still ? 1 : 1.025 * Math.exp((push * (to - from)) / fps)}>{children}</InScene.Provider>
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * The product's own CSS motion (an icon, a loader, a switch, a menu that opens), played by the film's clock. A render steps from frame
+ * to frame, so motion left to the browser jumps or stands still; nobody needs to write it again. Put the site's own markup inside and
+ * its rules in `css`: delays, easing, turning points and staggering come out as on the site.
+ *
+ * An animation: put the class or attribute that starts it on the markup already (a rule on :hover needs a class in its place). It
+ * plays from frame `at`, and again from each frame in `again`; before that the drawing is at rest. `speed`: 2 is twice as fast.
+ *
+ * A switch between two states: `state={['data-state', 'off', 'on']}` names the attribute the site changes (data-state, aria-pressed,
+ * class) with its value before and after, and `flips` the frames it is pressed. The site's own transition plays between the two, and
+ * only one state shows once it is through.
+ */
+export const OwnMotion: React.FC<{
+  css: string;
+  at?: number;
+  again?: number[];
+  speed?: number;
+  state?: [attribute: string, before: string, after: string];
+  flips?: number[];
+  children: React.ReactNode;
+}> = ({ css, at: start = 0, again = [], speed = 1, state, flips = [], children }) => {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const root = React.useRef<HTMLDivElement>(null);
+  useMove(...(state ? flips : [start, ...again]));
+  React.useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const since = (from: number) => ((f - from) * 1000 * speed) / fps;
+    if (state) {
+      const [name, before, after] = state;
+      const parts = Array.from(el.querySelectorAll(`[${name}]`)).filter((x) => [before, after].includes(x.getAttribute(name) ?? ''));
+      if (!parts.length) refuse(`<OwnMotion> state: nothing inside has ${name}="${before}" or ${name}="${after}": name the attribute the site itself changes, and its two values`);
+      const pressed = flips.filter((x) => f >= x);
+      const now = pressed.length % 2 ? after : before;
+      const put = (value: string) => parts.forEach((x) => x.setAttribute(name, value));
+      if (pressed.length) {
+        // the browser starts a transition only from a state it has drawn once; one that this frame started already must not
+        // run on from where it stands when the scene is drawn a second time
+        put(now === after ? before : after);
+        for (const a of el.getAnimations({ subtree: true })) if (a instanceof CSSTransition) a.cancel();
+      }
+      put(now);
+      for (const a of el.getAnimations({ subtree: true })) {
+        a.pause();
+        a.currentTime = since(Math.max(0, ...pressed));
+      }
+      return;
+    }
+    const last = Math.max(start, ...again.filter((x) => x <= f));
+    for (const a of el.getAnimations({ subtree: true })) {
+      if (f < start) a.cancel(); // at rest: its first keyframe may be a line not drawn yet
+      else {
+        a.pause();
+        a.currentTime = since(last);
+      }
+    }
+  });
+  // fresh on every frame: motion that has ended, or was hidden, is not listed again, and frames may be drawn in any order
+  return (
+    <div key={f} ref={root} style={{ display: 'contents' }}>
+      <style dangerouslySetInnerHTML={{ __html: css }} />
+      {children}
+    </div>
+  );
 };
 
 export type GroundCue = {
@@ -322,6 +404,8 @@ const Grounds: React.FC<{ cues: GroundCue[] }> = ({ cues }) => {
 
 /** The share of a line that may be crossed: a cursor, a spark, the tip of something passing. */
 const CROSSED = 0.06;
+/** The share of a line that may stand on a box of its own colour: about one letter. A film that reads well has none. */
+const LOST = 0.03;
 
 /** Stops the render, on one line: the render prints only the first line of an error, and the film's own words may hold line
  *  breaks, which would hide the fix. */
@@ -331,11 +415,11 @@ export const refuse: (message: string) => never = (message) => {
 };
 
 // in the film's own px, also when a contact sheet draws the film scaled down
-const boxOf = (el: Element, root: DOMRect) => {
-  const r = el.getBoundingClientRect();
+const inFilm = (r: DOMRect, root: DOMRect) => {
   const k = root.width / W || 1;
   return { l: (r.left - root.left) / k, t: (r.top - root.top) / k, r: (r.right - root.left) / k, b: (r.bottom - root.top) / k };
 };
+const boxOf = (el: Element, root: DOMRect) => inFilm(el.getBoundingClientRect(), root);
 const visible = (el: Element, root: Element) => {
   let o = 1;
   for (let e: Element | null = el; e && e !== root; e = e.parentElement) {
@@ -354,31 +438,6 @@ const isThing = (e: Element, root: Element, R: DOMRect) => {
   const b = boxOf(e, R);
   return (Math.min(b.r, W) - Math.max(b.l, 0)) * (Math.min(b.b, H) - Math.max(b.t, 0)) < W * H * 0.5;
 };
-/** Which of the frames drawn so far stood empty. A cut may leave the ground bare for up to 7 frames; longer, the film has stopped.
- *  One frame can't tell how long, and a render hands its frames out to several pages: frames up to 8 apart count as one stretch. */
-const EMPTY = new Map<number, boolean>();
-const EMPTY_FOR = 9;
-/** Nothing at all on the ground: no word, no drawing, no picture, no box with a colour or a border. */
-const isEmpty = (root: Element, R: DOMRect) => {
-  // one colour from edge to edge is a ground, whatever drew it; a pattern or a picture from edge to edge is not
-  const on = (e: Element, plain = true) => {
-    const b = boxOf(e, R);
-    const [w, h] = [Math.min(b.r, W) - Math.max(b.l, 0), Math.min(b.b, H) - Math.max(b.t, 0)];
-    return w > 24 && h > 24 && (!plain || w * h < W * H * 0.9);
-  };
-  for (const e of Array.from(root.querySelectorAll('*'))) {
-    if (e.closest('[data-ground]') || visible(e, root) < 0.2) continue;
-    if (e instanceof SVGGeometryElement || e.matches('img, video, canvas, image')) {
-      if (on(e, e instanceof SVGRectElement && !getComputedStyle(e).fill.startsWith('url'))) return false;
-      continue;
-    }
-    if (Array.from(e.childNodes).some((n) => n.nodeType === 3 && (n.textContent ?? '').trim())) return false;
-    const st = getComputedStyle(e);
-    const clear = /^(transparent|rgba\(0, 0, 0, 0\))$/.test(st.backgroundColor) && st.backgroundImage === 'none' && parseFloat(st.borderTopWidth) < 1;
-    if (!clear && on(e)) return false;
-  }
-  return true;
-};
 /** A filled box (a sheet of paper, a card, a panel): it hides what is under it, and words may stand on it. */
 const isPanel = (e: Element, root: Element, R: DOMRect) => {
   if (e === root || !root.contains(e) || e.closest('[data-ground]') || visible(e, root) < 0.5) return false;
@@ -388,12 +447,42 @@ const isPanel = (e: Element, root: Element, R: DOMRect) => {
   const b = boxOf(e, R);
   return (Math.min(b.r, W) - Math.max(b.l, 0)) * (Math.min(b.b, H) - Math.max(b.t, 0)) < W * H * 0.5;
 };
-/** How much of a line (0 to 1) is tangled with a drawing or a picture, over it or under it, so neither can be read: points along its
- *  rows, against what the browser finds there. Paper that piles up over a line buries it, which is a picture of its own. */
+/** Where the letters inside an element stand, row by row. Its own box is as wide as the place it was given. */
+const lettersOf = (el: Element, root: Element, R: DOMRect) => {
+  const rows: ReturnType<typeof boxOf>[] = [];
+  const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = texts.nextNode(); n; n = texts.nextNode()) {
+    if (!(n.textContent ?? '').trim() || !n.parentElement || visible(n.parentElement, root) < 0.5) continue;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    rows.push(...Array.from(range.getClientRects()).map((r) => inFilm(r, R)));
+  }
+  return rows;
+};
+/** What a component draws, piece by piece: its pictures and shapes, its panels, its rows of text. Not the empty space between them. */
+const piecesOf = (host: Element, root: Element, R: DOMRect) => [
+  ...lettersOf(host, root, R),
+  ...Array.from(host.querySelectorAll('*'))
+    .filter((e) => {
+      if (!(e instanceof SVGGeometryElement)) return isThing(e, root, R) || isPanel(e, root, R);
+      const st = getComputedStyle(e);
+      return visible(e, root) >= 0.5 && (st.fill !== 'none' || st.stroke !== 'none');
+    })
+    .map((e) => boxOf(e, R)),
+];
+/** The colour a filled box paints behind what stands on it; none for a see-through one, a picture or the film's ground. */
+const paints = (e: Element, root: Element) => {
+  if (e === root || !root.contains(e) || e.closest('[data-ground]') || visible(e, root) < 0.5) return '';
+  const st = getComputedStyle(e);
+  return st.backgroundImage !== 'none' || /^(transparent|rgba\(.+, 0(\.[0-4]\d*)?\))$/.test(st.backgroundColor) ? '' : st.backgroundColor;
+};
+/** How much of a line (0 to 1) can't be read: `tangled` with a drawing or a picture, over it or under it, or `lost` on a box of nearly
+ *  the words' own colour. Points along its rows, against what the browser finds there. Paper that piles up over a line buries it,
+ *  which is a picture of its own. */
 const crossed = (line: Element, root: Element, R: DOMRect) => {
   const range = document.createRange();
   range.selectNodeContents(line);
-  let [all, tangled] = [0, 0];
+  let [all, tangled, lost] = [0, 0, 0];
   for (const r of Array.from(range.getClientRects())) {
     if (r.width < 6 || r.height < 6) continue;
     const n = Math.max(3, Math.round((r.width / r.height) * 5));
@@ -404,10 +493,13 @@ const crossed = (line: Element, root: Element, R: DOMRect) => {
         if (own < 0) continue;
         all++;
         const over = found.slice(0, own);
-        if (!over.some((e) => isPanel(e, root, R)) && [...over, ...found.slice(own + 1)].some((e) => isThing(e, root, R))) tangled++;
+        if (over.some((e) => isPanel(e, root, R))) continue;
+        if ([...over, ...found.slice(own + 1)].some((e) => isThing(e, root, R))) tangled++;
+        const box = found.slice(own + 1).map((e) => paints(e, root)).find(Boolean);
+        if (box && contrast(getComputedStyle(found[own]).color, box) < 1.5) lost++;
       }
   }
-  return all ? tangled / all : 0;
+  return all ? { tangled: tangled / all, lost: lost / all } : { tangled: 0, lost: 0 };
 };
 
 /**
@@ -489,14 +581,18 @@ export const Stage: React.FC<{
         }
     }
     if (!reg.scored) problems.push('the film has no <Score>: put <Score music={{ src: \'music/bed.mp3\', startFrom }} /> last inside <Stage>');
-    const el = root.current;
+    const faces = new Set<string>();
+    (document.fonts as unknown as { forEach: (fn: (x: FontFace) => void) => void }).forEach((x) => faces.add(firstFace(x.family)));
+    // a typeface useBrandFont is still fetching: the words are measured when it is here, and the film draws again then
+    const el = Array.from(OWN_FACES).every((face) => faces.has(face)) ? root.current : null;
     if (el) {
       const bad = (el.innerText ?? '').match(PLACEHOLDER);
       if (bad) problems.push(`"${bad[0]}" is on screen at frame ${f}: real products never say it; write what the product really shows`);
       // the words as the viewer sees them: inside the frame, clear of each other and of the cards
       const R = el.getBoundingClientRect();
       const words = Array.from(el.querySelectorAll('[data-say]')).filter((x) => visible(x, el) > 0.5);
-      const cards = Array.from(el.querySelectorAll('[data-card]')).filter((x) => visible(x, el) > 0.5);
+      const cards = Array.from(el.querySelectorAll('[data-card]')).filter((x) => visible(x, el) > 0.5).map((x) => boxOf(x, R));
+      const pieces = Array.from(el.querySelectorAll('[data-bare]')).flatMap((x) => piecesOf(x, el, R));
       const label = (x: Element) => `"${(x.getAttribute('data-say') ?? '').slice(0, 40)}"`;
       const boxes = words.map((x) => boxOf(x, R));
       words.forEach((x, i) => {
@@ -509,18 +605,17 @@ export const Stage: React.FC<{
             problems.push(`${label(x)} and ${label(words[j])} overprint at frame ${f}: end the first before the second starts, or give them different places`);
         }
         // while it rests: for a frame or two at a cut, one scene may still be going as the next comes
-        const on = x.getAttribute('data-rest') === '1' ? crossed(x, el, R) : 0;
+        const { tangled: on, lost } = x.getAttribute('data-rest') === '1' ? crossed(x, el, R) : { tangled: 0, lost: 0 };
+        if (lost > LOST)
+          problems.push(`${Math.round(lost * 100)}% of ${label(x)} stands at frame ${f} on a box of nearly its own colour and can't be read: give the box a place clear of the words, or the words another place (a <Part>'s box only tells the checks where the scene stands: position what is inside yourself)`);
         if (on > CROSSED) problems.push(`${label(x)} and a drawing or a picture lie on each other at frame ${f} (${Math.round(on * 100)}% of the line): words stand on calm ground. End the line before the thing arrives, or give each its own place. When the thing only passes there (a wall still moving), bring the line in once it has settled`);
         if (x.getAttribute('data-over') === '1') return;
-        for (const c of cards) {
-          const o = boxOf(c, R);
-          if (Math.min(b.r, o.r) - Math.max(b.l, o.l) > 10 && Math.min(b.b, o.b) - Math.max(b.t, o.t) > 10)
-            problems.push(`${label(x)} sits on the product at frame ${f}: move the words or the shot's \`stage\` so neither covers the other`);
-        }
+        const meet = (p: typeof b, o: typeof b) => Math.min(p.r, o.r) - Math.max(p.l, o.l) > 10 && Math.min(p.b, o.b) - Math.max(p.t, o.t) > 10;
+        if (cards.some((o) => meet(b, o))) problems.push(`${label(x)} sits on the product at frame ${f}: move the words or the shot's \`stage\` so neither covers the other`);
+        else if (pieces.length && lettersOf(x, el, R).some((p) => pieces.some((o) => meet(p, o))))
+          problems.push(`${label(x)} sits on the product at frame ${f}: a \`bare\` product is not cropped, so what lies outside its focus still shows. Move the words or the shot's \`stage\`, or leave those pieces out while the words stand there`);
       });
       // every word in a typeface the film has the file of
-      const faces = new Set<string>();
-      (document.fonts as unknown as { forEach: (fn: (x: FontFace) => void) => void }).forEach((x) => faces.add(firstFace(x.family)));
       const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       for (let n = texts.nextNode(); n; n = texts.nextNode()) {
         const text = (n.textContent ?? '').trim();
@@ -538,7 +633,8 @@ export const Stage: React.FC<{
     <StageContext.Provider value={reg}>
       <LookContext.Provider value={l}>
         <GroundContext.Provider value={{ cues, ink }}>
-          <div ref={root} data-stage="" style={{ position: 'absolute', inset: 0, background: look.ground, overflow: 'hidden', fontFamily: l.font }}>
+          {/* lnum: some brand typefaces draw their digits like small letters, and "$10" reads as "$1o". Off where a font has only one kind. */}
+          <div ref={root} data-stage="" style={{ position: 'absolute', inset: 0, background: look.ground, overflow: 'hidden', fontFamily: l.font, fontFeatureSettings: '"lnum"' }}>
             <Grounds cues={cues} />
             {children}
           </div>
@@ -552,7 +648,8 @@ export const Stage: React.FC<{
 // The words
 
 /** Where words sit. `top`: over a shot on STAGE. `centre`: alone. `left`, `right`: a column beside a shot. `corner`: low and
- *  left, over a wide shot. `bottom`: under a shot on STAGE_HIGH. Or a box of your own. */
+ *  left, over a wide shot. `bottom`: under a shot on STAGE_HIGH. Or a box of your own: its words stand at its left and top unless
+ *  `align` and `valign` say otherwise. */
 export type Place = 'top' | 'centre' | 'left' | 'right' | 'corner' | 'bottom' | (Box & { align?: 'left' | 'center' | 'right'; valign?: 'top' | 'middle' | 'bottom' });
 const PLACES: Record<Exclude<Place, object>, Box & { align: 'left' | 'center' | 'right'; valign: 'top' | 'middle' | 'bottom' }> = {
   top: { x: 160, y: 56, w: W - 320, h: 170, align: 'center', valign: 'middle' },
@@ -1067,8 +1164,9 @@ const checkText = (root: HTMLElement, minText: number, panel: Box | null, surfac
  * layout), and tell the stage the smallest text it holds (`minText`, px). The camera moves between `focus` boxes; at every
  * focus the smallest text is at least 30 px on screen, so a region too big for the stage is cropped around its centre,
  * not shrunk. `stage` sets where on screen it sits (default STAGE, under a line). `enter` is the frame it arrives, `leave`
- * the frame it starts leaving. `bare` draws it straight on the ground with no card (an object, not a panel). `bleed` lets
- * it run off the frame (a tall list rising out of the bottom edge).
+ * the frame it starts leaving. `bare` draws it straight on the ground with no card (an object, not a panel) and crops
+ * nothing: what lies outside the focus stays in view. `bleed` lets it run off the frame (a tall list rising out of the
+ * bottom edge).
  */
 export const Product: React.FC<
   ShotProps & {
@@ -1244,7 +1342,7 @@ export const Product: React.FC<
           {/* the card under the region: its shadow is the product's weight on the ground */}
           <div
             ref={card}
-            data-card=""
+            data-card={bare ? undefined : ''}
             style={{
               position: 'absolute',
               left: L,
@@ -1267,7 +1365,7 @@ export const Product: React.FC<
               color: l.onSurface,
             }}
           >
-            <div ref={body} style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }}>
+            <div ref={body} data-bare={bare ? '' : undefined} style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }}>
               {children}
             </div>
           </div>
@@ -1335,7 +1433,7 @@ export const Screen: React.FC<
         `<Screen> ${src} focus at frame ${k.at}: a ${k.box.w} x ${k.box.h} region shows at ${Math.round(k.box.w * z)} x ` +
           `${Math.round(k.box.h * z)} px, too small for the ${stage.w} x ${stage.h} stage (a close-up fills 60% of it; the capture is shown at ${MAX}x at most, to ` +
           `stay sharp). Frame at least ${Math.ceil((stage.w * 0.6) / z)} x ${Math.ceil((stage.h * 0.45) / z)} capture px, or use a ` +
-          `sharper (larger) capture, or rebuild this part as a <Product>.`,
+          `sharper (larger) capture, or take this part by itself (parts in the capture spec) and show it as a <Piece>.`,
       );
     }
     if (i > 0 && onScreenText < 27.5) {
@@ -1428,7 +1526,224 @@ export const Screen: React.FC<
   );
 };
 
-/** A highlight ring drawn over a region of a <Screen> (capture px), arriving at `start`: what the viewer should look at. */
+// ---------------------------------------------------------------------------------------------------------------------
+// A part of the product by itself
+
+/** Words taken out of a part (`blank` in the capture spec): where they stood in its picture, and what they were set in. */
+export type Blank = { x: number; y: number; w: number; h: number; line: number; size: number; weight: number; spacing: number; color: string; align: 'left' | 'center' | 'right'; font: string; field: boolean; words: string };
+/** A capture as the film uses it. Without `src` it is a thing you draw yourself, `width` x `height` px, as the children of a <Piece>. */
+export type Shot = { src?: string; width: number; height: number; radius?: number | null; text?: number | null; box?: { w: number }; blank?: Blank[] };
+
+/**
+ * The captures by their ids, with their sizes, from the manifest they came with (the whole folder goes to public/captures):
+ * `import manifest from '../../../public/captures/manifest.json'`, `const shot = capturesOf(manifest)`, then `shot('brief')`.
+ */
+export const capturesOf = (manifest: { shots: unknown[] }, folder = 'captures') => (id: string): Shot => {
+  const all = manifest.shots as (Shot & { id: string; file: string })[];
+  const found = all.find((x) => x.id === id);
+  if (!found) refuse(`no capture "${id}" in the manifest; it has ${all.map((x) => x.id).join(', ')}`);
+  return { ...found, src: `${folder}/${found.file}` };
+};
+
+/** Where a piece stands from frame `at`: its middle on the frame, and how wide it is there (px on the frame). */
+export type Spot = {
+  at: number;
+  x: number;
+  y: number;
+  w: number;
+  /** Degrees it leans there: a slide in a pile, a card in a hand. */
+  lean?: number;
+  /** Half-life of the way there, in frames: 4 snappy, 8 easy, 12 slow (default: the look's own pace). */
+  hl?: number;
+};
+
+/**
+ * One real part of the product by itself: its field, its button, a result, cut out of the page by the capture tool (`parts` in the
+ * capture spec). It stands large on the film's own ground and does its work there, where a camera over a picture of the page shows
+ * the viewer a page. A scene is a few of them in a <Part>: the field is written in, the button is pressed, the results come out of it.
+ *
+ * `path`: where it stands, and when. It arrives at the first and moves to each later one, so the field can step aside as the results
+ * come. `states`: the same part later on (filled, working, done), each from its frame. `press`: the frames a hand presses it (a
+ * <Cursor> click lands 8 frames after its `at`): it gives, and comes back. `from`: where it comes out of, such as the button that made
+ * it. `children` lie on it, in its picture's own px: <InPlace> for words and numbers, <Cursor>, <Ring>. Later pieces lie over earlier
+ * ones, or say `z`. How they fit together (the places and times are your film's own):
+ *
+ *   <Part from={T.ask} to={T.next}>
+ *     <Piece of={shot('field')} path={[{ at: T.ask, x: 960, y: 480, w: 1060 }, { at: T.go + 6, x: 410, y: 580, w: 560 }]}>
+ *       <InPlace of={shot('field').blank?.[0]} text="Ship it on Tuesday" start={T.ask + 8} />
+ *     </Piece>
+ *     <Piece of={shot('save')} path={[{ at: T.ask + 50, x: 960, y: 890, w: 700 }]} press={[T.go]} leave={T.go + 6} />
+ *     <Piece of={shot('decision')} path={[{ at: T.go + 6, x: 1250, y: 580, w: 1040 }]} from={{ x: 960, y: 890, w: 300 }} />
+ *     <Cursor path={[{ at: T.ask + 56, x: 1580, y: 1000 }, { at: T.go - 8, x: 1000, y: 900, click: true }]} />
+ *   </Part>
+ */
+export const Piece: React.FC<{
+  of: Shot;
+  path: Spot[];
+  leave?: number;
+  states?: { at: number; of: Shot }[];
+  press?: number[];
+  arrive?: ShotIn;
+  exit?: ShotOut;
+  from?: { x: number; y: number; w: number };
+  does?: string;
+  /** It runs off the frame's edge on purpose. */
+  off?: boolean;
+  /** No shadow: a mark, an icon, a picture on a clear ground. */
+  flat?: boolean;
+  z?: number;
+  children?: React.ReactNode;
+}> = ({ of, path, leave = Infinity, states = [], press = [], arrive, exit, from, does, off, flat, z, children }) => {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const l = useLook();
+  const reg = useRegistry();
+  const grown = React.useContext(InScene);
+  if (!path.length) refuse('<Piece> needs a `path`: where it stands and from which frame, { at, x, y, w } with x and y its middle');
+  const enter = path[0].at;
+  const ground = useGround(enter + 8).color;
+  const name = of.src?.split('/').pop() ?? 'drawn in the film';
+  const tall = of.height / of.width;
+  // how far out an edge comes: the scene drifts and comes forward, and what stands near the frame's edge goes with it
+  const sway = grown === 1 ? 0 : l.pace.drift * (grown ? 0.55 : 1);
+  const far = (edge: number, mid: number, out: number) => Math.round(mid + (edge - mid) * (grown || 1) + out);
+  path.forEach((p, i) => {
+    const held = Math.min(path[i + 1]?.at ?? Infinity, leave) - p.at;
+    const [left, right] = [far(p.x - p.w / 2, W / 2, -sway), far(p.x + p.w / 2, W / 2, sway)];
+    const [top, bottom] = [far(p.y - (p.w * tall) / 2, H / 2, -sway * 0.6), far(p.y + (p.w * tall) / 2, H / 2, sway * 0.6)];
+    const here = `<Piece> ${name}, ${Math.round(p.w)} px wide from frame ${p.at}`;
+    if (of.src && p.w > of.width * 1.15) refuse(`${here}: its picture is ${of.width} px wide and goes soft there. Show it at ${Math.floor(of.width * 1.15)} px or less`);
+    if (!off && held > 20 && (left < 0 || top < 0 || right > W || bottom > H))
+      refuse(`${here}: as the scene moves it reaches from ${left},${top} to ${right},${bottom}, partly outside the ${W} x ${H} frame (x and y are its middle). Bring it in or make it smaller, or say \`off\` when it should run off the edge`);
+    if (of.text && held > fps * 1.5 && (of.text * p.w) / of.width < 24)
+      refuse(`${here}: its words are ${Math.round((of.text * p.w) / of.width)} px high there, too small to read. Give it ${Math.ceil((24 * of.width) / of.text)} px or more, or show a smaller part of the product`);
+  });
+  const where = (fr: number) => {
+    const v = { x: path[0].x, y: path[0].y, w: Math.log(path[0].w), lean: path[0].lean ?? 0 };
+    for (let i = 1; i < path.length; i++) {
+      const [a, b] = [path[i - 1], path[i]];
+      const p = settle(fr, b.at, clamp(b.hl ?? l.pace.hl, 3, 16));
+      v.x += (b.x - a.x) * p;
+      v.y += (b.y - a.y) * p;
+      v.w += (Math.log(b.w) - Math.log(a.w)) * p;
+      v.lean += ((b.lean ?? 0) - (a.lean ?? 0)) * p;
+    }
+    return { ...v, w: Math.exp(v.w) };
+  };
+  const now = where(f);
+  const boxed = (p: { x: number; y: number; w: number }): Box => ({ x: p.x - p.w / 2, y: p.y - (p.w * tall) / 2, w: p.w, h: p.w * tall });
+  const shot = useShot({ enter, leave, arrive, exit, from: from && boxed(from), stage: boxed(now) });
+  useDoes(enter, does);
+  useMove(...path.map((p) => p.at), ...states.map((s) => s.at), ...press);
+  useSection('Over', enter, goneAt(shot), `the piece ${name}`, boxed(path[0]));
+  // it lands with a pop; one of several that come together, with a tick
+  pushCue(reg, enter, reg.cues.some((c) => c.kind === 'pop' && Math.abs(c.at - enter) < 12) ? 'tick' : 'pop', 0.8);
+  // off screen: the children stay mounted (hidden) so the sounds they place stay in the score on every frame
+  if (f < enter || shot.gone >= 1) return <div style={{ display: 'none' }}>{children}</div>;
+  // drawn at its largest and scaled down from there, so it stays sharp and its shadow shrinks with it
+  const big = Math.max(...path.map((p) => p.w));
+  const unit = big / of.width;
+  const idle = grown ? { x: 0, y: 0, rotate: 0, scale: 1 } : live(f, { fps, drift: l.pace.drift, push: l.pace.push, start: enter, roll: l.pace.roll, seed: 11 });
+  const swing = clamp((where(f + 1).x - where(f - 1).x) * 0.02, -2.5, 2.5); // carried, not slid: it leans into a fast move
+  const given = Math.max(0, ...press.map((t) => (f <= t - 3 || f >= t + 9 ? 0 : f <= t ? (f - t + 3) / 3 : 1 - (f - t) / 9)));
+  const all = [{ at: -Infinity, of }, ...states];
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        width: big,
+        height: big * tall,
+        zIndex: z,
+        opacity: shot.seen * (1 - shot.gone),
+        filter: shot.blur > 0.05 ? `blur(${shot.blur}px)` : undefined,
+        transform:
+          `translate(${now.x - big / 2 + idle.x + shot.x}px, ${now.y - (big * tall) / 2 + idle.y * 0.5 + shot.y}px) ` +
+          `rotate(${now.lean + swing + idle.rotate}deg) scale(${(now.w / big) * shot.s * idle.scale * (1 - 0.035 * given)})`,
+      }}
+    >
+      {all.map((s, i) => {
+        // the new state fades in over the old one, which goes once it is covered; each keeps its own size on the page
+        if (f < s.at || (all[i + 1] && f >= all[i + 1].at + 4)) return null;
+        const w = big * (s.of.box && of.box ? s.of.box.w / of.box.w : 1);
+        return (
+          <div
+            key={i}
+            data-card=""
+            style={{
+              position: 'absolute',
+              left: (big - w) / 2,
+              top: 0,
+              width: w,
+              height: (w * s.of.height) / s.of.width,
+              opacity: i ? at(f, s.at - 1, 4, ease.linear) : 1,
+              borderRadius: ((s.of.radius ?? 0) * w) / s.of.width,
+              boxShadow: flat || s.of.radius == null ? undefined : cardDepth(l, 5, ground),
+            }}
+          >
+            {s.of.src && <Img src={staticFile(s.of.src)} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} />}
+          </div>
+        );
+      })}
+      <div style={{ position: 'absolute', left: 0, top: 0, width: of.width, height: of.height, transformOrigin: '0 0', transform: `scale(${unit})` }}>
+        <UnitContext.Provider value={unit}>{children}</UnitContext.Provider>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * Words on a <Piece> exactly where the product's own were taken out, set as those were: `of={shot('brief-blank').blank?.[0]}`. `text` is
+ * typed from frame `start`, every key with its sound. For a number that climbs, or words that are simply there, use children (<Count>).
+ * They show from frame `at` until `until`: end them where the piece's next state, which has the words in its picture, begins.
+ */
+export const InPlace: React.FC<{ of: Blank | undefined; text?: string; start?: number; cps?: number; at?: number; until?: number; children?: React.ReactNode }> = ({ of: b, text, start = 0, cps, at: since = -Infinity, until = Infinity, children }) => {
+  const f = useCurrentFrame();
+  const l = useLook();
+  const whole = React.useRef<HTMLDivElement>(null);
+  if (!b) refuse('<InPlace> needs the place its words stand: take the part with `blank` in the capture spec, then `of={shot("its id").blank?.[0]}`');
+  const one = b.line > b.h * 0.95;
+  React.useLayoutEffect(() => {
+    const el = whole.current;
+    if (!el || !el.offsetWidth || !b.field) return;
+    const holds = Math.max(1, Math.floor(b.h / b.line + 0.3));
+    const rows = one ? Math.ceil(el.scrollWidth / b.w - 0.02) : Math.round(el.scrollHeight / b.line);
+    if (rows > holds) refuse(`<InPlace> "${(text ?? '').slice(0, 40)}" takes ${rows} lines, and the field holds ${holds}: write it shorter`);
+  });
+  const own = b.font.toLowerCase();
+  const family = own && l.display.toLowerCase().includes(own) && !l.font.toLowerCase().includes(own) ? l.display : l.font;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: b.x,
+        top: b.y,
+        width: b.w,
+        display: one ? 'flex' : undefined,
+        justifyContent: b.align === 'center' ? 'center' : b.align === 'right' ? 'flex-end' : 'flex-start',
+        visibility: f >= since && f < until ? undefined : 'hidden',
+        fontFamily: family,
+        fontSize: b.size,
+        fontWeight: b.weight,
+        letterSpacing: b.spacing,
+        lineHeight: `${b.line}px`,
+        color: b.color,
+        textAlign: b.align,
+        whiteSpace: one ? 'pre' : 'pre-wrap',
+      }}
+    >
+      {text === undefined ? children : <Type text={text} start={start} cps={cps} />}
+      {text !== undefined && (
+        <div ref={whole} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, width: b.w, visibility: 'hidden' }}>
+          {text}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** A highlight ring drawn over a region of a <Screen> or <Piece> (capture px), arriving at `start`: what the viewer should look at. */
 export const Ring: React.FC<{ box: Box; start: number; color?: string; end?: number }> = ({ box, start, color: color0, end = Infinity }) => {
   const f = useCurrentFrame();
   const color = color0 ?? useLook().accent;
@@ -1619,14 +1934,17 @@ export type CursorStep = {
 };
 
 /**
- * A cursor using the product, inside a <Screen> or <Product> (its x, y are the component's or capture's own px). It
+ * A cursor using the product, inside a <Screen>, <Piece> or <Product> (its x, y are the capture's or component's own px), or
+ * straight in a <Part> (px on the frame), where it can go from one piece to the next. It
  * travels on a slight arc with an eased arrival, rests, and on a click dips 15 % and comes back while a ring spreads
  * from its tip; the click sound lands on the press. Make the product react 3-5 frames after the press (`useStep(at + 12)`).
- * `size` is its height in the component's px (the camera's zoom scales it: about 40 px on screen).
+ * `size` is its height in the component's px (the camera's zoom scales it: about 40 px on screen; on a <Piece> it is so by itself).
  */
-export const Cursor: React.FC<{ path: CursorStep[]; size?: number; color?: string; from?: number; to?: number }> = ({ path, size = 44, color = '#0E1116', from, to }) => {
+export const Cursor: React.FC<{ path: CursorStep[]; size?: number; color?: string; from?: number; to?: number }> = ({ path, size: size0, color = '#0E1116', from, to }) => {
   const f = useCurrentFrame();
   const reg = React.useContext(StageContext);
+  const unit = React.useContext(UnitContext);
+  const size = size0 ?? 44 / unit;
   if (!path.length) return null;
   for (const p of path)
     if (p.click) {

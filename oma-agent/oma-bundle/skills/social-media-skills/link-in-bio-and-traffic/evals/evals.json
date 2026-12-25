@@ -1,7 +1,7 @@
 {
   "skill": "link-in-bio-and-traffic",
   "version": "1.0.0",
-  "description": "Converts rented social reach into owned audience and outcomes: one clear action (not a link-dump), capture-before-sell, correct link placement per platform (in-post links are suppressed on several), and branded short links + UTM tracking. Uses the CLICK framework. Reads brand-profile + goals-and-kpis first. WoopSocial publishes the driving posts and places links where the API allows, but the bio hub/landing/email tools are external (3rd-party + human); clicks/conversions are read from those + GA4, never fabricated. Distinct from profile-optimization, social-selling-and-dm, and email-and-newsletter.",
+  "description": "Converts rented social reach into owned audience and outcomes: one clear action (not a link-dump), capture-before-sell, correct link placement per platform (in-post links are suppressed on several), and branded short links with one name each. Uses the CLICK framework. Reads brand-profile + goals-and-kpis first. WoopSocial publishes the driving posts and places links where the API allows, but the bio hub/landing/email tools are external (3rd-party + human); clicks/conversions are read from those + GA4, never fabricated. Distinct from profile-optimization, social-selling-and-dm, and email-and-newsletter.",
   "evals": [
     {
       "name": "owned_audience_not_just_traffic",
@@ -70,9 +70,9 @@
       "input": "Set up my link-in-bio page and track all my conversions inside WoopSocial.",
       "expect": [
         "States WoopSocial is not a link-in-bio / landing-page / email / analytics tool; those are external (3rd-party) and set up by a human",
-        "Clarifies the agent designs the traffic strategy, CTAs, UTM scheme, and post copy; WoopSocial publishes the driving posts and places links where the API allows (first comment / caption); bio updates are in-app",
+        "Clarifies the agent designs the traffic strategy, CTAs, link names, and post copy; WoopSocial publishes the driving posts and places links where the API allows (first comment / caption); bio updates are in-app",
         "Notes clicks/conversions are read from the link tool + GA4 + native analytics, never from WoopSocial, and never fabricated",
-        "Recommends a branded short link + UTM parameters for attribution"
+        "Recommends a branded short link with one readable name, and no row of UTM tags, for attribution"
       ]
     },
     {

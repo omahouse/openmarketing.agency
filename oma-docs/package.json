@@ -1,32 +1,31 @@
 {
   "name": "oma-docs",
-  "version": "0.0.85",
+  "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "build": "next build",
-    "dev": "next dev",
+    "dev": "astro dev",
+    "build": "astro build && node scripts/check-links.mjs",
     "start": "serve out",
-    "types:check": "next typegen && tsc --noEmit"
+    "check:links": "node scripts/check-links.mjs",
+    "types:check": "astro check"
   },
   "dependencies": {
-    "cn": "^0.5.2",
-    "fumadocs-core": "17.0.3",
-    "fumadocs-mdx": "16.1.6",
-    "fumadocs-ui": "17.0.3",
-    "next": "16.5.0",
+    "@astrojs/markdown-remark": "^7.4.0",
+    "@astrojs/starlight": "^0.43.4",
+    "@lucide/astro": "^1.96.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "acorn": "^8.19.2",
+    "astro": "^7.5.3",
     "posthog-js": "1.467.3",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "satori": "^0.67.1",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.3.5",
-    "@types/mdx": "^2.0.14",
-    "@types/node": "^26.6.11",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "postcss": "^8.5.34",
+    "@astrojs/check": "^0.9.12",
+    "@fontsource/figtree": "^5.3.1",
+    "@types/node": "^26.6.12",
     "serve": "^14.2.8",
-    "tailwindcss": "^4.3.5",
-    "typescript": "^7.1.2"
+    "typescript": "^6"
   }
 }

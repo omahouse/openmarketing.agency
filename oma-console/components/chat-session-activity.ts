@@ -79,9 +79,11 @@ export function useChatRunEvents(handle: string | null | undefined) {
         }
         if (event.phase === "reasoning") return current.reasoning ? current : { ...current, reasoning: true };
         if (event.phase === "tool") {
-          const { tool } = event;
-          const others = current.tools.filter(({ id, name }) => tool.id ? id !== tool.id : id || name !== tool.name);
-          return { ...current, tools: [...others, tool].slice(-12) };
+          const same = ({ id, name }: ChatToolCall) => event.tool.id ? id === event.tool.id : !id && name === event.tool.name;
+          // Only a step's start says what it does.
+          const step = event.tool.status === "running" ? undefined : current.tools.find(same)?.step;
+          const tool = { ...(step ? { step } : {}), ...event.tool };
+          return { ...current, tools: [...current.tools.filter((call) => !same(call)), tool].slice(-12) };
         }
         const last = current.updates.at(-1);
         if (last?.phase === event.phase && last.message === event.message) return current;

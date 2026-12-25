@@ -80,7 +80,7 @@ A play pins the version of each function it calls in `functions.lock.yaml`:
 
 ```yaml
 play: seo-blog-engine
-play_version: 16
+play_version: 17
 claim_check: 1
 functions:
   topic-pick: 6
@@ -88,7 +88,7 @@ functions:
   article-refresh: 6
 ```
 
-Move a pin only after the new function version passes all its gates and the claim check. The header comment of each lock file says what else it needs, for example winning blind duels against the pinned version. `plays.py validate` does not read `functions.lock.yaml`; the campaign code in `oma-agent/hermes_cli/oma_campaigns/` does.
+Move a pin only after the new function version passes all its gates and the claim check. The header comment of each lock file says what else it needs, for example winning blind duels against the pinned version. `plays.py validate` does not read `functions.lock.yaml`, but the test in `tests/skills/test_oma_campaigns_skill.py` does, so a clean `validate` alone does not prove the pins are right.
 
 ## Shared vocabulary
 

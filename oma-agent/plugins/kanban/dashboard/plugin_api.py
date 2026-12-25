@@ -505,6 +505,7 @@ def _compact_task_detail(conn: sqlite3.Connection, task: kanban_db.Task) -> dict
     run_limits = {"profile": 100, "status": 40, "outcome": 40, "summary": 2000, "error": 1000}
     reason = None
     block_event_id, block_options, block_at, block_questions, block_tools = None, [], None, [], []
+    block_app_login = False
     if task.status == "blocked":
         blocked = conn.execute(
             "SELECT * FROM task_events WHERE task_id = ? AND kind = 'blocked' ORDER BY created_at DESC, id DESC LIMIT 1",
@@ -525,13 +526,16 @@ def _compact_task_detail(conn: sqlite3.Connection, task: kanban_db.Task) -> dict
         # The campaign tools it waits for the person to connect; OMA resumes it once they are connected.
         tools = payload.get("tools") if isinstance(payload, dict) else None
         block_tools = [tool for tool in tools if isinstance(tool, str)] if isinstance(tools, dict) else []
+        # Whether it waits for the test account of the campaign's product; OMA resumes it once one is saved.
+        from hermes_cli.oma_campaigns.app_login_waits import waits_for_account
+        block_app_login = waits_for_account(payload)
         # When the open blocker started, so a person sees how long the task has waited on them.
         block_at = latest["created_at"] if latest and latest["kind"] == "blocked" else None
     comments, omitted = _compact_comments(conn, task_id)
     return {
         "task": task_fields, "comments": comments, "comments_omitted": omitted, "block_reason": reason,
         "block_event_id": block_event_id, "block_options": block_options, "block_at": block_at,
-        "block_questions": block_questions, "block_tools": block_tools,
+        "block_questions": block_questions, "block_tools": block_tools, "block_app_login": block_app_login,
         "events": [{**dict(row), "kind": _compact_text(row["kind"], 40)} for row in reversed(events)],
         "runs": [{key: _compact_text(row[key], run_limits[key]) if key in run_limits else row[key]
                   for key in row.keys()} for row in reversed(runs)],

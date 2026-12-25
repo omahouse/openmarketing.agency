@@ -1,0 +1,58 @@
+---
+/** One step of a `Steps` procedure. */
+---
+
+<div class="step" role="listitem"><slot /></div>
+
+<style>
+  .step {
+    position: relative;
+    counter-increment: step;
+    margin: 0 !important;
+    padding: 0 0 2rem 3.1rem;
+  }
+  .step:last-child {
+    padding-bottom: 0;
+  }
+  .step::before {
+    content: counter(step);
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--oma-accent-line);
+    border-radius: 50%;
+    background: var(--oma-accent-wash);
+    color: var(--oma-accent);
+    font-size: 0.9063rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .step:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    inset: 2.6rem auto 0.6rem 1rem;
+    width: 1px;
+    background: var(--oma-border-strong);
+  }
+  /* The first line sits level with the number. */
+  .step > :global(:first-child) {
+    margin-top: 0 !important;
+    padding-top: 0.15rem;
+  }
+  .step :global(.sl-heading-wrapper.level-h3) {
+    font-size: 1.125rem;
+  }
+  .step :global(.sl-heading-wrapper.level-h3 h3) {
+    font-size: inherit;
+    line-height: 1.5;
+  }
+  @media (max-width: 40em) {
+    .step {
+      padding-inline-start: 2.6rem;
+    }
+  }
+</style>

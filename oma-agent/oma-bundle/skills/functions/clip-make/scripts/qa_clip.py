@@ -4,11 +4,13 @@ usage: python -I qa_clip.py <clip.mp4> [--min 14] [--max 60]     # 14: pauses th
 Checks: 1080x1920 H.264 yuv420p at 30 fps with AAC sound; length; loudness -14 LUFS (+-1.5) and true peak <= -1 dBTP;
 no black stretch over 0.5 s; no frozen picture over 2.5 s; file under 10 MB.
 """
-import argparse, json, re, subprocess, sys
+import argparse, json, os, re, subprocess, sys
 
 ap = argparse.ArgumentParser()
 ap.add_argument("clip"); ap.add_argument("--min", type=float, default=14); ap.add_argument("--max", type=float, default=60)
 a = ap.parse_args()
+if not os.path.exists(a.clip):
+    print(f"FAIL {a.clip}: there is no film. The render stopped: read its last lines, repair clip.json and render again"); sys.exit(1)
 
 p = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries",
                                "stream=codec_type,codec_name,width,height,pix_fmt,r_frame_rate:format=duration,size",

@@ -12,7 +12,8 @@ import { useState, type ReactNode } from "react";
 import { ArrowRight, CalendarClock, Check, ChevronDown, Coins, KeyRound, Plug, RotateCcw, SkipForward, Upload, X } from "lucide-react";
 
 import { answerBlockedTask, operateTask } from "@/app/actions/tasks";
-import { updateCampaignPublicationAction } from "@/app/actions/workspace";
+import { updateAppLoginAction, updateCampaignPublicationAction } from "@/app/actions/workspace";
+import { AppLoginAsk } from "@/components/app-login";
 import { BlockQuestionsForm } from "@/components/block-questions-form";
 import { SiteCode } from "@/components/code-block";
 import { NativePreview } from "@/components/native-preview";
@@ -21,6 +22,7 @@ import { MarkdownContent } from "@/components/workspace-document";
 import { agentDisplayName } from "@/lib/agent-name";
 import { dontPublishFields, dontPublishQuestion } from "@/lib/campaign-overview";
 import { campaignToolsPath } from "@/lib/console-links";
+import { asksAboutMail } from "@/lib/directory-mail";
 import { platformName } from "@/lib/publication-labels";
 import type { BlockedTask } from "@/lib/server/blocked-tasks";
 import { maxTaskComment, type TaskActionResult } from "@/lib/tasks";
@@ -32,6 +34,7 @@ import { LiveBrowser } from "./live-browser";
 import { markAsked } from "./asked";
 import { BlockedDelivery } from "./blocked-delivery";
 import { canDelete, DeletePublication } from "./delete-publication";
+import { MailFacts, MailQuestion } from "./mail-question";
 import { canUnapprove, entryKey, isSubmission, issueTitle, type Entry } from "./queue";
 import { sendDraftNote } from "./send-note";
 import { TaskPreviews } from "./task-previews";
@@ -50,9 +53,6 @@ const nextSteps: Record<string, string> = {
   wait_for_message: "It can go out once the person sends a new message.",
   revise: "The platform refused the words or the media, so it needs a new version.",
   reconnect: "The account, its permissions or the app’s access need fixing in the campaign’s Tools.",
-  // OMA opens only mail from the directory's own site; mail naming it from anywhere else is the owner's call.
-  sender_mismatch: "OMA opens only mail from the directory’s own site. If you know this sender, open the mail and "
-    + "confirm the account yourself, then press Try again now. If not, drop it.",
   // The owner chose to add directory badges themselves; the code is on the card.
   add_badge: "Add the code below to your site, then press Try again now. OMA checks it is there before it submits.",
 };
@@ -61,6 +61,7 @@ const nextSteps: Record<string, string> = {
 function answerIcon(text: string) {
   const size = 22;
   if (/sign ?in|log ?in|password|key/i.test(text)) return <KeyRound size={size} aria-hidden="true" />;
+  if (/^I confirmed\b/i.test(text)) return <Check size={size} aria-hidden="true" />;
   // Doing it yourself comes first: "I'll upload the mu-plugin files myself" is an upload, not a plugin to connect.
   if (/\bupload|\bmyself\b/i.test(text)) return <Upload size={size} aria-hidden="true" />;
   if (/connect|plug|install/i.test(text)) return <Plug size={size} aria-hidden="true" />;
@@ -131,6 +132,8 @@ export function TaskBlocker({ task, head, onDone, fix }: {
       {details && <MarkdownContent className="q-details" text={details} />}
     </div>
     {fix}
+    {task.appLogin && task.campaign && <AppLoginAsk campaignId={task.campaign.id} login={task.appLogin} update={updateAppLoginAction}
+      onDone={(message) => { onDone(message); router.refresh(); }} />}
     {tools.length > 0 && task.campaign && <div className="ap-acts">
       <Link className="cb pri q-cush" href={campaignToolsPath(task.campaign.id, tools.map(({ id }) => id))} prefetch={false}>
         <Plug size={16} strokeWidth={2.6} aria-hidden="true" />{tools.length > 2 ? "Connect in Tools" : `Connect ${toolNames}`}</Link>
@@ -169,7 +172,7 @@ export function TaskBlocker({ task, head, onDone, fix }: {
         <SkipForward size={15} aria-hidden="true" />{busy === "drop" ? "Stopping…" : "Don’t publish it"}</button>
     </div>}
     <AskBox label={`Tell ${agent} something else`} placeholder={stopped ? `Or tell ${agent} what to do differently`
-      : options.length || questions.length || tools.length ? `Or tell ${agent} something else` : `How should ${agent} unblock this?`}
+      : options.length || questions.length || tools.length || task.appLogin ? `Or tell ${agent} something else` : `How should ${agent} unblock this?`}
       busy={Boolean(busy)} maxLength={maxTaskComment}
       onSend={(body) => answer("note", { body }, `Sent to ${agent}. It’s off your list until they reply.`)} />
     {error && <p className="ds-problem" role="alert">{error}</p>}
@@ -193,23 +196,33 @@ export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head
     : needsInput ? `The ${directory} form asks for details about your brand that nobody has given yet.`
       : personStep ? "The publisher is stuck on a check in its browser tab. Do that one step here and it carries on."
         : deliveryIssue ? [deliveryIssue.error, deliveryIssue.nextStep && nextSteps[deliveryIssue.nextStep]].filter(Boolean).join(" ")
-          : blocked?.nextStep === "sender_mismatch" ? `${blocked.error} ${nextSteps.sender_mismatch}`
-            : blocked?.nextStep === "add_badge" ? nextSteps.add_badge
+          : blocked?.nextStep === "add_badge" ? nextSteps.add_badge
             : blocked?.error ?? "";
+  const aboutMail = asksAboutMail(blocked);
+  const signIn = isSubmission(publication) && !needsPassword && !keylessRoutes.has(platform)
+    && <ListingSignIn key={id} campaignId={campaignId} publicationId={id} />;
+  const undo = canUnapprove({ status: publication.status, human: publication.approval?.source === "human", delivery: publication.delivery,
+    deliveryState: publication.deliveryState }) && <div className="ap-acts">
+    <UndoApproval campaignId={campaignId} id={id} revision={revision} scheduleVersion={publication.scheduleVersion} onDone={onDone} />
+  </div>;
   return <>
     {head}
     <h2 className="q-h">{issueTitle(publication)}</h2>
-    {explain && <div className="ap-waiting"><b>WAITING ON YOU</b><p className="q-p">{explain}</p></div>}
+    {/* A blocked card's words are its agent's own, in Markdown: they read as such, not as raw syntax. */}
+    {explain && <div className="ap-waiting"><b>WAITING ON YOU</b>
+      {!blocked ? <p className="q-p">{explain}</p> : aboutMail ? <MailFacts blocked={blocked} inbox={publication.account.id} />
+        : <MarkdownContent className="q-p" text={explain} />}</div>}
     {personStep && <LiveBrowser key={personStep.askedAt} campaignId={campaignId} publicationId={id} revision={revision}
       reason={personStep.reason} url={personStep.url} />}
-    {needsPassword && <ListingPassword key={revision} campaignId={campaignId} publicationId={id} revision={revision}
+    {/* Siblings need keys of their own: with one key for two of them, React adds a second form on each redraw. */}
+    {needsPassword && <ListingPassword key={`password-${revision}`} campaignId={campaignId} publicationId={id} revision={revision}
       message={needsPassword.message} directory={directory} />}
-    {needsInput && <ListingQuestions key={revision} campaignId={campaignId} publicationId={id} revision={revision}
+    {needsInput && <ListingQuestions key={`questions-${revision}`} campaignId={campaignId} publicationId={id} revision={revision}
       message={needsInput.message} questions={needsInput.questions} />}
-    {isSubmission(publication) && !needsPassword && !keylessRoutes.has(platform)
-      && <ListingSignIn key={id} campaignId={campaignId} publicationId={id} />}
+    {!aboutMail && signIn}
     {blocked?.nextStep === "add_badge" && publication.content.code && <SiteCode code={publication.content.code} />}
-    {blocked && <BlockedDelivery key={revision} campaignId={campaignId} id={id} revision={revision} blocked={blocked} onDone={onDone} />}
+    {blocked && aboutMail && <MailQuestion key={revision} campaignId={campaignId} id={id} revision={revision} blocked={blocked} onDone={onDone} />}
+    {blocked && !aboutMail && <BlockedDelivery key={revision} campaignId={campaignId} id={id} revision={revision} blocked={blocked} onDone={onDone} />}
     {deliveryIssue && !isSubmission(publication) && !blocked && <>
       <NativePreview item={publication} />
       <AskBox label="Tell the team lead what to do" placeholder="Tell the team lead what to do with it" busy={busy}
@@ -230,13 +243,15 @@ export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head
     {canDelete(publication) && <div className="ap-acts">
       <DeletePublication campaignId={campaignId} publication={publication} className="cb wh q-cush ml" onDone={onDone} onError={setError} />
     </div>}
-    {canUnapprove({ status: publication.status, human: publication.approval?.source === "human", delivery: publication.delivery,
-      deliveryState: publication.deliveryState }) && <div className="ap-acts">
-      <UndoApproval campaignId={campaignId} id={id} revision={revision} scheduleVersion={publication.scheduleVersion} onDone={onDone} />
-    </div>}
+    {/* A question about a mail has its own answers; the rest folds away below them. */}
+    {aboutMail && (signIn || undo) ? <details className="q-thread">
+      <summary><ChevronDown size={15} strokeWidth={2.6} aria-hidden="true" />More</summary>
+      {signIn}{undo}
+    </details> : undo}
     {error && <p className="ds-problem" role="alert">{error}</p>}
     <Technical lines={[`Publication ${id}, revision ${revision}, on ${directory}`,
       publication.account.id ? `Account ${publication.account.id}` : "",
+      aboutMail && blocked ? `The publisher said: ${blocked.error}` : "",
       deliveryIssue ? `Platform said: ${deliveryIssue.error}` : "", deliveryIssue?.nextStep ? `Next step: ${deliveryIssue.nextStep}` : ""]} />
   </>;
 }

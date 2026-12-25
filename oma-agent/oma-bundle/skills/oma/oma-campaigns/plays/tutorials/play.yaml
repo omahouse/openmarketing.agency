@@ -1,5 +1,5 @@
 id: tutorials
-version: 5
+version: 6
 name: Product Tutorials
 summary: Find the tasks that users ask how to do, record a narrated tutorial of the real product for each task with the pinned functions, cut it into the shape each channel needs (16:9, 9:16, slides, a written guide), publish under the campaign's OMA approval mode, record it again when the product's screens change, and count watch time, signups and activation from the tutorials.
 ideas: [26, 86, 87, 92]
@@ -28,7 +28,7 @@ requires:
   - {channel: x, mode: write, fallback: assisted, optional: true}
   - {channel: tiktok, mode: write, fallback: assisted, optional: true}
   - {channel: instagram, mode: write, fallback: assisted, optional: true}
-  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups from tutorial links (UTM per video). When the brand's site was checked and has no analytics, list OMA's own app `umami` in the integrations, connected or not (references/umami.md)."}
+  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups from tutorial links (one name for each video and channel, references/tracked-links.md). When the brand's site was checked and has no analytics, list OMA's own app `umami` in the integrations, connected or not (references/umami.md)."}
   - {channel: short_links, mode: read, fallback: research_only, optional: true, note: "Optional: only when the owner adds Shlink, which OMA offers on the Setup tab. Leave it out of the integrations until then. The link in each video description and post is then a short one, such as go.brand.com/flowchart-yt, with its clicks counted for each video."}
   - {channel: product_analytics, mode: read, fallback: research_only, optional: true, note: "Activation of the task a tutorial teaches, when the brand tracks it."}
 
@@ -141,6 +141,19 @@ kickoff:
   - {owner: researcher, task: "Build the task list from the docs, help pages, changelog, onboarding emails and public questions; save each task with its words, sources and counts."}
   - {owner: producer, task: "Open the product URL off camera, with the saved test account when it needs a sign-in; list the screens, the sign-in steps, any pop-ups to close and the sample data; save it as the product notes."}
   - {owner: orchestrator, task: "Pick the first task (order in rules.md) and queue it as one card for the producer: the first tutorial in the picked formats. The writer adds the words, and all of it is saved for approval."}
+
+flow:
+  goal: "People learn to do what they came for in your product, so more of them sign up and stay."
+  loop: "Next tutorial"
+  steps:
+    - {title: "Tasks", text: "Finds the tasks your users ask how to do.", agent: researcher, glyph: keywords, when: "Weekly", handoff: "Task list"}
+    - {title: "Next tutorial", text: "Picks the one task to teach next.", agent: orchestrator, glyph: priorities, when: "Weekly", handoff: "The task"}
+    - {title: "Recording", text: "Records your real product doing the task, with a voice explaining it.", agent: producer, glyph: screen-recording, when: "Per tutorial", handoff: "The film"}
+    - {title: "Words", text: "Writes the titles, the captions and a written guide.", agent: writer, glyph: article, when: "Per tutorial", handoff: "Drafts"}
+    - {title: "You approve", text: "You watch each tutorial before it goes out.", agent: you, glyph: approve, when: "Per tutorial", handoff: "Approved"}
+    - {title: "Publishing", text: "Puts the film, the short cut and the guide where they belong.", agent: publisher, glyph: publish, when: "On approval", handoff: "Live tutorials"}
+    - {title: "Screen check", text: "Records a tutorial again when your product's screens change.", agent: producer, glyph: re-check, when: "Weekly", handoff: "Changes"}
+    - {title: "Review", text: "Counts watch time and signups, and changes the mix.", agent: orchestrator, glyph: results, when: "Weekly"}
 
 plan:
   - Build the brand look, the task list and the product notes.

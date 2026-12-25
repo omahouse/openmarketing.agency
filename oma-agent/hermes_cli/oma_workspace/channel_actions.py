@@ -122,6 +122,8 @@ def _review_message(preview: dict, item: _Confirmation, console_url: str) -> str
             lines.append("Repository: " + _chat_text(f"{target.get('url')} · into {target.get('id')}", 160))
         else:
             lines.append("Reply target: " + _chat_text(target.get("id") or target.get("url"), 160))
+    if outcome := _chat_text(preview.get("outcome"), 120):
+        lines.append(f"What changes: {outcome}")
     scheduled = preview.get("scheduled_at")
     lines.append(f"Release: {_chat_text(scheduled, 64)}" if scheduled else "Release: after approval")
     if title := _chat_text(content.get("title"), 120):

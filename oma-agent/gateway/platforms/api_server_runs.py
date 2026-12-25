@@ -298,6 +298,14 @@ def _uses_room_run_auth(self, request: web.Request) -> bool:
     return request.path.endswith("/v1/runs") and bool(self._room_grant_token(request))
 
 
+def _is_console_run(self, request: web.Request, profile: Optional[str]) -> bool:
+    """Whether the Console sent this run for its signed-in person. The normal bearer gate has already
+    authenticated the private API request; the marker opts it into generic reminders and names a person as its
+    writer (a wake posted here has none). It carries no permission to answer prompts."""
+    return (profile in (None, "default") and request.headers.get("X-OMA-Console-Run") == "1"
+            and not _uses_room_run_auth(self, request) and bool(self._expected_api_key()))
+
+
 def _initialize_run_state(self, *, store_factory) -> None:
     """Initialize adapter-owned durable and live ``/v1/runs`` state."""
     self._run_idempotency_store = store_factory()
@@ -638,6 +646,7 @@ class _RunLaunch:
     walked_from: Optional[str] = None  # the swept stored session the chain moved past (``bind_api_steps``)
     maintenance: bool = False
     maintenance_slot: ExitStack | None = None
+    console_run: bool = False  # a signed-in person wrote it in the Console (``_is_console_run``)
 
     @property
     def approval_session_key(self) -> str:
@@ -804,7 +813,7 @@ async def _admit_run_to_authority(
         with self._profile_scope(launch.request_profile):
             launch.admission = await admit_api_turn_async(self, user_message=launch.user_message,
                 conversation_history=launch.conversation_history, active_run_id=run_id,
-                run_owner_scope=self._run_owners[run_id], durable_approvals=True,
+                run_owner_scope=self._run_owners[run_id], durable_approvals=True, console_run=launch.console_run,
                 turn_author=launch.turn_author,
                 history_from_session=session_history_delivery,
                 session_history_delivery='1' if session_history_delivery else '',
@@ -927,7 +936,8 @@ async def _handle_runs(self, request: web.Request, *, _api_server) -> web.Respon
             route=route, room_dispatch=room_dispatch, room_execution_policy=room_execution_policy,
             **{k: agent_overrides.get(k) for k in ("requested_model", "requested_provider", "model_options")}),
         request_profile=_api_server._api_request_profile.get(), turn_author=turn_author,
-        walked_from=walked_from if session_id == stored_session_id else None, maintenance=maintenance)
+        walked_from=walked_from if session_id == stored_session_id else None, maintenance=maintenance,
+        console_run=_is_console_run(self, request, _api_server._api_request_profile.get()))
     with ExitStack() as slot:
         if maintenance:
             from hermes_cli.oma_maintenance_slot import try_admission
@@ -980,11 +990,7 @@ async def _launch_run(self, request, launch, body, selected_session_id, idempote
             idempotency_scope, idempotency_key, _openai_error)
         if refused is not None:
             return refused
-    # The normal bearer gate has already authenticated this private API request. The Console
-    # marker opts it into generic reminders and carries no permission to answer prompts.
-    if (launch.admission is not None and launch.request_profile in (None, "default")
-            and request.headers.get("X-OMA-Console-Run") == "1" and not _uses_room_run_auth(self, request)
-            and self._expected_api_key()):
+    if launch.admission is not None and launch.console_run:
         self._oma_console_prompts[run_id] = {}
     self._activate_admitted_request()
     if admitted is not None:

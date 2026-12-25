@@ -75,7 +75,9 @@ test("the rail puts the brand and the playbook under Brand, and an asset the age
   assert.equal(at("/campaigns/launch"), "Campaigns");
   assert.equal(at("/campaigns"), "Campaigns");
   assert.equal(at("/channels"), "Channels");
+  assert.equal(at("/api-keys"), "API keys");
   assert.equal(at("/settings"), "Settings");
+  assert.equal(at("/settings/mcp"), "Settings");
   assert.equal(at("/settings/hosting"), "Settings");
   assert.equal(at("/incidents"), "Settings");
   assert.equal(at("/apps"), "Settings");

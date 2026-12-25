@@ -19,12 +19,16 @@ function ToolLogo({ tool }: { tool: CatalogTool }) {
     onError={() => setBroken(true)} />;
 }
 
-/** The search for tools to add; the Connections header's Add tool button opens it, and Done closes it. */
-export function CampaignToolPicker({ campaignId, revision, added, disabled, onAdded, onClose }: {
+/**
+ * The search for tools to add; the Connections header's Add tool button opens it, and Done closes it. With `hostKeys` the
+ * Composio project and wallet are the hosting service's, so nothing here asks the person to set them up.
+ */
+export function CampaignToolPicker({ campaignId, revision, added, disabled, hostKeys = false, onAdded, onClose }: {
   campaignId: string;
   revision?: string;
   added: ReadonlySet<string>;
   disabled: boolean;
+  hostKeys?: boolean;
   onAdded: () => void;
   onClose: () => void;
 }) {
@@ -81,12 +85,12 @@ export function CampaignToolPicker({ campaignId, revision, added, disabled, onAd
           value={query} maxLength={100} onChange={(event) => setQuery(event.currentTarget.value)} />
         <label className="campaign-tool-picker-filter">
           <input type="checkbox" checked={instantOnly} onChange={(event) => setInstantOnly(event.currentTarget.checked)} />
-          Instant only
+          {hostKeys ? "No account needed" : "Instant only"}
         </label>
         <button className="ds-quiet" type="button" onClick={onClose}>Done</button>
       </div>
       {/* Instant tools need no account, but they spend the Composio wallet: say so wherever they show up. */}
-      {(instantOnly || results.some((tool) => tool.instant)) && <ComposioWalletNote />}
+      {!hostKeys && (instantOnly || results.some((tool) => tool.instant)) && <ComposioWalletNote />}
       {search.error && <p role="alert" className="ds-problem">{search.error}</p>}
       {error && <p role="alert" className="ds-problem">{error}</p>}
       <p role="status" className={search.loading ? "campaign-tools-status" : "sr-only"}>{search.loading ? "Searching…" : ""}</p>
@@ -97,9 +101,9 @@ export function CampaignToolPicker({ campaignId, revision, added, disabled, onAd
           <div>
             <strong className="campaign-tools-name">
               {tool.name}
-              {tool.instant && <span className="ds-status" data-tone="good">Instant · no account needed</span>}
+              {tool.instant && <span className="ds-status" data-tone="good">{hostKeys ? "No account needed" : "Instant · no account needed"}</span>}
               {tool.local && <span className="ds-status">OMA local app</span>}
-              {!tool.connectable && <span className="ds-status" data-tone="warn">Needs your own credentials in Composio</span>}
+              {!tool.connectable && <span className="ds-status" data-tone="warn">{hostKeys ? "Can’t be connected here yet" : "Needs your own credentials in Composio"}</span>}
             </strong>
             {tool.slug && <code className="campaign-tools-status">{tool.slug}</code>}
           </div>

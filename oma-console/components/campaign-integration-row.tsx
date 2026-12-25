@@ -17,7 +17,7 @@ import { MoreMenu } from "@/components/more-menu";
 import { ToolLogo } from "@/components/tool-logo";
 import type { LocalApp } from "@/lib/apps";
 import { appsClient, appsError } from "@/lib/apps-client";
-import { anotherAccount, campaignAppMissing, campaignInstallCandidate, composioConnectUrl, connectionForSource, externalMcpChoices, localAppPreview, localReadiness, reuseChoices, runsOnInstant, signInFallback, toolSourceLabels, toolSourceOptions, toolState, toolStep, toolVia, toolWay, type ToolSourceSelection } from "@/lib/campaign-tools-view";
+import { anotherAccount, campaignAppMissing, campaignInstallCandidate, composioConnectUrl, connectionForSource, externalMcpChoices, localAppPreview, localReadiness, reuseChoices, signInFallback, spendsOwnWallet, toolSourceLabels, toolSourceOptions, toolState, toolStep, toolVia, toolWay, type ToolSourceSelection } from "@/lib/campaign-tools-view";
 import { openComposioSignIn } from "@/lib/open-composio-sign-in";
 import { appProgressTitle, useAppOperation } from "@/lib/use-app-operation";
 import type { CampaignToolConnections, IntegrationBinding, ToolIntegration } from "@/lib/server/agent-workspace";
@@ -34,12 +34,11 @@ export const instantStatus = "Composio Instant · no account needed";
 
 function composioStatus(status: CampaignToolConnections, toolkit: string | null, check?: string, instant?: boolean) {
   if (!toolkit) return "No Composio toolkit is mapped";
-  if (status.hostKeys) return "App sign-ins aren’t turned on by your hosting service yet";
-  if (!status.configured) return "Composio setup required";
+  if (!status.configured) return status.hostKeys ? "App sign-ins aren’t turned on by your hosting service yet" : "Composio setup required";
   const connected = status.connections[toolkit];
   if (connected === true) return "Composio account authorized";
   // Instant toolkits run on the Composio balance without a connected account.
-  if (instant || check === "instant") return instantStatus;
+  if (instant || check === "instant") return status.hostKeys ? "No account needed" : instantStatus;
   if (check === "unavailable") return "Couldn’t check Composio";
   if (check === "needs-setup" || connected === false) return "Not connected";
   return check === "not-selected" ? "The agent will check this toolkit before saving" : "Couldn’t check Composio";
@@ -96,9 +95,9 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
     if (step.check) return refresh(true);
     if (step.composio) {
       // Opens its tab inside this click, before any wait, so no pop-up blocker stops it.
-      void openComposioSignIn(() => composioSignInAction(campaignId, row.id)).then((result) => {
+      void openComposioSignIn(() => composioSignInAction(campaignId, row.id), status.hostKeys).then((result) => {
         if (result.signedIn) refresh(true);
-        else if (!result.url) setError(signInFallback(result, row.name));
+        else if (!result.url) setError(signInFallback(result, row.name, status.hostKeys));
       });
       expectSignIn?.();
       setSignedOut(true);
@@ -225,7 +224,7 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
                 : choice.button}
             </Cushion>
           ))}
-          {step && !choices.length && (step.href ? (
+          {step && !step.unavailable && !choices.length && (step.href ? (
             <Cushion asChild tone="navy" className="set-go"><Link href={step.href} prefetch={false}>{state === "attention" ? "Reconnect" : "Connect"}</Link></Cushion>
           ) : (
             <Cushion type="button" tone="navy" className="set-go" disabled={!canEdit} onClick={() => void act()} title={step.label}>
@@ -249,7 +248,7 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
         <button type="button" className="set-again" disabled={disabled} onClick={() => refresh(true)}>I’ve signed in · Check again</button>
       )}
       {/* An Instant tool runs on the Composio wallet whether or not it's saved yet: without Instant and credits it does nothing. */}
-      {runsOnInstant(row, status) && !editing && (current?.source === "composio" || !current)
+      {spendsOwnWallet(row, status) && !editing && (current?.source === "composio" || !current)
         && <ComposioWalletNote name={row.name} className="set-wallet" />}
       {!editing && error && <p className="ds-problem" role="alert">{error}</p>}
       {editing && <div className="campaign-integration-panel">
@@ -267,7 +266,7 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
               {labels[option]}{!enabled && option === "oma-managed" && " — no connector yet"}
               {!enabled && option === "composio" && " — no toolkit mapping"}
               {option === "composio" && composioConnected === true && " — authorized"}
-              {option === "composio" && composioConnected !== true && row.composio_instant && " — Instant, no account needed"}
+              {option === "composio" && composioConnected !== true && row.composio_instant && (status.hostKeys ? " — no account needed" : " — Instant, no account needed")}
             </option>)}
             {externalChoices.length > 0 && <optgroup label="External MCPs">
               {externalChoices.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
@@ -298,10 +297,10 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
           {local.state === "stopped" && <Link href={startLink(campaignId, row.id)} prefetch={false}>Start in Apps</Link>}
           {["uninitialized", "unhealthy", "no-url", "replaced", "unavailable"].includes(local.state) && <Link href="/apps" prefetch={false}>Open Apps</Link>}
         </div>}
-        {source === "composio" && runsOnInstant(row, status) && <ComposioWalletNote name={row.name} />}
-        {source === "composio" && !row.composio_instant && <p>{composioState}. {status.configured
+        {source === "composio" && spendsOwnWallet(row, status) && <ComposioWalletNote name={row.name} />}
+        {source === "composio" && !row.composio_instant && <p>{composioState}. {!status.hostKeys && (status.configured
           ? <>Choose {row.name} on Composio’s Apps page and sign in. <a href={composioConnectUrl()} target="_blank" rel="noreferrer">Open Composio Apps</a></>
-          : !status.hostKeys && <Link href="/settings#composio-url">Open Composio settings</Link>}</p>}
+          : <Link href="/settings#composio-url">Open Composio settings</Link>)}</p>}
         {source === "external-mcp" && !externalChoices.length && <p className="campaign-integration-preview">
           No approved External MCPs. Open <Link href="/external-mcps" prefetch={false}>External MCPs</Link> to add one, then refresh connections.
         </p>}

@@ -1,6 +1,6 @@
 ---
 name: launch-film
-version: 27
+version: 32
 contract: 7
 description: >-
   Makes a Product Hunt launch film (40 to 75 seconds, 1920 x 1080, with its cover, a 9:16 cut and CREDITS.md) whose form,
@@ -10,7 +10,7 @@ description: >-
 humanize: false
 ---
 
-# Launch film (v27)
+# Launch film (v32)
 
 Read `references/contract-7.md` (the input, the spec, the programs, the gates), then `references/forms.md` (what launch
 films really do, the six forms, and how to choose). Product Hunt puts the film first in the gallery, as a small picture that a
@@ -40,10 +40,13 @@ white card, a numbered feature, the next headline, the next card.
 ## Steps
 
 1. **Read** the input: the captures manifest, the named items, the past-launch study, the brand's design system. Open
-   every capture and look at it: what the product handles (its patterns, orders, errors, ads) matters more than its panels.
+   every capture and look at it: what the product handles (its patterns, orders, errors, ads) matters more than its panels. The
+   captures of `kind: part` are the product's own things by themselves: the film is made from them.
 2. **Direct** it. From `references/forms.md`: write one line for each of the two forms that could fit, take the one a
    competitor could not use, find the idea, and fill the look from the brand's own pages. Write `direction` in the spec
-   before anything else. If the captures cannot show the product doing its main job, return `needs_input`.
+   before anything else. When a part the film needs is missing (the emptied field, a result, the state after the press), take
+   it yourself from the brand's public pages (contract 7 § The capture spec) and add it to the manifest. Return `needs_input`
+   only when no page shows the product doing its main job.
 3. **Storyboard** the beats, 8 to 14 of them. Load `cinetic-studio` with `skill_view`, then its `references/launch.md`
    (§ Direct the hardest second: draw the five frames of the film's main change) and `references/effects.md` (rhythm).
    Read the storyboard once with a rival's name in it; if it still works, go back to step 2.
@@ -56,20 +59,29 @@ white card, a numbered feature, the next headline, the next card.
    - The words are `<Say>` lines: any place, any size, one idea each. Say what it is by 8 seconds (`role="what"`), who it
      is for (`role="who"`) and the offer (`role="offer"`), wherever your form puts them.
    - The set pieces of your form are in `forms.tsx`: `<Ask>`, `<Flight>`, `<Talk>`, `<Rapid>`, `<Wall>`, `<Sheet>`, `<Lift>`, `<Wires>`.
-   - Real screens: `<Screen>` when a 2x capture shows the moment, the camera moving between boxes measured on the capture
-     (read each edge off a crop; an edge runs between elements); `<Product>` when a component must be rebuilt, at its own
-     size, from the capture's layout and real strings.
+   - The product at work is made from its parts. `<Piece>` puts one real thing (its field, its button, a result) large on the
+     film's own ground, moves it, presses it, changes its state, and lets a result come out of the button that made it.
+     `<InPlace>` writes in the field, or counts the number, exactly where the product's own words stood. `capturesOf(manifest)`
+     gives them their sizes. The main job is told this way from start to end: what goes in, the press, what comes out, what a
+     hand changes, what it ends as.
+   - A whole screen (`<Screen>`, a 2x capture, the camera moving between boxes measured on it) shows where this happens, for a
+     moment. Nothing happens in a picture of a page, however the camera moves over it, so a feature is shown by its parts.
+     `<Product>` is for what no capture has: a component rebuilt at its own size, from real strings.
    - Someone uses it: `<Cursor>` presses the real control and the product reacts 3 to 5 frames later, `<Type>` writes the
      real text into the real field, `<Count>` counts a real number.
    - Your own scenes go in `<Part from to>`, and there you may use anything: SVG you draw, the brand's own pictures, and any
      piece of cinetic's library (`frames.mjs library`). This is where the film's idea is made. Give it the most time. A
      `<Part>` drifts, rolls and pushes in by itself, as every shot, the end card and words alone on their ground do, so a hold
      in it is never dead; add `still` when its own camera moves, or when it must sit exactly on the shot under it.
+   - The product's own motion (an icon, a loader, a switch, a menu that opens) plays in `<OwnMotion css={...}>`, from the site's own
+     markup and rules, switches between two states included. Don't write it again: a hand that turns round the wrong point, or
+     both states shown at once, is seen at a glance.
    - Give four or more shots, stops, messages or parts a `does="<what it does for the viewer>"`, each also said in words.
    - `<Lockup>` ends it, set the way the brand sets its own logo. `<Score>` is last: the music bed (`sfx.mjs shortlist`,
      `music <id> --as bed`, `fit` for `startFrom`), chosen for this brand's mood, and the sounds the blocks placed. Write
      the sound files first: `python3 -I scripts/ui_sounds.py public/sfx`.
-   Load the brand's typeface with `useBrandFont`; put its mark and the captures in `public/`. 30 fps. A site that names only system
+   Load the brand's typeface with `useBrandFont`; put its mark in `public/`, and the whole captures folder with its manifest in
+   `public/captures/`. 30 fps. A site that names only system
    fonts (`system-ui`, Helvetica, Arial) has no file to load: put its stack in the look as it is, and the kit's nearest typeface
    stands in. Your own scenes take their family from `useLook()`: a render stops on words set in a font the film has no file of.
    As soon as it compiles, draw one frame: `frames.mjs still --frame 0`. The checks on the whole film (its lines, its gaps, its

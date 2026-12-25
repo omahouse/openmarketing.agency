@@ -1,0 +1,20 @@
+/* Settings → Updates & backups, the backups: one card with the list, each backup's confirmation, and what the host is doing. */
+.bkp-card { max-width: 52rem; }
+.bkp-card code { font-size: 12.5px; overflow-wrap: anywhere; }
+.bkp-problem { margin: 0; color: #b3261e; font-size: 13.5px; line-height: 1.45; }
+.bkp-progress { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 14px 16px; border-radius: 10px; background: var(--stg-subtle); font-size: 13.5px; line-height: 1.45; }
+.bkp-progress svg { flex: none; margin-top: 2px; animation: bkp-turn 1s linear infinite; }
+@keyframes bkp-turn { to { transform: rotate(360deg); } }
+.bkp-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.bkp-list > li { display: flex; flex-direction: column; gap: 12px; padding: 12px 0; border-top: 1px solid var(--stg-subtle); }
+.bkp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bkp-row > div { display: flex; flex: 1 1 14rem; flex-direction: column; gap: 2px; min-width: 0; }
+.bkp-row strong { color: var(--stg-ink); font-size: 14px; font-weight: 600; }
+.bkp-row small { color: var(--stg-muted); font-size: 12.5px; }
+.bkp-confirm { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 10px; background: var(--stg-subtle); }
+.bkp-confirm .hst-note { display: flex; flex-direction: column; gap: 8px; }
+.bkp-confirm .hst-note p, .bkp-confirm .hst-note ul { margin: 0; }
+.bkp-confirm .hst-note ul { display: flex; flex-direction: column; gap: 6px; padding-inline-start: 1.1rem; list-style: disc; }
+.bkp-confirm .hst-note strong { color: var(--stg-ink); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .bkp-progress svg { animation: none; } }
+@media (max-width: 640px) { .bkp-card .hst-card-top { flex-wrap: wrap; } }

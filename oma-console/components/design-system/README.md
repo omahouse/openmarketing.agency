@@ -10,7 +10,7 @@ headings over Figtree, pastel surfaces, and a few mascots that move. Screens are
 | Surfaces | `surfaces.css` | `ds-*` classes the console's own pages are laid out with: page, panel, tabs, fields, options, toggles, dialog, notes such as the tip, the done line and the next step, and the "Technical details" fold (`ds-tech`) that keeps raw messages out of plain text. `skeletons.css` lays out loading states (`sk-*`) from `ds-bone` shapes. |
 | Components | `*.tsx`, exported from `index.ts` | React parts with behaviour or variants: `Cushion`, `Scene`, `Sea`, `Sailboat`, `StepPills`, `CrewAvatar`, `CrewStack`, `HarborWord`, `ChannelChip`. |
 | Art | `art.ts` → `public/design-system/` | Every picture by name, with the canvas blob (or Figma node) it's exported from. |
-| Screens | next to their route, such as `app/onboarding/link.css`, `progress/research.css`, `plan/plan.css` | Layout only, prefixed by screen (`flow-*` for onboarding). |
+| Screens | next to their route, such as `app/onboarding/link.css`, `progress/research.css`, `plan/guide.css` | Layout only, prefixed by screen (`flow-*` for onboarding). |
 
 `design-system.css` loads all of it once, from `app/globals.css`.
 

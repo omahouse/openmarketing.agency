@@ -217,7 +217,7 @@ def check_clips(board, folder, brand):
         if s.start + s.seconds > length:
             wrong.append(f"{where}: {path.name} is {length:.1f} s long; it can't show {s.seconds:g} s from second {s.start:g}.")
         if path not in brand.videos.values() and clip_record(path) is None:
-            wrong.append(f"{where}: nobody can say where {path.name} is from. Put the brand's own clips in {brand.folder / 'videos'}. "
+            wrong.append(f"{where}: nobody can say where {path.name} is from. Put the brand's own clips in {brand.folder / 'videos'}, and generated ones in the folder that \"generated\" names. "
                          "Fetch stock clips with cinetic's assets.mjs get, which writes licences.json.")
         if hdr and "zscale" not in run(["ffmpeg", "-hide_banner", "-filters"]):
             wrong.append(f"{where}: {path.name} is HDR, and this machine's ffmpeg can't turn it into normal colours. Export it as SDR.")

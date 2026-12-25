@@ -1,6 +1,6 @@
 ---
 title: Data and backups
-description: Where OMA keeps its data, how to back it up, how to back up hosted apps, and how to reset the Console password.
+description: Where OMA keeps its data, how to back it up and roll back, how to back up hosted apps, and how to reset the Console password.
 ---
 
 Everything an installation owns lives in the `.oma` folder inside its project folder. OMA creates it as a private folder (mode `0700`) owned by the installing account. Don't loosen its permissions.
@@ -15,7 +15,7 @@ Everything an installation owns lives in the `.oma` folder inside its project fo
 | `agent-runtime/releases/<version>/` | The Agent code of the installed release and the one before it. See [Upgrade](/docs/user/upgrade#old-releases). |
 | `catalog-apps/` | Hosted apps and Traefik. App volumes are bind-backed under `catalog-apps/volumes/`. |
 | `logs/` | The supervisor log, `oma-supervisor.log`, and one log per Agent service. |
-| `backups/` | Snapshots taken by `oma install` and `oma upgrade`. See [Upgrade](/docs/user/upgrade#snapshots). |
+| `backups/` | The backups you make, and the snapshots OMA takes before it changes version. See [Backups in the Console](#backups-in-the-console). |
 | `config.yaml` | Your optional host settings. See [Config reference](/docs/user/config-reference). |
 | `native-install.json` | Settings OMA pinned at install time: the account IDs, ports and, on macOS, the Docker engine. |
 | `oma-native-stack.json` | The installed release. |
@@ -26,9 +26,44 @@ Treat the whole folder as secret. It holds your model key, tool keys and the Con
 
 The Console image itself is stored in Docker, not in `.oma`. So are the containers' logs. With Docker's default `json-file` log driver, OMA keeps at most 30 MB of logs for each container. If you set another log driver as Docker's default, OMA uses it as it is.
 
-## Back up an installation
+## Backups in the Console
 
-`oma upgrade` takes snapshots, but they sit on the same disk as the installation and only the newest few are kept. Make your own backups too.
+**Settings → Updates & backups** lists the copies of OMA's own data on this host: campaigns, agents, brand, chats, settings and keys. `oma backup` does the same from the host.
+
+<Callout type="info">
+
+OMA 0.3.1 and older don't have **Settings → Updates & backups** or `oma backup`. To get the command, run `oma cli upgrade` on the host.
+
+</Callout>
+
+| In the Console | On the host | What it does |
+| --- | --- | --- |
+| **Back up now** | `oma backup create` | Copies the data while OMA works, then pauses the agents and the Console for the last changes. Work an agent has in progress stops. |
+| **Roll back** | `oma backup rollback ID` | Goes back to a backup. See [Roll back](#roll-back). |
+| **Delete** | `oma backup delete ID` | Deletes one backup for good. |
+
+OMA also makes a backup before each upgrade and each rollback, and keeps the two newest of those. Backups you make stay until you delete them. **Data of a change that failed** is kept so you can look into it. You can delete it, but not go back to it.
+
+A backup needs enough free disk space for another copy of the data. Hosted apps are not included. They have [their own backups](#back-up-hosted-apps).
+
+To allow backup changes only from the host, run `oma console set settings.backups false`. A source checkout can't manage backups from the Console.
+
+### Roll back
+
+A rollback brings back a backup's data together with the OMA version that made it. If that version is no longer on the host, OMA downloads it first.
+
+- **Everything since the backup leaves the Console.** That includes campaigns, chats, settings, model and tool keys, and your Console password. You may have to sign in again. AI client keys you revoked since then work again, so revoke them again.
+- **Published work stays published.** The older data doesn't know about it, so campaigns that were running come back paused. Before you start one, check what it published since the backup, or it may publish the same thing again.
+- **Hosted apps, their data and your Hosting settings don't change.**
+- **You can undo it.** OMA saves the data it replaces as a new backup first. Roll back to that one to return.
+
+If a rollback fails, OMA puts back what you had. The details are in `.oma/logs/oma-backup.log`, or in the terminal if you used the command.
+
+An older version may not have the Backups page. Use `oma backup list` and `oma backup rollback ID` on the host then.
+
+## Copy a backup to another place
+
+The backups above sit on the same disk as the installation. Keep a copy on another machine too.
 
 To copy a consistent backup, stop OMA first, so nothing writes while you copy:
 
@@ -43,9 +78,9 @@ A full `oma stop` also stops the hosted apps and Traefik, without removing their
 
 Store the archive somewhere other than this server, and protect it like a password.
 
-[VERIFY: whether files under `.oma/catalog-apps/volumes/` can be owned by a container user that the OMA account cannot read, which would make a plain `tar` incomplete. If so, back up apps with app backups below.]
+Check what `tar` prints. The apps' containers write the data in `.oma/catalog-apps/volumes/`, and some of them run as their own user, so on Linux your account may not be able to read every file. If `tar` reports `Permission denied`, those files are missing from the archive. Use the [app backups](#back-up-hosted-apps) below for your apps.
 
-[VERIFY: the supported steps to restore a full `.oma` backup on a new host, including whether `oma install` of the same version is needed to load the Console image.]
+OMA has no command that restores a full archive, and there is no supported way to move one to another server. The archive is tied to its host: it records the account IDs that own the installation, and OMA refuses to run as a different account. It also doesn't contain the Console image, and `oma install` doesn't download that again for a version that is already installed. Keep the archive as a copy of your data, not as a way to move OMA.
 
 ## Back up hosted apps
 
@@ -78,7 +113,9 @@ oma apps schedule install
 oma apps schedule status
 ```
 
-[VERIFY: whether `oma apps schedule` is supported for an installed stack, where it writes its timers, and whether its `update-check` job can apply app updates.] See [Apps](/docs/user/apps) for the rest of the app commands.
+This adds four jobs: the nightly backup (between 01:00 and 05:00 by default), an update check, an hourly check of the apps, and a repair check after a restart. The update check only records that an update exists. It doesn't install it, unless `updates` is set to `auto` in the app manager's settings.
+
+The jobs belong to the account that runs the command. On Linux they are systemd timers in `~/.config/systemd/user`, and they run while you are signed out only if an administrator turns on lingering for the account with `loginctl enable-linger`. On macOS they are LaunchAgents in `~/Library/LaunchAgents`. To take them away, run `oma apps schedule remove`. See [Apps](/docs/user/apps) for the rest of the app commands.
 
 ## Reset the Console password
 

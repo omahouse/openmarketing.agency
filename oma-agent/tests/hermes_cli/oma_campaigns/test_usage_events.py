@@ -273,7 +273,7 @@ def test_what_happens_while_analytics_is_off_is_never_sent(bundle, sent, monkeyp
 def test_onboardings_stages_are_counted_once(bundle, sent, monkeypatch):
     home, _, _ = bundle
     now = int(time.time())
-    progress = {"cards": [], "campaignIds": [], "provisioningComplete": False, "provisioningFailed": False}
+    progress = {"cards": [], "campaignIds": [], "setup": [], "provisioningComplete": False, "provisioningFailed": False}
     monkeypatch.setattr(usage_worker, "onboarding_progress", lambda _home: progress)
     usage_worker.look(home, now)
     progress["cards"] = [{"key": key, "status": "done"} for key in (*usage_worker.RESEARCH, "plan-revision-1")]
@@ -281,12 +281,14 @@ def test_onboardings_stages_are_counted_once(bundle, sent, monkeypatch):
     for later in (60, 120):
         usage_worker.look(home, now + later)
     assert named(sent, "onboarding_research_finished") == [{"campaigns": 2}] and named(sent, "onboarding_finished") == []
+    progress["setup"] = [{"campaignId": "acme-blog", "card": "campaign-1", "state": "failed"}]
     progress["provisioningFailed"] = True
     for later in (180, 240):
         usage_worker.look(home, now + later)
     progress.update(provisioningFailed=False, provisioningComplete=True)
     for later in (300, 360):
         usage_worker.look(home, now + later)
-    assert named(sent, "onboarding_finished") == [{"campaigns": 2, "outcome": outcome, "revisions": 1}
+    # Only the campaigns the user picked were set up; the plan's others are still ideas.
+    assert named(sent, "onboarding_finished") == [{"campaigns": 1, "outcome": outcome, "revisions": 1}
                                                   for outcome in ("failure", "success")]
     assert "acme" not in json.dumps(sent).lower()

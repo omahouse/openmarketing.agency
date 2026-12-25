@@ -3,7 +3,7 @@ title: Architecture
 description: How the CLI, Console, Agent and optional services fit together at run time, and where each kind of data lives.
 ---
 
-This page gives the big picture for contributors. The full request flows, with sequence diagrams, are in [`docs/architecture.md`](https://github.com/useoma/openmarketing.agency/blob/main/docs/architecture.md). For the folders behind each part, see [Repository layout](/docs/developer/repository-layout).
+This page gives the big picture for contributors. If the terms are new to you, read [Core concepts](/docs/developer/core-concepts) first. The full request flows, with sequence diagrams, are in [`docs/architecture.md`](https://github.com/useoma/openmarketing.agency/blob/main/docs/architecture.md). For the folders behind each part, see [Repository layout](/docs/developer/repository-layout).
 
 ## System map
 
@@ -68,9 +68,11 @@ The Console's server code calls the Agent over HTTP. The browser never talks to 
 | `OMA_AGENT_URL` | Gateway | `/run/oma-keys/gateway.key` |
 | `OMA_APP_MANAGER_URL` | Host app manager | `/run/oma-keys/app-manager.key` |
 
-The CLI writes the keys to `.oma/keys/` and mounts each one read-only into the Console under `/run/oma-keys/`. The Console sees no other Agent state.
+The CLI writes the keys to `.oma/keys/` and mounts each one read-only into the Console under `/run/oma-keys/`. Two more keys, `incidents.key` and `external-mcp-admin.key`, cover incidents and the registration of external MCP servers.
 
-On Linux the Console container uses host networking and calls the Agent on `127.0.0.1`. On macOS the Agent runs as a macOS process and Docker's containers run in a VM, so the Console calls it through `host.docker.internal`.
+Apart from its own data, the Console mounts only one other folder: `.oma/static`, read-only, with the files agents publish for anyone with the link. It sees no other Agent state.
+
+On Linux the Console container uses host networking and calls the Agent on `127.0.0.1`. A small `console-relay` container connects Traefik to it. On macOS the Agent runs as a macOS process and Docker's containers run in a VM, so the Console calls it through `host.docker.internal`.
 
 ## Where data lives
 
@@ -93,7 +95,7 @@ Keep Agent-owned data in the Agent and read it through its APIs. Do not add a se
 Each flow below is drawn step by step in `docs/architecture.md`.
 
 - **Sign-in and agent setup.** Sign-in runs in the Console's identity service and sets an HTTP-only cookie. On first sign-in the user enters a model provider and key. The Console saves the settings through the Workspace API, then syncs the `default` and `maintenance` agents. The key travels only in those private sync requests and is stored in Hermes profile credentials.
-- **Project setup.** The user submits a website or GitHub link at `/onboarding`. The Workspace API creates research cards on a Kanban board. The Console polls the board until the plan is ready, and the user confirms it. New campaigns are installed paused.
+- **Project setup.** The user submits a website or GitHub link at `/onboarding`. The Workspace API creates research cards on a Kanban board. The Console polls the board until the plan is ready, and the user picks a campaign to set up first; the others stay in the plan as ideas. It is installed paused, and the user starts it at the end of its setup, once its tools are connected.
 - **Campaign save, sync, deploy and start.** Each change goes through the Workspace API with the revision the Console last read. A stale revision returns `409`. Running campaigns are paused before an edit and resumed after a successful sync.
 - **Chat.** The Console starts runs on the Gateway, streams events and transcripts, and posts clarification answers and tool approvals back to the run.
 - **Publication approval.** The Console shows previews from the Agent's publication store. Approving sends the exact revision the user saw. The campaign's publisher then publishes it, reads it back and records the URL.

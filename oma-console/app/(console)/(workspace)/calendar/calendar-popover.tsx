@@ -18,14 +18,16 @@ import { OmaIcon } from "@/components/oma-icons";
 import { PublicationNote } from "@/components/publication-note";
 import { SkipDraft } from "@/components/skip-draft";
 import { approvalPath } from "@/lib/console-links";
+import { asksAboutMail, mailTitle, mailWords } from "@/lib/directory-mail";
 import { sentListing } from "@/lib/publication-labels";
 import { deliveryLabels, deliveryStatus, type DeliveryState } from "@/lib/delivery-state";
 import type { CalendarPublication } from "@/lib/server/agent-publications";
 import { remadeLine } from "@/lib/skip-reasons";
 import { personPosts, youPostApproved, youPostNote, youPostStatus } from "@/lib/you-post";
 import { blockedFields } from "../approvals/blocked-delivery";
+import { MailLink, MailQuestion } from "../approvals/mail-question";
 import { canDelete, DeletePublication } from "../approvals/delete-publication";
-import { canUnapprove } from "../approvals/queue";
+import { canUnapprove, plainWords } from "../approvals/queue";
 import { UndoApproval } from "../approvals/undo-approval";
 import { useBeside, useDismiss } from "./calendar-beside";
 import { boardStatus, cardTile, cardTitle, destinationLabel, headline, platformName, type CampaignLook } from "./calendar-board";
@@ -118,10 +120,11 @@ export function PublicationDetails({ item, look, zone, formats, titleId, onClose
   const posted = item.basis === "published";
   const previewed = Boolean(item.excerpt) && status !== "blocker" && status !== "planning";
   const slides = useSlides(previewed ? item : { ...item, mediaCount: 0 });
+  const aboutMail = asksAboutMail(item.blocked) ? item.blocked : undefined;
   const whenText = person ? posted ? `You posted it${when ? ` · ${fieldWhen(when, formats)}` : ""}`
     : `You post it${item.postBy ? ` · by ${fieldWhen(new Date(item.postBy), formats)}` : ""}`
     : when ? fieldWhen(when, formats)
-      : item.basis === "blocked" ? "When you try it again" : "As soon as it is approved";
+      : item.basis === "blocked" ? aboutMail ? "When you answer" : "When you try it again" : "As soon as it is approved";
   const account = item.account && !item.account.startsWith("@") && /^[\w.]+$/.test(item.account) ? `@${item.account}` : item.account;
   const sub = [slidesLabel(slides), status !== "planning" && account].filter(Boolean).join(" · ");
   const more = [
@@ -136,7 +139,7 @@ export function PublicationDetails({ item, look, zone, formats, titleId, onClose
       send={(form) => updateCampaignPublicationAction(item.campaignId, item.id, {}, form)} onDone={done} />
       : cancellable && canDelete(cancellable) && <DeletePublication key="delete" campaignId={item.campaignId} publication={cancellable}
         className="cal-menu-item" onDone={done} onError={setProblem} />,
-    item.blocked && <button key="drop" type="button" role="menuitem" disabled={retrying} onClick={() => {
+    item.blocked && !aboutMail && <button key="drop" type="button" role="menuitem" disabled={retrying} onClick={() => {
       if (window.confirm("Drop this delivery? It won’t go out, and the campaign can fill its place.")) sendBlocked("drop");
     }}>Drop it</button>,
     item.url && status !== "published" && <a key="live" href={item.url} target="_blank" rel="noreferrer" role="menuitem">View live ↗</a>,
@@ -169,7 +172,7 @@ export function PublicationDetails({ item, look, zone, formats, titleId, onClose
     </div>
     <h2 id={titleId}>{cardTitle(item, look)}</h2>
     <div className="cal-pop-details">
-      {item.blocked ? <WhenField value={retryAt} onChange={setRetryAt} format={(at) => fieldWhen(at, formats)} disabled={retrying}
+      {item.blocked && !aboutMail ? <WhenField value={retryAt} onChange={setRetryAt} format={(at) => fieldWhen(at, formats)} disabled={retrying}
         label={`Try it again at (${zone})`} />
         : editable ? <CalendarSchedule key={`${item.id}:${item.scheduleVersion}`} publication={item} zone={zone} formId={scheduleForm}
           format={(at) => fieldWhen(at, formats)} onChange={(differs) => setChangedOn(differs ? item.scheduleVersion : undefined)} />
@@ -182,11 +185,14 @@ export function PublicationDetails({ item, look, zone, formats, titleId, onClose
     </div>
 
     {status === "blocker" && <>
-      {reason && <div className="cal-pop-waiting">
-        <b>WAITING ON</b>
-        <strong>{reason}</strong>
-        {detail && <p>{detail}</p>}
+      {(aboutMail || reason) && <div className="cal-pop-waiting">
+        <b>{aboutMail ? "WAITING ON YOU" : "WAITING ON"}</b>
+        <strong>{aboutMail ? mailTitle(item.platform, aboutMail) : plainWords(reason)}</strong>
+        {(aboutMail || detail) && <p>{aboutMail ? mailWords(aboutMail) : detail}</p>}
+        {aboutMail?.mail && <p>From {aboutMail.mail.from}, {knownWhen(new Date(aboutMail.mail.receivedAt), formats)}</p>}
+        {aboutMail && <MailLink blocked={aboutMail} inbox={item.account} />}
       </div>}
+      {aboutMail && <MailQuestion compact campaignId={item.campaignId} id={item.id} revision={item.revision} blocked={aboutMail} onDone={done} />}
       {ask && <form className="cal-pop-ask" onSubmit={(event) => {
         event.preventDefault();
         ask({ label: headline(item), text: unblock.trim(), prefix: about() });
@@ -218,8 +224,8 @@ export function PublicationDetails({ item, look, zone, formats, titleId, onClose
     {person && item.status === "approved" && <p className="cal-pop-note">{youPostApproved}</p>}
     {item.approvalSource && <p className="cal-pop-note">{item.approvalSource === "human" ? "Approved by a person" : "Approved automatically"}</p>}
 
-    {(item.blocked || editable || item.status === "pending_approval" || (person && item.status === "approved") || item.url) && <div className="cal-pop-actions">
-      {item.blocked ? <>
+    {((item.blocked && !aboutMail) || editable || item.status === "pending_approval" || (person && item.status === "approved") || item.url) && <div className="cal-pop-actions">
+      {item.blocked && !aboutMail ? <>
         <button type="button" className="cal-btn" disabled={retrying || !retryAt} onClick={() => {
           const date = new Date(retryAt);
           if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) return setProblem("Choose a future date and time.");

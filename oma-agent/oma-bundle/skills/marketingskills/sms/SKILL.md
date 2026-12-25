@@ -264,7 +264,7 @@ Optional Send 2 (24h later): Reminder + best-seller showcase
 
 ### What to track in analytics
 
-- UTM tag every link: `utm_source=sms&utm_medium=sms&utm_campaign=[campaign-name]`
+- Name every link: the reader sees it, and long tags cost characters. Use a short link, or `?ref=[topic]-sms`
 - Conversion attribution: SMS-driven sessions, last-click revenue, assisted conversions
 - LTV impact: SMS subscribers vs email-only subscribers (typically 1.5–3× LTV for SMS opt-ins)
 

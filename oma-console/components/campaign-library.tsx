@@ -13,9 +13,10 @@ import { OmaIcon } from "@/components/oma-icons";
 import { useOnboardingProgress } from "@/components/onboarding-banner";
 import { SearchField } from "@/components/search-field";
 import { campaignTone } from "@/lib/campaign-tone";
+import { campaignSetupPath } from "@/lib/console-links";
 import { platformName, platformTile } from "@/lib/platform-look";
 import { ToolLogo } from "@/components/tool-logo";
-import type { CampaignKanbanStatus, ToolIntegration } from "@/lib/server/agent-workspace";
+import type { CampaignKanbanStatus, SavedCampaign, ToolIntegration } from "@/lib/server/agent-workspace";
 import type { OnboardingProgress } from "@/lib/server/onboarding-progress";
 
 export type SavedCampaignSummary = {
@@ -38,6 +39,8 @@ export type SavedCampaignSummary = {
   revision?: string;
   /** Its tool settings need fixing before it can start. */
   blocked: boolean;
+  /** How far the setup of a campaign of the onboarding plan is, until it first runs; `idea` while nobody picked it. */
+  setup?: SavedCampaign["setup"];
   kanban?: CampaignKanbanStatus;
   playbook?: { id: string; name: string };
   brand?: { id: string; name: string };
@@ -70,13 +73,15 @@ export function CampaignLibrary({ setup, onboarding, error, saved, changeRun }: 
   const running = saved?.filter(({ status }) => status === "Running") ?? [];
   const words = query.trim().toLowerCase();
   // Running campaigns come first. The sort is stable, so each group keeps the agent's saved order.
-  const shown = (saved ?? []).filter(({ status }) => filter === "all" || (filter === "running") === (status === "Running"))
+  // An idea is neither running nor paused: it shows among all of them.
+  const paused = (saved ?? []).filter(({ status, setup }) => status !== "Running" && setup !== "idea");
+  const shown = (filter === "all" ? saved ?? [] : filter === "running" ? running : paused)
     .filter(({ name, description }) => !words || `${name} ${description}`.toLowerCase().includes(words))
     .sort((a, b) => Number(b.status === "Running") - Number(a.status === "Running"));
   const tabs: { id: Filter; label: string; count: number }[] = [
     { id: "all", label: "My campaign", count: saved?.length ?? 0 },
     { id: "running", label: "Running", count: running.length },
-    { id: "paused", label: "Paused", count: (saved?.length ?? 0) - running.length },
+    { id: "paused", label: "Paused", count: paused.length },
   ];
 
   return (
@@ -109,7 +114,8 @@ export function CampaignLibrary({ setup, onboarding, error, saved, changeRun }: 
           )}
           <div id="campaign-cards" className="camp-grid" role={saved.length ? "tabpanel" : undefined}>
             {shown.map((campaign) => (
-              <CampaignCard key={campaign.id} campaign={campaign} changeRun={changeRun} draft={drafts?.get(campaign.id)} />
+              <CampaignCard key={campaign.id} campaign={campaign} changeRun={changeRun}
+                draft={campaign.setup === "idea" ? undefined : drafts?.get(campaign.id)} />
             ))}
             {saved.length === 0 && <Link href={newCampaign} scroll={false} className="camp-new">
               <span className="camp-new-icon"><OmaIcon name="plus" /></span>
@@ -166,6 +172,8 @@ function CampaignCard({ campaign, changeRun, draft }: { campaign: SavedCampaignS
   const empty = draft || (!tools.length && !channels.length);
   const tone = campaignTone(campaign);
   const running = status === "Running";
+  // Until it first runs, it goes on in the setup chat.
+  const setup = campaign.setup && campaignSetupPath(id);
   return (
     <article className="camp-card" data-tint={tone} data-draft={draft} data-status={running ? "running" : status.toLowerCase()}>
       <div className="camp-band">
@@ -176,7 +184,7 @@ function CampaignCard({ campaign, changeRun, draft }: { campaign: SavedCampaignS
       </div>
       <div className="camp-body">
         <div className="camp-copy">
-          <h3><Link href={"/campaigns/" + id}>{name}</Link></h3>
+          <h3><Link href={setup && !campaign.installed ? setup : "/campaigns/" + id}>{name}</Link></h3>
           {description && <p className="camp-description">{description}</p>}
           {notice && <p className="camp-notice"><Info size={15} strokeWidth={2.4} aria-hidden="true" />{notice}</p>}
           <div className="camp-groups">
@@ -208,11 +216,18 @@ function CampaignCard({ campaign, changeRun, draft }: { campaign: SavedCampaignS
             </div>
           </div>
         </div>
-        {draft ? (
+        {draft && !setup ? (
           <p className="camp-foot camp-drafting" role="status" title={draftText[draft]}>
             <OmaIcon name="planning" className="camp-spin" />Drafting starts after setup
             <span className="sr-only">. {draftText[draft]} You can open it once it’s set up.</span>
           </p>
+        ) : setup ? (
+          <div className="camp-foot camp-foot-line">
+            <Link className="camp-go" href={setup} aria-label={`${campaign.setup === "idea" ? "Set up" : "Continue setup of"} ${name}`}>
+              {campaign.setup === "idea" ? "Set it up" : "Continue setup"}<OmaIcon name="arrowRight" /></Link>
+            {campaign.setup === "idea" ? <span>An idea from your plan</span>
+              : draft && <span className="camp-drafting" title={draftText[draft]}><OmaIcon name="planning" className="camp-spin" />Writing its plan</span>}
+          </div>
         ) : running ? (
           <div className="camp-foot">
             <TaskBar kanban={kanban} tone={tone} />

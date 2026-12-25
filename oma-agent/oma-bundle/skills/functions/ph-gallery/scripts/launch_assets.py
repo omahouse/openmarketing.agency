@@ -1,7 +1,8 @@
 """Launch assets (contract 7): capture, render, assemble, measure and gate the images and videos of a launch.
 
 Usage:
-  python3 -I launch_assets.py capture SPEC.json OUTDIR     screenshots of the brand's own pages, and manifest.json
+  python3 -I launch_assets.py capture SPEC.json OUTDIR     the brand's own pages as a visitor sees them, whole and in parts, and manifest.json
+  python3 -I launch_assets.py parts SPEC.json SHOT_ID      what can be taken by itself on that shot's page, and the words that name it
   python3 -I launch_assets.py render SPEC.json OUTDIR      gallery slides and thumbnail, or social cards, as PNG
   python3 -I launch_assets.py assemble SPEC.json OUT.mp4   a 9:16 short video from cards and clips, and cover.jpg
   python3 -I launch_assets.py vertical FILM.mp4 OUT.mp4    the 9:16 cut of a 16:9 film
@@ -15,16 +16,19 @@ Browsers: OMA's own Chromium only, from CHROME_PATH (OMA sets it for every agent
 never started. Video: ffmpeg from FFMPEG or the PATH. Standard library only.
 """
 import argparse
+import base64
 import html
 import json
 import math
 import os
 import re
+import select
 import shutil
 import struct
 import subprocess
 import sys
 import tempfile
+import time
 from collections import Counter
 from datetime import datetime, timezone
 from itertools import accumulate, groupby
@@ -121,6 +125,13 @@ def run_chrome(args, timeout=120):
                                "--use-mock-keychain", "--password-store=basic",
                                "--allow-file-access-from-files", f"--user-data-dir={profile}"] + args,
                               capture_output=True, text=True, timeout=timeout, env=chrome_env())
+
+
+def said(words):
+    """The browser's own last words, to end a failure with: on a machine without OMA's Chromium they name the command
+    that installs it."""
+    lines = [line.strip() for line in words.splitlines() if line.strip()]
+    return f". The browser said: {lines[-1][:400]}" if lines else ""
 
 
 def run_ffmpeg(args, timeout=600):
@@ -224,34 +235,517 @@ def measure(path):
 
 # --------------------------------------------------------------------------------------------- capture
 
-def cmd_capture(spec_path, outdir):
+# What a page is asked, in the words a person reads on it ("Accept", "Generation modes") or as "css=…".
+PAGE_JS = r"""
+const seen = (e) => {
+  const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+  return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.05;
+};
+const every = (q) => {
+  const roots = [document]; // open shadow roots too: some consent tools live in one
+  for (let i = 0; i < roots.length; i++) roots[i].querySelectorAll('*').forEach((e) => e.shadowRoot && roots.push(e.shadowRoot));
+  return roots.flatMap((r) => [...r.querySelectorAll(q)]).filter(seen);
+};
+const tidy = (t) => (t ?? '').replace(/\s+/g, ' ').trim();
+const says = (e) => [e.innerText, e.value, e.getAttribute('aria-label'), e.getAttribute('placeholder')].filter((t) => typeof t === 'string').map(tidy).filter(Boolean);
+const pinned = (e) => {
+  for (; e && e !== document.documentElement; e = e.parentElement ?? e.getRootNode().host) if (/fixed|sticky/.test(getComputedStyle(e).position)) return e;
+  return null;
+};
+/** The cookie banner that stands over the page: null, or its button (refuse before accept, none of those `tried`), pressed with `press`. */
+const banner = (press, tried = []) => {
+  const bars = [...new Set(every('div, section, aside, dialog, form, footer, p, span').filter((e) => /cookie|consent/i.test(e.textContent)).map(pinned))];
+  const refuse = /^(deny|reject|decline|refuse|disagree|no,? thanks|((use|allow) )?(only )?(strictly )?(necessary|essential)\b|ablehnen|nur (notwendige|essenzielle)|(tout )?refuser|rechazar|rifiuta|weigeren|recusar)/i;
+  const accept = /^(accept|agree|allow|ok(ay)?\b|got it|i (accept|agree|understand)|understood|close|dismiss|×|✕|(alle )?akzeptieren|zustimmen|(tout )?accepter|aceptar|accetta|accepteren|aceitar)/i;
+  for (const bar of bars.filter((b) => b && seen(b) && tidy(b.innerText).length < 2500)) {
+    const buttons = [...bar.querySelectorAll('button, a, [role=button], input[type=button], input[type=submit]')].filter((e) => seen(e) && !tried.includes(says(e)[0]));
+    const button = [refuse, accept].map((words) => buttons.find((e) => says(e).some((t) => words.test(t)))).find(Boolean);
+    if (button && press) button.click();
+    if (button) return { button: says(button)[0] };
+    // The small button many sites leave behind for a change of mind: it is no part of the product.
+    if (/^((manage|change|your|open) )?(cookies?|consent|privacy)( (settings|preferences|choices|options))?$/i.test(tidy(bar.innerText))) bar.style.setProperty('visibility', 'hidden', 'important');
+    else if (buttons.length) return { button: null };
+  }
+  return every('iframe').some((f) => /consent|cookie|sp_message/i.test(`${f.id} ${f.title} ${f.name} ${f.src}`)) ? { button: null } : null;
+};
+/** The smallest thing that says `what`, or the first that css=… names. `among`: the things to look through, each with its words.
+ *  `here`: when several say it, one that is on the screen now. */
+const heard = (q) => every(q).map((e) => [e, says(e).map((t) => t.toLowerCase())]);
+const find = (what, among, here) => {
+  if (what.startsWith('css=')) return every(what.slice(4))[0];
+  const want = tidy(what).toLowerCase();
+  const hit = (same) => among.filter(([, words]) => words.some((t) => (same ? t === want : t.includes(want)))).map(([e]) => e);
+  const all = hit(true).length ? hit(true) : hit(false);
+  const near = all.filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; });
+  return (here && near.length ? near : all).sort((a, b) => tidy(a.innerText).length - tidy(b.innerText).length || (a.contains(b) ? 1 : b.contains(a) ? -1 : 0))[0];
+};
+/** Bring something into view and say where its middle is. To press or type into: a control; to look at: anything, near the top. */
+const place = (what, press) => {
+  const e = find(what, heard(press ? 'button, a, input, textarea, select, label, summary, [role], [onclick], [contenteditable]' : '*'), press);
+  if (!e) return null;
+  e.scrollIntoView({ block: press ? 'center' : 'start', behavior: 'instant' });
+  if (!press) {
+    const bar = pinned(document.elementFromPoint(innerWidth / 2, 4)); // a header that stays would cover it
+    window.scrollBy({ top: -(48 + (bar ? bar.getBoundingClientRect().bottom : 0)), behavior: 'instant' });
+  }
+  const r = e.getBoundingClientRect();
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+};
+/** Does it paint a box of its own: a card, a field, a button, a picture? */
+const clear = (c) => /^(transparent|rgba\(.+, 0\))$/.test(c);
+const paints = (e) => {
+  const s = getComputedStyle(e);
+  return /^(img|video|canvas|svg|button|input|textarea|select)$/i.test(e.tagName) || s.backgroundImage !== 'none' || !clear(s.backgroundColor)
+    || s.boxShadow !== 'none' || (parseFloat(s.borderTopWidth) > 0 && parseFloat(s.borderLeftWidth) > 0 && !clear(s.borderTopColor));
+};
+/** The part of the page that says `what`: the box its words stand in. css=… names it exactly. */
+const partOf = (what, among) => {
+  let e = find(what, among, true);
+  if (!what.startsWith('css=')) while (e && e !== document.body && !paints(e)) e = e.parentElement ?? e.getRootNode().host;
+  return e === document.body ? undefined : e;
+};
+const boxed = (r) => ({ x: r.x, y: r.y, w: r.width, h: r.height });
+const px = (v) => parseFloat(v) || 0;
+const alpha = (c) => (clear(c) ? 0 : parseFloat((c.match(/(?:\/|rgba\([^,]+,[^,]+,[^,]+,)\s*([\d.]+)\)$/) ?? [0, 1])[1]));
+/** The ground for a part whose own is see-through, so it looks anywhere as it does on its page: the first full colour behind it. */
+const groundFor = (e) => {
+  const s = getComputedStyle(e), edged = s.boxShadow !== 'none' || (px(s.borderTopWidth) > 0 && px(s.borderLeftWidth) > 0 && !clear(s.borderTopColor));
+  if (/^(img|video|canvas|svg)$/i.test(e.tagName) || s.backgroundImage !== 'none' || alpha(s.backgroundColor) === 1 || !(alpha(s.backgroundColor) || edged)) return '';
+  let at = e.parentElement;
+  while (at && alpha(getComputedStyle(at).backgroundColor) < 1) at = at.parentElement;
+  return `[data-part] { background: linear-gradient(${s.backgroundColor}, ${s.backgroundColor}), ${at ? getComputedStyle(at).backgroundColor : '#fff'} !important }`;
+};
+/** How round its corners show, its own or those of the box of its size that cuts it. None for a thing that is no filled box. */
+const roundOf = (e) => {
+  const r = e.getBoundingClientRect(), half = Math.min(r.width, r.height) / 2, own = getComputedStyle(e);
+  if (!/^(img|video|canvas)$/i.test(e.tagName) && own.backgroundImage === 'none' && clear(own.backgroundColor)) return null;
+  let most = 0;
+  for (let at = e; at && at !== document.body; at = at.parentElement) {
+    const b = at.getBoundingClientRect(), s = getComputedStyle(at);
+    if (Math.abs(b.x - r.x) + Math.abs(b.y - r.y) + Math.abs(b.width - r.width) + Math.abs(b.height - r.height) > 6) break;
+    if (at === e || s.overflow !== 'visible') most = Math.max(most, px(s.borderTopLeftRadius) * (s.borderTopLeftRadius.includes('%') ? half / 50 : 1));
+  }
+  return Math.min(most, half);
+};
+/** The size most of its letters are set in. */
+const mostly = (e) => {
+  const n = new Map(), add = (x, t) => { const k = px(getComputedStyle(x).fontSize); if (k && t.trim()) n.set(k, (n.get(k) ?? 0) + t.trim().length); };
+  const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) if (t.parentElement.checkVisibility()) add(t.parentElement, t.data);
+  [e, ...e.querySelectorAll('input, textarea')].forEach((x) => x.matches('input, textarea') && add(x, x.value || x.placeholder || ''));
+  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+};
+const FIELD = 'textarea, [contenteditable=""], [contenteditable=true], input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color], [type=button], [type=submit], [type=reset], [type=image], [type=hidden])';
+/** Where words stand on the page and what they are set in, for a film that writes its own there. */
+const typeOf = (e) => {
+  const s = getComputedStyle(e), size = px(s.fontSize);
+  let line = px(s.lineHeight) || size * 1.2, at;
+  if (e.matches(FIELD)) {
+    const host = e.matches('input, textarea') ? e : e.firstElementChild ?? e, h = host.getBoundingClientRect(), t = getComputedStyle(host);
+    const x = h.x + px(t.borderLeftWidth) + px(t.paddingLeft), y = h.y + px(t.borderTopWidth) + px(t.paddingTop);
+    at = { x, y, w: h.right - px(t.borderRightWidth) - px(t.paddingRight) - x, h: e.getBoundingClientRect().bottom - px(s.borderBottomWidth) - px(s.paddingBottom) - y };
+    if (e.matches('input')) line = at.h; // one line, in the middle of its field
+  } else {
+    const q = document.createRange();
+    q.selectNodeContents(e);
+    at = boxed(q.getBoundingClientRect());
+    const rows = Math.max(1, Math.round((at.h - size) / line) + 1);
+    if (rows === 1) line = at.h;
+    else at = { ...at, y: at.y - (rows * line - at.h) / 2, h: rows * line };
+  }
+  return { ...at, line, size, weight: +s.fontWeight || 400, spacing: px(s.letterSpacing), color: s.color, align: s.textAlign === 'center' ? 'center' : /^(right|end)$/.test(s.textAlign) ? 'right' : 'left',
+    font: s.fontFamily.split(',')[0].replace(/["']/g, ''), field: e.matches(FIELD) };
+};
+/** Take words out of a part: `true` is every field in it, words are the thing in it that says them. */
+const empty = (e, which) => {
+  const all = which === true ? [e, ...e.querySelectorAll('*')].filter((x) => x.matches(FIELD))
+    : [which].flat().map((w) => find(String(w), heard('*').filter(([x]) => e.contains(x))));
+  if (!all.length || all.includes(undefined)) return null;
+  const o = e.getBoundingClientRect();
+  const out = all.map((x) => { const t = typeOf(x); return { ...t, x: t.x - o.x, y: t.y - o.y, words: tidy(x.value ?? x.innerText).slice(0, 160) }; });
+  all.forEach((x) => { x.dataset.partBlank = getComputedStyle(x).webkitBackgroundClip === 'text' ? 'clip' : ''; });
+  return out;
+};
+/** Leave one part of the page and take the rest away: what is round it is hidden, what it stands on is clear. `blank`: words to take
+ *  out of it, for the film to write there. */
+const alone = (what, blank) => {
+  const e = partOf(what, heard('*'));
+  if (!e) return null;
+  const stood = boxed(e.getBoundingClientRect()), ground = groundFor(e), out = blank ? empty(e, blank) : [];
+  if (!out) return { missing: true };
+  const style = document.head.appendChild(document.createElement('style'));
+  style.dataset.partStyle = '';
+  style.textContent = `[data-part-off], [data-part-off] *, [data-part-way]::before, [data-part-way]::after { visibility: hidden !important; transition: none !important }
+    [data-part-way] { background: none !important; border-color: transparent !important; box-shadow: none !important; backdrop-filter: none !important; transition: none !important }
+    [data-part] { box-shadow: none !important }
+    [data-part] textarea, textarea[data-part] { resize: none !important; scrollbar-width: none !important }
+    [data-part-blank], [data-part-blank] *, [data-part-blank]::before, [data-part-blank]::after, [data-part-blank]::placeholder {
+      color: transparent !important; -webkit-text-fill-color: transparent !important; caret-color: transparent !important; text-shadow: none !important; transition: none !important }
+    [data-part-blank=clip] { background: none !important }
+    ${ground}`;
+  e.dataset.part = '';
+  for (let at = e; at !== document.documentElement && at.parentElement; at = at.parentElement) {
+    for (const other of at.parentElement.children) if (other !== at && 'dataset' in other) other.dataset.partOff = '';
+    at.parentElement.dataset.partWay = '';
+  }
+  e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+  return { stood, words: tidy(says(e).join(' ')).slice(0, 160), blank: out };
+};
+/** Where the part is now, and how many of its own pixels a picture of it has: words and shapes are sharp at any size, a photo is not. */
+const cut = () => {
+  const e = document.querySelector('[data-part]'), r = e.getBoundingClientRect(), v = window.visualViewport;
+  const photos = [e, ...e.querySelectorAll('img, canvas, video')].filter((p) => /^(img|canvas|video)$/i.test(p.tagName) && !/\.svg($|[?#])|^data:image\/svg/i.test(p.currentSrc ?? ''));
+  const own = photos.map((p) => [p, p.getBoundingClientRect()]).filter(([, b]) => b.width * b.height > r.width * r.height * 0.5)
+    .map(([p, b]) => (p.naturalWidth || p.videoWidth || p.width) / b.width).filter((k) => k > 0);
+  return { x: r.x + v.pageLeft, y: r.y + v.pageTop, width: r.width, height: r.height, sharp: Math.min(4, 3200 / Math.max(r.width, r.height), ...own),
+    inside: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth, round: roundOf(e), text: mostly(e) };
+};
+const together = (x, y) => {
+  document.querySelectorAll('[data-part-style]').forEach((s) => s.remove());
+  document.querySelectorAll('[data-part], [data-part-off], [data-part-way], [data-part-blank]').forEach((e) => ['part', 'partOff', 'partWay', 'partBlank'].forEach((k) => delete e.dataset[k]));
+  window.scrollTo({ left: x, top: y, behavior: 'instant' });
+};
+const css = (e) => {
+  const tag = e.tagName.toLowerCase(), one = (q) => document.querySelectorAll(q).length === 1;
+  if (e.id && !/^(:|_r_|radix|headless|react-)/i.test(e.id) && one(`#${CSS.escape(e.id)}`)) return `#${CSS.escape(e.id)}`; // not one made up anew for each visit
+  const file = tag === 'img' && (e.currentSrc || e.src).split(/[?#]/)[0].split('/').pop();
+  if (file && file.length < 60 && one(`img[src*=${JSON.stringify(file)}]`)) return `img[src*=${JSON.stringify(file)}]`;
+  for (const a of ['data-testid', 'aria-label', 'alt', 'name']) {
+    const q = `${tag}[${a}=${JSON.stringify(e.getAttribute(a) ?? '')}]`;
+    if (e.getAttribute(a)?.length < 60 && one(q)) return q;
+  }
+  const up = e.parentElement;
+  return up ? `${up === document.body ? 'body' : css(up)} > ${tag}:nth-of-type(${[...up.children].filter((c) => c.tagName === e.tagName).indexOf(e) + 1})` : tag;
+};
+/** What can be taken by itself on the screen as it stands: its cards, fields, buttons and pictures, largest first, each with what names it. */
+const parts = () => {
+  const among = heard('*');
+  const on = every('*').filter((e) => paints(e) && e !== document.body && e !== document.documentElement).map((e) => [e, e.getBoundingClientRect()])
+    .filter(([e, r]) => ((r.width >= 40 && r.height >= 24) || (r.height >= 14 && e.matches('button, input, select, [role=button]'))) && r.bottom > 20 && r.top < innerHeight - 20 && r.width * r.height < innerWidth * innerHeight * 0.85);
+  const same = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.width - b.width) + Math.abs(a.height - b.height) < 12;
+  const name = (e) => {
+    const lines = [...says(e), ...(e.innerText ?? '').split('\n').map(tidy)].filter((t) => t.length > 1 && t.length < 60);
+    return lines.find((t) => partOf(t, among) === e) ?? `css=${css(e)}`;
+  };
+  return on.filter(([, r], i) => !on.slice(0, i).some(([, b]) => same(r, b))).sort(([, a], [, b]) => b.width * b.height - a.width * a.height).slice(0, 45).map(([e, r]) => {
+    // several things in the same place, one inside the other: the one with the shortest name
+    const names = on.filter(([, b]) => same(r, b)).map(([one]) => name(one)).sort((a, b) => a.length - b.length);
+    return { name: names[0], w: Math.round(r.width), h: Math.round(r.height), words: tidy(says(e)[0]).slice(0, 70), tag: e.tagName.toLowerCase() };
+  });
+};
+"""
+SIGN_IN_RE = re.compile(r"(^|/)(log-?in|sign-?in|sign-?up|auth|register)(/|$)", re.I)
+BANNER_WAIT = 6  # seconds: a site's cookie banner often comes a while after its page
+
+
+class PageError(Exception):
+    """A page that can't be taken as asked, in words the agent can act on."""
+
+
+class BrowserGone(PageError):
+    """Chromium itself stopped, or never started."""
+
+
+class Tab:
+    """One tab of OMA's Chromium, driven over its DevTools pipe: the --screenshot switch can't close a banner, scroll or
+    click. The tab stays open from page to page, so a banner is closed once."""
+
+    def __enter__(self):
+        import fcntl  # not on Windows, where OMA starts no browser for a command
+
+        binary = chrome()
+        self.folder, self.sent, self.left, self.session = tempfile.mkdtemp(), 0, b"", None
+        orders, self.orders = os.pipe()
+        self.answers, answers = os.pipe()
+
+        def as_3_and_4():  # in the child: Chromium reads its orders on descriptor 3 and answers on 4
+            spare = [fcntl.fcntl(fd, fcntl.F_DUPFD_CLOEXEC, 10) for fd in (orders, answers)]
+            os.dup2(spare[0], 3)
+            os.dup2(spare[1], 4)
+
+        self.words = open(os.path.join(self.folder, "said.txt"), "w+", encoding="utf-8", errors="replace")
+        self.run = subprocess.Popen(
+            [binary, "--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--use-mock-keychain",
+             "--password-store=basic", "--remote-debugging-pipe", f"--user-data-dir={self.folder}/profile", "about:blank"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=self.words, env=chrome_env(), close_fds=False,
+            preexec_fn=as_3_and_4)
+        os.close(orders)
+        os.close(answers)
+        try:
+            target = self.call("Target.createTarget", url="about:blank")["targetId"]
+            self.session = self.call("Target.attachToTarget", targetId=target, flatten=True)["sessionId"]
+        except PageError:
+            self.__exit__()
+            raise
+        return self
+
+    def __exit__(self, *_):
+        os.close(self.orders)  # Chromium ends when its orders do
+        try:
+            self.run.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.run.kill()
+            self.run.wait()
+        os.close(self.answers)
+        self.words.close()
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    def gone(self):
+        try:
+            self.run.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        self.words.seek(0)
+        return BrowserGone(f"Chromium stopped{said(self.words.read())}")
+
+    def call(self, method, timeout=30, **params):
+        """One DevTools command and its answer."""
+        self.sent += 1
+        order = {"id": self.sent, "method": method, "params": params}
+        if self.session:
+            order["sessionId"] = self.session
+        end = time.monotonic() + timeout
+        try:
+            os.write(self.orders, json.dumps(order).encode() + b"\0")
+        except OSError:
+            raise self.gone() from None
+        while True:
+            while b"\0" in self.left:
+                raw, self.left = self.left.split(b"\0", 1)
+                answer = json.loads(raw)
+                if answer.get("id") == self.sent:
+                    if "error" in answer:
+                        raise PageError(f"{method}: {answer['error'].get('message')}")
+                    return answer["result"]
+            if not select.select([self.answers], [], [], max(0, end - time.monotonic()))[0]:
+                raise PageError(f"no answer in {timeout} seconds")
+            got = os.read(self.answers, 1 << 20)
+            if not got:
+                raise self.gone()
+            self.left += got
+
+    def js(self, code):
+        """The value of an expression on the page. A page that is just changing to another one is asked again."""
+        for again in (True, True, True, False):
+            try:
+                got = self.call("Runtime.evaluate", expression=f"(() => {{ {PAGE_JS}\nreturn ({code}); }})()", returnByValue=True)
+            except BrowserGone:
+                raise
+            except PageError as e:
+                if again and re.search("context|navigated", str(e)):
+                    time.sleep(0.5)
+                    continue
+                raise
+            if "exceptionDetails" in got:
+                raise PageError(got["exceptionDetails"].get("exception", {}).get("description", "the page's script failed")[:300])
+            return got["result"].get("value")
+
+    def loaded(self, seconds=20):
+        """Wait for the page. One that never stops loading is taken as it is."""
+        end = time.monotonic() + seconds
+        while self.js("document.readyState") != "complete" and time.monotonic() < end:
+            time.sleep(0.2)
+
+    def open(self, url, size, dark=False):
+        self.call("Emulation.setDeviceMetricsOverride", width=size[0], height=size[1], deviceScaleFactor=2, mobile=False)
+        look = {"name": "prefers-color-scheme", "value": "dark" if dark else "light"}  # never the machine's own setting
+        self.call("Emulation.setEmulatedMedia", features=[look])
+        try:
+            problem = self.call("Page.navigate", 45, url=url).get("errorText")
+        except BrowserGone:
+            raise
+        except PageError as e:
+            problem = str(e)
+        if problem:
+            raise PageError(f"{url} did not open: {problem}")
+        self.loaded()
+
+    def close_banner(self, wait=0):
+        """Close the cookie banner, waiting for one up to `wait` seconds. Returns the buttons it pressed."""
+        end, pressed = time.monotonic() + wait, []
+        for _ in range(3):  # a second question, or a button that only opened the settings
+            got = self.js(f"banner(true, {json.dumps(pressed)})")
+            while not got and not pressed and time.monotonic() < end:
+                time.sleep(0.4)
+                got = self.js("banner(true)")
+            if not got or not got["button"]:
+                break
+            pressed.append(got["button"])
+            time.sleep(0.8)
+        return pressed
+
+    def do(self, step):
+        """One thing a visitor does: click, scroll_to, type (into) or wait_ms."""
+        kind = next((k for k in ("click", "scroll_to", "type", "wait_ms") if k in step), None)
+        if not kind or (kind == "type" and not step.get("into")):
+            raise PageError(f"unknown step {json.dumps(step)}: use click, scroll_to, type with into, or wait_ms")
+        value = step["into"] if kind == "type" else step[kind]
+        if kind == "wait_ms":
+            time.sleep(int(value) / 1000)
+            return
+        if kind == "scroll_to" and isinstance(value, (int, float)):
+            self.js(f"window.scrollTo({{ top: {value}, behavior: 'instant' }})")
+        else:
+            at = self.js(f"place({json.dumps(str(value))}, {json.dumps(kind != 'scroll_to')})")
+            if not at:
+                raise PageError(f"nothing on the page says {value!r}, for the step {json.dumps(step)}")
+            if kind != "scroll_to":
+                for press in ("mousePressed", "mouseReleased"):
+                    self.call("Input.dispatchMouseEvent", type=press, x=at["x"], y=at["y"], button="left", clickCount=1)
+            if kind == "type":  # in place of what stands there, as a person would
+                self.js("(document.activeElement.select?.(), document.activeElement.isContentEditable && document.execCommand('selectAll'))")
+                if step["type"]:
+                    self.call("Input.insertText", text=step["type"])
+                else:
+                    self.js("document.execCommand('delete')")
+        time.sleep(0.8)
+        self.loaded()
+
+    def picture(self, out, **how):
+        with open(out, "wb") as f:
+            f.write(base64.b64decode(self.call("Page.captureScreenshot", 60, format="png", **how)["data"]))
+
+    def part(self, what, out, blank=None):
+        """One part of the page by itself, on a clear ground, up to four times its size on the page. Returns where it stood on the
+        screen, what it says and, in the picture's own pixels, its corners, its letters and the words taken out of it."""
+        x, y = self.js("[scrollX, scrollY]")
+        got = self.js(f"alone({json.dumps(str(what))}, {json.dumps(blank)})")
+        if not got:
+            raise PageError(f"nothing on the page says {what!r}: `parts` lists what is there")
+        try:
+            if got.get("missing"):
+                raise PageError(f"{what!r} has no field to empty" if blank is True else f"nothing in {what!r} says {blank!r}, so it can't be taken out")
+            time.sleep(0.5)  # what has just come into view loads
+            self.loaded(8)
+            at = self.js("cut()")
+            if at["width"] < 8 or at["height"] < 8:
+                raise PageError(f"{what!r} is {at['width']:.0f} x {at['height']:.0f} px: name the thing round it")
+            self.call("Emulation.setDefaultBackgroundColorOverride", color={"r": 0, "g": 0, "b": 0, "a": 0})
+            box = {k: at[k] for k in ("x", "y", "width", "height")}
+            self.picture(out, clip={**box, "scale": max(0.5, at["sharp"] / 2)}, captureBeyondViewport=not at["inside"])
+            k = (image_size(out)[1] or (0, 0))[0] / at["width"]
+            got["radius"] = None if at["round"] is None else round(at["round"] * k)
+            got["text"] = round(at["text"] * k, 1) if at["text"] else None
+            got["blank"] = [{n: round(v * k, 1) if n in ("x", "y", "w", "h", "line", "size", "spacing") else v for n, v in b.items()} for b in got["blank"]]
+        finally:
+            self.call("Emulation.setDefaultBackgroundColorOverride")
+            self.js(f"together({x}, {y})")
+        return got
+
+
+def take(tab, shot, site, out, met):
+    """One capture, as a visitor sees the page (`out`: where to; none: only go there). Returns what is worth saying about it."""
+    url, steps, notes = shot["url"], shot.get("do") or [], []
+    tab.open(url, shot.get("viewport") or (1280, 800), shot.get("dark"))
+    time.sleep(int(shot.get("wait_ms") or 3000) / 1000)
+    asked = urlparse(url)
+    pressed = tab.close_banner(0 if asked.hostname in met else BANNER_WAIT)  # before any step: it may cover the button
+    met.add(asked.hostname)
+    if pressed:
+        notes.append(f"closed the cookie banner with \"{pressed[-1]}\"")
+    for step in steps:
+        try:
+            tab.do(step)
+        except BrowserGone:
+            raise
+        except PageError as e:
+            raise PageError("; ".join([str(e), *notes])) from None
+    if tab.js("banner(false)"):
+        notes.append("a cookie banner may still stand on it: look, and close it with a step of your own in `do`")
+    now = tab.js("location.href")
+    here = urlparse(now)
+    if not on_site(here.hostname, site):
+        raise PageError(f"{url} leads off the site, to {now}")
+    if here.path.strip("/") != asked.path.strip("/"):
+        if (SIGN_IN_RE.search(here.path) and not SIGN_IN_RE.search(asked.path)) or (not steps and not here.path.strip("/")):
+            raise PageError(f"{url} sends a visitor to {now}: it needs a sign-in, or it has moved")
+        notes.append(f"it became {now}")
+    if out:
+        tab.picture(out)
+    return notes
+
+
+def on_site(host, site):
+    return bool(host) and (host == site or host.endswith("." + site))
+
+
+def listed(spec_path):
+    """The spec, its site and its shots, all of them pages of the brand's own."""
     spec = load(spec_path)
     site = urlparse(spec.get("site") or "").hostname or ""
     if not site:
         fail("The spec needs 'site', the brand's own site (https://…).")
+    shots = spec.get("shots") or []
+    for shot in shots:
+        if not on_site(urlparse(shot.get("url") or "").hostname, site):
+            fail(f"{shot.get('id')}: {shot.get('url')} is not on {site}; capture only the brand's own pages.")
+    return spec, site, shots
+
+
+def cmd_parts(spec_path, shot_id):
+    _, site, shots = listed(spec_path)
+    shot = next((s for s in shots if s.get("id") == shot_id), None) or fail(f"no shot {shot_id!r} in the spec")
+    try:
+        with Tab() as tab:
+            take(tab, shot, site, None, set())
+            for p in tab.js("parts()"):
+                print(f"{p['w']:5} x {p['h']:<5} {p['tag']:9} {json.dumps(p['name'], ensure_ascii=False)}" + (f"   says: {p['words']}" if p["name"].startswith("css=") and p["words"] else ""))
+    except PageError as e:
+        fail(f"{e}")
+    print("Name the ones you want in the shot's `parts`: {\"its id\": \"the words or css= above\"}.")
+
+
+def cmd_capture(spec_path, outdir):
+    spec, site, shots = listed(spec_path)
     os.makedirs(outdir, exist_ok=True)
     manifest_path = os.path.join(outdir, "manifest.json")
     manifest = load(manifest_path) if os.path.exists(manifest_path) else {"site": spec["site"], "shots": []}
-    known = {s["id"]: s for s in manifest["shots"]}
-    for shot in spec.get("shots") or []:
-        host = urlparse(shot.get("url") or "").hostname or ""
-        if not (host == site or host.endswith("." + site)):
-            fail(f"{shot.get('id')}: {shot.get('url')} is not on {site}; capture only the brand's own pages.")
-        w, h = shot.get("viewport") or (1280, 800)
-        out = os.path.abspath(os.path.join(outdir, f"{shot['id']}.png"))
-        run_chrome([f"--window-size={w},{h}", "--force-device-scale-factor=2", f"--screenshot={out}",
-                    f"--virtual-time-budget={int(shot.get('wait_ms') or 3000)}", shot["url"]])
-        if not os.path.exists(out):
-            fail(f"{shot['id']}: Chromium wrote no screenshot of {shot['url']}")
-        kind, size = image_size(out)
-        known[shot["id"]] = {"id": shot["id"], "url": shot["url"], "file": f"{shot['id']}.png", "kind": "screen",
-                             "width": size[0] if size else None, "height": size[1] if size else None,
-                             "what": shot.get("what"), "source": "chromium", "pii_checked": False,
-                             "taken_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
-        print(f"{shot['id']}: {out} {size}")
-    manifest["shots"] = list(known.values())
-    dump(manifest, manifest_path)
+    known, missed, met = {s["id"]: s for s in manifest["shots"]}, [], set()
+
+    def keep(name, out, shot, **about):
+        size = image_size(out)[1] or (None, None)
+        known[name] = {"id": name, "url": shot["url"], "file": f"{name}.png", "width": size[0], "height": size[1], **about,
+                       "source": "chromium", "pii_checked": False, "taken_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                       **({"do": shot["do"]} if shot.get("do") else {})}
+        manifest["shots"] = list(known.values())  # saved after each one: a page that fails costs only itself
+        dump(manifest, manifest_path)
+
+    try:
+        with Tab() as tab:
+            for shot in shots:
+                out = os.path.abspath(os.path.join(outdir, f"{shot['id']}.png"))
+                try:
+                    notes = take(tab, shot, site, out, met)
+                except BrowserGone:
+                    raise
+                except PageError as e:
+                    missed.append(f"{shot['id']}: {e}")
+                    continue
+                keep(shot["id"], out, shot, kind="screen", what=shot.get("what"))
+                print("; ".join([f"{shot['id']}: {out} {image_size(out)[1]}", *notes]))
+                for name, want in (shot.get("parts") or {}).items():
+                    what, blank = (want.get("take"), want.get("blank")) if isinstance(want, dict) else (want, None)
+                    out = os.path.abspath(os.path.join(outdir, f"{name}.png"))
+                    try:
+                        got = tab.part(what, out, blank)
+                    except BrowserGone:
+                        raise
+                    except PageError as e:
+                        missed.append(f"{name}: {e}")
+                        continue
+                    stood = {k: round(v * 2) for k, v in got["stood"].items()}  # in the screen's own pixels, twice the page's
+                    keep(name, out, shot, kind="part", what=what, of=shot["id"], box=stood, says=got["words"], radius=got["radius"], text=got["text"],
+                         **({"blank": got["blank"]} if got["blank"] else {}))
+                    w, h = image_size(out)[1] or (0, 0)
+                    reads = f", its words read from {int(24 * w / got['text']) + 1} px" if got["text"] else ""
+                    print(f"  {name}: {out} {w} x {h}: sharp up to {int(w * 1.15)} px wide in a film{reads}; says: {got['words'][:80]}")
+                    for b in got["blank"]:
+                        print(f"    taken out: {b['words'][:60]!r}, {b['size']} px letters in {b['w']:.0f} x {b['h']:.0f} px")
+    except BrowserGone as e:
+        fail(f"{e}")
     print(f"manifest: {manifest_path} ({len(manifest['shots'])} shots). Look at each one, then set pii_checked.")
+    if missed:
+        fail("\n".join([f"{len(missed)} of {len(shots) + sum(len(s.get('parts') or {}) for s in shots)} not taken:", *missed]))
 
 
 # --------------------------------------------------------------------------------------------- render
@@ -410,9 +904,9 @@ def shoot(doc, w, h, out, transparent=False):
         args = [f"--window-size={w},{h}", f"--screenshot={os.path.abspath(out)}", "--virtual-time-budget=2000"]
         if transparent:
             args.append("--default-background-color=00000000")
-        run_chrome(args + [uri(src)])
+        run = run_chrome(args + [uri(src)])
     if not os.path.exists(out):
-        fail(f"Chromium wrote no image for {out}")
+        fail(f"Chromium wrote no image for {out}{said(run.stderr)}")
     if marked(out):
         os.remove(out)
         return False
@@ -720,6 +1214,9 @@ def gate_capture(g, spec, outdir, shots, manifest):
         if s.get("kind") == "clip":
             if info.get("codec") != "h264" or (info.get("seconds") or 0) < 2:
                 g.F("place", cid, f"a clip must be H.264 and 2 seconds or longer: {info.get('codec')}, {info.get('seconds')} s")
+        elif s.get("kind") == "part":
+            if not s.get("blank") and (spread(s["path"]) or 0) < 1:
+                g.F("real", cid, "blank: this part did not draw (wait longer, or name the thing round it)")
         else:
             if (info.get("width") or 0) < 2000:
                 g.F("place", cid, f"{info.get('width')} px wide; capture at twice the scale (2,000 px or more)")
@@ -1050,6 +1547,9 @@ def main():
         p = sub.add_parser(name)
         for a in args:
             p.add_argument(a)
+    p = sub.add_parser("parts")
+    p.add_argument("spec")
+    p.add_argument("shot")
     p = sub.add_parser("measure")
     p.add_argument("files", nargs="+")
     p = sub.add_parser("check")
@@ -1070,6 +1570,8 @@ def main():
     a = ap.parse_args()
     if a.cmd == "capture":
         cmd_capture(a.spec, a.outdir)
+    elif a.cmd == "parts":
+        cmd_parts(a.spec, a.shot)
     elif a.cmd == "render":
         cmd_render(a.spec, a.outdir)
     elif a.cmd == "assemble":

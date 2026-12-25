@@ -1,0 +1,268 @@
+---
+title: How OMA works inside
+description: Follow four real flows through the code, from `oma start` to a published post, with the file and function at each step.
+---
+
+A good way to understand OMA is to pick one thing it does and follow it from file to file. This page does that for the flows you are most likely to change.
+
+Keep the repository open next to it. Each step names a file and a function, so you can search for the name and read along. You don't need to read the flows in order.
+
+If a word is new to you, look it up in [Core concepts](/docs/developer/core-concepts). For the map of parts, ports and data folders, see [Architecture](/docs/developer/architecture).
+
+| I want to understand | Go to |
+| --- | --- |
+| How the stack comes up | [What happens on `oma start`](#what-happens-on-oma-start) |
+| How chat works | [A chat message, there and back](#a-chat-message-there-and-back) |
+| How a link becomes campaigns | [From a link to a running campaign](#from-a-link-to-a-running-campaign) |
+| How a post gets approved and sent | [From a task to a published post](#from-a-task-to-a-published-post) |
+| Why something is stuck | [Where to look when a flow breaks](#where-to-look-when-a-flow-breaks) |
+
+## What happens on `oma start`
+
+`oma start` is a short-lived command. It starts a second, long-lived process called the supervisor, waits until that is ready, starts the Console, and exits. The supervisor stays and looks after the Agent.
+
+```text
+ oma start
+   ├─ Camofox container (only if enabled)
+   ├─ supervisor (stays running)
+   │    ├─ gateway ─► kanban ─► workspace   one by one, each must answer
+   │    ├─ Maintenance board
+   │    ├─ Traefik and catalog apps
+   │    ├─ host app manager
+   │    └─ "ready", then the health monitor
+   └─ Console container, then a check that it can reach the Agent
+```
+
+1. **Read the command.** The `start` case in [`cli.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/cli.ts) calls `lifecycle` in [`stack.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/stack.ts), which finds the installation and hands over to `nativeStack` in [`native-stack.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/native-stack.ts).
+2. **Take the lock and check.** `lifecycle` in `native-stack.ts` holds a lock, so two commands can't change the stack at once. Then its `start` function checks that the Docker ports are free, and starts Camofox if you enabled it.
+3. **Start the supervisor.** `startAgentSupervisor` in [`native-supervisor.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/native-supervisor.ts) runs the `oma` program again with a hidden command, `_agent-supervisor`. The new process is detached and writes to `.oma/logs/oma-supervisor.log`. The first process asks for its status over the socket `.oma/agent.sock` until it says `ready`.
+4. **Start the three Agent processes.** Inside the supervisor, `supervise` calls `start` in [`native-agent.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/native-agent.ts). It starts `gateway`, `kanban` and `workspace` in that order, and waits for each one to answer a health check before the next. The exact commands are in the `command` object of that function.
+5. **Start the rest.** `supervise` makes sure that the Maintenance board exists, starts Traefik and your catalog apps, and opens the host app manager. If one catalog app fails, the others still start.
+6. **Say ready and keep watching.** The supervisor marks itself `ready` and starts `incidentMonitor` from [`incident-monitor.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/incident-monitor.ts).
+7. **Start the Console.** Back in the first process, `start` brings up the Console container. Then it runs `consoleProbe` inside that container, to check that the Console can reach the Agent with its keys. If this works, you see `Console ready at` and the address.
+
+If one of the three processes stops later, [`foreground-supervisor.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/foreground-supervisor.ts) starts it again, up to three times within a minute. After that the supervisor stops, and takes the other Agent processes down with it.
+
+<Callout type="info">
+`oma start --foreground` does the same and then follows the supervisor's log. Ctrl+C stops the stack. In a checkout you normally use `make dev` instead. See [Dev environment](/docs/developer/dev-environment).
+</Callout>
+
+## A chat message, there and back
+
+A chat message becomes a run on the Agent's Gateway. The Console starts the run, gets a handle back at once, and then watches the run until it ends. The conversation is stored in the Agent, not in the Console.
+
+```text
+ browser              Console server            Agent Gateway
+   │ sendChatMessage      │                          │
+   ├─────────────────────►│ POST /v1/runs            │
+   │                      ├─────────────────────────►│ queue the turn
+   │◄── run handle ───────┤◄── run_id ───────────────┤
+   │                      │                          │ model and tools work
+   │ readChatTurn, every 1.5 s                       │
+   ├─────────────────────►│ GET /v1/runs/{id}        │
+   │ /api/chat/activity   ├─────────────────────────►│
+   ├─────────────────────►│ GET /v1/runs/{id}/events │
+   │◄── live progress ────┤◄── events ───────────────┤
+   │                      │                          │
+   │ refresh              │ read the saved messages  │
+   ├─────────────────────►├─────────────────────────►│
+```
+
+### Going in
+
+1. **The browser.** [`hermes-chat.tsx`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/components/hermes-chat.tsx) calls the server action `sendChatMessage` in [`chat.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/app/actions/chat.ts), which checks that you are signed in.
+2. **Find the conversation.** `sendNativeChatTurn` in [`chat-history.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/lib/server/chat-history.ts) works out the session ID. It starts with `oma_`, then a hash of your user and the campaign, then the thread ID. This is how the Console keeps one person's chats, and one campaign's chats, apart.
+3. **Start the run.** `startAgentRun` in [`agent-chat.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/lib/server/agent-chat.ts) sends the text to `POST /v1/runs`. In a campaign chat it adds the campaign ID to the message. It also sends the reply instructions from [`chat-instructions.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/lib/server/chat-instructions.ts), and the turn's ID as an idempotency key, so a retry doesn't run the message twice.
+4. **Accept it.** `_handle_runs` in [`api_server_runs.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/gateway/platforms/api_server_runs.py) loads the earlier messages and creates the `run_` ID. `_admit_run_to_authority` puts the turn in the session's queue. The Console gets its answer here. It doesn't wait for the model.
+
+### Doing the work
+
+5. **Wait for its turn.** `_drain` in [`session_authority.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/gateway/session_authority.py) takes one turn at a time per session. So two messages in the same chat never run at once.
+6. **Run the model.** The turn goes through `execute_admission` in [`session_ingress.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/gateway/session_ingress.py) and `_run_agent` in [`run_turn.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/gateway/run_turn.py) to `TurnRunner` in [`run_turn_runner.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/gateway/run_turn_runner.py). `TurnRunner` calls `run_conversation`, the loop of model calls and tool calls in [`conversation_loop.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/agent/conversation_loop.py).
+7. **Report progress.** Meanwhile `_execute_run`, back in `api_server_runs.py`, turns what happens into events such as `message.delta`, `tool.started` and `run.completed`.
+
+### Coming back
+
+8. **Watch.** The browser asks `readChatTurn` for the run's state every 1.5 seconds. For live detail, [`chat-session-activity.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/components/chat-session-activity.ts) opens a stream to [`/api/chat/activity`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/app/api/chat/activity/route.ts), which passes on the run's events.
+9. **Finish.** When the run ends, the page refreshes. `loadChatHistory` in `chat-history.ts` reads the saved messages from the Agent.
+
+### Three ways to talk to a running turn
+
+- **Answer a question or allow a command:** `answerAgentPrompt` in `agent-chat.ts` posts to `/v1/runs/{id}/clarify` or `/v1/runs/{id}/approval`.
+- **Add guidance:** `steerAgentRun` posts to `/v1/runs/{id}/steer`. The Agent reads it the next time it is between tools.
+- **Nothing, because you closed the tab:** the run goes on. If the Agent gave work to a background agent, `deliver_oma_completion` in [`oma_chat_delivery.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/gateway/oma_chat_delivery.py) saves the result and wakes the same conversation.
+
+<Callout type="warn">
+Don't store chat messages in the Console's database. The Agent's sessions are the only copy, and everything above depends on that.
+</Callout>
+
+## From a link to a running campaign
+
+Onboarding looks like one long process, but it is a set of Kanban tasks with a stop in the middle, where you decide.
+
+```text
+ link ─► research tasks ─► campaign ideas ─► YOU PICK ONE
+                                                  │
+                     a task writes its full plan ◄┘
+                                │
+                    installed, but paused ─► YOU CONNECT ITS TOOLS ─► it starts ─► kickoff tasks
+```
+
+### From the link to a plan
+
+1. **Save the link.** `submitProjectSetup` in [`project-setup.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/app/actions/project-setup.ts) checks what you typed. `sendProjectSetup` in [`project-setup.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/lib/server/project-setup.ts) saves it in the Console first, so it isn't lost if the Agent is down, and then calls `POST /workspace/onboarding/start`.
+2. **Hand it to the Agent.** `start_onboarding` in [`oma_workspace/onboarding.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_workspace/onboarding.py) runs the script [`board.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/oma-bundle/skills/oma/oma-onboarding/scripts/board.py) with the `start` command.
+3. **Create the tasks.** `start` in `board.py` creates the `oma-onboarding` board. `first_stage` lists the tasks, and you can read the whole order there:
+
+```text
+ brand-core ─┬─► market ────────────┐
+             ├─► search-foundation ─┼─► playbook
+             └─► creatives-own ─────┘
+```
+
+`start` also adds what a first campaign needs next, so you don't wait for it later: brand visuals, the design system, a refresh of the playbook, and `campaign-1`, the task that writes the full plan of the campaign OMA will suggest. The research goes first.
+
+4. **Do the research.** The Gateway's dispatcher starts each task when the ones before it are done. The last one, `playbook`, writes the strategy, and saves the proposed campaigns as drafts with the `campaigns` command of `board.py`. The first of them is the one OMA suggests.
+5. **Show the progress.** The Console reads the board through `readOnboardingProgress` in [`onboarding-progress.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/lib/server/onboarding-progress.ts).
+
+If you ask for changes to the plan in the chat, OMA runs `revise` in `board.py`. This adds a `plan-revision-1` task, and the ideas update when it is done.
+
+### From the plan to an installed campaign
+
+6. **Pick one.** The setup chat at `/onboarding/plan` shows the ideas. `pickCampaignAction` in [`first-campaign.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/app/actions/first-campaign.ts) calls `POST /workspace/onboarding/setup`, and `setup_campaign` on the Agent runs the `setup` command of `board.py`. The first pick confirms the plan. The other campaigns stay drafts, with nothing installed.
+7. **Write its plan.** If the campaign is the one OMA suggested, its task is already done or under way. For another one, `setup` adds a task of its own, `campaign-2` and so on. Until that plan is written, the Console shows the short one of its play, from `flow` in `play.yaml`. It also offers the apps the play always uses to connect: `play_tools` in [`kickoff.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/kickoff.py) takes them from the core channels in `requires`. If you ask OMA for a change in the meantime, it runs `steer` in `board.py`, which adds your words to that task as a comment.
+8. **Install.** `CampaignInstallWorker` in [`campaign_installs.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_workspace/campaign_installs.py) runs `provision` for a picked campaign whose task is done. It looks every 5 seconds while a campaign is being set up, and every 5 minutes otherwise. A cron job does the same every 10 minutes, in case the Workspace service is down. A campaign whose plan isn't written yet can't be installed, from its page or by command.
+9. **Build the team.** `_install` in [`oma_campaigns/install.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/install.py) creates the board `campaign-<id>` and one Hermes profile per role. It writes `lifecycle_state: paused` before it creates anything that could run.
+
+### Starting the campaign
+
+10. **Go through the steps.** The setup chat shows the plan, the team, your instructions and the tools. [`lib/first-campaign.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/lib/first-campaign.ts) has the steps. The campaign stays paused until you select **Start campaign** on the last one. The button appears once each tool the campaign keeps works and you gave it the test account and the badge choice it asks for.
+
+    That button calls `startCampaignAction` in [`first-campaign.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/app/actions/first-campaign.ts). A campaign from outside the plan, or one you paused, is started from its own page with `changeCampaignRunAction` in [`workspace.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/app/actions/workspace.ts). Both call `changeCampaignRunState` in [`agent-workspace.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/lib/server/agent-workspace.ts). It checks the tools again, syncs the settings to the profiles, then sends `resumed` to `/workspace/campaigns/{id}/lifecycle`.
+11. **Wake it up.** `change_campaign_lifecycle` in [`oma_workspace/server.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_workspace/server.py) runs `set_lifecycle` in [`lifecycle.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/lifecycle.py). If no model is set, the campaign stays paused. Otherwise its scheduled jobs start, and `queue_kickoff` in [`kickoff.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/kickoff.py) puts the campaign's first tasks on the board. That happens only on the first start. If you changed the tools or wrote instructions since the plan was written, the team lead updates the plan and the team first, and the first tasks wait for that. If one of those two cards gets blocked, the first tasks start without it.
+
+<Callout type="info">
+Picking a campaign or confirming a plan never starts one. The code is strict about it on purpose: the Workspace API refuses a confirmation that asks for campaigns to be started. A campaign starts only when you start it, in the Console or by asking OMA in a chat.
+</Callout>
+
+## From a task to a published post
+
+This is the heart of OMA. One agent writes and another one sends. In between comes an approval, and that is never an agent's decision. It comes from a person, or from the mode a person chose for the campaign.
+
+```text
+ task ready ─► writer runs ─► saves a publication
+                                   │
+                 pending_approval ─┤ (Approve mode)
+                                   │ you approve this revision
+                                   ▼
+                                approved ─► publisher's task
+                                   ▼
+                               publishing   (claimed, one sender)
+                                   ▼
+                       published        or an error for you to settle
+```
+
+### The writer makes a draft
+
+1. **Find work.** `_kanban_dispatcher_watcher` in [`kanban_watchers.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/gateway/kanban_watchers.py) wakes up every 60 seconds by default. For each board, `dispatch_once` in [`kanban_db_dispatch.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/kanban_db_dispatch.py) moves tasks whose parents are done to `ready`, and claims the ones it may start. [`admission.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/admission.py) says no if the campaign is paused, or if that role is already busy.
+2. **Start the role.** `_default_spawn` starts a small process, [`kanban_worker_client.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/kanban_worker_client.py). It doesn't run the model itself. It asks the process that owns the role's profile to do it, and `run_task` in [`session_kanban.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/gateway/session_kanban.py) opens a session for the task.
+3. **Save the draft.** The writer saves its work with the `save` command of [`oma_campaigns/publications.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/publications.py). `save_publication` checks it and stores it as a new revision. In Approve mode its status is `pending_approval`. If `automatic_approval` says yes, it is `approved` at once, and you can skip to step 7.
+4. **Hand over.** The writer completes its task. `queue_completion_follow_up` in [`completion.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/completion.py) then gives the team lead a task to decide what comes next. This is what keeps a campaign moving.
+
+### You approve it
+
+5. **Read the queue.** The Approvals page loads the drafts with `loadApprovalQueue` in [`approvals/load-queue.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/app/%28console%29/%28workspace%29/approvals/load-queue.ts).
+6. **Approve.** `updateCampaignPublicationAction` in `app/actions/workspace.ts` sends the revision number you were looking at. `approve_publication` compares it with the saved one. If the draft changed in the meantime, you get a `409` and must look again.
+7. **Queue the delivery.** `_enqueue` creates a task for the publisher. The task's key contains the publication ID and the revision, so approving twice doesn't create two deliveries. If the post has a later release time, the task is held until then, and `_release_held_publications` in [`kanban_db.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/kanban_db.py) lets it go.
+
+### The publisher sends it
+
+8. **Read the instructions.** The publisher's task text comes from `_task_body` in [`publication_tasks.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/publication_tasks.py). To change how the publisher delivers, start there.
+9. **Claim.** The publisher runs `claim`. `claim_publication` accepts only the campaign's own publisher, and only a revision that was approved. It sets the status to `publishing` and returns a token.
+10. **Send.** The publisher posts the text unchanged, with the campaign's connected account.
+11. **Finish.** It runs `finish` with the token and a receipt: the ID on the platform, and the link when there is one. `finish_publication` sets the status to `published`.
+
+### When sending goes wrong
+
+- **You can fix it.** When the error names a next step for you, `finish_publication` keeps the publication `approved` and saves the error. The publisher blocks its task, and you can try again or drop it in Approvals. That code is in [`publication_retry.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/publication_retry.py).
+- **The platform says wait.** The publisher runs `retry`. A short wait goes out again by itself. A longer one comes back to you with a new time, unless the campaign approves its own posts.
+- **It is final.** The status is `failed`.
+- **OMA was interrupted.** [`publication_recovery.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_workspace/publication_recovery.py) runs every 10 seconds inside the Workspace process. It queues approved publications that have no task yet, and settles claims whose run is gone. It never sends anything itself.
+
+<Callout type="warn">
+The claim protects people from double posts. If the publisher doesn't know whether a post went out, it must not send it again. Keep that rule when you change this code.
+</Callout>
+
+## Where to look when a flow breaks
+
+Start with the two commands that tell you whether the parts are running:
+
+```sh
+oma status
+oma doctor
+```
+
+Then find your symptom:
+
+| What you see | Look here first |
+| --- | --- |
+| `oma start` stops with an error | `.oma/logs/oma-supervisor.log`, then the log of the process it names |
+| The Console can't reach the Agent | `oma doctor`, then `oma logs console` |
+| Chat doesn't answer | `oma logs gateway` |
+| A page shows old data, or a save returns an error | `oma logs workspace` |
+| A save returns `409` | Often not a bug. The record changed after the page loaded it. |
+| Onboarding stands still | The `oma-onboarding` board: look for a task that is blocked. A campaign is installed a few seconds after its own task is done. |
+| A campaign does nothing | Is it `resumed`? Is it in Control mode? Are its tasks blocked? |
+| A task is `ready` but doesn't start | `oma logs gateway`, because the dispatcher runs there. The role may also be busy with another task. |
+| A task failed | Its log: `.oma/agent/kanban/boards/campaign-<id>/logs/<task-id>.log` |
+| A post is approved but didn't go out | Its release time first, then the publisher's task on the campaign board |
+| A process or an app keeps failing | `oma incidents list` |
+
+### Look at the data
+
+Sometimes the quickest answer is in the database. This shows the last publications of a campaign and where each one stands:
+
+```sh
+sqlite3 -readonly .oma/agent/oma/campaigns/<id>/data.sqlite3 \
+  "SELECT id, revision, status, task_id, result FROM publications ORDER BY seq DESC LIMIT 10"
+```
+
+And this shows its tasks:
+
+```sh
+sqlite3 -readonly .oma/agent/kanban/boards/campaign-<id>/kanban.db \
+  "SELECT id, status, assignee, title FROM tasks ORDER BY created_at DESC LIMIT 20"
+```
+
+<Callout type="warn">
+Only read these files. Change records through the Console or the Agent's own code, which checks revisions and locks that a direct write would skip.
+</Callout>
+
+### Find the right layer
+
+When you don't know which part is wrong, walk the request in order and stop at the first place where the data is wrong:
+
+1. The server action in `oma-console/app/actions/`.
+2. The call to the Agent in `oma-console/lib/server/`.
+3. The route in `oma_workspace/server.py` or `api_server_runs.py`.
+4. The rule in `oma-agent/hermes_cli/oma_campaigns/`.
+5. The record on disk under `.oma/agent/`.
+
+If you changed the shape of an answer, check that steps 2 and 3 still agree. The Console parses the Agent's answers with `zod` schemas in `lib/server/`, and an answer that doesn't fit is reported as an error.
+
+## Where to go next
+
+<Cards>
+  <Card title="Dev environment" href="/docs/developer/dev-environment">
+    Run the stack from your checkout and watch these flows happen.
+  </Card>
+  <Card title="Console development" href="/docs/developer/console-development">
+    Change pages, actions and API routes.
+  </Card>
+  <Card title="Agent development" href="/docs/developer/agent-development">
+    Change the Workspace API, campaigns and the Gateway.
+  </Card>
+  <Card title="Testing" href="/docs/developer/testing">
+    The checks to run before you open a pull request.
+  </Card>
+</Cards>

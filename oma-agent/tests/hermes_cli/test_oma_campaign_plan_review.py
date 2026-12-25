@@ -130,3 +130,116 @@ def test_only_the_orchestrator_profile_reviews_its_plan(campaign, capsys, monkey
     assert code == 0 and read["campaign_id"] == "demo"
     code, error = run(main, capsys, "plan-tools", "other")
     assert code == 1 and "orchestrator" in error
+
+
+KICKOFF = [
+    {"owner": "orchestrator", "title": "Collect the facts", "task": "Collect the facts.", "after": []},
+    {"owner": "worker", "title": "Suggest the X bio", "task": "Suggest the X bio.", "after": [1]},
+    {"owner": "orchestrator", "title": "Look at X", "task": "Look at X and reserve the first posts.", "after": [1, 2]},
+]
+
+
+@pytest.fixture
+def x_campaign(bundle, capsys):
+    """Installed with a play's first tasks for X; the owner then swapped X for Instagram and YouTube."""
+    home, source, main = bundle
+    path = source / "campaigns/demo/config.yaml"
+    atomic_config_write(path, {**read_mapping(path), "model": "provider/test-model", "integrations": ["twitter"],
+                               "kickoff": KICKOFF})
+    assert main(["install", "demo"]) == 0
+    set_tools(path, ["instagram", "youtube"])
+    capsys.readouterr()
+    return home, path, main
+
+
+def cards():
+    with connect_closing(board="campaign-demo") as conn:
+        kanban_db.recompute_ready(conn)
+        return {task.title: task for task in kanban_db.list_tasks(conn)}
+
+
+def add_card(title, **fields):
+    with connect_closing(board="campaign-demo") as conn:
+        return kanban_db.create_task(conn, board="campaign-demo", title=title, assignee="demo__worker", **fields)
+
+
+def finish(task_id):
+    with connect_closing(board="campaign-demo") as conn:
+        kanban_db.archive_task(conn, task_id)
+
+
+def test_nothing_starts_before_the_plan_fits_the_changed_tools(x_campaign, capsys):
+    home, _, main = x_campaign
+    waiting, approved = add_card("Earlier work"), add_card("Approved post", created_by="oma-publications")
+    collectors = add_card("Write the campaign's data collectors", created_by="oma-monitoring",
+                          idempotency_key="oma-monitoring:demo:old")
+    assert main(["lifecycle", "demo", "resumed"]) == 0
+
+    [review] = review_cards()
+    board = cards()
+    assert {title for title, task in board.items() if task.status == "ready"} == {review.title, "Approved post"}
+    assert board["Earlier work"].id == waiting and board["Approved post"].id == approved
+    # The collectors measured the old plan.
+    assert collectors not in {task.id for task in board.values()}
+    # Watchers and collectors asked for while the review is open wait for it too.
+    from hermes_cli.oma_campaigns.plan_hold import review_open
+    assert review_open(home, read_mapping(home / "oma/campaigns/demo/config.yaml"))
+
+    restart(main)
+    assert [task.title for task in cards().values() if task.status == "ready"].count("Earlier work") == 0
+    finish(review.id)
+    board = cards()
+    assert board["Collect the facts"].status == board["Earlier work"].status == "ready"
+    assert board["Suggest the X bio"].status == board["Look at X"].status == "todo"
+
+
+def test_the_review_rewrites_the_first_tasks_before_they_run(x_campaign, capsys, monkeypatch):
+    _, path, main = x_campaign
+    assert main(["lifecycle", "demo", "resumed"]) == 0
+    [review] = review_cards()
+    assert "`kickoff`" in review.body
+    capsys.readouterr()
+    code, read = run(main, capsys, "plan-tools", "demo")
+    assert code == 0 and read["kickoff"] == KICKOFF
+    args = ("plan-save", "demo", "--reviewed", read["tools_digest"], "--revision", read["plans_revision"])
+
+    unknown = json.dumps({"kickoff": [{"owner": "nobody", "task": "Look around."}]})
+    code, error = run(main, capsys, *args, stdin=unknown, monkeypatch=monkeypatch)
+    assert code == 1 and "nobody" in error and "Look at X" in cards()
+
+    revised = [KICKOFF[0], {"owner": "orchestrator", "title": "Look at Instagram and YouTube",
+                            "task": "Look at Instagram and YouTube and reserve the first posts.", "after": [1]}]
+    code, saved = run(main, capsys, *args, stdin=json.dumps({"kickoff": revised}), monkeypatch=monkeypatch)
+    assert code == 0 and saved["kickoff_saved"] and read_mapping(path)["kickoff"] == revised
+    board = cards()
+    assert not any("X" in title for title in board)
+    assert board["Collect the facts"].status == board["Look at Instagram and YouTube"].status == "todo"
+    finish(review.id)
+    board = cards()
+    assert board["Collect the facts"].status == "ready" and board["Look at Instagram and YouTube"].status == "todo"
+
+    # Once they can run, the plan no longer rewrites them, and a restart queues nothing twice.
+    code, read = run(main, capsys, "plan-tools", "demo")
+    assert read["kickoff"] is None
+    code, error = run(main, capsys, *args, stdin=json.dumps({"kickoff": KICKOFF}), monkeypatch=monkeypatch)
+    assert code == 1 and "already started" in error
+    restart(main)
+    assert len(cards()) == len(board)
+
+
+def test_unchanged_tools_start_the_first_tasks_at_once(x_campaign, capsys):
+    _, path, main = x_campaign
+    set_tools(path, ["twitter"])
+    assert main(["lifecycle", "demo", "resumed"]) == 0
+    assert review_cards() == [] and cards()["Collect the facts"].status == "ready"
+
+
+def test_a_review_that_waits_for_another_card_never_blocks_the_start(x_campaign, capsys):
+    _, _, main = x_campaign
+    assert main(["lifecycle", "demo", "resumed"]) == 0
+    [review] = review_cards()
+    needed = add_card("Find the Instagram account")
+    with connect_closing(board="campaign-demo") as conn:
+        kanban_db.link_tasks(conn, needed, review.id)
+    restart(main)
+    assert cards()["Find the Instagram account"].status == "ready"

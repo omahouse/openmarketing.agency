@@ -1,0 +1,15 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import Home from '../components/home/Home.astro';
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Open Marketing Agency',
+    description: 'Documentation for Open Marketing Agency, an open-source marketing agency that runs on your own server.',
+    template: 'splash',
+    editUrl: false,
+  }}
+>
+  <Home />
+</StarlightPage>

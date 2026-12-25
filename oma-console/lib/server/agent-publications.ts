@@ -2,10 +2,11 @@
 
 import { z } from "zod";
 import {
-  answerWorkspacePublication, approveWorkspacePublication, campaignMode, deleteWorkspacePublication, deliveryStates, restoreWorkspacePublication, editWorkspacePublication, listingState, mutateWorkspacePublication, nativeCampaignPublication, publicationId, publicationRevision,
+  answerWorkspacePublication, approveWorkspacePublication, campaignMode, deleteWorkspacePublication, deliveryStates, directoryMail, restoreWorkspacePublication, editWorkspacePublication, listingState, mutateWorkspacePublication, nativeCampaignPublication, publicationId, publicationRevision,
   publicationScheduleTimestamp, publicationScheduleVersion,
   workspaceId, workspaceRequest, WorkspaceRequestError,
 } from "./agent-workspace";
+import { hostSuppliesKeys } from "./host-keys";
 import { knownReasons, maxSkipNote, skipReasonKeys } from "../skip-reasons";
 import { publicationNoteField, publishedNote } from "../publication-note";
 import { previewToken } from "./previews";
@@ -76,7 +77,9 @@ const publication = nativeCampaignPublication
     ...(value.delivery === "person" && { delivery: "person" as const }),
     ...(value.delivery === "person" && instant(value.post_by) && { postBy: instant(value.post_by) as string }),
     ...(value.delivery === "person" && value.person_reason && { personReason: value.person_reason }),
-    ...(value.delivery === "person" && value.connect && { connect: value.connect }),
+    // The owner's developer app would go in the Composio project, which on a host's Composio only the host can open.
+    ...(value.delivery === "person" && value.connect
+      && { connect: value.connect === "own_app" && hostSuppliesKeys() ? "host" as const : value.connect }),
     /** OMA posts it through a platform that isn't connected yet, so approval waits for that connection. */
     ...(value.needs_connection && { needsConnection: value.needs_connection }),
     ...(value.directory_state && { directoryState: value.directory_state }),
@@ -122,7 +125,8 @@ const publication = nativeCampaignPublication
     // The card is blocked on the owner: they try the same approved copy again on it, now or at a time, or drop it.
     ...(value.delivery_state === "blocked" && value.result_digest && {
       blocked: { error: value.blocked_reason || (result && "error" in result ? result.error : ""),
-        nextStep: result && "error" in result ? result.next_step ?? null : null, digest: value.result_digest } }),
+        nextStep: result && "error" in result ? result.next_step ?? null : null, digest: value.result_digest,
+        ...(result && "error" in result && result.mail && { mail: result.mail }) } }),
     createdAt: value.created_at,
     scheduledAt: value.scheduled_at ?? null, scheduleVersion: value.schedule_version ?? 0,
     scheduleEditable: value.schedule_editable ?? false, scheduledHold: value.scheduled_hold ?? false,
@@ -149,6 +153,8 @@ const publication = nativeCampaignPublication
         text: target.parent.text ?? "", postedAt: instant(target.parent.posted_at), stats: target.parent.stats ?? {} } : null } : null,
     // What a reply answers (a post, a comment, a chat message or a review), as its writer said or OMA read from its link.
     answers: replyTargets.find((kind) => kind === (value.target_type ?? target?.type)) ?? null,
+    /** A website change: what gets better once it is live, such as "Make 9 old docs links work again". */
+    ...(value.outcome?.trim() && { outcome: value.outcome.trim() }),
     /** Why the writer wrote it this way, and what they made sure of, for the reviewer. */
     rationale: value.rationale?.trim() ?? "",
     checks: (value.checks ?? []).map((check) => check.trim()).filter(Boolean).slice(0, 6),
@@ -432,10 +438,12 @@ export async function removePlannedPost(campaignId: string, id: string, version:
 const blockedAction = z.object({ revision: publicationRevision, approver: z.string().min(1).max(128),
   result_digest: z.string().regex(/^[a-f0-9]{64}$/) });
 
-/** Send a blocked delivery's same approved copy again: now, or held until `scheduled_at`. */
+/** Send a blocked delivery's same approved copy again: now, or held until `scheduled_at`. `mail` is the owner's answer
+ * about a directory's mail OMA didn't open: it is real, or they confirmed the account themselves. */
 export async function retryCampaignPublication(campaignId: string, id: string, input: unknown) {
   if (!workspaceId.safeParse(campaignId).success) throw new WorkspaceRequestError(404, "Publication not found.");
-  const reviewed = blockedAction.extend({ scheduled_at: publicationScheduleTimestamp.optional() }).safeParse(input);
+  const reviewed = blockedAction.extend({ scheduled_at: publicationScheduleTimestamp.optional(),
+    mail: z.enum(["open", "confirmed"]).optional() }).safeParse(input);
   if (!reviewed.success) throw new WorkspaceRequestError(422, "Refresh and try again.");
   return mutateWorkspacePublication(campaignId, id, "retry", reviewed.data);
 }
@@ -494,6 +502,7 @@ const calendarItem = z.object({
   delivery_state: z.enum(deliveryStates).nullish(), next_step: z.string().nullish(), wait_reason: z.string().nullish(),
   delivery_waits: z.number().int().positive().nullish(), person_step: z.string().nullish(),
   blocked_reason: z.string().nullish(), result_digest: z.string().regex(/^[a-f0-9]{64}$/).nullish(),
+  mail: directoryMail.nullish(),
   remade_after: z.object({ why: z.array(z.string()), note: z.string().optional() }).nullish(),
   note: publicationNoteField,
   listing_state: listingState.nullish(),
@@ -511,7 +520,7 @@ const calendarItem = z.object({
   ...(item.delivery_state === "blocked" && item.blocked_reason && { blockedReason: item.blocked_reason }),
   ...(item.delivery_waits && { platformWait: { waits: item.delivery_waits, reason: item.wait_reason ?? "" } }),
   ...(item.delivery_state === "blocked" && item.result_digest && { blocked: { error: item.blocked_reason || item.error || "",
-    nextStep: item.next_step ?? null, digest: item.result_digest } }),
+    nextStep: item.next_step ?? null, digest: item.result_digest, ...(item.mail && { mail: item.mail }) } }),
   /** "person": the owner posts it from their own account, worth posting by `postBy`; OMA never posts it. */
   ...(item.delivery === "person" && { delivery: "person" as const, postBy: instant(item.post_by ?? undefined) ?? null }),
   /** Made again after the owner skipped an earlier draft, and why they skipped it. */

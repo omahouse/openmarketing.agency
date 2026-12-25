@@ -11,6 +11,7 @@ The publisher uses the campaign's authorized official connector and the account 
 
 ## Formats and media
 - Messages are at most 4,096 characters; captions with media at most 1,024.
+- A link to the brand's own site carries one short name and no tracking tags, such as `?ref=pricing-telegram` ([links that people see](../references/tracked-links.md)).
 - Albums hold up to 10 photos or videos.
 
 ## When the platform says no

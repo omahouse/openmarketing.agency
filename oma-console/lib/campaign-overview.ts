@@ -4,6 +4,7 @@
  */
 
 import type { BlockQuestion } from "./block-questions";
+import { asksAboutMail, mailTitle, mailWords } from "./directory-mail";
 import { answersSomeone, draftHeadline, draftPlace, draftShape } from "./draft-identity";
 import { agentRole } from "./onboarding-progress";
 import { platformName, sentListing, sentListingLine } from "./publication-labels";
@@ -38,6 +39,9 @@ const deliverySteps: Record<string, string> = {
   "Launch product": "Launch the approved product", "Open pull request": "Open the approved pull request",
 };
 
+/** How OMA titled the card that asks the owner to merge a website change before each change had its own heading. */
+const oldMergeCard = /^Merge pull request #\d+$/;
+
 /** The ID of the publication a delivery card is for, from the card's title; undefined for any other task. */
 export function deliveryCardPublication(title: string) {
   return deliveryCard.exec(title.trim())?.[2];
@@ -48,6 +52,7 @@ export function deliveryCardPublication(title: string) {
  * for its step when the post can't be read; IDs stay in the technical details. Other titles stay as the agent wrote them.
  */
 export function taskTitle(title: string, publication?: CampaignPublication | null) {
+  if (oldMergeCard.test(title.trim())) return "A change to your website is ready";
   const card = deliveryCard.exec(title.trim());
   if (!card) return title;
   return publication ? draftHeadline(publication) : deliverySteps[card[1]];
@@ -154,8 +159,8 @@ export function publicationIssues(publications: CampaignPublication[]): Publicat
       return [{ ...base, title: `${name} is ready for you to post`, detail: youPostApproved, action: "Post it yourself", stuck: false }];
     }
     // Mail that names the directory came from another sender: OMA didn't open it, and the owner decides.
-    if (item.blocked?.nextStep === "sender_mismatch") {
-      return [{ ...base, title: `Is this mail really from ${name}?`, detail: item.blocked.error, action: "Check the mail" }];
+    if (item.blocked && asksAboutMail(item.blocked)) {
+      return [{ ...base, title: mailTitle(item.platform, item.blocked), detail: mailWords(item.blocked), action: "Answer" }];
     }
     // The owner adds this directory's badge to their site; the code is on the card.
     if (item.blocked?.nextStep === "add_badge") {

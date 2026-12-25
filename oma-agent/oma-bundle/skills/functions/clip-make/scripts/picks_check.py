@@ -2,6 +2,7 @@
 
 usage: python -I picks_check.py <units.json> <picks.json> [--want 3] [--min 15] [--max 60] [--best 15 30]
                                  [--used used.json]   # [{"source": id, "from": s, "to": e}] of earlier clips
+                                 [--topic "pricing"]      # clips about one subject: each pick has "on_topic"
                                  [--no-reserve "<why>"]   # no reserve picks: the recording has no other good moment
 Writes <picks>.checked.json: each pick with its start, end and length in seconds and its own FAIL/WARN lines.
 """
@@ -9,7 +10,8 @@ import argparse, json, math, re, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from letters import END, UNSPACED, amount, plain, script  # noqa: E402
+from edges import DATED, HYPE, OPENERS, REF, norm, same_edge  # noqa: E402
+from letters import END, amount  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("units"); ap.add_argument("picks")
@@ -17,6 +19,7 @@ ap.add_argument("--want", type=int, default=3)
 ap.add_argument("--min", type=float, default=15); ap.add_argument("--max", type=float, default=60)
 ap.add_argument("--best", type=float, nargs=2)        # without it: 25 to 60 s for people who talk, 15 to 30 s for screens
 ap.add_argument("--used")
+ap.add_argument("--topic", metavar="SUBJECT")        # every clip is about one subject: each pick proves it with "on_topic", words that are said in it
 ap.add_argument("--no-reserve", metavar="WHY")       # the recording has no other moment worth a clip, or the moments were given
 a = ap.parse_args()
 
@@ -25,28 +28,8 @@ picks = json.load(open(a.picks))
 used = json.load(open(a.used)) if a.used else []
 src = (U.get("source") or "").rsplit(".", 1)[0]
 
-
-def norm(s):
-    return [w for w in (plain(x).replace("$", "") for x in s.replace("-", " ").split()) if w]
-
-
-def same_edge(said, heard, last=False):
-    """Do the words of the pick stand at this edge of the clip? Without spaces between words the letters are compared."""
-    if not heard or not any(script(c) in UNSPACED for w in heard for c in w):
-        return said[-3:] == heard[-3:] if last else said[:3] == heard[:3]
-    a, b = "".join(said), "".join(heard); return len(a) >= 4 and (b.endswith(a[-12:]) if last else b.startswith(a[:12]))
-
-
-OPENERS = {"so", "and", "but", "because", "then", "also", "that", "this", "it", "they", "he", "she", "which",
-           "yeah", "right", "okay", "ok", "anyway", "now"}
-REF = re.compile(r"^(as i (said|mentioned)|like i said|as we saw|that's why|this is why|which)\b", re.I)
-# Words that go out of date. They need a proof line in "still_true" (what today's brand page says).
-DATED = re.compile(r"\b(coming soon|wait ?list|early access|working on (it|this)|we('ll| will| might)( \w+)? (add|launch|release|support)|"
-                   r"only support|not (yet|available)|beta|next (week|month|version)|latest version|free (trial|plan)|discount|"
-                   r"(\$ ?\d[\d.,]*|\d+ (dollars|euros)) ?(a|per|each|every|/) ?(month|year|user|seat|mo)|our (price|pricing|plans?))\b", re.I)
 STYLES = ("brand", "light", "glass", "headline")
 LAYOUTS = ("stack", "person", "pip", "center")    # how a shared screen is shown: the clips of one recording use different ones
-HYPE = re.compile(r"(won't believe|insane|mind.?blow|game.?changer|#|[\U0001F300-\U0001FAFF])", re.I)
 
 fails = warns = 0
 out = []
@@ -80,6 +63,12 @@ for p in picks:
         lines.append(f"FAIL {pid}: about {dur - shorter:.0f} s on the phone ({dur:.1f} s in the recording) is under {a.min:.0f} s once the long pauses are cut")
     if a.min <= dur <= a.max and not best[0] <= dur - shorter <= best[1]:
         lines.append(f"WARN {pid}: about {dur - shorter:.0f} s on the phone ({dur:.1f} s in the recording) is outside the best band {best[0]:.0f}-{best[1]:.0f} s")
+    gone = [(a_, b_) for a_, b_ in U.get("lost") or [] if a_ >= s - 0.05 and b_ <= e + 0.05]; gone_s = sum(b_ - a_ for a_, b_ in gone)
+    if len(gone) > 2 or gone_s > 0.15 * dur:
+        lines.append(f"FAIL {pid}: {gone_s:.0f} s of voice have no words in the transcript ({len(gone)} places, the first at {gone[0][0]:.1f}): another language, "
+                     "or people who speak at once. Take another stretch")
+    else:
+        lines += [f"WARN {pid}: a voice or laughter without words, {b_ - a_:.1f} s at {a_}: move an edge, or leave it out in step 8 with \"skip\": [{{\"at\": {a_}}}]" for a_, b_ in gone]
     if units[j]["q"]:
         lines.append(f"FAIL {pid}: ends on a question ({t}: {units[j]['text'][-60:]!r})")
     if not END.search(units[j]["text"].strip()):
@@ -146,6 +135,12 @@ for p in picks:
         lines.append(f"FAIL {pid}: no 'known': the person, company or thing in this clip that a stranger knows already, or \"nothing\"")
     elif norm(p["known"])[:1] in (["nothing"], ["none"], ["no"]):
         lines.append(f"WARN {pid}: nothing in this clip is known to a stranger: only for a strong story")
+    if a.topic:
+        proof = norm(p.get("on_topic") or ""); at = next((n for n in range(len(heard) - len(proof) + 1) if heard[n:n + len(proof)] == proof), None) if len(proof) >= 2 else None
+        if at is None:
+            lines.append(f"FAIL {pid}: no proof that it is about {a.topic!r}: \"on_topic\" holds 2 to 12 words of the clip that speak of it, copied exactly")
+        elif at > 0.5 * len(heard):
+            lines.append(f"FAIL {pid}: {a.topic!r} comes only in the second half ({p['on_topic']!r}): start later, or drop it")
     if p.get("style") not in STYLES:
         lines.append(f"FAIL {pid}: style is one of {', '.join(STYLES)}")
     if len(p.get("title", "")) > 70:

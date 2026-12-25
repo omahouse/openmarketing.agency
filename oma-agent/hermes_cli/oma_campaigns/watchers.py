@@ -32,7 +32,9 @@ from hermes_cli.oma_campaigns.collectors import CollectorError, _child_pythonpat
 from hermes_cli.oma_campaigns.connection_state import effective_sources, saved_bindings
 from hermes_cli.oma_campaigns.integrations import integration_catalog
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _status as _install_status
+from hermes_cli.oma_campaigns.plan_hold import open_review
 from hermes_cli.oma_campaigns.source import _member, read_mapping
+from hermes_cli.oma_workspace import host_keys
 from utils import atomic_write_text
 
 CLI = "hermes --run-module hermes_cli.oma_campaigns"
@@ -516,7 +518,8 @@ def run_due(home: Path, campaign_id: str, profile: Path | None = None, *, force:
 # ---- the Composio Instant wallet ------------------------------------------------------------------------------
 
 # Composio's words when the workspace's Instant balance is used up. Every Instant tool stops, in every campaign, until
-# the owner adds credits: one card for the owner, never a repair card per watcher.
+# the owner adds credits: one card for the owner, never a repair card per watcher. When a hosting service supplies the
+# Composio key, the wallet is the host's: the owner gets no card, and the checks go on by themselves once it has money.
 WALLET_EMPTY = "Instant wallet is empty"
 WALLET_AUTHOR, WALLET_FILE = "oma-composio-wallet", "wallet.json"
 WALLET_ADDED, WALLET_LEAVE = "I added credits", "Leave them paused"
@@ -571,7 +574,12 @@ def _asked_elsewhere(home: Path, campaign_id: str) -> dict | None:
 
 def ask_for_wallet(home: Path, directory: Path, config: dict, tools: list[str], errors: list[str]) -> str | None:
     """Ask the owner once to add credits, on a card that names the watchers it stopped; ``settle_wallet`` closes it.
-    A campaign that already asked (or joined another campaign's card) asks nothing more until a check works again."""
+    A campaign that already asked (or joined another campaign's card) asks nothing more until a check works again. On
+    a host's Composio it asks nothing, and closes a card from before the host said so."""
+    if host_keys.supplied(home / "oma"):
+        if (own := _read_wallet(directory)) is not None:
+            _close_wallet(home, directory, own, "The hosting service looks after the Composio Instant wallet.")
+        return None
     if (own := _read_wallet(directory)) is not None:
         return own["task_id"]
     campaign_id = directory.name
@@ -613,14 +621,17 @@ def settle_wallet(home: Path, directory: Path, worked: set[str]) -> bool:
     record = _read_wallet(directory)
     if record is None or not worked & set(record.get("tools") or ()):
         return False
+    _close_wallet(home, directory, record, "The Composio Instant wallet works again: the activity checks ran.")
+    return True
+
+
+def _close_wallet(home: Path, directory: Path, record: dict, result: str) -> None:
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=record["board"]) as conn:
         card = kanban_db.get_task(conn, record["task_id"])
         # A card the orchestrator is working on (the owner just answered) closes in that run.
         if card is not None and card.status in ("blocked", "ready", "todo"):
-            kanban_db.complete_task(conn, card.id, result="The Composio Instant wallet works again: the activity "
-                                                          "checks ran.")
+            kanban_db.complete_task(conn, card.id, result=result)
     (_folder(directory) / WALLET_FILE).unlink(missing_ok=True)
-    return True
 
 
 # ---- cards --------------------------------------------------------------------------------------------------
@@ -796,8 +807,11 @@ def queue_setup(home: Path, campaign_id: str, *, ask: bool = True) -> list[str]:
     if not needed:
         return []
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
+        # While the team lead updates the plan for changed tools, its other work waits.
+        review = open_review(conn, config["orchestrator"])
         return [kanban_db.create_task(
             conn, board=board, assignee=config["orchestrator"], created_by=SETUP_AUTHOR, workspace_kind="scratch",
+            parents=(review,) if review else (), inherit_parent_notifications=False,
             priority=SETUP_PRIORITY, title=f"Set up the activity watcher for {tool}", body=setup_body(campaign_id, tool, changed),
             user_summary=f"Let the campaign notice new messages and comments on {tool} within minutes.",
             idempotency_key=f"{SETUP_AUTHOR}:{campaign_id}:{tool}:{binding}") for tool, binding, changed in needed]

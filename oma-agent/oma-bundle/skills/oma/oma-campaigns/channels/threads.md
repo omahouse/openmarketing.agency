@@ -12,6 +12,7 @@ The publisher uses the campaign's authorized official connector and the account 
 
 ## Formats and media
 - Text up to 500 characters, an image, a video, or a carousel. A chain is one publication with a line containing only `---` between posts; the publisher posts the opener and replies to each previous post (`reply_to_id`), and OMA checks each post against the 500-character limit.
+- A link to the brand's own site carries one short name and no tracking tags, such as `?ref=pricing-threads` ([links that people see](../references/tracked-links.md)).
 - Media is fetched from a public https link and must finish processing before it's published. A published campaign preview file (`preview`) works too: at delivery, pass its `url` (see social-publishing, Uploading preview media at delivery).
 
 ## Connection

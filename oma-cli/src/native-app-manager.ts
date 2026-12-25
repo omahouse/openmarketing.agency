@@ -172,7 +172,7 @@ export function createNativeAppBackend(home: string, guard: (target: DeploymentT
   };
 }
 
-export function startNativeAppManager({ oma, ports, credentials, camofox, consoleDomain, hosting, maintenance, analytics, docker, incidents, recoverIncident, appChanged }: {
+export function startNativeAppManager({ oma, ports, credentials, camofox, consoleDomain, hosting, maintenance, analytics, updates, backups, docker, incidents, recoverIncident, appChanged }: {
   oma: string; ports: { appManager: number; workspace: number };
   credentials: { operatorKey: string; inventoryKey: string; workspaceKey: string; provisionKey?: string; incidentKey?: string; recoveryKey?: string };
   camofox?: CamofoxControl;
@@ -180,6 +180,8 @@ export function startNativeAppManager({ oma, ports, credentials, camofox, consol
   hosting?: Parameters<typeof serveHostAppManager>[0]['hosting'];
   maintenance?: MaintenanceControl;
   analytics?: Parameters<typeof serveHostAppManager>[0]['analytics'];
+  updates?: Parameters<typeof serveHostAppManager>[0]['updates'];
+  backups?: Parameters<typeof serveHostAppManager>[0]['backups'];
   appChanged?: Parameters<typeof serveHostAppManager>[0]['appChanged'];
   docker?: DockerOptions;
   incidents?: IncidentReader;
@@ -190,7 +192,7 @@ export function startNativeAppManager({ oma, ports, credentials, camofox, consol
   const adapter = createNativeAppBackend(join(oma, 'catalog-apps'), workspaceRemovalGuard(ports.workspace, workspaceKey), docker);
   // With a kept Cloudflare token and an OMA tunnel, each new app gets its own name and goes public.
   const afterInstall = async (appId: string) => (await import('./managed-tunnel')).publishInstalledApp(dirname(oma), appId);
-  try { return serveHostAppManager({ port: ports.appManager, operatorKey, inventoryKey, provisionKey, adapter, camofox, consoleDomain, hosting, maintenance, analytics, afterInstall, appChanged,
+  try { return serveHostAppManager({ port: ports.appManager, operatorKey, inventoryKey, provisionKey, adapter, camofox, consoleDomain, hosting, maintenance, analytics, updates, backups, afterInstall, appChanged,
     consolePolicy: () => readConsoleEditPolicy(oma),
     incidentReader: incidents && incidentKey ? { key: incidentKey, journal: incidents } : undefined,
     incidentRecovery: recoverIncident && recoveryKey ? { key: recoveryKey, recover: recoverIncident } : undefined }); }

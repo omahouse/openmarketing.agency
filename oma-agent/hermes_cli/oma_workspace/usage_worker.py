@@ -186,7 +186,7 @@ def count_onboarding(home: Path, state: dict) -> Iterator[Counted]:
         "research": ("onboarding_research_finished", {"campaigns": len(progress["campaignIds"])})
         if cards and all(cards.get(key) == "done" for key in RESEARCH) else None,
         "finished": ("onboarding_finished", {
-            "campaigns": len(progress["campaignIds"]), "outcome": "success" if progress["provisioningComplete"] else "failure",
+            "campaigns": len(progress["setup"]), "outcome": "success" if progress["provisioningComplete"] else "failure",
             "revisions": sum(bool(REVISION.fullmatch(key)) for key in cards)}) if settled else None,
     }
     for stage, event in reached.items():

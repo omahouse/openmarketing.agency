@@ -12,6 +12,7 @@ The publisher uses the campaign's authorized official connector and the account 
 
 ## Formats and media
 - Every pin needs an image or a video, a board and a destination link. Vertical 2:3 images work best.
+- The destination link to the brand's own site carries one short name and no tracking tags, such as `?ref=lime-clog-pin` ([links that people see](../references/tracked-links.md)).
 - Titles are at most 100 characters and descriptions at most 500.
 - An image is a public https link or a published campaign preview file (`preview`), passed at delivery as its `url` (see social-publishing, Uploading preview media at delivery). Video pins need a brand-hosted link.
 

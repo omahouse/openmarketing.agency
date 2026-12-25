@@ -50,7 +50,7 @@ The workspace and campaign chats, Home, history and agent activity, chat file up
 
 ## Campaigns
 
-Create, read, plan, configure, deploy and run campaigns, their tools, their test account and their analytics. 35 tools, in `tools/campaigns.ts`.
+Create, read, plan, configure, deploy and run campaigns, their tools, their test account and their analytics. 36 tools, in `tools/campaigns.ts`.
 
 | Tool | Access | What it does |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ Create, read, plan, configure, deploy and run campaigns, their tools, their test
 | `read_campaign_instructions_version` | Read | What one instructions version changed: the instructions before and after, and each affected agent's instructions before and after, with diff hunks. Inputs: `id`, `version`. |
 | `undo_campaign_instructions` | Write | Undo the instructions version in effect: the text and the agents' instructions go back to the version before it. Inputs: `id`, `version`. |
 | `apply_campaign_instructions_version` | Write | Apply an earlier or undone instructions version again: replayed exactly when possible (`applyMode: redo`), otherwise its text is saved again as a new version for the team lead (`restore`). Inputs: `id`, `version`. |
-| `read_campaign_tools` | Read | Read a campaign's tools and how each connects: saved source (`binding`), Composio connection state, local app deployments, approved external MCP endpoints and connections other campaigns or OMA have that can be reused (`elsewhere`). Inputs: `id`. Widget: [tool-connections](/docs/developer/mcp/apps#tool-connections). |
+| `read_campaign_tools` | Read | Read a campaign's tools and how each connects: saved source (`binding`), Composio connection state, local app deployments, approved external MCP endpoints and connections other campaigns or OMA have that can be reused (`elsewhere`). While the campaign's own plan is being written (`early`), it lists the apps the campaign always uses, which you can already sign in to. Inputs: `id`. Widget: [tool-connections](/docs/developer/mcp/apps#tool-connections). |
 | `refresh_campaign_tools` | Write, open world | Check a campaign's tool connections again (Check again in Console) and let the agent save the eligible defaults, such as a Composio toolkit that already works. Inputs: `id`, `fresh?`. Widget: [tool-connections](/docs/developer/mcp/apps#tool-connections). |
 | `search_campaign_integrations` | Read | Search the catalog of tools a campaign can add (Composio toolkits and OMA's local apps). Inputs: `query`, `instantOnly?`. |
 | `update_campaign_tool` | Write, destructive | Add a tool to a campaign (an id from search_campaign_integrations) or remove one and its saved source. Inputs: `id`, `revision`, `integrationId`, `action`. |
@@ -185,6 +185,12 @@ Agents and their model, providers, channels, external MCP servers, apps, hosting
 | `change_hosting` | Write, destructive, open world | Preview (plan), apply or resume a hosting change, or confirm public access, as Settings → Hosting does. Inputs: `action`, `mode`, `console_url?`, `acme_email?`, `bind_address?`, `http_port?`, `trusted_proxy_ips?`, `provisioning_url?`, `installation_id?`. |
 | `read_product_analytics` | Read | Whether this installation sends OMA anonymous product analytics (Settings → Privacy), and its anonymous installation ID. No inputs. |
 | `set_product_analytics` | Write | Turn this installation's anonymous product analytics on or off for the Console, the CLI and the agents. Applies at once. Inputs: `enabled`. |
+| `read_updates` | Read | Read the installed OMA version, whether a newer release is out (Settings → Updates & backups), and how a running or the last update went. Inputs: `check` (optional). |
+| `update_oma` | Write, destructive | Update this OMA installation to the newer release `read_updates` reports. Agents and chat pause during the switch, and the connection drops while the Console restarts. Inputs: `version`. |
+| `read_backups` | Read | List the backups of OMA's own data on its host (Settings → Updates & backups), the free disk space, and how a running or the last backup or rollback went. No inputs. |
+| `create_backup` | Write | Make a backup of OMA's data on its host. Agents and the Console pause for a moment, and the connection may drop. No inputs. |
+| `roll_back_oma` | Write, destructive | Put OMA back to a backup: its data and its OMA version. Settings, keys and the owner's password go back too, and running campaigns come back paused. Inputs: `id`. |
+| `delete_backup` | Write, destructive | Delete one backup from OMA's host for good. Inputs: `id`. |
 | `read_default_agent_tools` | Read | List the local apps the default agent (the one you chat with) can use, whether each is connected, and the revision for set_default_agent_tool. No inputs. |
 | `set_default_agent_tool` | Write | Connect or disconnect one local app for the default agent. Inputs: `revision`, `id`, `connect`. |
 | `list_external_mcps` | Read | List the external MCP servers registered for OMA's agents: name, URL, status, tool count, auth kind and whether OAuth is authorized. No inputs. |
@@ -214,7 +220,7 @@ Agents and their model, providers, channels, external MCP servers, apps, hosting
 
 ## Onboarding
 
-Project setup, the first session and its plan, onboarding file uploads, and the older onboarding flow. 20 tools, in `tools/onboarding.ts`.
+Project setup, the first session and its plan, onboarding file uploads, and the older onboarding flow. 22 tools, in `tools/onboarding.ts`.
 
 | Tool | Access | What it does |
 | --- | --- | --- |
@@ -226,7 +232,9 @@ Project setup, the first session and its plan, onboarding file uploads, and the 
 | `retry_project_setup` | Write, open world | Send the saved project link, description and files to oma-agent again, when read_onboarding_status shows needsRetry (the agent didn't take it) or start_project_setup returned started: false. No inputs. |
 | `answer_project_setup_question` | Write | Answer the question (or approval) the project setup run is waiting on. Inputs: `kind`, `id`, `generation`, `answer`. |
 | `skip_project_setup` | Write | Skip onboarding and go straight to Campaigns without a project link. No inputs. |
-| `confirm_onboarding_plan` | Write, destructive | Confirm the drafted onboarding plan (phase review, not revising, in read_onboarding_progress). oma-agent then sets up the plan's campaigns paused, ready to resume once their tools are connected. Inputs: `leaveOut?`. |
+| `read_first_campaign` | Read | Read the steps that follow a finished plan, as the Console's setup chat shows them: the campaign ideas still open, OMA's suggestion first, and the campaign being set up with its short plan, its team, how far its setup is and whether it runs. No inputs. |
+| `set_up_campaign` | Write | Set up one campaign of the onboarding plan, as picking it in the Console does. OMA writes a plan of its own for it and installs it; it isn't started. The first one confirms the plan, and the others stay in it as ideas. Inputs: `campaignId`. |
+| `confirm_onboarding_plan` | Write, destructive | Set up every campaign of the drafted onboarding plan at once, paused and ready to resume once their tools are connected. Campaigns named in `leaveOut` leave the plan for good. To start with one and keep the others as ideas, as the Console does, use `set_up_campaign`. Inputs: `leaveOut?`. |
 | `request_onboarding_plan_changes` | Write | Ask oma-agent to revise the onboarding plan before it is confirmed, such as dropping a channel or "Add a campaign: …". Inputs: `changes?`, `files?`. |
 | `steer_onboarding_plan_revision` | Write | Give the plan revision that is running (read_onboarding_progress shows revising: true) more guidance, so it changes course without waiting for it to finish. Inputs: `text?`, `files?`. |
 | `upload_onboarding_file` | Write | Save one file about the business (up to 6 MB, as base64) with the onboarding files, where brand research reads it and Brand · Assets lists it. Inputs: `name`, `type?`, `contentBase64`. |

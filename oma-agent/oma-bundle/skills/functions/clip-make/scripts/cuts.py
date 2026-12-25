@@ -34,6 +34,27 @@ def join_words(transcript):
     return words
 
 
+def lost_speech(source, words, start=0.0, end=None):
+    """[[from, to], ...]: more than 0.9 s of voice (or laughter) for which the transcript has no word: another language, or people who
+    speak at the same time. A word that lasts very long hides such a place too. The same limits as in Cut."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", *(["-t", f"{end - start:.3f}"] if end else []), "-i", source,
+                          "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, np.int16); n = int(8000 * HOP); x = x[:len(x) // n * n].reshape(-1, n)
+    level = np.concatenate([10 * np.log10((x[i:i + 3000].astype(np.float32) ** 2).mean(1) / 32768 ** 2 + 1e-10) for i in range(0, len(x), 3000)] or [np.zeros(0)])
+    out, w30 = [], int(30 / HOP)
+    for a, b in zip(words, words[1:]):
+        lo, hi = min(a["e"], a["s"] + 1.0), b["s"]
+        if hi - lo < 0.9 or lo < start or end and hi > end:
+            continue
+        i0, i1 = int((lo - start) / HOP) + 5, int((hi - start) / HOP) - 5
+        near = level[max(0, i0 - w30):i1 + w30]
+        if len(near) and i1 > i0:
+            loud = level[i0:i1] > np.percentile(near, 75) - 14; sound = float(loud.sum()) * HOP
+            if sound > 0.9 and sound > 0.3 * (hi - lo):
+                out.append([round(lo, 2), round(hi, 2)])
+    return out
+
+
 def find(words, phrase, lo, hi, n=1):
     """The first and the last word of a phrase that is said between lo and hi."""
     near = [w for w in words if lo - 0.05 <= w["s"] and w["e"] <= hi + 0.05 and plain(w["w"])]; hits = said_runs([plain(w["w"]) for w in near], phrase)
@@ -42,10 +63,17 @@ def find(words, phrase, lo, hi, n=1):
     return near[hits[n - 1][0]], near[hits[n - 1][1]]
 
 
-def stretches(words, start, end, skip=None, open_with=None):
+def stretches(words, start, end, skip=None, open_with=None, least=0.55):
     """One clip is one stretch of speech. "open_with" plays its strongest line first; "skip" leaves a stumble or a side remark out."""
     parts, t_ = [], start
     for s_ in skip or []:
+        if "after" in s_:                       # whole sentences, by time: film_check.py writes these
+            parts.append([t_, float(s_["after"])]); t_ = float(s_["before"]); continue
+        if "at" in s_:                          # the place without words around this time (the check prints it)
+            i = max([k for k, w in enumerate(words) if w["s"] <= float(s_["at"]) + 0.05] or [0])
+            if not (t_ < words[i]["e"] <= end) or i + 1 == len(words) or words[i + 1]["s"] - min(words[i]["e"], words[i]["s"] + 1.0) < 0.9:
+                sys.exit(f"skip: there is no place without words at {s_['at']} s in this part of the clip")
+            parts.append([t_, words[i]["e"]]); t_ = words[i + 1]["s"]; continue
         out_, in_ = find(words, s_["from"], t_, end)[0], find(words, s_["to"], t_, end)[1]
         if in_["e"] <= out_["s"]:
             sys.exit(f"skip: \"{s_['to']}\" comes before \"{s_['from']}\"")
@@ -53,13 +81,24 @@ def stretches(words, start, end, skip=None, open_with=None):
             parts.append([t_, words[words.index(out_) - 1]["e"]])
         t_ = words[words.index(in_) + 1]["s"] if words.index(in_) + 1 < len(words) else in_["e"]; t_ = max(t_, in_["e"])
     parts.append([t_, end]); left_ = sum(b - a for a, b in parts)
-    if left_ < 0.55 * (end - start):
+    if left_ < least * (end - start):
         sys.exit(f"skip leaves only {left_:.0f} of {end - start:.0f} s: that is another clip. Pick a shorter stretch")
     if open_with:
         parts.insert(0, [find(words, open_with["from"], start, end)[0]["s"], find(words, open_with["to"], start, end)[1]["e"]])
         if not 1 <= parts[0][1] - parts[0][0] <= 6:
             sys.exit(f"open_with is {parts[0][1] - parts[0][0]:.1f} s long: one line of 1 to 6 seconds")
     return parts
+
+
+def joined(words, parts):
+    """Moments that lie far apart, as one film. parts: {"start", "end", "skip"} or [start, end].
+    Returns the stretches to play, and for each stretch the number of the part it belongs to."""
+    play, of = [], []
+    for n, p in enumerate(parts):
+        p = p if isinstance(p, dict) else {"start": p[0], "end": p[1]}
+        for s in stretches(words, p["start"], p["end"], p.get("skip"), least=0):           # film_check.py says how far a part may jump
+            play.append(s); of.append(n)
+    return play, of
 
 
 def spelled(part, fix):

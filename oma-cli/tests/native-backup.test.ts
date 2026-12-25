@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { run } from '../src/docker';
-import { pruneNativeSnapshots, restoreNativeState, snapshotNativeState } from '../src/native-backup';
+import { addToSnapshot, discardLiveCopy, discardStagedBackup, finishLiveCopy, listNativeBackups, nativeBackup, pruneNativeSnapshots, restoreNativeState, retireBackup, snapshotNativeState, stageBackup, startLiveCopy, useStagedBackup } from '../src/native-backup';
 
 function fixture(use: (home: string) => void) {
   const home = mkdtempSync(join(tmpdir(), 'oma-native-backup-'));
@@ -109,4 +109,136 @@ test('a cache left parked by an interrupted snapshot goes back before the next o
   expect(readFileSync(join(home, 'agent/cache/uv/wheel'), 'utf8')).toBe('stranded cache');
   expect(existsSync(join(snapshot, 'agent/cache/uv'))).toBe(false);
   expect(existsSync(join(home, 'backups/.parked-agent-cache-uv'))).toBe(false);
+}));
+
+/** Every path under a folder with its kind, mode, time and content, leaving out the uv cache. */
+function tree(root: string, path = ''): Record<string, unknown> {
+  return Object.fromEntries(readdirSync(join(root, path)).sort().flatMap(name => {
+    const key = join(path, name), info = lstatSync(join(root, key));
+    if (key === 'cache/uv') return [];
+    if (info.isSymbolicLink()) return [[key, readlinkSync(join(root, key))]];
+    const own = [key, { mode: info.mode, at: Math.floor(info.mtimeMs), ...(info.isFile() ? { data: readFileSync(join(root, key), 'utf8') } : {}) }];
+    return info.isDirectory() ? [own, ...Object.entries(tree(root, key))] : [own];
+  }));
+}
+
+test('a live copy brought up to date matches the stopped Agent exactly', () => fixture(home => {
+  const agent = join(home, 'agent'), put = (path: string, data: string) => writeFileSync(join(agent, path), data);
+  for (const dir of ['same', 'gone', 'cache/uv', 'cache/other', 'becomes-file', 'locked']) mkdirSync(join(agent, dir), { recursive: true });
+  for (const path of ['same/kept', 'same/edited', 'same/same-size', 'gone/file', 'cache/uv/wheel', 'cache/other/asset', 'becomes-file/x', 'becomes-dir', 'removed', 'moded', 'locked/file']) put(path, 'before');
+  symlinkSync('same/kept', join(agent, 'link'));
+  chmodSync(join(agent, 'locked'), 0o500);
+  mkdirSync(join(home, 'console'));
+  writeFileSync(join(home, 'console/oma.sqlite'), 'rows');
+  const past = new Date('2026-01-02T03:04:05Z');
+  utimesSync(join(agent, 'same/same-size'), past, past);
+
+  const copy = startLiveCopy(home, '1.0.0');
+  expect(readdirSync(join(home, 'backups')).every(name => name.startsWith('.staging-'))).toBe(true);
+  put('same/edited', 'after, and longer');
+  // Same size and the same old modification time: only the change time tells.
+  put('same/same-size', 'AFTER!');
+  utimesSync(join(agent, 'same/same-size'), past, past);
+  put('same/added', 'new');
+  mkdirSync(join(agent, 'new/deep'), { recursive: true });
+  put('new/deep/file', 'new');
+  rmSync(join(agent, 'gone'), { recursive: true });
+  rmSync(join(agent, 'removed'));
+  rmSync(join(agent, 'becomes-file'), { recursive: true });
+  put('becomes-file', 'file now');
+  rmSync(join(agent, 'becomes-dir'));
+  mkdirSync(join(agent, 'becomes-dir'));
+  chmodSync(join(agent, 'moded'), 0o600);
+  rmSync(join(agent, 'link'));
+  symlinkSync('same/edited', join(agent, 'link'));
+
+  const snapshot = finishLiveCopy(home, copy, ['console']);
+  expect(tree(join(snapshot, 'agent'))).toEqual(tree(agent));
+  expect(existsSync(join(snapshot, 'agent/cache/uv'))).toBe(false);
+  expect(existsSync(join(snapshot, 'console'))).toBe(false);
+  addToSnapshot(home, snapshot, 'console');
+  expect(readFileSync(join(snapshot, 'console/oma.sqlite'), 'utf8')).toBe('rows');
+  expect(readdirSync(join(home, 'backups'))).toEqual([basename(snapshot)]);
+}));
+
+test('a rollback leaves untouched state alone, and an abandoned live copy leaves nothing', () => fixture(home => {
+  for (const dir of ['agent', 'console']) mkdirSync(join(home, dir));
+  writeFileSync(join(home, 'agent/data'), 'old');
+  writeFileSync(join(home, 'console/data'), 'old');
+  const snapshot = snapshotNativeState(home, '1.0.0', ['console']);
+  writeFileSync(join(home, 'agent/data'), 'candidate');
+  writeFileSync(join(home, 'console/data'), 'written during the switch');
+  restoreNativeState(home, snapshot, ['console']);
+  expect(readFileSync(join(home, 'agent/data'), 'utf8')).toBe('old');
+  expect(readFileSync(join(home, 'console/data'), 'utf8')).toBe('written during the switch');
+  const before = readdirSync(join(home, 'backups'));
+  discardLiveCopy(startLiveCopy(home, '1.0.0'));
+  expect(readdirSync(join(home, 'backups'))).toEqual(before);
+}));
+
+function installation(home: string) {
+  for (const dir of ['agent/cache/uv', 'console', 'keys']) mkdirSync(join(home, dir), { recursive: true });
+  const put = (path: string, value: string) => { mkdirSync(join(home, path, '..'), { recursive: true }); writeFileSync(join(home, path), value); };
+  for (const name of ['oma-native-stack.json', 'native-install.json', 'config.yaml', 'agent/data', 'console/oma.sqlite', 'keys/gateway.key']) put(name, 'then');
+  return { put, get: (path: string) => readFileSync(join(home, path), 'utf8') };
+}
+
+test('a backup brings back data and keys, pauses its running campaigns, and leaves host settings and itself alone', () => fixture(home => {
+  const { put, get } = installation(home);
+  const config = (id: string) => `agent/oma/campaigns/${id}/config.yaml`;
+  put(config('running'), 'id: running\n# owner note\ninstallation_state: installed\nlifecycle_state: resumed\nnotes:\n  lifecycle_state: resumed\n');
+  put(config('implicit'), 'id: implicit\ninstallation_state: installed');
+  const untouched = { stopped: 'installation_state: installed\nlifecycle_state: paused\n', draft: 'installation_state: draft\n', broken: 'a: [\n' };
+  for (const [id, text] of Object.entries(untouched)) put(config(id), text);
+  chmodSync(join(home, config('running')), 0o600);
+  const id = basename(snapshotNativeState(home, '1.2.3', [], 'manual'));
+  expect(id).toMatch(/^manual-1\.2\.3-/);
+  for (const path of ['agent/data', 'console/oma.sqlite', 'keys/gateway.key', 'config.yaml', 'native-install.json', 'oma-native-stack.json']) put(path, 'now');
+  put('agent/later', 'made since');
+  put('agent/cache/uv/wheel', 'cached');
+  const staged = stageBackup(home, id);
+  expect(get('agent/data')).toBe('now');
+  useStagedBackup(home, staged);
+  discardStagedBackup(staged);
+  for (const path of ['agent/data', 'console/oma.sqlite', 'keys/gateway.key']) expect(get(path)).toBe('then');
+  for (const path of ['config.yaml', 'native-install.json', 'oma-native-stack.json']) expect(get(path)).toBe('now');
+  expect(existsSync(join(home, 'agent/later'))).toBe(false);
+  expect(get('agent/cache/uv/wheel')).toBe('cached');
+  expect(get(config('running'))).toBe('id: running\n# owner note\ninstallation_state: installed\nlifecycle_state: pausing\nnotes:\n  lifecycle_state: resumed\n');
+  expect(get(config('implicit'))).toBe('id: implicit\ninstallation_state: installed\nlifecycle_state: pausing\n');
+  for (const [campaign, text] of Object.entries(untouched)) expect(get(config(campaign))).toBe(text);
+  expect(statSync(join(home, config('running'))).mode & 0o777).toBe(0o600);
+  expect(get(`backups/${id}/${config('running')}`)).toContain('installed\nlifecycle_state: resumed');
+  expect(readdirSync(join(home, 'backups'))).toEqual([id]);
+}));
+
+test('a campaign that is a symlink out of the backup is never followed', () => fixture(home => {
+  const { put, get } = installation(home);
+  put('outside/config.yaml', 'installation_state: installed\n');
+  mkdirSync(join(home, 'agent/oma/campaigns/file'), { recursive: true });
+  symlinkSync(join(home, 'outside'), join(home, 'agent/oma/campaigns/folder'));
+  symlinkSync(join(home, 'outside/config.yaml'), join(home, 'agent/oma/campaigns/file/config.yaml'));
+  useStagedBackup(home, stageBackup(home, basename(snapshotNativeState(home, '1.2.3'))));
+  expect(get('outside/config.yaml')).toBe('installation_state: installed\n');
+}));
+
+test('lists what can be rolled back to; pruning spares manual backups and the one in use', () => fixture(home => {
+  installation(home);
+  const at = (id: string, day: number) => utimesSync(join(home, 'backups', id), day, day);
+  const manual = basename(snapshotNativeState(home, '1.0.0', [], 'manual')), partial = basename(snapshotNativeState(home, '1.0.0', ['console']));
+  const automatic = ['1.0.1', '1.0.2', '1.0.3'].map(version => basename(snapshotNativeState(home, version)));
+  mkdirSync(join(home, 'backups/failed-Ab12cD'));
+  mkdirSync(join(home, 'backups/something-else'));
+  [manual, partial, ...automatic, 'failed-Ab12cD'].forEach((id, index) => at(id, 1000 + index));
+  expect(listNativeBackups(home).map(({ id, kind, version, complete }) => [id, kind, version, complete])).toEqual([
+    ['failed-Ab12cD', 'failed', null, false], [automatic[2], 'automatic', '1.0.3', true], [automatic[1], 'automatic', '1.0.2', true],
+    [automatic[0], 'automatic', '1.0.1', true], [partial, 'automatic', '1.0.0', false], [manual, 'manual', '1.0.0', true]]);
+  expect(() => stageBackup(home, partial)).toThrow('can not be restored');
+  for (const id of ['../agent', 'something-else', '.staging-1.0.0-x', '']) expect(nativeBackup(home, id)).toBeUndefined();
+  expect(pruneNativeSnapshots(home, { snapshots: 2, failed: 1, id: automatic[0] })).toEqual([partial]);
+  expect(retireBackup(home, manual)).toBe(join(home, 'backups', `.staging-deleted-${manual}`));
+  expect(nativeBackup(home, manual)).toBeUndefined();
+  expect(retireBackup(home, manual)).toBeUndefined();
+  pruneNativeSnapshots(home);
+  expect(readdirSync(join(home, 'backups')).sort()).toEqual([automatic[1], automatic[2], 'failed-Ab12cD', 'something-else'].sort() as string[]);
 }));

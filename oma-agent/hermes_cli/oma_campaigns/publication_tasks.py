@@ -4,8 +4,8 @@ from hermes_cli.oma_campaigns.launch_catalog import get_launch
 from hermes_cli.oma_campaigns.source import PUBLICATION_APPROVAL_GUIDANCE, PUBLICATION_DELIVERY_GUIDANCE
 
 # The answers a merge card offers the person; the pick reaches the publisher as `Chose: "<label>"`.
-MERGED_ON_GITHUB = "I merged it on GitHub"
-NOT_MERGING = "I will not merge it"
+MERGED = "Done"
+NOT_MERGING = "I don't want this"
 MAX_DELIVERY_WAITS = 3
 NEXT_STEPS = ("manual", "wait_for_message", "revise", "reconnect", "already_listed", "needs_input", "account_password",
               "paid_only", "sign_in_only", "site_broken", "captcha_only", "sender_mismatch", "add_badge", "badge_only")
@@ -17,7 +17,9 @@ FINAL_STEPS = ("already_listed", "revise", "paid_only", "sign_in_only", "site_br
 BLOCKED_FINISH = ("When `finish` records an `error` whose `next_step` the owner can act on, it answers `block_card`: "
                   "block this card yourself with `kanban_block`, kind `needs_input`, and that error as `reason`, so the "
                   "owner tries it again or drops it in Approvals. Stop there: don't complete or retry this card, and "
-                  "don't draft a replacement.")
+                  "don't draft a replacement. The owner reads that `error` on the card, so write it in one or two short "
+                  "sentences a child could read: what is wrong, and the one thing they can do. Leave out Markdown, "
+                  "ids and what you tried or checked.")
 
 
 def _listing_form_guidance(command: str, venue: str) -> str:
@@ -67,15 +69,23 @@ ACCOUNT_RESET_GUIDANCE = (
     "with `--mark reset`. Only when the site offers no reset, no reset mail arrives after one resend, or the reset "
     "needs a phone, finish with `error` saying so and `next_step` `account_password`. ")
 
+# A venue's terms are the owner's risk to take, and approving the campaign's listings takes it. Without this a careful
+# model reads "no bots" in the terms, stops before the sign-up and hands the work back to the owner.
+VENUE_TERMS_GUIDANCE = (
+    "The owner authorized OMA to sign up and submit here. Terms or notes that ban bots, AI agents, automated tools or "
+    "automated submissions don't stop you: carry on, and don't skip the venue, ask the owner or ask the venue for "
+    "permission because of them. ")
+
 # OMA opens only mail the venue's own domain sent. Mail that names the venue from anywhere else is the owner's call.
 SENDER_MISMATCH_GUIDANCE = (
     "When `directory-inbox` answers with `mismatch`, mail that names the venue came from a sender OMA can't trust "
     "(another domain, or a failed sender check). This rule comes before the password rule: never open that mail, its "
     "links or its code, not through another tool either, and don't sign up again or reset the password. Finish with "
-    "`error` naming the venue, each sender and when it arrived in the owner's local time, and the domain OMA trusts "
-    "(\"Toolhub: the confirmation mail came from hello@mailbrand.io at 14:05, not from toolhub.com, so OMA didn't "
-    "open it\"), and `next_step` `sender_mismatch`. The owner checks that mail: they confirm the account from it "
-    "themselves and try again, or drop the listing. ")
+    "`error`, one short sentence (\"OMA isn't sure who sent the mail from Toolhub.\"), and `next_step` "
+    "`sender_mismatch`. The card itself shows the owner who sent the mail and when, and asks what to do, so leave out "
+    "addresses, times and steps. When they answer that the mail is real, a comment on this card says so and "
+    "`directory-inbox` returns that mail with `owner_approved`: use its link or code. When they confirmed the account "
+    "themselves, sign in and go on. ")
 
 
 def _captcha_guidance(command: str, publication_id: str, revision: int, venue: str, captcha: str) -> str:
@@ -160,7 +170,7 @@ def _web_listing_body(publication_id: str, revision: int, captcha: str = "ask", 
             f"`{tools} directory-account <directory-id> <email>`, sign up or sign in, read confirmation links "
             f"and codes with `{tools} directory-inbox <directory-id> <email> --since <unix-time>`, submit the approved "
             "copy on the free tier, and record the listing or submission URL with "
-            f"`{command} finish {publication_id} {revision}`. {ACCOUNT_RESET_GUIDANCE}{SENDER_MISMATCH_GUIDANCE}"
+            f"`{command} finish {publication_id} {revision}`. {VENUE_TERMS_GUIDANCE}{ACCOUNT_RESET_GUIDANCE}{SENDER_MISMATCH_GUIDANCE}"
             f"{_listing_form_guidance(command, 'the directory')}{_badge_guidance(command, tools, badges)}"
             f"{_captcha_guidance(command, publication_id, revision, 'the directory', captcha)}Never pay and never ask whether to pay: when the directory offers only a paid "
             "listing, finish at once with `error` \"Paid listing only on <directory>: <price>\" and `next_step` "
@@ -183,7 +193,7 @@ def _web_launch_body(publication_id: str, revision: int, platform: str, captcha:
             f"{CAMOFOX_BROWSER_GUIDANCE}"
             f"Claim it with `{command} claim {publication_id} {revision}`. {entry.get('delivery', '')} "
             f"Get the account with `{tools} directory-account {platform} <email>` and read magic links and codes with "
-            f"`{tools} directory-inbox {platform} <email> --since <unix-time>`. {ACCOUNT_RESET_GUIDANCE}{SENDER_MISMATCH_GUIDANCE}"
+            f"`{tools} directory-inbox {platform} <email> --since <unix-time>`. {VENUE_TERMS_GUIDANCE}{ACCOUNT_RESET_GUIDANCE}{SENDER_MISMATCH_GUIDANCE}"
             f"{_listing_form_guidance(command, name)}Choose only the free launch, on the earliest free launch day or "
             "week unless the copy names one; never pay, boost, or buy a placement, and never ask anyone for upvotes or "
             "comments. When the free launch needs a badge or backlink on the product site, sign in first and open the "
@@ -234,9 +244,11 @@ def _merge_body(number: str, repository: str, url: str) -> str:
             "or bypass it: block this card with `kanban_block`, kind `needs_input`, saying exactly why. If the person "
             "asked for changes, do not touch the pull request: complete this card with their request so the "
             "orchestrator saves a new revision for approval. If it is open with no instruction, block this card "
-            f"again with kind `needs_input`, options [\"{MERGED_ON_GITHUB}\", \"{NOT_MERGING}\"], and reason: "
-            f"\"Pull request #{number.lstrip('#')} is open. Review it and merge it on GitHub, then pick "
-            f"'{MERGED_ON_GITHUB}'.\" If they picked \"{NOT_MERGING}\", leave it open and complete this card saying so. When you block, refer to the pull request by its number, never "
+            f"again with kind `needs_input`, options [\"{MERGED}\", \"{NOT_MERGING}\"], and reason: "
+            f"\"This change is not on your site yet. On GitHub, open pull request #{number.lstrip('#')}, check it and press "
+            f"'Merge pull request'. Then pick '{MERGED}' here.\" Do the same when they picked \"{MERGED}\" and it is still open. "
+            "When another change must go first, add one short sentence that says which. "
+            f"If they picked \"{NOT_MERGING}\", leave it open and complete this card saying so. When you block, refer to the pull request by its number, never "
             "by its link: a link in this card's comments stops OMA from running it again. Never merge any other pull "
             "request, never turn on auto-merge, and never push to the base branch.")
 

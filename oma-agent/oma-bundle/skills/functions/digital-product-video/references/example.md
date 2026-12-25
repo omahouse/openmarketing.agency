@@ -29,6 +29,7 @@ Mood: light electronic bright
 | 2 | 1. Search | "fox" is typed, the results shrink to two | cap-search-fox, close on the search field |
 | 3 | 2. Pick a style | the menu opens, "solid" is chosen, the icon fills in | cap-style-menu, close on the menu |
 | 4 | 3. Copy | the button is pressed and shows its tick | cap-copied, close on the button |
+Use: beats 2 to 4, the real site
 Closing: Free for work, too. + glyphfen.example
 ```
 
@@ -37,4 +38,5 @@ Closing: Free for work, too. + glyphfen.example
 - **The Short on Saturday** opens on the copied icon in a real button row from the brand's own site, uses another track and leaves out the search.
 - **Later weeks:** `built` (the fox drawn on its grid), `question` ("Is it really free?"), a `story` about a menu whose icons do not match, and a `solid-3d` fox for the next release.
 - **A comment:** "Can my company use this without paying?" Public reply: "Yes. The MIT licence allows work projects; keep the licence text with the files." "Can you send us an invoice for a custom set?" gets one line that invites a message.
+- **Tuesday's Reel, "One icon, four styles":** the fox changes from line to bold to solid in place, then the film goes close to the tail for two-tone, then a row of six icons changes together. Its `use` beat is the fox at 24 px beside the large one, the same file. A first cut with the fox in the middle for all four styles was sent back.
 - **Not made:** a video with a sample banking app full of Glyphfen icons. Nobody has built that app, so it would be a made-up screen. The team asks two real users for a yes instead (`made-with`).

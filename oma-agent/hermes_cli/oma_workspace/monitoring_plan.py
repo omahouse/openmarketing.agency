@@ -48,6 +48,12 @@ def _queue(monitoring, home, campaign_id: str, plan: dict) -> str | None:
     return task_id
 
 
+def _review_open(home, campaign_id: str) -> bool:
+    from hermes_cli.oma_campaigns.plan_hold import review_open
+
+    return review_open(home, _module()._campaign(home, campaign_id)[1])
+
+
 def _plan(root, campaign_id: str, complete, replace: bool) -> dict:
     """Return {plan, task_id}; plans again when asked or when the saved plan no longer matches the campaign.
 
@@ -56,6 +62,9 @@ def _plan(root, campaign_id: str, complete, replace: bool) -> dict:
     monitoring = _module()
     home = root.parent
     try:
+        if not replace and _review_open(home, campaign_id):
+            # The goals and plan are about to change; the sweep plans the campaign after the review.
+            return {"plan": monitoring.read_plan(home, campaign_id), "task_id": None}
         ctx = monitoring.context(home, campaign_id)
         digest = monitoring.context_digest(ctx)
         saved = monitoring.read_plan(home, campaign_id)
@@ -114,7 +123,8 @@ _TRIED: dict[str, float] = {}
 
 def plan_missing(root, completion) -> list[str]:
     """Plan each running campaign that has no monitoring plan yet, however it was started, or whose play's own
-    version or numbers changed since its plan (an update of the play). A plan that failed waits an hour before the next try,
+    version or numbers changed since its plan (an update of the play), or whose goals and plan the team lead just
+    updated for changed tools. A plan that failed waits an hour before the next try,
     so a missing model isn't asked again on every sweep."""
     from hermes_cli.oma_campaigns.install import _campaigns_dir
     from hermes_cli.oma_campaigns.source import _member, read_mapping
@@ -135,7 +145,9 @@ def plan_missing(root, completion) -> list[str]:
             if (config.get("installation_state") != "installed"
                     or config.get("lifecycle_state", "resumed") != "resumed"
                     or ((saved := monitoring.read_plan(home, campaign_id)) is not None
-                        and not monitoring.play_changed(home, campaign_id, saved))):
+                        and not saved.get(monitoring.AFTER_REVIEW)
+                        and not monitoring.play_changed(home, campaign_id, saved))
+                    or _review_open(home, campaign_id)):
                 continue
         except (OSError, ValueError):
             continue

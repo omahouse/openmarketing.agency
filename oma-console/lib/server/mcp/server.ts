@@ -214,7 +214,7 @@ export async function handleMcpRequest(request: Request, tools?: ConsoleTool[]):
     return jsonRpcError(403, "OMA's MCP server is turned off. The owner can turn it on in Console under Settings → AI clients, or with oma mcp enable.");
   }
   const token = bearer(request);
-  if (!token) return unauthorized(request, "Sign in with OAuth, or send an OMA MCP API key as a Bearer token. Create one in Console under Settings → AI clients.");
+  if (!token) return unauthorized(request, "Sign in with OAuth, or send an OMA MCP API key as a Bearer token. Create one in Console under API keys.");
   const principal = verifyMcpCredential(token, mcpEndpointUrl(request));
   if (!principal) return unauthorized(request, "This OMA MCP API key or access token is invalid, expired or revoked.");
   if (request.method !== "POST") {

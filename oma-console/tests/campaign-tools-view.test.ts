@@ -97,6 +97,20 @@ test("lists campaign integrations together and opens Composio Connect for missin
   }
   const ownAccount = renderToStaticMarkup(createElement(CampaignIntegrationRow, { ...props, row: { ...instant, binding: { source: "composio" } } }));
   assert.doesNotMatch(ownAccount, /composio-wallet/, "a signed-in account runs the tool, not the wallet");
+  // On a hosting service's Composio the project and its wallet are the host's, so the row asks for neither.
+  const hosted = { ...missing, hostKeys: true };
+  const hostedRow = (saved: ToolIntegration) => renderToStaticMarkup(createElement(CampaignIntegrationRow, { ...props, row: saved, status: hosted }));
+  assert.match(hostedRow(instant), /<span>WordPress needs no account\. <button.*title="Use WordPress">Connect<\/button>/);
+  assert.match(hostedRow({ ...instant, binding: { source: "composio" } }), /data-state="connected">.*<span>No account needed<\/span>/);
+  for (const saved of [instant, { ...instant, binding: { source: "composio" } } as const]) {
+    assert.doesNotMatch(hostedRow(saved), /wallet|Instant|dashboard\.composio\.dev/);
+  }
+  // A tool only the host could add credentials for says so, and offers no Connect button that leads nowhere.
+  const hostedX = hostedRow({ ...row, id: "x", name: "X (Twitter)", local: false, deployments: [], composio: "twitter", connectable: false });
+  assert.match(hostedX, /X \(Twitter\) can’t be connected here yet\. Remove it to run this campaign without it\./);
+  assert.match(hostedX, /aria-label="Remove X \(Twitter\) from this campaign"/);
+  assert.doesNotMatch(hostedX, />(Re)?[Cc]onnect<\/button>|composio\.dev|credentials/);
+  assert.match(hostedRow(bound), /title="Sign in with WordPress">Reconnect<\/button>/, "signing in works as usual");
 
   const connected = renderToStaticMarkup(createElement(CampaignIntegrationRow, { ...props, row: bound }));
   assert.match(connected, /<span>Connected through Composio<\/span>/);
@@ -163,6 +177,9 @@ test("names a tool's next step for each way of connecting it", () => {
   assert.equal(toolStep({ ...vercel, id: "x", name: "X (Twitter)", composio: "twitter" }, { configured: true, connections: {} },
     "launch", "connect").href, "https://docs.composio.dev/toolkits/twitter");
   assert.equal(toolkitAuthGuide(null), customAuthGuide);
+  const unavailable = toolStep(vercel, { configured: true, connections: {}, hostKeys: true }, "launch", "connect");
+  assert.deepEqual(unavailable, { note: "Vercel can’t be connected here yet. Remove it to run this campaign without it.", unavailable: true });
+  assert.equal(toolStep(row, { configured: true, connections: {}, hostKeys: true }, "launch", "connect").composio, true);
   assert.equal(toolStep(vercel, { configured: true, connections: { vercel: true } }, "launch", "connect").label, "Use Vercel");
   assert.equal(toolVia({ ...row, binding }, status), "Runs on your server · blog.test");
   // A short link goes into posts, so Shlink's row says when readers can't open one yet.

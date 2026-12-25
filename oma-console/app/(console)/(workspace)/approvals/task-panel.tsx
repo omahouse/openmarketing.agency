@@ -6,8 +6,11 @@
 
 "use client";
 
+import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight, Files } from "lucide-react";
 
+import { updateAppLoginAction } from "@/app/actions/workspace";
+import { AppLoginAsk } from "@/components/app-login";
 import { PlatformMark } from "@/components/native-preview";
 import { address } from "@/components/native/parts";
 import { OmaIcon } from "@/components/oma-icons";
@@ -30,7 +33,15 @@ export function taskLink({ summary, details }: Pick<BlockedTask, "summary" | "de
   return pages.size === 1 ? URL.parse([...pages][0]) : null;
 }
 
-export function TaskPanel({ task, answer, onOpen }: { task: BlockedTask; answer: TaskAnswerState | null; onOpen: () => void }) {
+/** What a link's row says: GitHub's page of a website change by what it is for, any other page by its address. */
+export function linkName(link: URL) {
+  return link.hostname === "github.com" && /\/pull\/\d+\/?$/.test(link.pathname) ? "Open on GitHub" : address(link.href);
+}
+
+export function TaskPanel({ task, answer, onOpen, onDone }: {
+  task: BlockedTask; answer: TaskAnswerState | null; onOpen: () => void; onDone: (message: string) => void;
+}) {
+  const router = useRouter();
   const words = task.summary || task.reason;
   const long = longWords(words);
   const parts = hiddenParts(task);
@@ -45,10 +56,12 @@ export function TaskPanel({ task, answer, onOpen }: { task: BlockedTask; answer:
         See more<ArrowRight size={12} strokeWidth={2} aria-hidden="true" /></button>}
       {link && <a className="apx-need-row" href={link.href} target="_blank" rel="noopener noreferrer">
         <PlatformMark platform={link.hostname.split(".").at(-2) ?? ""} size={14} />
-        <span>{address(link.href)}</span><ArrowUpRight size={14} strokeWidth={1.6} aria-hidden="true" /></a>}
+        <span>{linkName(link)}</span><ArrowUpRight size={14} strokeWidth={1.6} aria-hidden="true" /></a>}
       {parts.length > 0 && <button type="button" className="apx-need-row" onClick={onOpen}>
         <Files size={14} strokeWidth={1.6} aria-hidden="true" /><span>{parts.join(" · ")}</span><OmaIcon name="expand" size={14} /></button>}
       {answer && <TaskAnswer state={answer} />}
+      {task.appLogin && task.campaign && <AppLoginAsk campaignId={task.campaign.id} login={task.appLogin} update={updateAppLoginAction}
+        onDone={(message) => { onDone(message); router.refresh(); }} />}
     </section>
   );
 }
