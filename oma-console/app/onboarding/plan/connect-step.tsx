@@ -20,9 +20,10 @@ import { ComposioWalletNote } from "@/components/composio-wallet-note";
 import { Cushion, HarborDialog } from "@/components/design-system";
 import { PlanDialog, type PlanDrawing } from "@/components/plan-graph";
 import { SectionSkeleton } from "@/components/skeleton-parts";
+import { ToolAccountPicker } from "@/components/tool-account";
 import { ToolLogo } from "@/components/tool-logo";
 import {
-  anotherAccount, appHost, localAppPreview, needsAppLogin, reuseChoices, signInFallback, spendsOwnWallet, toolConnected, toolStep, toolVia, type ToolStep,
+  anotherAccount, appHost, choosesAccount, localAppPreview, needsAppLogin, reuseChoices, signInFallback, spendsOwnWallet, toolConnected, toolStep, toolVia, type ToolStep,
 } from "@/lib/campaign-tools-view";
 import type { GuidedCampaign } from "@/lib/first-campaign";
 import { openComposioSignIn } from "@/lib/open-composio-sign-in";
@@ -33,6 +34,7 @@ import "@/components/app-login.css";
 import "@/components/badge-choice.css";
 import "@/components/campaign-tool-picker.css";
 import "@/components/composio-wallet-note.css";
+import "@/components/tool-account.css";
 
 import { Stepper } from "./steps";
 import { Thinking } from "./thinking";
@@ -172,8 +174,10 @@ function Tools({ campaign, drawing, initial, appLogin, badges, savedRevision, on
 }
 
 /** A tile in the design's shape: take off at the top left, connect or connected at the top right, then what it is and why. */
-function Tile({ logo, name, note, done, action, remove, problem }: {
-  logo: ReactNode; name: string; note: string; done: boolean;
+function Tile({ logo, name, note, done, action, remove, problem, account }: {
+  logo: ReactNode; name: string; note?: string; done: boolean;
+  /** The tool's accounts to switch between. */
+  account?: ReactNode;
   action?: { label: string; busy?: boolean; press: () => void }; remove?: { busy: boolean; press: () => void }; problem?: string;
 }) {
   return (
@@ -184,7 +188,8 @@ function Tile({ logo, name, note, done, action, remove, problem }: {
         : action && <button type="button" className="fc-tool-go" aria-label={`${action.label}: ${name}`} disabled={action.busy} onClick={action.press}>{action.label}</button>}
       <span className="fc-tool-logo">{logo}</span>
       <strong title={name}>{name}</strong>
-      {problem ? <span className="fc-tool-note" data-problem="" role="alert">{problem}</span> : <span className="fc-tool-note" title={note}>{note}</span>}
+      {problem ? <span className="fc-tool-note" data-problem="" role="alert">{problem}</span> : note && <span className="fc-tool-note" title={note}>{note}</span>}
+      {account}
     </article>
   );
 }
@@ -210,15 +215,17 @@ function ToolTile({ campaign, row, status, revision, checking, refresh, expectSi
   const step = campaign.plan?.flow.steps.find((item) => stepTools(item).includes(row.id));
 
   async function change(what: "connect" | "remove", save: (revision: string) => Promise<{ staged?: boolean; error?: string }>, failure: string) {
-    if (!revision || busy) return;
+    if (!revision || busy) return false;
     setBusy(what);
     setProblem(undefined);
     try {
       const result = await save(revision);
       if (result.staged) await refresh();
       else setProblem(result.error ?? failure);
+      return result.staged === true;
     } catch {
       setProblem(failure);
+      return false;
     } finally {
       setBusy(undefined);
     }
@@ -258,13 +265,18 @@ function ToolTile({ campaign, row, status, revision, checking, refresh, expectSi
   const unavailable = !done && !ways.length && signIn?.unavailable ? signIn.note : undefined;
   const paid = !done && spendsOwnWallet(row, status);
   const only = ways.length === 1 && !paid ? ways[0].press : undefined;
-  const note = done ? toolVia(row, status) : unavailable ?? (signingIn ? "Sign in on Composio’s page, then come back here." : step?.text ?? "For the work in this campaign’s plan.");
+  // A connected tool with several accounts names its account in the picker instead. A tile has room for four short lines.
+  const note = done ? (choosesAccount(row) ? undefined : toolVia(row, status))
+    : unavailable ?? (signingIn ? "Sign in on Composio’s page, then come back here."
+      : row.account_missing ? `The chosen account is signed out. ${choosesAccount(row) ? "Choose another or sign in" : "Sign in"} again.`
+        : step?.text ?? "For the work in this campaign’s plan.");
   return (
     <>
       <Tile logo={<ToolLogo row={row} letterClass="fc-tool-letter" />} name={name} note={note} done={done} problem={problem}
         action={unavailable ? undefined : signingIn ? { label: checking ? "Checking…" : "Check again", busy: checking, press: () => void refresh(true) }
           : { label: busy === "connect" ? "Connecting…" : "Connect", busy: Boolean(busy) || !revision, press: only ?? (() => setChoosing(true)) }}
-        remove={early ? undefined : { busy: Boolean(busy) || !revision, press: remove }} />
+        remove={early ? undefined : { busy: Boolean(busy) || !revision, press: remove }}
+        account={<ToolAccountPicker row={row} disabled={Boolean(busy) || checking || !revision} onChoose={connect} />} />
       {choosing && (
         <HarborDialog title={`Connect ${name}`} onClose={() => setChoosing(false)}>
           {paid && <ComposioWalletNote name={name} />}

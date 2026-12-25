@@ -157,7 +157,7 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
     }
     if (binding.source === "composio") {
       var connections = O.isObject(data.connections) ? data.connections : {};
-      return Boolean(row.composio && data.configured && (connections[row.composio] === true || row.composio_instant));
+      return Boolean(row.composio && data.configured && !row.account_missing && (connections[row.composio] === true || row.composio_instant));
     }
     if (binding.source === "external-mcp") return list(row.external_endpoints).some(function (e) { return e.id === binding.endpoint_id; });
     return false;
@@ -204,8 +204,8 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
     if (!(binding && binding.source === "oma-managed") && row.composio) {
       if (data.hostKeys && !data.configured) return { note: name + " can't be connected yet: your hosting service hasn't turned on app sign-ins.", check: true };
       if (!data.configured) return { note: "Add your Composio key in Settings to connect " + name + ".", href: "/settings#composio-url" };
-      var signedIn = signedInTo(row, data);
-      if (signedIn || row.composio_instant) {
+      var signedIn = signedInTo(row, data) && !row.account_missing;
+      if (signedIn || (row.composio_instant && !row.account_missing)) {
         return { note: signedIn ? "Your " + name + " account is signed in. Use it for this campaign."
           : data.hostKeys ? name + " needs no account."
             : name + " runs on Composio Instant: no account needed, each call is paid from your Composio wallet.", save: true };
@@ -216,6 +216,7 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
         return { note: "Composio has no one-click sign-in for " + name + ". Add your own " + name + " credentials as a custom auth config in Composio, or remove " + name + " from this campaign.",
           setup: true };
       }
+      if (row.account_missing) return { note: "The " + name + " account this campaign uses isn't signed in any more. Sign in again.", composio: true };
       return { note: "Composio opens the " + name + " sign-in. Sign in to the account OMA should use, then come back here.", composio: true };
     }
     var local = localPreview(row);
@@ -236,7 +237,12 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
       var endpoint = list(row.external_endpoints).filter(function (e) { return e.id === binding.endpoint_id; })[0];
       return "Connected through " + (endpoint ? str(endpoint.name) : "an External MCP");
     }
-    if (!row.composio_instant || signedInTo(row, data)) return "Connected through Composio";
+    if (!row.composio_instant || signedInTo(row, data)) {
+      var accounts = list(row.accounts);
+      var account = binding.account ? accounts.filter(function (a) { return a.id === binding.account; })[0] : accounts.length === 1 ? accounts[0] : null;
+      if (account && account.name) return str(account.name) + " · through Composio";
+      return !account && accounts.length > 1 ? accounts.length + " accounts signed in · the agents pick one" : "Connected through Composio";
+    }
     return data.hostKeys ? "No account needed" : "Runs on Composio Instant · paid from your Composio wallet";
   }
   function runsOnInstant(row, data) { return Boolean(row.composio_instant && row.composio && data.configured && !signedInTo(row, data)); }
@@ -348,13 +354,17 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
     var another = choices.length && step && step.composio
       ? h("button", { type: "button", class: "tc-other oma-write", busy: "sign-in/" + key, title: "Sign in with " + name, text: "Connect another account",
         onClick: function () { signIn(item); } }) : null;
+    // Console's choosesAccount: with several accounts signed in, the owner switches on the campaign's Setup tab.
+    var change = setup && binding && binding.source === "composio" && list(item.accounts).length > (item.account_missing ? 0 : 1)
+      ? h("button", { type: "button", class: "tc-other", busy: setup + "#" + key + "-account", title: "Choose the " + name + " account on the Setup tab",
+        text: "Switch account", opens: setup }) : null;
     var note = notes[key];
     return h("li", { class: "tc-tool", "data-state": state }, [
       h("div", { class: "tc-row" }, [
         logo(item),
         h("span", { class: "tc-text" }, [
           h("span", { class: "tc-name" }, [h("strong", { text: name }), statusPill(state, STATE_LABELS[state])]),
-          h("span", {}, [detail, another ? " " : "", another])
+          h("span", {}, [detail, another ? " " : "", another, change ? " " : "", change])
         ]),
         action || reuse.length ? h("span", { class: "tc-actions" }, [reuse, action]) : null
       ]),

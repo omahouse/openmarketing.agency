@@ -192,7 +192,7 @@ test("OMA's tools name the planned widgets, and every tool a widget calls exists
   const inputs = (name: string) => Object.keys(byName.get(name)!.input).sort();
   assert.deepEqual(inputs("approve_publication"), ["account_id", "campaign_id", "publication_id", "revision", "schedule_version"]);
   assert.deepEqual(inputs("schedule_publication"), ["campaign_id", "publication_id", "revision", "schedule_version", "scheduled_at", "status"]);
-  assert.deepEqual(inputs("request_composio_sign_in"), ["id", "integrationId"]);
+  assert.deepEqual(inputs("request_composio_sign_in"), ["another", "id", "integrationId"]);
   assert.deepEqual(inputs("answer_blocked_task"), ["block_event", "board", "instructions", "option", "task_id"]);
 });
 

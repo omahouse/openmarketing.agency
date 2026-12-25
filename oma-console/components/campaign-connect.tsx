@@ -17,8 +17,9 @@ import { AppLoginCard, type UpdateAppLogin } from "@/components/app-login";
 import { BadgeChoiceCard } from "@/components/badge-choice";
 import { ComposioWalletNote } from "@/components/composio-wallet-note";
 import { Cushion, objects, type HarborTone } from "@/components/design-system";
+import { ToolAccountPicker } from "@/components/tool-account";
 import { ToolLogo } from "@/components/tool-logo";
-import { anotherAccount, localAppPreview, needsAppLogin, reuseChoices, signInFallback, spendsOwnWallet, toolConnected, toolStep, toolVia, toolWay, type ToolWay } from "@/lib/campaign-tools-view";
+import { anotherAccount, choosesAccount, localAppPreview, needsAppLogin, reuseChoices, signInFallback, spendsOwnWallet, toolConnected, toolStep, toolVia, toolWay, type ToolWay } from "@/lib/campaign-tools-view";
 import { openComposioSignIn } from "@/lib/open-composio-sign-in";
 import { readToolsLaterCookie, toolsLaterCookieValue } from "@/lib/tools-later";
 import { useCampaignTools } from "@/lib/use-campaign-tools";
@@ -249,7 +250,8 @@ function ConnectCard({ row, status, tone, campaignId, revision, busy, save, sign
           ))}
         </div>
       )}
-      <p className="cnx-caption">{done ? via : choices.length ? choices[0].note : step?.note}</p>
+      {!(done && choosesAccount(row)) && <p className="cnx-caption">{done ? via : choices.length ? choices[0].note : step?.note}</p>}
+      <ToolAccountPicker row={row} disabled={saving || busy || !revision} onChoose={choose} />
       {way === "connect" && spendsOwnWallet(row, status) && !choices.length && <ComposioWalletNote name={name} className="cnx-wallet" />}
       {done ? (
         <span className="cnx-done ds-cushion" data-tone="white"><Check size={14} strokeWidth={3} aria-hidden="true" />Connected</span>

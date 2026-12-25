@@ -129,7 +129,8 @@ export function toolConnected(row: ToolIntegration, status: Pick<CampaignToolCon
         && deployment.state === "running" && Boolean(deployment.url))
         && (!row.local_status || ["ready", "running", "connected"].includes(row.local_status));
     case "composio":
-      return Boolean(row.composio && status.configured && (status.connections[row.composio] === true || row.composio_instant));
+      return Boolean(row.composio && status.configured && !row.account_missing
+        && (status.connections[row.composio] === true || row.composio_instant));
     case "external-mcp":
       return row.external_endpoints.some(({ id }) => id === binding.endpoint_id);
   }
@@ -189,6 +190,22 @@ export function appLoginAsk(login: { url: string; saved: { note?: string } | nul
     : `OMA needs a test account for ${host}.\n\nUse one with sample data, not your own.`;
 }
 
+/**
+ * The accounts signed in to a tool's app, each by a name its owner can tell from the others: what the app calls it, with
+ * Composio's words for it (blue-fox in instagram_blue-fox) when the app gives no name, or gives two accounts the same one.
+ */
+export function toolAccounts({ accounts = [] }: Pick<ToolIntegration, "accounts">) {
+  return accounts.map(({ id, name }) => {
+    const known = name && accounts.filter((other) => other.name === name).length === 1;
+    return { id, label: known ? name : `${name ?? "Account"} · ${id.slice(id.lastIndexOf("_") + 1)}` };
+  });
+}
+
+/** Whether the owner has an account to choose: several are signed in, or the chosen one isn't any more while another is. */
+export function choosesAccount({ binding, accounts = [], account_missing }: ToolIntegration) {
+  return binding?.source === "composio" && accounts.length > (account_missing ? 0 : 1);
+}
+
 /** How a tool can be connected: through Composio, or on the user's own server. */
 export type ToolWay = "connect" | "self";
 
@@ -220,9 +237,9 @@ export function toolStep(row: ToolIntegration, status: CampaignToolConnections, 
   if (way === "connect") {
     if (status.hostKeys && !status.configured) return { note: `${name} can’t be connected yet: your hosting service hasn’t turned on app sign-ins.`, label: "Check again", check: true };
     if (!status.configured) return { note: `Add your Composio key in Settings to connect ${name}.`, label: "Open Settings", href: "/settings#composio-url" };
-    const signedIn = row.composio ? status.connections[row.composio] === true : false;
+    const signedIn = row.composio ? status.connections[row.composio] === true && !row.account_missing : false;
     const binding = connectionForSource(row, status, localAppPreview(row), { source: "composio" }) ?? undefined;
-    if (signedIn || row.composio_instant) {
+    if (signedIn || (row.composio_instant && !row.account_missing)) {
       return { note: signedIn ? `Your ${name} account is signed in. Use it for this campaign.`
         : status.hostKeys ? `${name} needs no account.`
           : `${name} runs on Composio Instant: no account needed, each call is paid from your Composio wallet.`,
@@ -233,6 +250,10 @@ export function toolStep(row: ToolIntegration, status: CampaignToolConnections, 
       if (status.hostKeys) return { note: `${name} can’t be connected here yet. Remove it to run this campaign without it.`, unavailable: true };
       return { note: `Composio has no one-click sign-in for ${name}. Add your own ${name} credentials as a custom auth config in Composio, or remove ${name} from this campaign.`,
         label: "Add your own credentials", href: toolkitAuthGuide(row.composio) };
+    }
+    if (row.account_missing) {
+      return { note: `The ${name} account this campaign uses isn’t signed in any more. ${row.accounts?.length ? "Choose another one, or sign in again" : "Sign in again"}.`,
+        label: `Sign in with ${name}`, composio: true };
     }
     return { note: `Composio opens the ${name} sign-in. Sign in to the account OMA should use, then come back here.`, label: `Sign in with ${name}`, binding, composio: true };
   }
@@ -250,7 +271,7 @@ export function toolStep(row: ToolIntegration, status: CampaignToolConnections, 
 /** Whether people outside the server can open an address, today and later: not a local name or a temporary tunnel. */
 const lastingAddress = ({ protocol, hostname }: URL) => protocol === "https:" && !/(^|\.)(localhost|trycloudflare\.com)$/.test(hostname);
 
-/** How a connected tool is connected, in a few words. */
+/** How a connected tool is connected, in a few words: with the account it works on, when the app names it. */
 export function toolVia(row: ToolIntegration, status: CampaignToolConnections) {
   const binding = row.binding;
   if (binding?.source === "oma-managed") {
@@ -261,7 +282,12 @@ export function toolVia(row: ToolIntegration, status: CampaignToolConnections) {
   if (binding?.source === "external-mcp") {
     return `Connected through ${row.external_endpoints.find(({ id }) => id === binding.endpoint_id)?.name ?? "an External MCP"}`;
   }
-  if (!row.composio_instant || status.connections[row.composio ?? ""] === true) return "Connected through Composio";
+  if (!row.composio_instant || status.connections[row.composio ?? ""] === true) {
+    const { accounts = [] } = row;
+    const account = binding?.account ? accounts.find(({ id }) => id === binding.account) : accounts.length === 1 ? accounts[0] : undefined;
+    if (account?.name) return `${account.name} · through Composio`;
+    return !account && accounts.length > 1 ? `${accounts.length} accounts signed in · the agents pick one` : "Connected through Composio";
+  }
   return status.hostKeys ? "No account needed" : "Runs on Composio Instant · paid from your Composio wallet";
 }
 
@@ -427,12 +453,13 @@ export function reuseChoices(
 
 /**
  * The row's own way to connect, offered beside the reuse choices as "Connect another account". None when that way
- * only saves one of the reuse choices again (Composio keeps one account per app, so its signed-in account is already
- * a choice), or when it just checks again.
+ * only saves one of the reuse choices again (a tool that reuses Composio can switch between all its accounts), or when
+ * it just checks again.
  */
 export function anotherAccount(step: ToolStep | undefined, choices: ReuseChoice[]) {
   if (!step || step.check || step.unavailable || !choices.length) return;
-  if (step.binding && !step.composio && choices.some(({ binding }) => sameBinding(binding, step.binding))) return;
+  if (step.binding && !step.composio && choices.some(({ binding }) => sameBinding(binding, step.binding)
+    || (binding.source === "composio" && step.binding?.source === "composio"))) return;
   return step;
 }
 
@@ -445,8 +472,7 @@ export function askedTools(status: CampaignToolConnections, asked: string[]) {
   return [...new Set(asked)].filter((id) => !have.has(id)).flatMap((id) => {
     const tool = status.elsewhere?.find((item) => item.id === id);
     return tool ? [{ id, name: tool.name, composio: tool.composio, choices: reuseChoices(status, id),
-      // Adding a tool whose Composio account is signed in uses that account (Composio keeps one per app), so the only
-      // other account is one connected another way after adding it.
+      // Adding a tool that is signed in to Composio connects it at once, and its row then switches between the accounts.
       composioReuse: tool.connections.some(({ binding, working }) => binding.source === "composio" && working === true) }] : [];
   });
 }

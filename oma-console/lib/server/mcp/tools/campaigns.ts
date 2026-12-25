@@ -58,7 +58,11 @@ const integrationBinding = z.discriminatedUnion("source", [
     app_id: workspaceId.describe("`deployments[].app_id` from read_campaign_tools."),
     deployment_id: connectionId.describe("`deployments[].deployment_id` from read_campaign_tools."),
   }),
-  z.object({ source: z.literal("composio").describe("The tool's Composio connection (sign in with request_composio_sign_in).") }),
+  z.object({
+    source: z.literal("composio").describe("The tool's Composio connection (sign in with request_composio_sign_in)."),
+    account: connectionId.optional()
+      .describe("The signed-in account the campaign works on: `accounts[].id` from read_campaign_tools. Leave it out to let the agents pick."),
+  }),
   z.object({
     source: z.literal("external-mcp").describe("An approved external MCP endpoint."),
     endpoint_id: connectionId.describe("`external_endpoints[].id` from read_campaign_tools."),
@@ -580,8 +584,8 @@ const readCampaignTools = defineTool({
   name: "read_campaign_tools",
   title: "Read campaign tools",
   app: "tool-connections",
-  description: "Read a campaign's tools and how each connects: saved source (`binding`), Composio connection state, local app "
-    + "deployments, approved external MCP endpoints and connections other campaigns or OMA have that can be reused "
+  description: "Read a campaign's tools and how each connects: saved source (`binding`), Composio connection state, the "
+    + "`accounts` signed in to a Composio tool (`binding.account` is the one the owner chose), local app deployments, approved external MCP endpoints and connections other campaigns or OMA have that can be reused "
     + "(`elsewhere`). Ids here feed save_campaign_tool_connection, reuse_campaign_tool_connection and update_campaign_tool. "
     + "`early` means the campaign's own plan is still being written: these are the apps it always uses, to sign in to with "
     + "request_composio_sign_in meanwhile, and nothing can be saved on it yet.",
@@ -660,8 +664,8 @@ const updateCampaignTool = defineTool({
 const saveToolConnection = defineTool({
   name: "save_campaign_tool_connection",
   title: "Choose tool connection",
-  description: "Choose how one of a campaign's tools connects: a local app deployment, its Composio connection, or an approved "
-    + "external MCP endpoint (`binding`), or `null` to clear the choice. The agent verifies the target. Values come from read_campaign_tools.",
+  description: "Choose how one of a campaign's tools connects: a local app deployment, its Composio connection (with `account` "
+    + "to choose or switch the signed-in account), or an approved external MCP endpoint (`binding`), or `null` to clear the choice. The agent verifies the target. Values come from read_campaign_tools.",
   access: "write",
   idempotent: true,
   input: {
@@ -692,15 +696,19 @@ const composioSignIn = defineTool({
   name: "request_composio_sign_in",
   title: "Get tool sign-in link",
   description: "Get a Composio link where the owner signs in to one of the campaign's tools (it expires in about 10 minutes). "
-    + "Give the link to the owner; afterwards call refresh_campaign_tools with `fresh: true`. Refused with `signed_in` when the tool is already connected.",
+    + "Give the link to the owner; afterwards call refresh_campaign_tools with `fresh: true`. Refused with `signed_in` when the tool is already connected, unless "
+    + "`another` is true: then the owner adds an account to choose with save_campaign_tool_connection.",
   access: "write",
   openWorld: true,
-  input: { id: campaignId, integrationId },
+  input: {
+    id: campaignId, integrationId,
+    another: z.boolean().optional().describe("Sign in to one more account of a tool that is already connected. Default false."),
+  },
   covers: [ACTIONS + "composioSignInAction"],
-  run: async ({ id, integrationId: tool }, context) => {
+  run: async ({ id, integrationId: tool, another }, context) => {
     await requireSetup(context);
     try {
-      return { url: await requestComposioSignIn(id, tool) };
+      return { url: await requestComposioSignIn(id, tool, another === true) };
     } catch (error) {
       if (error instanceof WorkspaceRequestError) {
         throw new McpToolError(error.message, { signedIn: error.code === "signed_in", status: error.status });
