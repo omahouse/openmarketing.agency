@@ -6,7 +6,7 @@
 "use client";
 
 import { ArrowRight, Check, Info } from "lucide-react";
-import { useId, useState, useSyncExternalStore } from "react";
+import { useId, useSyncExternalStore } from "react";
 
 import { agents as mascots, HarborWord } from "@/components/design-system";
 import { PlanWindow, type PlanDrawing } from "@/components/plan-graph";
@@ -17,7 +17,6 @@ import { PERSON } from "@/lib/plan-flow";
 
 import { campaignWord } from "../campaign-look";
 
-const shownFirst = 3;
 const stepNames: Record<GuideStep, string> = { plan: "Plan", agents: "Agents", instructions: "Instructions", connect: "Connect" };
 
 /** Where the person is in the four steps. */
@@ -65,9 +64,6 @@ export function PickStep({ ideas, pick, chosen, done, later, revising, onChoose,
 }) {
   const name = useId();
   const draftsBy = useDraftsBy();
-  const [all, setAll] = useState(false);
-  const shown = ideas.filter(({ id }, index) => all || index < shownFirst || id === chosen);
-  const more = ideas.length - shown.length;
   const notice = ideas.find(({ id }) => id === chosen)?.notice;
   if (!pick) {
     return revising ? <Working>I’m changing your plan now. Your campaigns show up here in a few minutes.</Working>
@@ -78,15 +74,14 @@ export function PickStep({ ideas, pick, chosen, done, later, revising, onChoose,
       <p>Which one do you want {later ? "next?" : `first? My pick is ${pick.name}.`} You’ll see the first drafts {draftsBy}.</p>
       <fieldset className="fc-ideas" disabled={done || revising}>
         <legend className="sr-only">Your campaigns</legend>
-        {shown.map((idea) => <IdeaCard key={idea.id} idea={idea} name={name} mine={!later && idea.id === pick.id}
+        {ideas.map((idea) => <IdeaCard key={idea.id} idea={idea} name={name} mine={!later && idea.id === pick.id}
           chosen={idea.id === chosen} onChoose={() => onChoose(idea.id)} />)}
       </fieldset>
       {notice && !done && <Notice>{notice}</Notice>}
       {revising && !done && <Working>I’m changing your plan now. It takes a few minutes, and these campaigns update by themselves.</Working>}
-      {(more > 0 || !done) && (
+      {!done && (
         <div className="fc-more">
-          {more > 0 && <button type="button" onClick={() => setAll(true)}>Show {more} more</button>}
-          {!done && <button type="button" onClick={onCustom} disabled={revising}>Custom campaign<ArrowRight size={16} strokeWidth={1.4} aria-hidden="true" /></button>}
+          <button type="button" onClick={onCustom} disabled={revising}>Custom campaign<ArrowRight size={16} strokeWidth={1.4} aria-hidden="true" /></button>
         </div>
       )}
     </>

@@ -54,6 +54,15 @@ test("OMA suggests the first campaign, and leaves the choice of a later one to t
   assert.doesNotMatch(pick(true), /My pick/);
 });
 
+test("the owner picks from every campaign of the plan at once", () => {
+  const many = Array.from({ length: 8 }, (_, index) => ({ id: `idea-${index}`, name: `Campaign ${index}`, description: "", picked: false }));
+  const html = render(createElement(PickStep, {
+    ideas: many, pick: many[0], chosen: "idea-2", done: false, later: true, revising: false, onChoose: noop, onCustom: noop,
+  }));
+  assert.equal(html.match(/type="radio"/g)?.length, many.length);
+  assert.match(text(html), /Campaign 7 Custom campaign$/, "nothing between the last campaign and a custom one");
+});
+
 test("the setup ends with the running campaign and offers nothing more", () => {
   const html = render(createElement(RunningStep, { campaign: { ...campaign("installed"), running: true } }));
   assert.match(text(html), /^Directory Listings is running The first drafts come to Approvals .*\. Researcher starts with Existing listings You approve in Approvals$/);
