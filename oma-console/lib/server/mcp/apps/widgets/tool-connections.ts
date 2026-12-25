@@ -202,13 +202,16 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
     var name = str(row.name) || str(row.id);
     var binding = O.isObject(row.binding) ? row.binding : null;
     if (!(binding && binding.source === "oma-managed") && row.composio) {
+      if (data.hostKeys && !data.configured) return { note: name + " can't be connected yet: your hosting service hasn't turned on app sign-ins.", check: true };
       if (!data.configured) return { note: "Add your Composio key in Settings to connect " + name + ".", href: "/settings#composio-url" };
       var signedIn = signedInTo(row, data);
       if (signedIn || row.composio_instant) {
         return { note: signedIn ? "Your " + name + " account is signed in. Use it for this campaign."
-          : name + " runs on Composio Instant: no account needed, each call is paid from your Composio wallet.", save: true };
+          : data.hostKeys ? name + " needs no account."
+            : name + " runs on Composio Instant: no account needed, each call is paid from your Composio wallet.", save: true };
       }
       if (row.connectable === false) {
+        if (data.hostKeys) return { note: name + " can't be connected here yet. Remove it to run this campaign without it." };
         // Console links Composio's own guide here; widgets carry no outside addresses, so Connect opens the Setup tab.
         return { note: "Composio has no one-click sign-in for " + name + ". Add your own " + name + " credentials as a custom auth config in Composio, or remove " + name + " from this campaign.",
           setup: true };
@@ -233,7 +236,8 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
       var endpoint = list(row.external_endpoints).filter(function (e) { return e.id === binding.endpoint_id; })[0];
       return "Connected through " + (endpoint ? str(endpoint.name) : "an External MCP");
     }
-    return row.composio_instant && !signedInTo(row, data) ? "Runs on Composio Instant · paid from your Composio wallet" : "Connected through Composio";
+    if (!row.composio_instant || signedInTo(row, data)) return "Connected through Composio";
+    return data.hostKeys ? "No account needed" : "Runs on Composio Instant · paid from your Composio wallet";
   }
   function runsOnInstant(row, data) { return Boolean(row.composio_instant && row.composio && data.configured && !signedInTo(row, data)); }
   function usedIn(places) {
@@ -357,7 +361,7 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
       signedOut[key] && step && step.composio
         ? h("button", { type: "button", class: "tc-again oma-write", busy: "check", disabled: checking, text: "I’ve signed in · Check again",
           onClick: checkAgain }) : null,
-      runsOnInstant(item, data) && (!binding || binding.source === "composio") ? walletNote(name) : null,
+      !data.hostKeys && runsOnInstant(item, data) && (!binding || binding.source === "composio") ? walletNote(name) : null,
       note ? h("p", { class: note.tone === "error" ? "tc-problem" : "tc-fine", role: note.tone === "error" ? "alert" : "status", text: note.text }) : null
     ]);
   }
@@ -390,7 +394,8 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
         h("h2", { id: "tc-title", text: "Connections" }),
         rows.length ? h("span", { text: "This campaign uses " + joinNames(rows.map(function (r) { return str(r.name) || str(r.id); })) + "." }) : null
       ]),
-      data.configured === false ? h("p", { class: "tc-problem", role: "alert", text: "Composio isn't set up for OMA yet. Add its key in Console settings." }) : null,
+      data.configured === false ? h("p", { class: "tc-problem", role: "alert", text: data.hostKeys
+        ? "Your hosting service hasn't turned on app sign-ins yet." : "Composio isn't set up for OMA yet. Add its key in Console settings." }) : null,
       rows.length ? h("ul", { class: "tc-list" }, rows.map(function (item) { return row(item, data); }))
         : h("p", { class: "tc-empty", text: "This campaign doesn’t use any tools yet." }),
       waiting ? h("p", { class: "tc-fine", text: "Some tool changes haven’t reached the agents yet." }) : null,

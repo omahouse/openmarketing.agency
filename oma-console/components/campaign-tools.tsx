@@ -63,7 +63,7 @@ export function CampaignIntegrations({ campaign, status, disabled, refresh, expe
         </button>
       </div>
       {adding && <CampaignToolPicker campaignId={campaign.id} revision={data?.revision}
-        added={new Set(rows.map(({ id }) => id))} disabled={!canAdd} onAdded={refresh} onClose={() => setAdding(false)} />}
+        added={new Set(rows.map(({ id }) => id))} disabled={!canAdd} hostKeys={data?.hostKeys} onAdded={refresh} onClose={() => setAdding(false)} />}
       {campaign.integrationConfigInvalid && <p role="alert" className="cmp-problem">
         Ask campaign chat to check the saved tool configuration before syncing or starting.
       </p>}

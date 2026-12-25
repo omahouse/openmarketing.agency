@@ -9,6 +9,8 @@
 //   <Stage>     the root: the look, the grounds the film moves through, and the checks. A failed check names its fix.
 //   <Say>       the words: any place, any size, several ways to arrive. Statements, captions, big results.
 //   <Screen>    the product's real screen (a 2x capture), sharp, the camera moving between regions of it.
+//   <Piece>     one real part of the product by itself (its field, its button, a result), large on the film's own ground: placed,
+//               moved, pressed, changed. <InPlace> writes in it where its own words stood. capturesOf() reads the captures.
 //   <Product>   a component rebuilt at its own size from the capture, the camera moving between regions of it.
 //   <Cursor>    someone using it: travels, rests, clicks. <Type> writes into a field, <Count> counts, <Arrive> brings a row
 //               in, <Mark> highlights, <Ring> points at a region of a screen.
@@ -249,6 +251,12 @@ export const useMove = (...ats: number[]) => {
   for (const a of ats) if (!reg.moves.includes(a)) reg.moves.push(a);
 };
 
+/** Inside a <Part>, which drifts and comes forward as one: how large it has grown by its end (1 when it is `still`), 0 outside one.
+ *  What stands in it does not drift by itself as well. */
+const InScene = React.createContext(0);
+/** px on the frame for one px of the picture a block lies on, where it is known. */
+const UnitContext = React.createContext(1);
+
 /**
  * A scene of your own, on screen from `from` to `to` (it cuts in and out; animate inside it). Outside its time it stays
  * mounted and hidden, so the clicks, keys and changes inside it keep their sounds and count in the checks: use it in
@@ -269,7 +277,11 @@ export const Part: React.FC<{ from: number; to: number; does?: string; box?: Box
   const push = Math.min(0.012, 0.05 / Math.max(1, (to - from) / fps));
   const idle = live(f, { fps, drift: l.pace.drift * 0.55, push, start: from, roll: l.pace.roll * 0.5, seed: from + 3 });
   const life = still ? undefined : `translate(${idle.x}px, ${idle.y}px) rotate(${idle.rotate}deg) scale(${1.025 * idle.scale})`;
-  return <AbsoluteFill style={f >= from && f < to ? { transform: life } : { display: 'none' }}>{children}</AbsoluteFill>;
+  return (
+    <AbsoluteFill style={f >= from && f < to ? { transform: life } : { display: 'none' }}>
+      <InScene.Provider value={still ? 1 : 1.025 * Math.exp((push * (to - from)) / fps)}>{children}</InScene.Provider>
+    </AbsoluteFill>
+  );
 };
 
 /**
@@ -1421,7 +1433,7 @@ export const Screen: React.FC<
         `<Screen> ${src} focus at frame ${k.at}: a ${k.box.w} x ${k.box.h} region shows at ${Math.round(k.box.w * z)} x ` +
           `${Math.round(k.box.h * z)} px, too small for the ${stage.w} x ${stage.h} stage (a close-up fills 60% of it; the capture is shown at ${MAX}x at most, to ` +
           `stay sharp). Frame at least ${Math.ceil((stage.w * 0.6) / z)} x ${Math.ceil((stage.h * 0.45) / z)} capture px, or use a ` +
-          `sharper (larger) capture, or rebuild this part as a <Product>.`,
+          `sharper (larger) capture, or take this part by itself (parts in the capture spec) and show it as a <Piece>.`,
       );
     }
     if (i > 0 && onScreenText < 27.5) {
@@ -1514,7 +1526,224 @@ export const Screen: React.FC<
   );
 };
 
-/** A highlight ring drawn over a region of a <Screen> (capture px), arriving at `start`: what the viewer should look at. */
+// ---------------------------------------------------------------------------------------------------------------------
+// A part of the product by itself
+
+/** Words taken out of a part (`blank` in the capture spec): where they stood in its picture, and what they were set in. */
+export type Blank = { x: number; y: number; w: number; h: number; line: number; size: number; weight: number; spacing: number; color: string; align: 'left' | 'center' | 'right'; font: string; field: boolean; words: string };
+/** A capture as the film uses it. Without `src` it is a thing you draw yourself, `width` x `height` px, as the children of a <Piece>. */
+export type Shot = { src?: string; width: number; height: number; radius?: number | null; text?: number | null; box?: { w: number }; blank?: Blank[] };
+
+/**
+ * The captures by their ids, with their sizes, from the manifest they came with (the whole folder goes to public/captures):
+ * `import manifest from '../../../public/captures/manifest.json'`, `const shot = capturesOf(manifest)`, then `shot('brief')`.
+ */
+export const capturesOf = (manifest: { shots: unknown[] }, folder = 'captures') => (id: string): Shot => {
+  const all = manifest.shots as (Shot & { id: string; file: string })[];
+  const found = all.find((x) => x.id === id);
+  if (!found) refuse(`no capture "${id}" in the manifest; it has ${all.map((x) => x.id).join(', ')}`);
+  return { ...found, src: `${folder}/${found.file}` };
+};
+
+/** Where a piece stands from frame `at`: its middle on the frame, and how wide it is there (px on the frame). */
+export type Spot = {
+  at: number;
+  x: number;
+  y: number;
+  w: number;
+  /** Degrees it leans there: a slide in a pile, a card in a hand. */
+  lean?: number;
+  /** Half-life of the way there, in frames: 4 snappy, 8 easy, 12 slow (default: the look's own pace). */
+  hl?: number;
+};
+
+/**
+ * One real part of the product by itself: its field, its button, a result, cut out of the page by the capture tool (`parts` in the
+ * capture spec). It stands large on the film's own ground and does its work there, where a camera over a picture of the page shows
+ * the viewer a page. A scene is a few of them in a <Part>: the field is written in, the button is pressed, the results come out of it.
+ *
+ * `path`: where it stands, and when. It arrives at the first and moves to each later one, so the field can step aside as the results
+ * come. `states`: the same part later on (filled, working, done), each from its frame. `press`: the frames a hand presses it (a
+ * <Cursor> click lands 8 frames after its `at`): it gives, and comes back. `from`: where it comes out of, such as the button that made
+ * it. `children` lie on it, in its picture's own px: <InPlace> for words and numbers, <Cursor>, <Ring>. Later pieces lie over earlier
+ * ones, or say `z`. How they fit together (the places and times are your film's own):
+ *
+ *   <Part from={T.ask} to={T.next}>
+ *     <Piece of={shot('field')} path={[{ at: T.ask, x: 960, y: 480, w: 1060 }, { at: T.go + 6, x: 410, y: 580, w: 560 }]}>
+ *       <InPlace of={shot('field').blank?.[0]} text="Ship it on Tuesday" start={T.ask + 8} />
+ *     </Piece>
+ *     <Piece of={shot('save')} path={[{ at: T.ask + 50, x: 960, y: 890, w: 700 }]} press={[T.go]} leave={T.go + 6} />
+ *     <Piece of={shot('decision')} path={[{ at: T.go + 6, x: 1250, y: 580, w: 1040 }]} from={{ x: 960, y: 890, w: 300 }} />
+ *     <Cursor path={[{ at: T.ask + 56, x: 1580, y: 1000 }, { at: T.go - 8, x: 1000, y: 900, click: true }]} />
+ *   </Part>
+ */
+export const Piece: React.FC<{
+  of: Shot;
+  path: Spot[];
+  leave?: number;
+  states?: { at: number; of: Shot }[];
+  press?: number[];
+  arrive?: ShotIn;
+  exit?: ShotOut;
+  from?: { x: number; y: number; w: number };
+  does?: string;
+  /** It runs off the frame's edge on purpose. */
+  off?: boolean;
+  /** No shadow: a mark, an icon, a picture on a clear ground. */
+  flat?: boolean;
+  z?: number;
+  children?: React.ReactNode;
+}> = ({ of, path, leave = Infinity, states = [], press = [], arrive, exit, from, does, off, flat, z, children }) => {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const l = useLook();
+  const reg = useRegistry();
+  const grown = React.useContext(InScene);
+  if (!path.length) refuse('<Piece> needs a `path`: where it stands and from which frame, { at, x, y, w } with x and y its middle');
+  const enter = path[0].at;
+  const ground = useGround(enter + 8).color;
+  const name = of.src?.split('/').pop() ?? 'drawn in the film';
+  const tall = of.height / of.width;
+  // how far out an edge comes: the scene drifts and comes forward, and what stands near the frame's edge goes with it
+  const sway = grown === 1 ? 0 : l.pace.drift * (grown ? 0.55 : 1);
+  const far = (edge: number, mid: number, out: number) => Math.round(mid + (edge - mid) * (grown || 1) + out);
+  path.forEach((p, i) => {
+    const held = Math.min(path[i + 1]?.at ?? Infinity, leave) - p.at;
+    const [left, right] = [far(p.x - p.w / 2, W / 2, -sway), far(p.x + p.w / 2, W / 2, sway)];
+    const [top, bottom] = [far(p.y - (p.w * tall) / 2, H / 2, -sway * 0.6), far(p.y + (p.w * tall) / 2, H / 2, sway * 0.6)];
+    const here = `<Piece> ${name}, ${Math.round(p.w)} px wide from frame ${p.at}`;
+    if (of.src && p.w > of.width * 1.15) refuse(`${here}: its picture is ${of.width} px wide and goes soft there. Show it at ${Math.floor(of.width * 1.15)} px or less`);
+    if (!off && held > 20 && (left < 0 || top < 0 || right > W || bottom > H))
+      refuse(`${here}: as the scene moves it reaches from ${left},${top} to ${right},${bottom}, partly outside the ${W} x ${H} frame (x and y are its middle). Bring it in or make it smaller, or say \`off\` when it should run off the edge`);
+    if (of.text && held > fps * 1.5 && (of.text * p.w) / of.width < 24)
+      refuse(`${here}: its words are ${Math.round((of.text * p.w) / of.width)} px high there, too small to read. Give it ${Math.ceil((24 * of.width) / of.text)} px or more, or show a smaller part of the product`);
+  });
+  const where = (fr: number) => {
+    const v = { x: path[0].x, y: path[0].y, w: Math.log(path[0].w), lean: path[0].lean ?? 0 };
+    for (let i = 1; i < path.length; i++) {
+      const [a, b] = [path[i - 1], path[i]];
+      const p = settle(fr, b.at, clamp(b.hl ?? l.pace.hl, 3, 16));
+      v.x += (b.x - a.x) * p;
+      v.y += (b.y - a.y) * p;
+      v.w += (Math.log(b.w) - Math.log(a.w)) * p;
+      v.lean += ((b.lean ?? 0) - (a.lean ?? 0)) * p;
+    }
+    return { ...v, w: Math.exp(v.w) };
+  };
+  const now = where(f);
+  const boxed = (p: { x: number; y: number; w: number }): Box => ({ x: p.x - p.w / 2, y: p.y - (p.w * tall) / 2, w: p.w, h: p.w * tall });
+  const shot = useShot({ enter, leave, arrive, exit, from: from && boxed(from), stage: boxed(now) });
+  useDoes(enter, does);
+  useMove(...path.map((p) => p.at), ...states.map((s) => s.at), ...press);
+  useSection('Over', enter, goneAt(shot), `the piece ${name}`, boxed(path[0]));
+  // it lands with a pop; one of several that come together, with a tick
+  pushCue(reg, enter, reg.cues.some((c) => c.kind === 'pop' && Math.abs(c.at - enter) < 12) ? 'tick' : 'pop', 0.8);
+  // off screen: the children stay mounted (hidden) so the sounds they place stay in the score on every frame
+  if (f < enter || shot.gone >= 1) return <div style={{ display: 'none' }}>{children}</div>;
+  // drawn at its largest and scaled down from there, so it stays sharp and its shadow shrinks with it
+  const big = Math.max(...path.map((p) => p.w));
+  const unit = big / of.width;
+  const idle = grown ? { x: 0, y: 0, rotate: 0, scale: 1 } : live(f, { fps, drift: l.pace.drift, push: l.pace.push, start: enter, roll: l.pace.roll, seed: 11 });
+  const swing = clamp((where(f + 1).x - where(f - 1).x) * 0.02, -2.5, 2.5); // carried, not slid: it leans into a fast move
+  const given = Math.max(0, ...press.map((t) => (f <= t - 3 || f >= t + 9 ? 0 : f <= t ? (f - t + 3) / 3 : 1 - (f - t) / 9)));
+  const all = [{ at: -Infinity, of }, ...states];
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        width: big,
+        height: big * tall,
+        zIndex: z,
+        opacity: shot.seen * (1 - shot.gone),
+        filter: shot.blur > 0.05 ? `blur(${shot.blur}px)` : undefined,
+        transform:
+          `translate(${now.x - big / 2 + idle.x + shot.x}px, ${now.y - (big * tall) / 2 + idle.y * 0.5 + shot.y}px) ` +
+          `rotate(${now.lean + swing + idle.rotate}deg) scale(${(now.w / big) * shot.s * idle.scale * (1 - 0.035 * given)})`,
+      }}
+    >
+      {all.map((s, i) => {
+        // the new state fades in over the old one, which goes once it is covered; each keeps its own size on the page
+        if (f < s.at || (all[i + 1] && f >= all[i + 1].at + 4)) return null;
+        const w = big * (s.of.box && of.box ? s.of.box.w / of.box.w : 1);
+        return (
+          <div
+            key={i}
+            data-card=""
+            style={{
+              position: 'absolute',
+              left: (big - w) / 2,
+              top: 0,
+              width: w,
+              height: (w * s.of.height) / s.of.width,
+              opacity: i ? at(f, s.at - 1, 4, ease.linear) : 1,
+              borderRadius: ((s.of.radius ?? 0) * w) / s.of.width,
+              boxShadow: flat || s.of.radius == null ? undefined : cardDepth(l, 5, ground),
+            }}
+          >
+            {s.of.src && <Img src={staticFile(s.of.src)} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} />}
+          </div>
+        );
+      })}
+      <div style={{ position: 'absolute', left: 0, top: 0, width: of.width, height: of.height, transformOrigin: '0 0', transform: `scale(${unit})` }}>
+        <UnitContext.Provider value={unit}>{children}</UnitContext.Provider>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * Words on a <Piece> exactly where the product's own were taken out, set as those were: `of={shot('brief-blank').blank?.[0]}`. `text` is
+ * typed from frame `start`, every key with its sound. For a number that climbs, or words that are simply there, use children (<Count>).
+ * They show from frame `at` until `until`: end them where the piece's next state, which has the words in its picture, begins.
+ */
+export const InPlace: React.FC<{ of: Blank | undefined; text?: string; start?: number; cps?: number; at?: number; until?: number; children?: React.ReactNode }> = ({ of: b, text, start = 0, cps, at: since = -Infinity, until = Infinity, children }) => {
+  const f = useCurrentFrame();
+  const l = useLook();
+  const whole = React.useRef<HTMLDivElement>(null);
+  if (!b) refuse('<InPlace> needs the place its words stand: take the part with `blank` in the capture spec, then `of={shot("its id").blank?.[0]}`');
+  const one = b.line > b.h * 0.95;
+  React.useLayoutEffect(() => {
+    const el = whole.current;
+    if (!el || !el.offsetWidth || !b.field) return;
+    const holds = Math.max(1, Math.floor(b.h / b.line + 0.3));
+    const rows = one ? Math.ceil(el.scrollWidth / b.w - 0.02) : Math.round(el.scrollHeight / b.line);
+    if (rows > holds) refuse(`<InPlace> "${(text ?? '').slice(0, 40)}" takes ${rows} lines, and the field holds ${holds}: write it shorter`);
+  });
+  const own = b.font.toLowerCase();
+  const family = own && l.display.toLowerCase().includes(own) && !l.font.toLowerCase().includes(own) ? l.display : l.font;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: b.x,
+        top: b.y,
+        width: b.w,
+        display: one ? 'flex' : undefined,
+        justifyContent: b.align === 'center' ? 'center' : b.align === 'right' ? 'flex-end' : 'flex-start',
+        visibility: f >= since && f < until ? undefined : 'hidden',
+        fontFamily: family,
+        fontSize: b.size,
+        fontWeight: b.weight,
+        letterSpacing: b.spacing,
+        lineHeight: `${b.line}px`,
+        color: b.color,
+        textAlign: b.align,
+        whiteSpace: one ? 'pre' : 'pre-wrap',
+      }}
+    >
+      {text === undefined ? children : <Type text={text} start={start} cps={cps} />}
+      {text !== undefined && (
+        <div ref={whole} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, width: b.w, visibility: 'hidden' }}>
+          {text}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** A highlight ring drawn over a region of a <Screen> or <Piece> (capture px), arriving at `start`: what the viewer should look at. */
 export const Ring: React.FC<{ box: Box; start: number; color?: string; end?: number }> = ({ box, start, color: color0, end = Infinity }) => {
   const f = useCurrentFrame();
   const color = color0 ?? useLook().accent;
@@ -1705,14 +1934,17 @@ export type CursorStep = {
 };
 
 /**
- * A cursor using the product, inside a <Screen> or <Product> (its x, y are the component's or capture's own px). It
+ * A cursor using the product, inside a <Screen>, <Piece> or <Product> (its x, y are the capture's or component's own px), or
+ * straight in a <Part> (px on the frame), where it can go from one piece to the next. It
  * travels on a slight arc with an eased arrival, rests, and on a click dips 15 % and comes back while a ring spreads
  * from its tip; the click sound lands on the press. Make the product react 3-5 frames after the press (`useStep(at + 12)`).
- * `size` is its height in the component's px (the camera's zoom scales it: about 40 px on screen).
+ * `size` is its height in the component's px (the camera's zoom scales it: about 40 px on screen; on a <Piece> it is so by itself).
  */
-export const Cursor: React.FC<{ path: CursorStep[]; size?: number; color?: string; from?: number; to?: number }> = ({ path, size = 44, color = '#0E1116', from, to }) => {
+export const Cursor: React.FC<{ path: CursorStep[]; size?: number; color?: string; from?: number; to?: number }> = ({ path, size: size0, color = '#0E1116', from, to }) => {
   const f = useCurrentFrame();
   const reg = React.useContext(StageContext);
+  const unit = React.useContext(UnitContext);
+  const size = size0 ?? 44 / unit;
   if (!path.length) return null;
   for (const p of path)
     if (p.click) {

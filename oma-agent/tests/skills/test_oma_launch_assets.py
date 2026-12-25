@@ -484,6 +484,69 @@ def test_a_capture_shows_the_page_as_a_visitor_sees_it(tmp_path):
     assert "weekly: nothing on the page says 'Weekly'" in run.stderr
 
 
+def _look(path, x, y, w=1, h=1):
+    """What a piece of a picture averages to: red, green, blue, and how solid it is."""
+    run = subprocess.run([FFMPEG or "ffmpeg", "-v", "error", "-i", str(path), "-vf", f"format=rgba,crop={w}:{h}:{x}:{y},scale=1:1:flags=area",
+                          "-pix_fmt", "rgba", "-f", "rawvideo", "-"], capture_output=True, check=True, timeout=60)
+    return tuple(run.stdout)
+
+
+@needs_ffmpeg
+@pytest.mark.platforms("posix")
+def test_a_page_is_taken_apart_for_a_film(tmp_path):
+    """A film shows the product at work: it needs the field, the button and the result by themselves, and a field to write in."""
+    chromium = _chromium()
+    if not chromium:
+        pytest.skip("OMA's Chromium is not installed")
+    env = {**os.environ, "CHROME_PATH": chromium}
+    page = """<body style='margin:0;background:#1030d0'><main style='padding:60px'>
+      <section style='position:relative;width:400px;height:240px;border-radius:24px;background:#10c030'>
+        <textarea placeholder='What was decided?' style='position:absolute;left:20px;top:40px;width:360px;height:90px;padding:10px;
+          box-sizing:border-box;border:0;background:none;color:#e01010;font:500 20px/30px sans-serif'>Hold it</textarea>
+        <b style='position:absolute;left:20px;top:180px;color:#fff'>128 decisions</b></section>
+      <button style='margin-top:40px' onclick="this.textContent = document.querySelector('textarea').value">Save</button></main>"""
+    with _web_site({"/": page}) as site:
+        shots = [{"id": "ask", "url": f"{site}/", "parts": {
+                     "card": "128 decisions", "field": {"take": "css=section", "blank": True},
+                     "count": {"take": "css=section", "blank": "128 decisions"},
+                     "gone": "Weekly", "hard": {"take": "Save", "blank": True}}},
+                 {"id": "saved", "url": f"{site}/", "do": [{"type": "Ship it", "into": "What was decided?"}, {"click": "Save"}],
+                  "parts": {"button": "css=button"}}]
+        spec = tmp_path / "shots.json"
+        spec.write_text(json.dumps({"function": "product-capture", "version": 3, "contract": 7, "status": "ok", "site": site,
+                                    "captures": "captures/manifest.json", "shots": shots}))
+        offers = _run(TOOL, "parts", spec, "ask", env=env)
+        run = _run(TOOL, "capture", spec, tmp_path / "captures", env=env)
+    assert offers.returncode == 0 and '"128 decisions"' in offers.stdout and '"Save"' in offers.stdout, offers.stdout + offers.stderr
+    # What can't be taken is named with its reason, and costs nothing else.
+    assert run.returncode == 1 and "2 of 8 not taken" in run.stderr, run.stderr
+    assert "gone: nothing on the page says 'Weekly'" in run.stderr and "hard: 'Save' has no field to empty" in run.stderr
+    cap = tmp_path / "captures"
+    manifest = json.loads((cap / "manifest.json").read_text())
+    taken = {s["id"]: s for s in manifest["shots"]}
+    assert {i: s["kind"] for i, s in taken.items()} == {
+        "ask": "screen", "card": "part", "field": "part", "count": "part", "saved": "screen", "button": "part"}
+    # Alone, four times its size on the page, and clear outside its round corners.
+    assert [taken["card"][k] for k in ("width", "height", "radius", "of")] == [1600, 960, 96, "ask"]
+    assert _look(cap / "card.png", 4, 4)[3] == 0
+    red, green, _, solid = _look(cap / "card.png", 800, 20)
+    assert green > 150 > red and solid == 255
+    # The field's words are gone from the picture; where they stood and how they were set is in the manifest.
+    place = (120, 200, 280, 120)
+    assert _look(cap / "card.png", *place)[0] > 30 > _look(cap / "field.png", *place)[0]
+    [words] = taken["field"]["blank"]
+    assert [words[k] for k in ("words", "x", "y", "w", "h", "line", "size", "weight", "color", "field")] == [
+        "Hold it", 120, 200, 1360, 280, 120, 80, 500, "rgb(224, 16, 16)", True]
+    # Named words alone: the number goes, the field keeps what stands in it.
+    assert _look(cap / "count.png", *place)[0] > 30 and [w["words"] for w in taken["count"]["blank"]] == ["128 decisions"]
+    assert _look(cap / "card.png", 84, 724, 200, 60)[2] > 60 > _look(cap / "count.png", 84, 724, 200, 60)[2]
+    assert taken["button"]["says"] == "Ship it"  # typed in place of what stood there, not after it
+    manifest["shots"] = [{**s, "pii_checked": True} for s in manifest["shots"]]
+    (cap / "manifest.json").write_text(json.dumps(manifest))
+    verdict = _check(spec, cap)
+    assert verdict["pass"], verdict["fails"]
+
+
 def test_render_refuses_without_omas_chromium(tmp_path):
     env = {k: v for k, v in os.environ.items() if k != "CHROME_PATH"}
     spec = _spec(tmp_path, "s", function="social-visual", platform="x", cards=[{"n": 1, "headline": "Hi"}])

@@ -7,7 +7,7 @@ claim_check: 1
 functions:
   listing-copy: 2       # contract 8, gates_listing.py, claim check; v2: form questions answered from items only
   listing-kit: 1        # contract 8, listing_kit.py
-  product-capture: 2    # contract 7, launch_assets.py capture
+  product-capture: 3    # contract 7, launch_assets.py capture
   listing-desk: 3       # shortlist.py, linkcheck.py, report.py; v2: follows the owner's badge choice; v3: one name per directory, every badge in one batch, done only after the reviews and an empty refill
 programs:
   gates: functions/listing-copy/scripts/gates_listing.py

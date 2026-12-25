@@ -8,6 +8,7 @@ import { defaultComposioUrl } from "../../../campaign-tools-view";
 import { channelUpdate, whatsappLinkReceipt, whatsappLinkRequest, whatsappLinkStatus } from "../../../channel-settings";
 import { getDb } from "../../../db";
 import { takesApiKey } from "../../../model-catalog";
+import { hostKeysMessage, hostSuppliesKeys } from "../../host-keys";
 import { loadAgentWorkspace, prepareStandaloneModel, saveStandaloneModel, workspaceRequest, WorkspaceRequestError } from "../../agent-workspace";
 import { analyticsResponse, appsResponse, backupsResponse, consoleDomainResponse, hostingResponse, updatesResponse } from "../../apps-http";
 import { channelSettingsError, loadChannelSettings } from "../../channels";
@@ -144,6 +145,7 @@ const saveAgentModel = defineTool({
   run: async (input, context) => {
     // Loaded on use: agent-setup is `server-only`, which plain Node scripts (the parity test) can't import.
     const { completeAgentSetup, needsAgentSetup } = await import("../../agent-setup");
+    if (hostSuppliesKeys()) throw new McpToolError(hostKeysMessage);
     // The Console form starts from the saved values; an omitted field keeps its saved value the same way.
     const saved = await standaloneModels();
     const sameProvider = saved.default.provider === input.provider.trim().toLowerCase();
@@ -184,6 +186,7 @@ const requestAgentKeys = defineTool({
   covers: ["action:app/actions/workspace.ts#saveStandaloneModelAction"],
   run: async (input, context) => {
     const { needsAgentSetup } = await import("../../agent-setup");
+    if (hostSuppliesKeys()) throw new McpToolError(hostKeysMessage);
     if (needsAgentSetup(context.user.id)) throw new McpToolError("Choose the model with save_agent_model first; it returns the link for the keys.");
     const saved = await standaloneModels();
     const { provider, modelId, baseUrl, reasoningEffort, speed } = saved.default;

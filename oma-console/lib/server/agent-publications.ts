@@ -6,6 +6,7 @@ import {
   publicationScheduleTimestamp, publicationScheduleVersion,
   workspaceId, workspaceRequest, WorkspaceRequestError,
 } from "./agent-workspace";
+import { hostSuppliesKeys } from "./host-keys";
 import { knownReasons, maxSkipNote, skipReasonKeys } from "../skip-reasons";
 import { publicationNoteField, publishedNote } from "../publication-note";
 import { previewToken } from "./previews";
@@ -76,7 +77,9 @@ const publication = nativeCampaignPublication
     ...(value.delivery === "person" && { delivery: "person" as const }),
     ...(value.delivery === "person" && instant(value.post_by) && { postBy: instant(value.post_by) as string }),
     ...(value.delivery === "person" && value.person_reason && { personReason: value.person_reason }),
-    ...(value.delivery === "person" && value.connect && { connect: value.connect }),
+    // The owner's developer app would go in the Composio project, which on a host's Composio only the host can open.
+    ...(value.delivery === "person" && value.connect
+      && { connect: value.connect === "own_app" && hostSuppliesKeys() ? "host" as const : value.connect }),
     /** OMA posts it through a platform that isn't connected yet, so approval waits for that connection. */
     ...(value.needs_connection && { needsConnection: value.needs_connection }),
     ...(value.directory_state && { directoryState: value.directory_state }),

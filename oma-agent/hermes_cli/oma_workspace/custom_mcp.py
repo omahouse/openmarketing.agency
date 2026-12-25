@@ -142,6 +142,10 @@ def composio_link(value):
     return value if parts.scheme == "https" and own and port is None and not parts.username and not parts.password else None
 
 
+# What the owner can do about a failed router call, when the key is theirs (``host_keys`` says when it isn't).
+CHECK_KEY = " Check the Composio MCP URL and API key in Settings."
+
+
 def toolkit_sign_in_link(url, headers, toolkit, *, transport=None):
     """Return a link where the person signs in to ``toolkit`` for the Composio account of these router credentials.
 
@@ -166,7 +170,7 @@ def toolkit_sign_in_link(url, headers, toolkit, *, transport=None):
         return anyio.run(add)
     except Exception:
         # Do not reflect the remote response, URL, or credentials to the console.
-        raise MCPCheckError("Couldn’t get a sign-in link from Composio. Check the Composio MCP URL and API key in Settings.") from None
+        raise MCPCheckError("Couldn’t get a sign-in link from Composio." + CHECK_KEY) from None
 
 
 def toolkit_connections(url, headers, toolkits, *, names=None, labels=None, transport=None):
@@ -220,4 +224,4 @@ def toolkit_connections(url, headers, toolkits, *, names=None, labels=None, tran
         return anyio.run(list_connections)
     except Exception:
         # Do not reflect the remote response, URL, or credentials to the console.
-        raise MCPCheckError("Couldn’t check Composio connections. Check the Composio MCP URL and API key in Settings.") from None
+        raise MCPCheckError("Couldn’t check Composio connections." + CHECK_KEY) from None

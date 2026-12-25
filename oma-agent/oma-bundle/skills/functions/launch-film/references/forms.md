@@ -25,6 +25,10 @@ Ask what the product handles: patterns, receipts, texts, errors, ads, songs, rou
 big, and let the interface appear only where a hand changes it.** A viewer remembers receipts falling on a bench; nobody
 remembers a dashboard on a white card. This one choice does more for a film than any effect.
 
+The interface goes the same way: take its parts, not its pages. The field while someone writes in it, the button under a
+finger, the result as it comes out, each large and alone (`<Piece>`), say more in three seconds than a camera over the
+whole screen does in ten.
+
 ## Choose the form
 
 | The product… | Form | What carries the film | Example |
@@ -81,7 +85,7 @@ Times are for a film of 45 seconds. They are where to start, not slots to fill.
 
 ### work: what it makes
 Open full-frame on the work itself, one after another, faster (`<Rapid>`, 2 to 3 s, no words). Stop on nothing but the first
-mark, and make one piece from it, large, with the brand's own control in a hand (10 to 15 s). Change it three ways. Put it
+mark, and make one piece from it, large, with the brand's own control in a hand (`<Piece>`, 10 to 15 s). Change it three ways. Put it
 where it ends up: on the shelf, on the wall, on the phone, one flat colour a cut (`<Part>`). Pull back to all of it
 (`<Wall>`). End on the first mark as the logo. **Words** stand on calm ground beside the work, never on a plate over it.
 **Kills it:** a small picture in a card; more interface than work.
@@ -94,7 +98,8 @@ and end with the pile gone. **Words** in a voice from that world (a till's print
 drawn as grey boxes; leaving the material behind after ten seconds for cards.
 
 ### run: one job, start to finish
-Open on the request itself, at full size, as a person would say or type it (`<Ask>`, or spoken words landing). Then follow that
+Open on the request itself, at full size, as a person would say or type it (the product's own field as a `<Piece>`, `<Ask>`, or
+spoken words landing). Then follow that
 one thing: every shot is the same request in a new place, a step further on, until it is done in the world (sent, shipped,
 paid, booked), not on a dashboard. Change the ground as the work changes hands. **Words** short, one a shot. **Kills it:**
 a new request in every scene; stopping at the generated answer.

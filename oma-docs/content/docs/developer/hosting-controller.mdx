@@ -53,10 +53,11 @@ This enrolls and then queues a detached worker (`oma _hosting-managed-apply`) th
 
 ```json
 {"provider": "...", "modelId": "...", "baseUrl": "https://...", "modelKey": "...",
- "reasoningEffort": "...", "composioUrl": "...", "composioKey": "...", "composioHeader": "x-api-key"}
+ "reasoningEffort": "...", "composioUrl": "...", "composioKey": "...", "composioHeader": "x-api-key",
+ "hostKeys": true}
 ```
 
-`provider`, `modelId`, `baseUrl` and `modelKey` are required. `baseUrl` must be HTTPS. `composioHeader` is `x-api-key` or `x-consumer-api-key`. Other keys are refused. The input limit is 4,096 bytes.
+`provider`, `modelId`, `baseUrl` and `modelKey` are required. `baseUrl` must be HTTPS. `composioHeader` is `x-api-key` or `x-consumer-api-key`. `hostKeys` (`true` or `false`) is for a host that supplies the keys itself: the Console then asks the owner for no model or Composio key, and keeps the host's model. Composio's project and wallet are then the host's too: OMA doesn't ask the owner to turn on Instant, add credits or enter their own app credentials in Composio, and a tool that needs such credentials says it can't be connected yet. With it, the host can run the command again to replace the keys it supplied, as long as the agents still use its model. Other keys are refused. The input limit is 4,096 bytes.
 
 | Output | Meaning |
 | --- | --- |
