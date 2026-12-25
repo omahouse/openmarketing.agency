@@ -134,8 +134,7 @@ flow:
   goal: "Every page that matters on your site can be found in search, and stays there."
   loop: "Next fault"
   steps:
-    - {title: "Site record", text: "Maps every page the way search engines and AI crawlers see it.", agent: auditor, glyph: crawl, when: "First", handoff: "Baseline"}
-    - {title: "Issue list", text: "Lists each fault that keeps a page out of search, with its cause.", agent: auditor, glyph: alert, when: "Daily", handoff: "Faults"}
+    - {title: "Issue list", text: "Maps your pages and lists each fault that keeps one out of search.", agent: auditor, glyph: crawl, when: "Daily", handoff: "Faults"}
     - {title: "Fixes", text: "Writes one fix for one cause, with its proof and how to undo it.", agent: engineer, glyph: fix, when: "Per fault", handoff: "A fix"}
     - {title: "You approve", text: "You say yes to each fix before it touches your site.", agent: you, glyph: approve, when: "Per fix", handoff: "Approved fix"}
     - {title: "Shipping", text: "Opens the fix as a pull request, or gives you the exact steps.", agent: publisher, glyph: deploy, when: "On approval", handoff: "Live page"}

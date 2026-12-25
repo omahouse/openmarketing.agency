@@ -41,10 +41,10 @@ test("draws what the campaign does: its goal, a node per step saying who does it
   assert.match(html, /<div class="pf-goal"><svg[^]*?<\/svg><b>Goal<\/b><p>Searchers reach fast, indexed pages that lead to sign-ups\.<\/p><\/div>/);
   assert.equal(html.match(/class="pf-node"/g)?.length, 6);
   // A node is who does the step, as their mascot, the step's name, then who and how often.
-  assert.match(html, /<button type="button" class="pf-node" data-mascot="blob"[^>]*><span class="pf-avatar"><img src="\/design-system\/agents\/blob\.webp"[^>]*\/><\/span><span class="pf-words"><b class="pf-title">Search Console<\/b><span class="pf-meta">Team lead · First<\/span><\/span><\/button>/);
+  assert.match(html, /<button type="button" class="pf-node" data-mascot="blob"[^>]*><span class="pf-avatar"><img src="\/design-system\/agents\/blob\.webp"[^>]*\/><\/span><span class="pf-words"><b class="pf-title">Search Console<\/b><span class="pf-meta">Team lead · Weekly<\/span><\/span><\/button>/);
   assert.match(html, /data-mascot="clover"[^>]*>.*?<b class="pf-title">Site audit<\/b><span class="pf-meta">Technical auditor · Weeks 0–2<\/span>/);
   // What the step does is read out, and shown when the node is opened.
-  assert.match(html, /aria-label="Search Console\. Connects the site&#x27;s property and reads what Google indexes\.\. Team lead\. First"/);
+  assert.match(html, /aria-label="Search Console\. Reads which pages Google indexes and which ones slipped\.\. Team lead\. Weekly"/);
   // The person's step says You.
   assert.match(html, /<button type="button" class="pf-node" data-mascot="you"[^>]*aria-label="Merge and deploy\. You review, merge and deploy\. The team never does\.\. You\. Per fix"/);
   assert.deepEqual([...html.matchAll(/<span class="pf-pill"[^>]*>(?:<svg.*?<\/svg>)?([^<]+)<\/span>/g)].map((m) => m[1]),
@@ -54,6 +54,18 @@ test("draws what the campaign does: its goal, a node per step saying who does it
   assert.match(html, /<div class="pf-back"><svg[^]*?<\/svg><p>Next week brings the work back to Search Console, with Team lead\.<\/p><\/div>/);
   // Nothing is open until a node is chosen; there is nothing to replay before a run.
   assert.doesNotMatch(html, /class="pf-detail"|class="pf-play"/);
+});
+
+test("the work never goes back to set-up: the way back names the card after it, which lights again", () => {
+  const kit = { title: "Site record", text: "Maps every page once.", agent: "technical-auditor", glyph: "crawl" as const, when: "First" };
+  const html = renderToStaticMarkup(createElement(PlanFlowView, {
+    flow: { ...flow, steps: [kit, ...flow.steps.slice(0, 4)] }, plans, agents: flowAgents(agentIds, "technical-seo__orchestrator"), tools: {}, heading: "What it does",
+  }));
+  assert.match(html, /<p>Next week brings the work back to Search Console, with Team lead\.<\/p>/);
+  // The fifth node stands under the second, so the line back is drawn too.
+  assert.match(html, /<line class="pf-edge" data-loop=""/);
+  assert.match(html, /<li data-again=""[^>]*><button type="button" class="pf-node" data-mascot="blob"/);
+  assert.equal(html.match(/data-again/g)?.length, 1);
 });
 
 test("shows the flow on the Plan tab, and falls back when it doesn't read", () => {

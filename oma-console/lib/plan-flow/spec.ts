@@ -61,7 +61,7 @@ export const planFlowStep = z.object({
 export const planFlowSchema = z.object({
   /** The campaign's main loop, in the order the work happens: usually four to six cards. */
   steps: z.array(planFlowStep).min(1),
-  /** What brings the work back to the first card, when it repeats: "Next week". */
+  /** What brings the work back to the first card that isn't set-up ("First"), when it repeats: "Next week". */
   loop: line(16).optional(),
   /** What the campaign is for, in one short sentence. */
   goal: line(120),
@@ -69,6 +69,12 @@ export const planFlowSchema = z.object({
 
 export type PlanFlow = z.infer<typeof planFlowSchema>;
 export type PlanFlowStep = z.infer<typeof planFlowStep>;
+
+const approvals: readonly Glyph[] = ["approve", "review", "gate"];
+/** Whether the step is the owner's yes or no in Approvals. Merging a pull request or answering questions is their work too, but not that. */
+export function isApproval({ agent, glyph }: Pick<PlanFlowStep, "agent" | "glyph">): boolean {
+  return agent === PERSON && glyph !== undefined && approvals.includes(glyph);
+}
 
 /** The tools a step names, as a list. */
 export function stepTools(step: Pick<PlanFlowStep, "tool">): string[] {

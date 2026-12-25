@@ -166,7 +166,6 @@ flow:
   goal: "People discover your product on its Product Hunt launch day, and sign up."
   steps:
     - {title: "Account and reach", text: "Checks your account, counts your reach and studies past launches.", agent: researcher, glyph: baseline, when: "First", handoff: "The facts"}
-    - {title: "Launch plan", text: "Sets the launch day and the week plan that leads up to it.", agent: orchestrator, glyph: plan, when: "First", handoff: "The week plan"}
     - {title: "Captures", text: "Records real screens of your product and makes the gallery.", agent: designer, glyph: screen-recording, when: "Before launch", handoff: "Captures"}
     - {title: "Launch film", text: "Cuts the film and a vertical clip from the captures.", agent: video-maker, glyph: video, when: "Before launch", handoff: "The film"}
     - {title: "Launch page", text: "Writes the page and your first comment, for you to edit.", agent: writer, glyph: launch-kit, when: "Before launch", handoff: "The page"}

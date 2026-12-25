@@ -3,10 +3,10 @@
 # `from` points at the items each card stands for, shown when the card is opened.
 steps:
   - title: Search Console
-    text: Connects the site's property and reads what Google indexes.
+    text: Reads which pages Google indexes and which ones slipped.
     agent: orchestrator
     tool: google-search-console
-    when: First
+    when: Weekly
     handoff: Index data
     from: [4]
   - title: Site audit

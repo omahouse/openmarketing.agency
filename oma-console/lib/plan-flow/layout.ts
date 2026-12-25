@@ -4,10 +4,11 @@
  *
  * Wide: nodes snake through rows of up to three, left to right and then right to left, so each row continues from
  * the node above. Each hand-off line runs from one node's edge to the next's, with its label on it. When the last
- * node lands right under the first, the loop closes with a line of its own back up to it.
+ * node lands right under the one the work starts over at, the loop closes with a line of its own back up to it.
  * Narrow (one column): nodes stack top to bottom with the hand-offs between them.
  */
 
+import { loopStart } from "./loop";
 import type { PlanFlow, PlanFlowStep } from "./spec";
 
 export type FlowBox = { x: number; y: number; w: number; h: number };
@@ -21,7 +22,7 @@ export type FlowCard = FlowBox & {
   at: number;
 };
 
-/** A hand-off line from one node's edge to the next's: after node `after`, or the loop back to the first node. */
+/** A hand-off line from one node's edge to the next's: after node `after`, or the loop back to where the work starts over. */
 export type FlowEdge = { x1: number; y1: number; x2: number; y2: number; after: number; loop?: true };
 
 /** A hand-off label, on the middle of its line. */
@@ -35,7 +36,7 @@ export type PlanFlowLayout = {
   /** The line between each node and the next, then the loop's when it closes. */
   edges: FlowEdge[];
   pills: FlowPill[];
-  /** True when the last node sits right under the first, so the loop is drawn as a line back up to it. */
+  /** True when the last node sits right under the one the work starts over at, so the loop is drawn as a line back up to it. */
   loopCloses: boolean;
   /** The flow through every node centre, as an SVG path; its length paces the run. */
   path: string;
@@ -104,12 +105,12 @@ export function layoutPlanFlow(flow: PlanFlow, width: number = WIDE_WIDTH): Plan
     const text = cards[edge.after].step.handoff;
     return text ? [{ text, after: edge.after, ...middle(edge) }] : [];
   });
-  const first = cards[0];
+  const start = cards[loopStart(flow)];
   const last = cards.at(-1)!;
-  const loopCloses = Boolean(flow.loop) && placed.columns > 1 && cards.length > 2
-    && last.x === first.x && last.y === first.y + first.h + WIDE.rowGap;
+  const loopCloses = Boolean(flow.loop) && placed.columns > 1 && last.index > start.index + 1
+    && last.x === start.x && last.y === start.y + start.h + WIDE.rowGap;
   if (loopCloses) {
-    const loop: FlowEdge = { ...between(last, first), after: cards.length - 1, loop: true };
+    const loop: FlowEdge = { ...between(last, start), after: cards.length - 1, loop: true };
     edges.push(loop);
     pills.push({ text: flow.loop!, after: cards.length - 1, loop: true, ...middle(loop) });
   }

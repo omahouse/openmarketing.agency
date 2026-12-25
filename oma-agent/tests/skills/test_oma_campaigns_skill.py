@@ -1863,7 +1863,8 @@ def test_every_play_has_a_short_plan_that_names_its_whole_team(bundle, run_campa
                           ({"goal": "x" * 121, "steps": steps}, "goal must be a non-empty line"),
                           ({"goal": "x", "steps": [{**steps[0], "agent": "ghost"}, *steps[1:]]}, "'ghost' is not a role"),
                           ({"goal": "x", "steps": [{**steps[0], "text": "x" * 73}, *steps[1:]]}, "text must be a non-empty line"),
-                          ({"goal": "x", "steps": [step for step in steps if step["agent"] != "designer"]}, "designer has none")):
+                          ({"goal": "x", "steps": [step for step in steps if step["agent"] != "designer"]}, "designer has none"),
+                          ({"goal": "x", "steps": [*steps, steps[0]]}, "has 7 cards; keep it to 6")):
         path.write_text(yaml.safe_dump({**play, "flow": flow}, sort_keys=False), encoding="utf-8")
         result = run("validate", "short-plan-play")
         assert result.returncode != 0 and problem in result.stdout, result.stdout

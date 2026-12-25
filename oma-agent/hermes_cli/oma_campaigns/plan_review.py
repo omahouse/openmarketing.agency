@@ -28,6 +28,7 @@ from hermes_cli.oma_campaigns.learning import (
     results_state,
 )
 from hermes_cli.oma_campaigns.plan_flow_card import ask_for_flow
+from hermes_cli.oma_campaigns.plan_flow_notes import flow_notes
 from hermes_cli.oma_campaigns.plan_hold import REVIEW_AUTHOR as AUTHOR
 from hermes_cli.oma_campaigns.plan_hold import open_review
 from hermes_cli.oma_campaigns.schema import retired_flow, retired_flow_field, validate_record
@@ -89,7 +90,7 @@ def _card_body(changes: dict) -> str:
         '`"goals": [...]` when you changed them, or `{}` if everything already fits) to a file, then run '
         f'`{CLI} plan-save --reviewed <tools_digest> --revision <plans_revision> --reason "<what changed and why>" '
         "< <file>` with the values from plan-tools. If it says the tools or the plan changed, run plan-tools again "
-        "and redo the review.",
+        "and redo the review. Fix each of the `flow_notes` it answers with and save the flow again.",
         "Reply with the steps you changed and why.",
     ])
 
@@ -141,6 +142,7 @@ def plan_tools(home: Path, campaign_id: str) -> dict:
         # The play's first tasks while they wait for the plan review, which may rewrite them; null otherwise.
         "kickoff": waiting(home, config),
         "flow": None if retired_flow(config.get("flow")) else config.get("flow"),
+        "flow_notes": flow_notes(home, config),
         # The owner's instructions win over the play; planning reads them beside the plan they may change.
         "instructions": instructions,
         "instructions_revision": instructions_revision,
@@ -200,8 +202,9 @@ def save_plan(home: Path, campaign_id: str, reviewed: str, revision: str, payloa
     Changed goals or plan steps need a reason; the change log keeps it with what they replaced. Goals or steps that
     change without a new flow lose the old flow, which no longer summarises them. *results_through* records the
     results day the team lead learned from, so later runs read only newer results. ``changed_items`` names the
-    items the save edited or removed, so the team lead can check it touched only what its reason covers. A
-    ``kickoff`` replaces the play's first tasks while they still wait for the plan review.
+    items the save edited or removed, so the team lead can check it touched only what its reason covers, and
+    ``flow_notes`` what would make a new flow easier to read. A ``kickoff`` replaces the play's first tasks while they
+    still wait for the plan review.
     """
     goals, plans, flow = _revised(payload)
     kickoff = payload.get("kickoff")
@@ -249,5 +252,6 @@ def save_plan(home: Path, campaign_id: str, reviewed: str, revision: str, payloa
             "changed_items": {key: _item_changes(config.get(key, []), value) for key, value in changed.items()},
             "kickoff_saved": kickoff is not None,
             "flow_saved": flow is not None, "flow_cleared": "flow" in config and "flow" not in updated,
+            "flow_notes": flow_notes(home, updated) if flow is not None else [],
             "reviewed_at": updated[PLAN_TOOLS_AT],
             "results_learned_through": results_state(path.parent)["results_learned_through"]}

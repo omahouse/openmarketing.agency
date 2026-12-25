@@ -95,6 +95,72 @@ def test_a_flow_has_as_many_cards_as_the_team_lead_writes(campaign, capsys, monk
     code, saved = save(main, capsys, monkeypatch, {"flow": flow})
     assert code == 0 and saved["flow_saved"]
     assert len(read_mapping(path)["flow"]["steps"]) == 18
+    # It is saved, and the team lead hears what makes it hard to read.
+    length, setup = saved["flow_notes"]
+    assert "18 cards" in length and "6 or fewer" in length and "6 cards are set-up" in setup
+    # So does the next review, which can fix a flow written before without touching the plan.
+    capsys.readouterr()
+    assert main(["plan-tools", "demo"]) == 0
+    assert json.loads(capsys.readouterr().out)["flow_notes"] == [length, setup]
+    assert save(main, capsys, monkeypatch, {"flow": FLOW})[1]["flow_notes"] == []
+    assert save(main, capsys, monkeypatch, {})[1]["flow_notes"] == [], "a review that keeps the flow says nothing about it"
+
+
+def card(title, text, agent="writer", when="Weekly"):
+    return {"title": title, "text": text, "agent": agent, "glyph": "draft", "when": when}
+
+
+def test_a_larger_team_has_a_card_for_each_agent_and_the_approval(tmp_path):
+    from hermes_cli.oma_campaigns.plan_flow_notes import flow_notes
+
+    team = [card(role, f"{role} does its part.", role) for role in ("lead", "a", "b", "c", "d", "e", "you")]
+    assert flow_notes(tmp_path, {"id": "demo", "flow": {"goal": "x", "steps": team}}) == []
+    note, = flow_notes(tmp_path, {"id": "demo", "flow": {"goal": "x", "steps": [*team, card("More", "A second card.", "a")]}})
+    assert "8 cards" in note and "7 or fewer" in note
+    # OMA adds the analyst to every campaign itself, so it isn't one of the team the owner gets to know.
+    measured = [*team[2:], card("Numbers", "Counts the clicks.", "analyst"), card("More", "A second card.", "b")]
+    note, = flow_notes(tmp_path, {"id": "demo", "flow": {"goal": "x", "steps": measured}})
+    assert "7 cards" in note and "6 or fewer" in note
+
+
+def test_a_campaign_hears_when_its_flow_is_its_plays_own(tmp_path, capsys, monkeypatch):
+    """The owner has seen the play's short plan already; the campaign's own says what this campaign does."""
+    from hermes_cli.oma_campaigns.__main__ import main
+    from hermes_cli.oma_campaigns.plan_flow_notes import flow_notes
+
+    theirs = [card("Picks", "Picks the day's directories.", "orchestrator"), card("Drafts", "Fills in each form."),
+              card("You approve", "Nothing goes out until you say yes.", "you"), card("Live", "Sends what you approved.", "publisher")]
+    play = tmp_path / "oma/plays/listings"
+    play.mkdir(parents=True)
+    (play / "play.yaml").write_text(json.dumps({"id": "listings", "flow": {"goal": "Be listed.", "steps": theirs}}), encoding="utf-8")
+
+    def notes(*steps):
+        return flow_notes(tmp_path, {"id": "listings-2", "play": "listings", "plans": ["List it."],
+                                     "flow": {"goal": "Be listed.", "steps": list(steps)}})
+
+    note, = notes(*theirs)
+    assert "4 of 4 cards" in note and "Picks, Drafts, You approve, Live" in note
+    copied = {**theirs[1], "text": "Fills in  each FORM."}
+    assert "2 of 4 cards" in notes(card("Niches", "Picks AI and marketing directories."), copied, theirs[2],
+                                   card("Live", "Sends it to Futurepedia and others.", "publisher"))[0]
+    # The words of the approval can be the play's: most of the flow is the campaign's own.
+    assert notes(card("Niches", "Picks AI and marketing directories."), card("Forms", "Writes Adlume's pitch per site."), theirs[2]) == []
+
+    # The agent that writes a new campaign hears it when it checks its definition, before anyone sees the plan.
+    definition = tmp_path / "listings.yaml"
+    record = {"id": "listings", "name": "Listings", "description": "x", "orchestrator": "listings__orchestrator",
+              "agents": ["listings__orchestrator", "listings__publisher"], "plans": ["List it."]}
+    monkeypatch.setattr("hermes_cli.oma_campaigns.__main__.get_default_hermes_root", lambda home: tmp_path)
+
+    def checked(**fields):
+        definition.write_text(json.dumps({**record, **fields}), encoding="utf-8")
+        assert main(["validate", "campaign", str(definition)]) == 0
+        return json.loads(capsys.readouterr().out)
+
+    assert "4 of 4 cards" in checked(flow={"goal": "Be listed.", "steps": theirs})["flow_notes"][0]
+    assert "no flow" in checked()["flow_notes"][0]
+    own = [card("Niches", "Picks AI and marketing directories.", "orchestrator"), theirs[2], card("Live", "Sends it to Futurepedia.", "publisher")]
+    assert checked(flow={"goal": "Be listed.", "steps": own}) == {"kind": "campaign", "valid": True}
 
 
 def test_new_steps_without_a_new_flow_drop_the_old_one(campaign, capsys, monkeypatch):

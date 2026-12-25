@@ -145,13 +145,12 @@ flow:
   goal: "People who need your product get to know you from your posts, and sign up."
   loop: "Next week"
   steps:
-    - {title: "Voice and intake", text: "Learns how you write, then asks four short questions about your week.", agent: orchestrator, glyph: brief, when: "Weekly", handoff: "The week's plan"}
+    - {title: "Your week", text: "Asks you four short questions and plans the week's posts around them.", agent: orchestrator, glyph: brief, when: "Weekly", handoff: "The week's plan"}
     - {title: "Drafts", text: "Writes each post in your voice and saves it for your approval.", agent: writer, glyph: draft, when: "Per post", handoff: "Drafts"}
     - {title: "Media", text: "Makes an image or a short video when it makes a post clearer.", agent: designer, glyph: graphic, when: "Per post", handoff: "Media"}
     - {title: "You approve", text: "You read the week's posts together and approve them.", agent: you, glyph: approve, when: "Weekly", handoff: "Approved posts"}
     - {title: "Posting", text: "Approved posts go out on LinkedIn and X at their planned times.", agent: publisher, glyph: publish, when: "On approval", handoff: "Live posts"}
-    - {title: "Comments", text: "Answers comments in the first hours and brings you the leads.", agent: writer, glyph: reply, when: "Daily", handoff: "Leads"}
-    - {title: "Review", text: "Counts signups, leads and the best post to shape the next week.", agent: orchestrator, glyph: results, when: "Weekly"}
+    - {title: "Comments", text: "Answers comments in the first hours and brings you the leads.", agent: writer, glyph: reply, when: "Daily"}
 
 plan:
   - Collect 5 to 10 voice samples and the first intake from the founder, then plan the first posts.

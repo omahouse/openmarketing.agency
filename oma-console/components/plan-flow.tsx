@@ -12,7 +12,7 @@ import { Pause, Play, Repeat2, RotateCcw, UserRound, X } from "lucide-react";
 
 import { agents as mascots, roleLabel, type AgentName } from "@/components/design-system";
 import { MarkdownInline } from "@/components/workspace-document";
-import { layoutPlanFlow, PERSON, planFlowTimeline, stepTools, WIDE_WIDTH, type FlowCard, type PlanFlow } from "@/lib/plan-flow";
+import { layoutPlanFlow, loopStart, PERSON, planFlowTimeline, stepTools, WIDE_WIDTH, type FlowCard, type PlanFlow } from "@/lib/plan-flow";
 
 /** How the campaign names an agent role used in the flow, such as "technical-auditor", and the mascot it wears. */
 export type PlanFlowAgent = { label: string; face: string; mascot?: AgentName };
@@ -154,9 +154,10 @@ export function PlanFlowView({ flow, agents, tools, plans, heading, intro }: {
   // A hand-off lights halfway between the nodes it joins; the loop's as the last node finishes.
   const edgeTime = (after: number, loop?: true) => loop || after + 1 >= timeline.nodes.length ? timeline.nodes[after].leave
     : Math.round((timeline.nodes[after].leave + timeline.nodes[after + 1].arrive) / 2);
-  const first = flow.steps[0];
-  const back = flow.loop && first
-    ? `${flow.loop} brings the work back to ${first.title}, with ${first.agent === PERSON ? "you" : agentOf(first.agent, agents).label}.`
+  const start = loopStart(flow);
+  const again = flow.steps[start];
+  const back = flow.loop && again
+    ? `${flow.loop} brings the work back to ${again.title}, with ${again.agent === PERSON ? "you" : agentOf(again.agent, agents).label}.`
     : null;
   const key = (after: number, loop?: true) => `${after}${loop ? "-loop" : ""}`;
 
@@ -203,7 +204,7 @@ export function PlanFlowView({ flow, agents, tools, plans, heading, intro }: {
             ))}
             <ol className="pf-steps">
               {layout.cards.map((card, i) => (
-                <li key={i} data-first={i === 0 ? "" : undefined}
+                <li key={i} data-again={i === start ? "" : undefined}
                   style={at(timeline.nodes[i].arrive, { left: card.x, top: card.y, width: card.w, height: card.h })}>
                   <Node card={card} open={open === i} onOpen={() => setOpen(open === i ? null : i)} detail={detail} agents={agents}
                     onEnd={i === layout.cards.length - 1 ? () => setPhase("done") : undefined} />

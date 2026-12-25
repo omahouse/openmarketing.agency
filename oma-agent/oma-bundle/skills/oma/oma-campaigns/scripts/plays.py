@@ -77,6 +77,8 @@ KICKOFF_KEYS = {"owner", "task", "title", "after"}
 # A play's short plan has the format of a campaign's `flow` (references/plan-flow.md): these lines, at most this long.
 FLOW_KEYS = {"goal", "loop", "steps"}
 FLOW_STEP_KEYS = {"title", "text", "agent", "tool", "glyph", "when", "handoff"}
+# The Console draws every card, so a short plan stays short: this many, or one for each role and the approval.
+FLOW_CARDS = 6
 # results.work: the play's own sections of "What OMA did" on the Results tab, filled by its agents with `work-save`.
 # hermes_cli/oma_campaigns/work_done.py reads them by the same rules and leaves out a section that breaks one.
 RESULT_SECTION_KEYS = {"id", "title", "stages", "aside", "facts"}
@@ -815,6 +817,8 @@ def _check_flow(data, where, rep, roles):
             rep.err(w, f"agent '{step.get('agent')}' is not a role in the roster, or `you`")
         if not (step.get("tool") or step.get("glyph")):
             rep.err(w, "give the step a tool or a glyph")
+    if len(steps) > (most := max(FLOW_CARDS, len(roles) + 1)):
+        rep.err(f"{where} flow", f"has {len(steps)} cards; keep it to {most} by folding small steps into the card they belong to")
     # The Console introduces each agent with its first step.
     if idle := [role for role in roles if role not in {step.get("agent") for step in steps}]:
         rep.err(f"{where} flow", f"give every role a step: {', '.join(sorted(idle))} has none")
