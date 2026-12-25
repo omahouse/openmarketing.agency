@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { splitAbout } from "@/lib/chat-about";
-import { afterStep, currentStep, guidedCampaign, guidePrefix, placeSteps, planIdeas, readGuide, type Guide } from "@/lib/first-campaign";
+import { afterStep, beforeStep, currentStep, guidedCampaign, guidePrefix, placeSteps, planIdeas, readGuide, type Guide } from "@/lib/first-campaign";
 
 const chat = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const flow = (goal: string) => ({
@@ -31,6 +31,17 @@ test("the steps go one at a time and remember where in the chat each was shown",
   assert.deepEqual(afterStep(started, "connect", 12).shown, [0, 2, 2, 3, 12], "started again after a stop");
   for (const each of [guide, started]) assert.deepEqual(readGuide(JSON.stringify(each)), each);
   assert.ok(JSON.stringify({ ...guide, campaign: "a".repeat(64), shown: Array(5).fill(9999) }).length <= 256, "fits a user mark");
+});
+
+test("going back shows the step before again, below what was said since, and never leaves the plan", () => {
+  const guide: Guide = { chat, campaign: "listings", shown: [0, 2, 2, 3] };
+  const back = beforeStep(guide, "connect", 5);
+  assert.deepEqual([currentStep(back), back.shown], ["instructions", [0, 2, 5]]);
+  assert.equal(beforeStep(back, "connect", 6), back, "a second press on the same step changes nothing");
+  assert.deepEqual(afterStep(back, "instructions", 5).shown, [0, 2, 5, 5], "and on again from there");
+  const plan: Guide = { ...guide, shown: [1] };
+  assert.equal(beforeStep(plan, "plan", 4), plan);
+  assert.deepEqual(beforeStep({ ...guide, shown: [0, 2, 2, 3, 9] }, "connect", 9).shown, [0, 2, 9], "from a campaign that was started and stopped again");
 });
 
 test("a guide that can't be read starts over instead of failing the page", () => {

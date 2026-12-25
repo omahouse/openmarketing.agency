@@ -1,6 +1,6 @@
 /**
- * The step for the owner's own rules: a numbered page to write them on, one per line. The chat's main button saves them,
- * or goes on without any. Written once, they stay in the chat as they were.
+ * The step for the owner's own rules: a numbered page to write them on, one per line. Going on saves them, and coming
+ * back opens them again. Once the owner went on, they stay in the chat as they were.
  */
 
 "use client";

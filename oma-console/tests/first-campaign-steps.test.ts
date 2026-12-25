@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { after, before, beforeEach, test, type TestContext } from "node:test";
 
 import { getDb } from "../lib/db";
+import { currentStep } from "../lib/first-campaign";
 import { finishGuideStep, pickFirstCampaign, readFirstCampaign, screenVersion, startFirstCampaign, type FirstCampaign } from "../lib/server/first-campaign";
 import { registerUser } from "../lib/server/identity/users";
 import { readUserMarks } from "../lib/server/user-marks";
@@ -29,6 +30,7 @@ let extra: Record<string, object> = {};
 let researched = true;
 let refuse: { path: string; status: number; message: string } | undefined;
 let signedIn = true;
+let rules = "";
 const sent: [string, unknown][] = [];
 const asked: string[] = [];
 const thoughts = {
@@ -73,6 +75,10 @@ const agent = createServer(async (request, response) => {
       deployments: [], local_status: "unsupported", external_endpoints: [], applied: true,
     }] });
   }
+  if (path.endsWith("/instructions")) {
+    if (body) rules = body.text;
+    return reply(200, { text: rules, revision: configuration.revision, savedAt: null, started: false, maxLength: 4000, current: null, versions: [] });
+  }
   if (path.endsWith("/config") || path.endsWith("/sync")) return reply(200, configuration);
   if (path.endsWith("/lifecycle")) {
     extra = { ...extra, [id]: { ...extra[id], lifecycleState: body.state } };
@@ -100,6 +106,7 @@ beforeEach(() => {
   researched = true;
   refuse = undefined;
   signedIn = true;
+  rules = "";
   sent.length = 0;
   getDb().exec("DELETE FROM user_marks");
 });
@@ -152,6 +159,24 @@ test("picking a campaign sets up that one and walks through its steps in the sam
   assert.deepEqual((await screen()).guide.shown, [2, 3, 3], "a double press goes on once");
   await finishGuideStep(userId, "instructions", 4);
   assert.deepEqual([(await screen()).guide.shown, sent.length], [[2, 3, 3, 4], 0], "none of the steps starts anything");
+});
+
+test("rules stay while the owner goes back to them, and leave the campaign when they take them out", async (t) => {
+  stub(t, "server-only", {});
+  stub(t, "../lib/dal.ts", { requireUser: async () => ({ id: userId }) });
+  stub(t, "../lib/server/agent-setup.ts", { requireAgentSetup: () => {} });
+  const { finishInstructionsAction, goBackAction } = require("../app/actions/first-campaign.ts") as typeof import("../app/actions/first-campaign");
+  const now = async () => [rules, currentStep((await screen()).guide)];
+  await screen();
+  await pickFirstCampaign(userId, "listings", 0);
+  for (const step of ["plan", "agents"] as const) await finishGuideStep(userId, step, 0);
+
+  assert.deepEqual(await finishInstructionsAction("listings", "Never mention pricing.", 0), {});
+  assert.deepEqual(await now(), ["Never mention pricing.", "connect"]);
+  assert.deepEqual(await goBackAction("connect", 0), {});
+  assert.deepEqual(await now(), ["Never mention pricing.", "instructions"]);
+  assert.deepEqual(await finishInstructionsAction("listings", " \n", 0), {});
+  assert.deepEqual(await now(), ["", "connect"]);
 });
 
 test("a campaign starts when its owner starts it, once its plan is written and its tools are connected", async () => {

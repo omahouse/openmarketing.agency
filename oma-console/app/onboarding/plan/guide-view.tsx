@@ -10,25 +10,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useOptimistic, useState, useTransition, type ReactNode } from "react";
 
-import { finishInstructionsAction, finishStepAction, pickCampaignAction, startCampaignAction, type StepResult } from "@/app/actions/first-campaign";
+import { finishInstructionsAction, finishStepAction, goBackAction, pickCampaignAction, startCampaignAction, type StepResult } from "@/app/actions/first-campaign";
 import { leaveSetup } from "@/app/actions/leave-setup";
 import { CampaignChatContext, type ChatGuide } from "@/components/campaign-chat-context";
 import { HermesChat } from "@/components/hermes-chat";
 import type { AgentStatus, ChatHistory } from "@/lib/agent-chat";
 import { flowAgents } from "@/lib/campaign-plan";
-import { afterStep, currentStep, guidePrefix, type GuideStep } from "@/lib/first-campaign";
+import { afterStep, beforeStep, currentStep, guidePrefix, type GuideStep } from "@/lib/first-campaign";
 import type { BadgeHandling, CampaignAppLogin, CampaignMode, CampaignToolConnections } from "@/lib/server/agent-workspace";
 import type { FirstCampaign } from "@/lib/server/first-campaign";
 
 import { ChartingRoute } from "./charting-route";
 import { ConnectStep } from "./connect-step";
 import { InstructionsStep } from "./instructions-step";
-import { PickStep, PlanStep, RunningStep, TeamStep } from "./steps";
+import { PickStep, PlanStep, RunningStep, StepFoot, TeamStep, type StepMove } from "./steps";
 
-const placeholders: Record<GuideStep, string> = {
-  plan: "Tell OMA what to change in the plan…", agents: "Tell OMA what to change about the team…", instructions: "Ask OMA anything…",
-  connect: "Ask OMA anything…",
-};
 const startLabel = "Start campaign";
 const lookEvery = 4000;
 
@@ -94,7 +90,9 @@ export function GuideView({ screen, version, status, history, tools, appLogin, b
   // The page stays alive when the owner leaves it. What they chose there, and what went wrong, must not meet the next link.
   useLayoutEffect(() => () => { setChoice(undefined); setProblem(undefined); }, [screen.wanted]);
   const [adding, setAdding] = useState(0);
-  const [text, setText] = useState(instructions?.text ?? "");
+  // What the owner writes; until they do, the saved instructions stand in, as they may have come back to them.
+  const [written, setWritten] = useState<string>();
+  const text = written ?? instructions?.text ?? "";
   // Nothing is missing any more, so the owner can start the campaign.
   const [ready, setReady] = useState(false);
   const step = campaign?.running ? undefined : currentStep(guide);
@@ -122,6 +120,11 @@ export function GuideView({ screen, version, status, history, tools, appLogin, b
     move(() => pickCampaignAction(id, sent), preview && { guide: { ...guide, campaign: id, shown: [sent] }, campaign: preview });
   }
   const finish = (done: GuideStep, sent: number, save: () => Promise<StepResult>) => move(save, { guide: afterStep(guide, done, sent), campaign });
+  function goBack(from: GuideStep, sent: number) {
+    // What they wrote is saved by then, and OMA may have changed it for them since.
+    if (from === "connect" && instructions) setWritten(undefined);
+    move(() => goBackAction(from, sent), { guide: beforeStep(guide, from, sent), campaign });
+  }
 
   // The ideas stay in the chat the first campaign was picked in; the chat of a later one starts with its plan.
   const first = campaign && ideas.filter(({ picked }) => picked).length === 1;
@@ -136,7 +139,7 @@ export function GuideView({ screen, version, status, history, tools, appLogin, b
   const show = (key: string, after: number, said: string | undefined, body: ReactNode) => thread.push({ key, after, said, body });
   if (offered.length || !campaign) {
     show("pick", 0, undefined, <PickStep ideas={offered} pick={campaign ? ideas[0] : open[0]} chosen={campaign?.id ?? chosen?.id} done={Boolean(campaign)}
-      later={!campaign && open.length < ideas.length} revising={revising} onChoose={setChoice} onCustom={() => setAdding((count) => count + 1)} />);
+      later={!campaign && open.length < ideas.length} revising={revising} onChoose={setChoice} />);
   }
   if (campaign) {
     const [plan, team, words, connect, started] = guide.shown;
@@ -146,7 +149,7 @@ export function GuideView({ screen, version, status, history, tools, appLogin, b
     if (team !== undefined) show("agents", team, "Looks good", <TeamStep campaign={campaign} />);
     if (words !== undefined) {
       show("instructions", words, "Looks good", <InstructionsStep campaign={campaign} text={rules} maxLength={instructions?.maxLength}
-        done={connect !== undefined} onChange={setText} />);
+        done={connect !== undefined} onChange={setWritten} />);
     }
     if (connect !== undefined) {
       show("connect", connect, rules.trim() ? "Save and go on" : "Nothing to add",
@@ -160,26 +163,40 @@ export function GuideView({ screen, version, status, history, tools, appLogin, b
   if (error && last) last.body = <>{last.body}{error}</>;
 
   const over = instructions ? text.length > instructions.maxLength : false;
-  const actions: Record<GuideStep, ChatGuide["action"]> = {
-    plan: { label: "Looks good", busy, press: (sent) => finish("plan", sent, () => finishStepAction("plan", sent)) },
-    agents: { label: "Looks good", busy, press: (sent) => finish("agents", sent, () => finishStepAction("agents", sent)) },
-    instructions: {
-      label: text.trim() ? "Save and go on" : "Nothing to add", disabled: over, busy,
-      press: (sent) => finish("instructions", sent, () => finishInstructionsAction(campaign!.id, text, sent)),
-    },
-    connect: ready ? {
-      label: starting ? "Starting…" : startLabel, busy: busy || starting,
-      press: (sent) => move(() => startCampaignAction(campaign!.id, sent), undefined, startStart),
-    } : { label: "Do this later", press: () => router.push("/home") },
-  };
-  const action: ChatGuide["action"] = campaign?.running ? { label: "Show my campaign", press: () => router.push(`/campaigns/${campaign.id}`) }
-    : step ? actions[step]
-      : revising ? { label: "Changing your plan…", busy: true, press: () => {} }
-        : chosen && { label: `Start ${chosen.name}`, busy, press: (sent) => pick(chosen.id, sent) };
+  /** The row under the last step: the ways back and on. `sent` is how many messages the owner has sent, below which the next step stands. */
+  function foot(sent: number, answering: boolean) {
+    if (campaign?.running) return <StepFoot next={{ label: "Show my campaign", press: () => router.push(`/campaigns/${campaign.id}`) }} />;
+    if (!campaign || !step) {
+      return (
+        <StepFoot custom={chosen && { disabled: revising, press: () => setAdding((count) => count + 1) }}
+          next={revising ? { label: "Changing your plan…", busy: true }
+            : chosen && { label: `Start ${chosen.name}`, busy, disabled: answering, press: () => pick(chosen.id, sent) }} />
+      );
+    }
+    // One move at a time, and none while OMA answers: what it says still belongs to this step.
+    const held = busy || starting || answering;
+    const goOnFrom = (done: Exclude<GuideStep, "connect">) => finish(done, sent, () => finishStepAction(done, sent));
+    const next: Record<GuideStep, StepMove> = {
+      plan: { label: "Continue", disabled: held, press: () => goOnFrom("plan") },
+      agents: { label: "Continue", disabled: held, press: () => goOnFrom("agents") },
+      instructions: {
+        label: "Continue", disabled: held || over,
+        press: () => text.trim() === (instructions?.text ?? "").trim() ? goOnFrom("instructions")
+          : finish("instructions", sent, () => finishInstructionsAction(campaign.id, text, sent)),
+      },
+      connect: ready ? {
+        label: starting ? "Starting…" : startLabel, busy: starting, disabled: held,
+        press: () => move(() => startCampaignAction(campaign.id, sent), undefined, startStart),
+      } : { label: "Do this later", press: () => router.push("/home") },
+    };
+    return <StepFoot step={step} next={next[step]} back={{ disabled: held, press: () => goBack(step, sent) }} />;
+  }
 
   const steps: ChatGuide = {
-    thread, action,
-    placeholder: adding ? "Describe the campaign you want…" : step ? placeholders[step] : "Ask anything, or tell me what to change",
+    thread,
+    foot: campaign || chosen || revising ? foot : undefined,
+    oneLine: Boolean(campaign),
+    placeholder: adding ? "Describe the campaign you want…" : campaign ? "Ask anything, or tell me what to change" : "Ask OMA anything…",
     prefix: guidePrefix(step, campaign),
     focus: adding,
     onSend: () => setAdding(0),

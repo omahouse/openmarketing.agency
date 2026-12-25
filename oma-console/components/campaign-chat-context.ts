@@ -24,13 +24,18 @@ export type ChatAbout = {
 
 /**
  * Steps a page leads the person through inside the chat, such as setting up their first campaign. OMA's own messages for
- * them stand in the thread, and the box carries the step's main button while nothing is typed in it.
+ * them stand in the thread, and a row under the last one leads back and on. The box is for talking to OMA meanwhile.
  */
 export type ChatGuide = {
   /** Each step's message, with the words the person's press stands for (`said`). `after` is how many messages they had sent. */
   thread: { key: string; after: number; said?: string; body: ReactNode }[];
-  /** The step's main button. A press gets how many messages the person has sent, which places the next step below them. */
-  action?: { label: string; busy?: boolean; disabled?: boolean; press: (sent: number) => void };
+  /**
+   * The row at the end of the thread. It gets how many messages the person has sent, which places the step a press opens
+   * below them, and whether OMA is still answering one.
+   */
+  foot?: (sent: number, answering: boolean) => ReactNode;
+  /** The box is one line high until the person writes more, which leaves the room to a step. */
+  oneLine?: boolean;
   placeholder?: string;
   /** Sent ahead of the person's words, so OMA knows which step they are on; the chat doesn't show it. */
   prefix: string;

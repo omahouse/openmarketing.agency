@@ -48,6 +48,16 @@ export function afterStep(current: Guide, step: GuideStep, sent: number): Guide 
   return { ...current, shown: [...shown, Math.max(sent, shown.at(-1) ?? 0)] };
 }
 
+/**
+ * The guide once the person went back from `step`: the one before it is shown again, below what they said meanwhile.
+ * Nothing comes before the plan, as picking its campaign has set it up already.
+ */
+export function beforeStep(current: Guide, step: GuideStep, sent: number): Guide {
+  const at = guideSteps.indexOf(step);
+  if (at < 1 || currentStep(current) !== step) return current;
+  return { ...current, shown: [...current.shown.slice(0, at - 1), Math.max(sent, current.shown[at - 1])] };
+}
+
 /** Where each step stands in the chat: right before the message the person sent next, or after the last one. */
 export function placeSteps<Step extends { after: number }>(steps: Step[], messages: { id: string; role: string }[]) {
   const sent = messages.filter(({ role }) => role === "user").map(({ id }) => id);

@@ -49,7 +49,8 @@ async function Setup({ searchParams }: { searchParams: Search }) {
     // step asks Composio afresh: the owner may be signing in to one of them just when the plan arrives.
     campaign && !campaign.running && (campaign.setup === "installed" || step === "connect")
       ? refreshCampaignToolConnections(campaign.id, step === "connect").catch(() => undefined) : undefined,
-    campaign && (step === "instructions" || step === "connect") ? readCampaignInstructions(campaign.id).catch(() => undefined) : undefined,
+    // Read at every step, so the saved instructions are there when their step opens.
+    campaign ? readCampaignInstructions(campaign.id).catch(() => undefined) : undefined,
   ]);
   const record = records.campaigns.find(({ id }) => id === campaign?.id);
   const configuration = record?.configuration;

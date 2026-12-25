@@ -7,7 +7,7 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { createElement, type ComponentProps, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { guidedCampaign } from "../lib/first-campaign";
+import { guidedCampaign, guideSteps } from "../lib/first-campaign";
 import type { CampaignToolConnections, ToolIntegration } from "../lib/server/agent-workspace";
 
 // The step's server actions need a request, and these tests only render it. Stylesheets load as nothing here.
@@ -19,7 +19,7 @@ actions.loaded = true;
 require.cache[actions.id] = actions;
 require.extensions[".css"] = () => {};
 const { ConnectStep } = require("../app/onboarding/plan/connect-step.tsx") as typeof import("../app/onboarding/plan/connect-step");
-const { PickStep, RunningStep } = require("../app/onboarding/plan/steps.tsx") as typeof import("../app/onboarding/plan/steps");
+const { PickStep, RunningStep, StepFoot } = require("../app/onboarding/plan/steps.tsx") as typeof import("../app/onboarding/plan/steps");
 
 const noop = () => {};
 const render = (element: ReactElement) => renderToStaticMarkup(createElement(AppRouterContext.Provider, {
@@ -45,7 +45,7 @@ const connect = (setup: Parameters<typeof campaign>[0], initial?: CampaignToolCo
 
 test("OMA suggests the first campaign, and leaves the choice of a later one to the owner", () => {
   const pick = (later: boolean) => render(createElement(PickStep, {
-    ideas, pick: ideas[0], chosen: "idea-1", done: false, later, revising: false, onChoose: noop, onCustom: noop,
+    ideas, pick: ideas[0], chosen: "idea-1", done: false, later, revising: false, onChoose: noop,
   }));
   const first = pick(false);
   assert.match(text(first), /^Which one do you want first\? My pick is Directory Listings\. You’ll see the first drafts/);
@@ -57,10 +57,18 @@ test("OMA suggests the first campaign, and leaves the choice of a later one to t
 test("the owner picks from every campaign of the plan at once", () => {
   const many = Array.from({ length: 8 }, (_, index) => ({ id: `idea-${index}`, name: `Campaign ${index}`, description: "", picked: false }));
   const html = render(createElement(PickStep, {
-    ideas: many, pick: many[0], chosen: "idea-2", done: false, later: true, revising: false, onChoose: noop, onCustom: noop,
+    ideas: many, pick: many[0], chosen: "idea-2", done: false, later: true, revising: false, onChoose: noop,
   }));
   assert.equal(html.match(/type="radio"/g)?.length, many.length);
-  assert.match(text(html), /Campaign 7 Custom campaign$/, "nothing between the last campaign and a custom one");
+  assert.match(text(html), /Campaign 7$/);
+});
+
+test("the row under a step leads back to the one before it, which the plan has none of", () => {
+  const foot = (props: ComponentProps<typeof StepFoot>) => text(render(createElement(StepFoot, props)));
+  assert.deepEqual(guideSteps.map((step) => foot({ step, back: { press: noop }, next: { label: "Continue", press: noop } })), [
+    "Step 1 of 4 Continue", "Back to plan Step 2 of 4 Continue", "Back to agents Step 3 of 4 Continue", "Back to instructions Step 4 of 4 Continue",
+  ]);
+  assert.equal(foot({ custom: { press: noop }, next: { label: "Start Founder Posts", press: noop } }), "Custom campaign Start Founder Posts");
 });
 
 test("the setup ends with the running campaign and offers nothing more", () => {
