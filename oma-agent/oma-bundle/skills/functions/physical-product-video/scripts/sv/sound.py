@@ -167,8 +167,11 @@ def credits(track, effects, found, brand, photos, clips=()):
     for ident in dict.fromkeys(EFFECTS[k][0] for _, k in effects):
         info = found[ident]
         lines.append(f"- Effect: \"{info.get('title') or ident}\". Page: {info.get('page')}. Licence: {info.get('licence')}.")
-    lines += ["", "## Pictures", f"- {brand.name}'s own photos, from the brand record: {', '.join(photos)}.",
-              *[clip_credit(brand, path, record) for path, record in clips],
+    own = [p.name for p in photos if p not in brand.generated]
+    made = [p.name for p in (*photos, *(path for path, _ in clips)) if p in brand.generated]
+    lines += ["", "## Pictures", *([f"- {brand.name}'s own photos, from the brand record: {', '.join(own)}."] if own else []),
+              *([f"- Generated with AI: {', '.join(made)}. Where one looks real, the post says so: the channel's AI setting, or \"Made with AI.\" in the caption."] if made else []),
+              *[clip_credit(brand, path, record) for path, record in clips if path not in brand.generated],
               "- The sets, light, water and tools around the product are drawn by this function.",
               "", "## Must be in the caption or description", a.get("credit") or "None.", ""]
     return "\n".join(lines)

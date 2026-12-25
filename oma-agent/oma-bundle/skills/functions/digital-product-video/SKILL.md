@@ -1,6 +1,6 @@
 ---
 name: digital-product-video
-version: 2
+version: 3
 description: >-
   Makes a Reel, Short, TikTok or 16:9 video of a digital product (an app, a tool, icons, templates, a course, a
   game) from its real files and real screens: one file in every style, one job in three steps, two versions side by
@@ -8,9 +8,9 @@ description: >-
 humanize: false
 ---
 
-# Digital product video (v2)
+# Digital product video (v3)
 
-People see the real thing they would get, large and moving, and learn one true thing about it in 10 to 20 seconds. An icon has its exact shape, a screen is the real screen.
+People see the real thing they would get, large and moving, and learn one true thing about it in 10 to 20 seconds. An icon has its exact shape, a screen is the real screen. The scene around them can be generated.
 
 - A whole task explained with a voice is a tutorial: use `screen-tutorial`. A launch film is `launch-film`.
 - A thing people can hold: `physical-product-video`. Work done for a customer: `service-video`.
@@ -37,7 +37,7 @@ All are made with `cinetic`. Never the same type twice in a row on a channel.
 - 16:9 videos use `question`, `side-by-side` or `new`.
 
 ## Real use
-Every video has one beat that shows why somebody would want the thing, from real material ([the reason to care](../../oma/oma-campaigns/references/video-types.md#the-reason-to-care)):
+Every video has one beat that shows why somebody would want the thing, from real material or beside a generated scene of somebody who needs it ([the reason to care](../../oma/oma-campaigns/references/video-types.md#the-reason-to-care)):
 
 - **At its real size:** the icon at 16 or 24 px beside the large one, the template as a printed page, the font in a line of text. The small one is the same file, only scaled.
 - **On the real site or in the real app:** search, choose, copy, from a capture, close on the control.
@@ -51,6 +51,7 @@ Never build a menu, an app or a page around the file to show it in use.
 | **Files people get:** icons, templates, fonts, pictures, sample pages | The original files from the brand's folder, package or repository. Vector files as SVG. | Every type where the product itself moves |
 | **Screens:** the site, the library, the app with a result on it | `product-capture` for public pages. Behind a sign-in: screens or clips the owner supplies from a test account. | `demo`, `question`, `new` |
 | **Things made with it** | From the maker, with a written yes and their name | `made-with` |
+| **Generated pictures and clips** | The writer makes them with the script ([how](../../oma/oma-campaigns/plays/product-social/rules.md#generated-pictures-and-clips)) | The scene around the product: somebody with the problem, a desk, a place, an object that stands for an idea |
 
 - **The original file goes into the video.** Never a screenshot of an icon, never a traced or redrawn copy, never a cut-out. A two-tone file keeps both tones. The colours are the file's own or the brand's.
 - **A screen is a real capture** of the live product, at twice the display scale, with no cookie banner, no chat bubble and nobody's personal data. Never draw a made-up app, customer or result around the product.
@@ -59,7 +60,7 @@ Never build a menu, an app or a page around the file to show it in use.
 
 ## Steps
 1. **Read the script** you were given: its type, its words and its pictures. No script: stop and say so. Keep its words, order and claims.
-2. **Get the pictures.** Copy the original files into the project. Capture the screens the script names again when they are older than 30 days or the product changed.
+2. **Get the pictures.** Copy the original files and the generated ones the script names into the project. Capture the screens the script names again when they are older than 30 days or the product changed.
 3. **Make it** by "Making the video types" (`references/video-types.md` in `oma-campaigns`), in the part for the type's source: `assets`, `clips`, `2d` or `3d`. The film is made with `cinetic`; load it and `cinetic-studio`. Fetch the music with `social_video.py music "<mood words>"` in the scripts of `physical-product-video`, or from Cinetic's own list. Nothing is ever silent.
 4. **Check it:** `check_video.py <video> --format reel|short|youtube --credits CREDITS.md --cover cover.jpg`, in the scripts of `physical-product-video`. For a FAIL, change the film and make it again.
 5. **Look at it** next to the original files: the frame sheets, the cover, and the `joins` and `closing` pictures, frame by frame ([looking at the joins](../../oma/oma-campaigns/references/video-types.md#looking-at-the-joins)).
