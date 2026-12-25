@@ -6,7 +6,12 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { previewKind } from "../components/native-preview";
+import { PullRequestTile } from "../components/native/pull-request";
+import { taskTitle } from "../lib/campaign-overview";
+import { draftHeadline, draftSummary } from "../lib/draft-identity";
 import { listCampaignPublications } from "../lib/server/agent-publications";
 import { platformName } from "../lib/publication-labels";
 
@@ -20,6 +25,7 @@ test("lists a pending pull request with its repository and base branch", async (
       status: "pending_approval", platform: "github", kind: "pull-request", account: { id: "acme/site" },
       target: { id: "main", url: "https://github.com/acme/site" },
       content: { title: "Server-render the pricing table", text: "Why it matters.\n\n```diff\n- 'use client'\n```" },
+      outcome: "Let Google read your prices",
       scheduled_at: "2035-01-01T09:30:00+00:00", schedule_version: 1, schedule_editable: true,
     }] }));
   });
@@ -41,4 +47,18 @@ test("lists a pending pull request with its repository and base branch", async (
   assert.deepEqual([pullRequest.target?.providerId, pullRequest.target?.url], ["main", "https://github.com/acme/site"]);
   assert.equal(previewKind(pullRequest), "pull-request");
   assert.equal(platformName(pullRequest.platform), "GitHub");
+
+  // The owner reads what the change does for them; the title written for GitHub is only for one saved without it.
+  assert.equal(pullRequest.outcome, "Let Google read your prices");
+  const old = { ...pullRequest, outcome: undefined };
+  assert.deepEqual([draftHeadline(pullRequest), draftSummary(pullRequest)], ["Let Google read your prices", "Let Google read your prices"]);
+  assert.deepEqual([draftHeadline(old), draftSummary(old)], ["Server-render the pricing table", "Server-render the pricing table"]);
+  const card = (item: typeof pullRequest) => renderToStaticMarkup(createElement(PullRequestTile, { item }));
+  assert.match(card(pullRequest), /<h3>Let Google read your prices<\/h3>/);
+  assert.match(card(old), /<h3>Server-render the pricing table<\/h3>/);
+});
+
+test("a card that asked to merge a change by its number reads as a change to the website", () => {
+  assert.equal(taskTitle("Merge pull request #33"), "A change to your website is ready");
+  assert.equal(taskTitle("Make 9 old docs links work again"), "Make 9 old docs links work again");
 });

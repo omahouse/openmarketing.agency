@@ -414,6 +414,6 @@ export function replyItems(rows: Row[]): ReplyItem[] {
 export function rowText(row: Row) {
   if (row.type === "task") return [row.task.title, row.task.summary, row.task.campaign?.name ?? row.task.boardName].join(" ").toLowerCase();
   const item = row.entry.publication;
-  return [item.content.title, item.content.text, row.entry.campaignName, platformName(item.platform), draftPlace(item),
+  return [item.outcome, item.content.title, item.content.text, row.entry.campaignName, platformName(item.platform), draftPlace(item),
     item.target?.text, item.target ? personName(item.platform, item.target) : "", item.target?.parent?.title].join(" ").toLowerCase();
 }

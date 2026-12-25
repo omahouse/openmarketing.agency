@@ -153,6 +153,8 @@ const publication = nativeCampaignPublication
         text: target.parent.text ?? "", postedAt: instant(target.parent.posted_at), stats: target.parent.stats ?? {} } : null } : null,
     // What a reply answers (a post, a comment, a chat message or a review), as its writer said or OMA read from its link.
     answers: replyTargets.find((kind) => kind === (value.target_type ?? target?.type)) ?? null,
+    /** A website change: what gets better once it is live, such as "Make 9 old docs links work again". */
+    ...(value.outcome?.trim() && { outcome: value.outcome.trim() }),
     /** Why the writer wrote it this way, and what they made sure of, for the reviewer. */
     rationale: value.rationale?.trim() ?? "",
     checks: (value.checks ?? []).map((check) => check.trim()).filter(Boolean).slice(0, 6),

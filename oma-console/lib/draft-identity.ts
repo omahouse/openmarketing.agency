@@ -9,7 +9,8 @@ import { plainWords } from "@/lib/email-html";
 import { markdownText } from "@/lib/workspace-document";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 
-export type Draft = Pick<CampaignPublication, "platform" | "kind" | "content" | "target" | "answers" | "account">;
+export type Draft = Pick<CampaignPublication, "platform" | "kind" | "content" | "target" | "answers" | "account">
+  & Partial<Pick<CampaignPublication, "outcome">>;
 type Person = { handle?: string; authorName?: string; author?: string };
 
 export type DraftShape = "post" | "thread" | "carousel" | "video" | "newsletter" | "article" | "comment" | "reply"
@@ -175,7 +176,8 @@ export function draftHeadline(item: Draft) {
     case "article": return title || "Article for your blog";
     case "listing": return `Listing on ${platform}`;
     case "launch": return `Launch on ${platform}`;
-    case "pull-request": return title || "Pull request";
+    // What the change does for the owner; its title is written for GitHub.
+    case "pull-request": return item.outcome || title || "A change to your website";
     case "profile": return `Update your ${platform} profile`;
     case "message": return community ? `Message in ${community}` : them ? `Reply to ${them}` : `Message on ${platform}`;
     case "review-reply": return them ? `Reply to ${them}’s review` : "Reply to a review";
@@ -217,7 +219,7 @@ export function draftSummary(item: Draft) {
       || target.parent?.title?.trim();
     if (about) return `Reply: ${about}`;
   }
-  return content.title?.trim() || shortText(plainWords(content.text), 70) || draftHeadline(item);
+  return item.outcome || content.title?.trim() || shortText(plainWords(content.text), 70) || draftHeadline(item);
 }
 
 /** The channel a draft is filtered under in Approvals: a platform, or "web" and "email" for sites and newsletters. */

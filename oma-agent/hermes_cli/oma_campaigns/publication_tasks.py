@@ -4,8 +4,8 @@ from hermes_cli.oma_campaigns.launch_catalog import get_launch
 from hermes_cli.oma_campaigns.source import PUBLICATION_APPROVAL_GUIDANCE, PUBLICATION_DELIVERY_GUIDANCE
 
 # The answers a merge card offers the person; the pick reaches the publisher as `Chose: "<label>"`.
-MERGED_ON_GITHUB = "I merged it on GitHub"
-NOT_MERGING = "I will not merge it"
+MERGED = "Done"
+NOT_MERGING = "I don't want this"
 MAX_DELIVERY_WAITS = 3
 NEXT_STEPS = ("manual", "wait_for_message", "revise", "reconnect", "already_listed", "needs_input", "account_password",
               "paid_only", "sign_in_only", "site_broken", "captcha_only", "sender_mismatch", "add_badge", "badge_only")
@@ -244,9 +244,11 @@ def _merge_body(number: str, repository: str, url: str) -> str:
             "or bypass it: block this card with `kanban_block`, kind `needs_input`, saying exactly why. If the person "
             "asked for changes, do not touch the pull request: complete this card with their request so the "
             "orchestrator saves a new revision for approval. If it is open with no instruction, block this card "
-            f"again with kind `needs_input`, options [\"{MERGED_ON_GITHUB}\", \"{NOT_MERGING}\"], and reason: "
-            f"\"Pull request #{number.lstrip('#')} is open. Review it and merge it on GitHub, then pick "
-            f"'{MERGED_ON_GITHUB}'.\" If they picked \"{NOT_MERGING}\", leave it open and complete this card saying so. When you block, refer to the pull request by its number, never "
+            f"again with kind `needs_input`, options [\"{MERGED}\", \"{NOT_MERGING}\"], and reason: "
+            f"\"This change is not on your site yet. On GitHub, open pull request #{number.lstrip('#')}, check it and press "
+            f"'Merge pull request'. Then pick '{MERGED}' here.\" Do the same when they picked \"{MERGED}\" and it is still open. "
+            "When another change must go first, add one short sentence that says which. "
+            f"If they picked \"{NOT_MERGING}\", leave it open and complete this card saying so. When you block, refer to the pull request by its number, never "
             "by its link: a link in this card's comments stops OMA from running it again. Never merge any other pull "
             "request, never turn on auto-merge, and never push to the base branch.")
 
