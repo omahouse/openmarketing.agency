@@ -1,6 +1,6 @@
 ---
 name: product-capture
-version: 3
+version: 4
 contract: 7
 description: >-
   Captures the brand's live product into a captures manifest that every launch image and video draws from: real screens,
@@ -10,7 +10,7 @@ description: >-
 humanize: false
 ---
 
-# Product capture (v3)
+# Product capture (v4)
 
 Read `references/contract-7.md` first. It defines the input, the capture spec, the programs and the gates.
 
@@ -24,13 +24,19 @@ A gallery slide shows a screen. A film shows the product **at work**: somebody w
 result comes. For that it needs those things themselves, each one alone and in every state it goes through. Made from
 pictures of whole pages, a film is a camera moving over pages on which nothing happens.
 
+**One case, all the way through.** The film follows one real example from start to end: one brief, one order, one error, with its
+own name and numbers. Choose it first, write it into the spec as `case`, and take everything on that same example: what goes in,
+what comes out, and then each feature as it happens to it (changed, shared, sent, finished). Six features on six examples make a
+list, and a film of a list tells nothing.
+
 1. **The main job, in parts, in the order it happens** (10 to 20 parts):
    - what goes in: the field, emptied (`blank`), and the file, choice or setting that goes with it;
    - the press: the button, and what shows while the product works;
    - what comes out: each result by itself (a slide, a row, a card, a picture), the best four to eight;
    - what a hand changes next: the control, and the result before and after;
    - what it ends as: the file, the message, the page other people see.
-2. **Each other feature the launch is about**: its screen, and three to six parts that show it happening.
+2. **Each other feature the launch is about**: its screen, and three to six parts that show it happening to the case, in two states:
+   before the hand, and after.
 3. **The screens**: the main result first, then setup and the offer page.
 
 Look for the job on the public pages first: a playground, a live demo, a template gallery, the docs.
@@ -68,8 +74,8 @@ Look for the job on the public pages first: a playground, a live demo, a templat
 ## Spec sample
 
 ```json
-{"function": "product-capture", "version": 3, "contract": 7, "status": "ok", "needs": [],
- "site": "https://tidewell.example", "captures": "captures/manifest.json",
+{"function": "product-capture", "version": 4, "contract": 7, "status": "ok", "needs": [],
+ "site": "https://tidewell.example", "captures": "captures/manifest.json", "case": "\"Ship it Tuesday\", decided on Monday, now TID-214",
  "shots": [{"id": "ask", "url": "https://tidewell.example/demo", "what": "where a decision is written down",
             "do": [{"scroll_to": "New decision"}],
             "parts": {"field": {"take": "What was decided?", "blank": true}, "save": "Save decision"}},

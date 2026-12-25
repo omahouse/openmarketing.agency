@@ -505,7 +505,7 @@ const crossed = (line: Element, root: Element, R: DOMRect) => {
 /**
  * The film's root: `<Stage look={LOOK} product="Name" grounds={[...]}>` around everything. It paints the grounds the film
  * moves through and checks every frame. What it asks for is what the viewer should leave with, never a set order:
- * the product named in one plain line by 8 seconds (role "what"), who it is for (role "who"), four or more things it does
+ * the product named in one plain line between 2 and 8 seconds (role "what"), who it is for (role "who"), four to six things it does
  * (each shot's `does`), the price or free start (role "offer"), and an end card. It also stops a render when a line
  * crosses a card, another line or the frame's edge, when nothing changes for 2.5 seconds, and when a word reads as
  * placeholder.
@@ -550,9 +550,15 @@ export const Stage: React.FC<{
       }
     const name = product?.trim().toLowerCase();
     const roles = new Set(reg.lines.map((x) => x.role).filter(Boolean));
+    const said = reg.lines.filter((x) => name && x.role === 'what' && x.text.toLowerCase().replace(/\*/g, '').includes(name)).map((x) => x.at);
     if (!name) problems.push('give <Stage> the product\'s name: product="Name"');
-    else if (!reg.lines.some((x) => x.at <= fps * 8 && x.role === 'what' && x.text.toLowerCase().replace(/\*/g, '').includes(name)))
+    else if (!said.some((t) => t <= fps * 8))
       problems.push(`no line says what ${product} is in the first 8 seconds: one plain line that names it (\`${product} <does what>\`) with role="what"`);
+    else if (Math.min(...said) < fps * 2)
+      problems.push(
+        `the film opens on its own name, at frame ${Math.min(...said)}, and a stranger doesn't care yet who ${product} is: open on the viewer's own moment, seen and ` +
+          `said without the product (the story's \`before\`), and say what ${product} is between 2 and 8 seconds`,
+      );
     if (!roles.has('who')) problems.push('no line says who it is for: name the people or teams in one line with role="who" (it can sit with the product, or open the film)');
     if (!roles.has('offer')) problems.push('no line gives the offer: the price or the free start from the brand\'s own pricing, with role="offer"');
     if (durationInFrames < fps * 40 || durationInFrames > fps * 75)

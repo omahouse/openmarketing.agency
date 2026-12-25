@@ -7,6 +7,7 @@ Usage:
   python3 -I launch_assets.py assemble SPEC.json OUT.mp4   a 9:16 short video from cards and clips, and cover.jpg
   python3 -I launch_assets.py vertical FILM.mp4 OUT.mp4    the 9:16 cut of a 16:9 film
   python3 -I launch_assets.py cover FILM.mp4 OUT.jpg --at SECONDS   the film's cover, one of its own frames
+  python3 -I launch_assets.py begin SPEC.json FOLDER [--input INPUT.json]   a launch film's lines read back, and its stage once the story stands
   python3 -I launch_assets.py measure FILE...              size, duration, codec, frame rate, fingerprint (JSON)
   python3 -I launch_assets.py check SPEC.json OUTDIR [--input INPUT.json] [--seen SEEN.json] [--claims VERDICT.json] [--json]
   python3 -I launch_assets.py pack SPEC.json INPUT.json    the claim check's pack for the words on screen
@@ -1356,6 +1357,48 @@ def check_direction(g, spec, brand):
     if len(beats) >= 4 and not (on[0] and any(on[-2:]) and sum(on[1:-1]) >= 2):
         g.F("own", "beats", f"{d.get('carried_by') or 'the object of the idea'} opens the film, comes back twice and closes it: "
                             "mark `carries` on the beats that show it (the first, two between, one of the last two)")
+    return check_story(g, d, (brand or {}).get("name"))
+
+
+def check_story(g, direction, name):
+    """The words come before the pictures: the viewer's own moment, what the film follows, that moment again. How it is told stays
+    the maker's; a film with none of the three was a list of what the product has, and a stranger forgets a list."""
+    story = direction.get("story") if isinstance(direction.get("story"), dict) else {}
+    for key, least, what in (("before", 4, "the moment the film opens on, before the product: one the viewer knows"),
+                             ("case", 2, "the one real thing the film follows from there to the end (an error, an order, a brief, a drawn petal)"),
+                             ("after", 4, "that first moment again, changed")):
+        if len(str(story.get(key) or "").split()) < least:
+            g.F("own", "direction", f"story.{key} says {what} (references/forms.md § Write the lines first)")
+    lines = [line for line in (" ".join(str(x).split()) for x in story.get("lines") or []) if line] if isinstance(story.get("lines"), list) else []
+    if len(lines) < 6:
+        g.F("own", "direction", "story.lines is the list of the film's own lines, in order, from its first moment to the offer: write them before any picture")
+    # written as the brand writes it: a plain word it took for its name ("who keeps tally?") may open the film
+    elif name and re.search(rf"(?<!\w){re.escape(str(name))}(?!\w)", lines[0]):
+        g.F("own", "direction", f"the first line, {lines[0]!r}, names {name}, and a stranger doesn't care yet who that is: open on their own "
+                                f"moment (story.before), and name {name} between 2 and 8 seconds in")
+    return lines
+
+
+def cmd_begin(spec_path, folder, input_path=None):
+    """The start of a film: its lines read back as a stranger hears them, what its story lacks and, once it stands, the stage to
+    build it on. An agent told only in prose to plan first builds the film and writes a plan that describes it."""
+    templates = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "templates")
+    if not os.path.exists(os.path.join(templates, "stage.tsx")):
+        fail("`begin` starts a launch film: run launch-film's own copy of this program.")
+    spec, g = load(spec_path), Gates()
+    lines = check_direction(g, spec, load(input_path).get("brand") if input_path else None)
+    if lines:
+        print("\n".join(["What a stranger hears, in order:\n", *(f"  {line}" for line in lines),
+                         "\nRead it aloud. Is it one story about one case, or a list of what the product has?"]))
+    if g.fails:
+        print("\n".join([*g.fails, f"FAIL ({len(g.fails)}): the stage comes once the story stands"]))
+        return 1
+    os.makedirs(folder, exist_ok=True)
+    for name in ("stage.tsx", "forms.tsx"):
+        shutil.copy(os.path.join(templates, name), os.path.join(folder, name))
+    print(f"PASS: stage.tsx and forms.tsx are in {os.path.abspath(folder)}. The worked film of your form: "
+          f"{os.path.join(templates, 'films', spec['direction']['form'] + '.tsx')}")
+    return 0
 
 
 def tallest(mask, w, h):
@@ -1567,7 +1610,13 @@ def main():
     p.add_argument("film")
     p.add_argument("out")
     p.add_argument("--at", type=float, required=True)
+    p = sub.add_parser("begin")
+    p.add_argument("spec")
+    p.add_argument("folder")
+    p.add_argument("--input")
     a = ap.parse_args()
+    if a.cmd == "begin":
+        return cmd_begin(a.spec, a.folder, a.input)
     if a.cmd == "capture":
         cmd_capture(a.spec, a.outdir)
     elif a.cmd == "parts":

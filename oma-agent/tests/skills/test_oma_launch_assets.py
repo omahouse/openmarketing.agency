@@ -76,8 +76,12 @@ def _spec(tmp_path, name, **fields):
     return path
 
 
+STORY = {"before": "Someone says it out loud, and nobody writes it down", "case": "Ship the export button on Friday, for Maya",
+         "after": "Friday, and the button is live",
+         "lines": ["Maya, can you take it?", "Tidewell hears the decision", "Files it where the work is", "Tells everyone who was there",
+                   "And on Friday, it ships", "For teams with too many meetings", "Free for teams of ten"]}
 DIRECTION = {"form": "run", "why": "It takes one sentence and gets the job done; a thread would hide the board",
-             "idea": "One sentence said in a meeting becomes the shipped button", "carried_by": "the sentence",
+             "idea": "One sentence said in a meeting becomes the shipped button", "carried_by": "the sentence", "story": STORY,
              "look": {"grounds": ["#0F3A2D", "#DCE8D0", "#F2B8A0"], "accent": "#3B5BDB", "from": "https://tidewell.example"}}
 
 
@@ -334,6 +338,32 @@ def test_a_film_is_directed_for_its_own_product(tmp_path):
     assert "the sentence opens the film" in own("unheld")
     carried = [{**b, "carries": b["n"] != 3} for b in beats]
     assert own("good", beats=carried) == ""
+
+
+def test_a_film_gets_its_stage_once_its_words_are_written(tmp_path):
+    """Every film the owner likes opens on a moment the viewer knows and names the product seconds later; the ones an agent made
+    without writing the words first opened on the product's name and went through its features. So the stage comes with the words."""
+    _captures(tmp_path)
+    film, program = tmp_path / "film", FUNCTIONS / "launch-film" / "scripts" / "launch_assets.py"
+    brand = tmp_path / "input.json"
+    brand.write_text(json.dumps({"brand": {"name": "Tidewell", "style": {"accent": "#3B5BDB"}}}))
+    beats = [{"n": n, "job": job, "captures": ["s1"], "seconds": 9, "carries": True} for n, job in enumerate(("product", "feature", "feature", "cta"), 1)]
+
+    def begin(name, tool=program, **story):
+        spec = _spec(tmp_path, name, function="launch-film", beats=beats, direction={**DIRECTION, "story": {**STORY, **story}})
+        return _run(tool, "begin", spec, film, "--input", brand)
+
+    listed = begin("listed", lines=["Tidewell is meeting notes for teams", *STORY["lines"][1:]])
+    assert listed.returncode == 1 and "names Tidewell" in listed.stdout
+    assert "names Tidewell" not in begin("wordplay", before="", lines=["All is tidewell, until Friday", *STORY["lines"][1:]]).stdout
+    assert "story.before" in begin("nowhere", before="").stdout
+    assert "story.lines" in begin("unwritten", lines="Tidewell hears the decision").stdout
+    assert not film.exists()
+    told = begin("told")
+    assert told.returncode == 0, told.stdout + told.stderr
+    assert "  Maya, can you take it?\n  Tidewell hears the decision\n" in told.stdout
+    assert {path.name for path in film.iterdir()} == {"stage.tsx", "forms.tsx"}
+    assert "launch-film's own copy" in begin("elsewhere", tool=TOOL).stderr
 
 
 def test_every_form_the_gate_accepts_is_explained_and_has_a_worked_film():
