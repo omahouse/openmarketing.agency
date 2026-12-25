@@ -11,6 +11,7 @@ import {
   answersSomeone, draftChannel, draftPlace, draftShape, draftSummary, personName, sendVerb, shapeWord,
 } from "@/lib/draft-identity";
 import { asksAboutMail, mailTitle, mailWords } from "@/lib/directory-mail";
+import { filmApproved, filmConnect, filmWhen, filmYes, isLaunchFilm } from "@/lib/launch-film";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublication, CampaignPublicationGroup } from "@/lib/server/agent-publications";
 import type { BlockedTask } from "@/lib/server/blocked-tasks";
@@ -75,8 +76,9 @@ const time = (value: string | null | undefined) => {
   return Number.isFinite(at) ? at : null;
 };
 
-/** When it goes out, or for one the owner posts, the time it is worth posting by. */
-const dueAt = (item: CampaignPublication) => item.delivery === "person" ? item.postBy ?? item.scheduledAt : item.scheduledAt;
+/** When it goes out, or for one the owner posts, the time it is worth posting by. The launch film goes out on their yes. */
+const dueAt = (item: CampaignPublication) => item.delivery === "person" ? item.postBy ?? item.scheduledAt
+  : isLaunchFilm(item) ? null : item.scheduledAt;
 
 /** Drafts that go out as soon as they're approved come first, oldest first; then the rest by when they go out. */
 function byGoingOut(a: Entry, b: Entry) {
@@ -196,8 +198,8 @@ export function rowTimes(row: Row, now: number): { short: string; long: string }
     const since = waitingSince(row);
     return since ? { short: shortWait(since, now), long: `waiting for ${spelledWait(since, now)}` } : { short: "", long: "waiting" };
   }
-  // One the owner posts has no time OMA sends it at.
-  const at = item.delivery === "person" ? null : time(item.scheduledAt);
+  // One the owner posts has no time OMA sends it at, and the launch film goes out whenever they say yes.
+  const at = item.delivery === "person" || isLaunchFilm(item) ? null : time(item.scheduledAt);
   if (at !== null && at > now && toApprove(item)) {
     const shape = draftShape(item);
     const verb = livePageEdit(item) ? "changes the page"
@@ -232,6 +234,7 @@ export function rowSummary(row: Row) {
 export function approveLabel(item: CampaignPublication, now: number) {
   if (item.kind === "profile-update") return "I’ll update it";
   if (item.delivery === "person") return "Approve";
+  if (isLaunchFilm(item)) return filmYes;
   const shape = draftShape(item);
   if (shape === "listing" || shape === "launch") return "Approve and submit";
   if (shape === "pull-request") return "Approve and open it";
@@ -276,6 +279,7 @@ export function sameTimeAhead(at: Date, now: number) {
 /** What the page says once a draft is approved. */
 export function approvedLine(item: CampaignPublication, now: number) {
   if (item.delivery === "person") return youPostApproved;
+  if (isLaunchFilm(item)) return filmApproved;
   const shape = draftShape(item);
   const at = time(item.scheduledAt);
   if (at !== null && at > now) return `Approved. It goes out ${goesOutAt(new Date(at), new Date(now))}.`;
@@ -317,12 +321,15 @@ export function boardTabs(drafts: Row[], blockers: Row[]) {
   return { all: [...approval, ...blocked], approval, blocked, replies: drafts.filter(isReplyRow) };
 }
 
-/** Whether Approve on the card (and "Approve all") can send it as it is. Anything with a question left, such as a
- * passed time, an account to choose or a platform to connect, opens its review instead. */
+/** Whether Approve on the card can send it as it is. Anything with a question left, such as a passed time, an account to
+ * choose or a platform to connect, opens its review instead. */
 export function approvesOnCard(item: CampaignPublication, now: number) {
   return item.status === "pending_approval" && !heldOnReviewer(item) && !item.needsConnection && item.accountChoice !== "choose"
     && Boolean(item.content.text.trim() || item.content.media.length) && missedTime(item, now) === null && !scheduleExpired(item, now);
 }
+
+/** Whether "Approve all" takes it along. The launch film waits for its own yes: do they like it? */
+export const approvesWithAll = (item: CampaignPublication, now: number) => approvesOnCard(item, now) && !isLaunchFilm(item);
 
 const dayTime = new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
@@ -340,6 +347,7 @@ export function publicationWhen(item: CampaignPublication, now: number, issue = 
   format: (at: Date) => string = (at) => dayTime.format(at).replace(",", "")) {
   const by = item.delivery === "person" ? time(item.postBy) : null;
   if (by !== null && !issue) return by > now ? `Post it by ${format(new Date(by))}` : "Its thread may have gone cold";
+  if (isLaunchFilm(item) && item.status === "pending_approval" && !issue) return filmWhen;
   const at = item.delivery === "person" ? null : time(item.scheduledAt);
   const shape = draftShape(item);
   if (at === null) return item.status === "pending_approval" ? `${shape === "newsletter" || shape === "listing" ? "Sends" : "Goes out"} when you approve it` : "";
@@ -356,6 +364,7 @@ export function blockedLine(row: Row) {
   if (row.type === "task") return plainWords(row.task.summary || row.task.reason || row.task.title);
   const item = row.entry.publication;
   if (row.type === "draft" && item.needsConnection) {
+    if (isLaunchFilm(item)) return filmConnect;
     return `OMA can’t publish this yet. Connect ${platformName(item.needsConnection.platform)} so it can go out.`;
   }
   if (item.blocked && asksAboutMail(item.blocked)) return mailWords(item.blocked);

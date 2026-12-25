@@ -81,7 +81,7 @@ OMA validates the fields when the draft is saved. A person approves it in **Appr
 Product Hunt shows a video first in the gallery, and it takes the video only as a link (`video_url`, a YouTube link). Give every Product Hunt launch one:
 
 1. The video maker directs and renders a 40–75 second film of the real product with `launch-film` (on the `cinetic` skill): its form, idea and look chosen for this product, the product on screen by 6 seconds, and the call to action from the approved copy, 1920×1080 MP4, with its `cover.jpg` and `CREDITS.md`. Use real screens of the live product or brand assets only; nothing on the roadmap is shown as shipped.
-2. As soon as the film passes its gates, the writer saves its YouTube upload as a `post` publication of the launch campaign, with the words of the launch page and the media of the film's own preview. `scheduled_at` is the current time: the owner is asked at once, and the publisher uploads it as soon as they approve ([how an upload goes out](../channels/youtube.md#how-an-upload-goes-out)).
+2. As soon as the film passes its gates, the writer saves its YouTube upload as a `post` publication of the launch campaign, with the words of the launch page and the media of the film's own preview. `scheduled_at` is the current time. In every campaign mode OMA then asks the owner at once whether they like the film, and the publisher uploads it as soon as they say yes, whenever that is ([how an upload goes out](../channels/youtube.md#how-an-upload-goes-out)).
 
 ```json
 {
@@ -108,7 +108,7 @@ Product Hunt shows a video first in the gallery, and it takes the video only as 
 
 The owner approves the Product Hunt page once, whole, because an approved draft can't be revised. OMA keeps a Product Hunt draft out of Approvals until it has the gallery (`gallery_urls`), the maker's first comment and, when the campaign makes a launch film (a video maker on its team, or a `launch-film` preview) or has YouTube, the film's `video_url`; in a campaign of the `product-hunt-launch` play it also needs `launch_date`, the day its plan chose, not `next-open`. Saving it earlier keeps it as a draft and says what it still needs. Save it as the parts arrive (OMA adds the film's link itself); the revision that completes it goes to Approvals. Don't tell the owner the page is waiting for approval before then.
 
-When no one can post the film on YouTube, launch without it: once the person chooses that, save the page with `"without_video": true` (OMA's own note, never sent to Product Hunt), note it once in the review and never hold the launch for it.
+When the owner doesn't want a film, or no one can post it on YouTube, launch without it: once the person chooses that, save the page with `"without_video": true` (OMA's own note, never sent to Product Hunt), note it once in the review and never hold the launch for it.
 
 ## Delivery
 

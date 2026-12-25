@@ -21,6 +21,7 @@ from hermes_cli.oma_workspace.paths import managed_path
 from utils import atomic_json_write
 
 from . import publications as pub
+from .launch_film import YES_SENDS
 from .owner_timezone import saved_timezone
 from .storage import connect_campaign_data
 
@@ -63,8 +64,11 @@ def _brief(home: Path, campaign_id: str, item: dict) -> dict:
     content, result = item.get("content") or {}, item.get("result")
     words = " ".join(str(content.get("title") or content.get("text") or "").split())
     problem = result.get("error") if isinstance(result, dict) else None
+    # The launch film has no time of its own: it waits for the owner to say they like it.
+    asks = item.get("launch_film") and item["status"] == "pending_approval" and not item.get("wait_reason")
     return {"campaign": campaign_id, "id": item["id"], "platform": item.get("platform"), "kind": item.get("kind"),
-            "starts": words[:100], "status": item["status"], "goes_out": _local(home, item.get("scheduled_at")),
+            "starts": words[:100], "status": item["status"],
+            "goes_out": "when the owner says they like this film" if asks else _local(home, item.get("scheduled_at")),
             **({"problem": str(problem)[:300]} if problem else {}),
             "link": link(approval_path(campaign_id, item["id"]), home)}
 
@@ -295,6 +299,8 @@ def tapped(home: Path, key: list, schedule_version: int, actor: str) -> str:
         return "It goes out now."
     result = pub.approve_publication(home, campaign_id, publication_id, revision, actor,
                                      schedule_version=schedule_version, require_pending=True)
+    if result.get("launch_film"):
+        return YES_SENDS
     when = _local(home, result.get("scheduled_at"))
     return f"It goes out {when}." if when else "It is queued for publishing."
 

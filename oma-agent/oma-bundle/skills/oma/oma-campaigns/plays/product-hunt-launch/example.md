@@ -70,9 +70,9 @@ kickoff:
   green. It passed the gates and the claim check. The writer saved its YouTube upload the same day: "Tidewell: Meeting
   notes that turn decisions into Linear issues", the page's own description, the link and the music's credit, with the
   decision landing in Linear as the cover.
-- Day 7: the page has its gallery and `launch_date` 2027-01-12, and waits as a draft for the film's link. Ana played the
-  film in Approvals and approved it. The publisher uploaded it, set the cover and read it back: public, embeddable. OMA
-  put its link into the page, which came to Approvals by itself.
+- Day 7: the page has its gallery and `launch_date` 2027-01-12, and waits as a draft for the film's link. OMA asked Ana
+  whether she likes the film; she played it in Approvals and said yes. The publisher uploaded it, set the cover and read
+  it back: public, embeddable. OMA put its link into the page, which came to Approvals by itself.
 - Day 8: Ana rewrote two lines of the first comment in her own words and approved the page.
   `ready.py` stage `schedule` passed, and the launch was scheduled for Tuesday of week 3. The orchestrator then sent
   tidewell-social the launch-day ask (the day, the waves in Pacific, UTC and Madrid time, the link, the media); it

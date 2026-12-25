@@ -23,6 +23,7 @@ import { agentDisplayName, agentRole } from "@/lib/agent-name";
 import { connectToApprove } from "@/lib/connect-to-approve";
 import { campaignToolsPath, draftEditorPath } from "@/lib/console-links";
 import { draftPlace } from "@/lib/draft-identity";
+import { filmQuestion, filmYes, isLaunchFilm } from "@/lib/launch-film";
 import { platformName, sentListing } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 
@@ -107,6 +108,11 @@ export function PostCard({ row, now, selected, asked, onOpen, onDone, pager, inC
   const direct = item !== null && now !== null && state === "approval" && approvesOnCard(item, now) && !budget?.over;
 
   const stuck = state === "blocked" && item !== null;
+  // The launch film plays on its card, which asks whether they like it in place of Delete, Edit and Approve.
+  const film = state === "approval" && isLaunchFilm(item);
+  const skip = item && row.type === "draft" && <SkipDraft className="apx-soft" draft={{ id: item.id, revision: item.revision,
+    platform: item.platform, media: item.content.media.length, remade: Boolean(item.remadeAfter), film: isLaunchFilm(item) }}
+    send={(form) => updateCampaignPublicationAction(row.entry.campaignId, item.id, {}, form)} onDone={onDone} />;
   const tools = row.type === "task" && !row.task.stopped && row.task.campaign ? row.task.block?.tools ?? [] : [];
   // A profile change the owner makes themselves: their profile to copy from, and "Mark as done" once they have.
   const kit = row.type === "draft" && item !== null && isProfileKit(item) && (state === "approval" || state === "ready");
@@ -133,11 +139,15 @@ export function PostCard({ row, now, selected, asked, onOpen, onDone, pager, inC
       campaign={inCampaign ? null : campaign} where={inCampaign ? "" : row.type === "task" ? where ?? "" : campaign?.name ?? where ?? ""}
       // On the Approvals board its tabs say what waits for a yes. A campaign shows one card at a time, so there it says so.
       status={state === "approval" && !asked && !inCampaign ? undefined : status} statusState={asked && state === "approval" ? "asked" : state}
-      body={row.type === "task" ? <TaskPanel task={row.task} answer={answer} onOpen={onOpen} onDone={onDone} /> : <PostBody item={item!} onOpen={onOpen} noted={stuck} />}
-      note={stuck && <PostNote tone="wait">{blockedLine(row)}</PostNote>}
+      body={row.type === "task" ? <TaskPanel task={row.task} answer={answer} onOpen={onOpen} onDone={onDone} /> : <PostBody item={item!} onOpen={onOpen} noted={stuck || film} />}
+      note={(stuck || film) && <PostNote tone="wait">{film ? filmQuestion : blockedLine(row)}</PostNote>}
       when={when} error={error || deleteError}
       buttons={<>
-        {state === "approval" && <>
+        {film && <>
+          {skip}
+          <button type="button" className="apx-ink" disabled={busy} onClick={direct ? approve : onOpen}>{busy ? "Approving…" : filmYes}</button>
+        </>}
+        {state === "approval" && !film && <>
           {item && row.type === "draft" && canDelete(item) && <DeletePublication verb="Delete" icon className="apx-icon"
             campaignId={row.entry.campaignId} publication={item} onDone={onDone} onError={setDeleteError} />}
           {item && row.type !== "task" && canEditCopy(item)
@@ -150,8 +160,7 @@ export function PostCard({ row, now, selected, asked, onOpen, onDone, pager, inC
         {state === "ready" && <button type="button" className="apx-ink" onClick={onOpen}>Post it</button>}
         {state === "linked" && <button type="button" className="apx-soft" onClick={onOpen}>Open</button>}
         {state === "blocked" && row.type === "draft" && item?.needsConnection && <>
-          <SkipDraft className="apx-soft" draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length,
-            remade: Boolean(item.remadeAfter) }} send={(form) => updateCampaignPublicationAction(row.entry.campaignId, item.id, {}, form)} onDone={onDone} />
+          {skip}
           {(() => {
             const wait = connectToApprove(item, row.entry.campaignId);
             return wait && <Link className="apx-ink" href={wait.href} title={wait.why}>Connect</Link>;

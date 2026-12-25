@@ -10,6 +10,7 @@ import {
   campaignsUnderway, focusCampaign, openStep, reachApps, sessionDone, type FirstApproval, type FirstSessionState, type OpenStep,
   type ReachApp, type SessionCampaign, type ShortPublication,
 } from "@/lib/first-session";
+import { isLaunchFilm } from "@/lib/launch-film";
 import { sentListing } from "@/lib/publication-labels";
 import { listCampaignPublications, loadPublicationCalendar, type CampaignPublication } from "@/lib/server/agent-publications";
 import {
@@ -54,6 +55,7 @@ function shortPublication(campaignId: string, item: CampaignPublication): ShortP
     id: item.id, campaignId, title: draftLabels(item).title, platform: item.platform, at: item.scheduledAt ?? null,
     status: item.status, sentAt: item.result?.publishedAt ?? null,
     ...(item.delivery === "person" && { person: true as const }), ...(item.result?.url && { url: item.result.url }),
+    ...(isLaunchFilm(item) && { film: true as const }),
     ...(sentListing(item) && { inReview: true as const }),
   };
 }

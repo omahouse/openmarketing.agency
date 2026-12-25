@@ -63,6 +63,9 @@ _COMMENT_TITLES = {"blocker": "Answer the task", "input": "Request plan changes"
 # What the owner asked to do with a post, and the button that does it.
 POST_CARDS = {"approve": ("📝 Approve this post?", "Approve and queue"), "now": ("🚀 Post this now?", "Post now"),
               "retry": ("🔁 Try this post again?", "Try again now")}
+# What the launch film's upload asks instead of "approve", as the Console asks it (lib/launch-film.ts).
+FILM_CARD = ("🎬 Do you like this film?", "Yes, upload it")
+FILM_YES_DOES = "If yes, OMA uploads it to YouTube and uses it in your Product Hunt launch."
 _STORE_LIMIT = 500
 _COMMENT_LIMIT = 4000
 _LOCK = threading.Lock()
@@ -183,9 +186,10 @@ def build_alert(kind: AlertKind, item: AttentionItem, url: str, *, details_above
         lines = [icon + item.label] + (["", "Model settings: " + link] if link else [])
         return OmaAlert(kind, code, "\n".join(lines), (), "", "")
     if kind == "post_card":
-        title, button = POST_CARDS[item.key[3]]
+        asks = item.film and item.key[3] == "approve"
+        title, button = FILM_CARD if asks else POST_CARDS[item.key[3]]
         above = "The full post is in the message above." if details_above else item.preview
-        lines = [title, item.label, above, "See it in OMA: " + link if link else ""]
+        lines = [title, item.label, above, FILM_YES_DOES if asks else "", "See it in OMA: " + link if link else ""]
         return OmaAlert(kind, code, "\n\n".join(filter(None, lines)), (AlertButton(button, "post", code, "primary"),),
                         "", f'Reply "yes" to this message, or send: post {code}')
     if kind == "approvals":
@@ -196,21 +200,24 @@ def build_alert(kind: AlertKind, item: AttentionItem, url: str, *, details_above
                         "", f'Reply "approve" to this message to approve all of it, or "one by one" to see each.\n'
                         f"Or send: approve {code} or each {code}")
     if kind == "approval":
+        # The launch film asks one question: does the owner like it? A yes puts it on their channel.
+        film = item.film
         # A reason here means the platform told OMA to wait, and the post is back for a new yes.
-        lines = ["📝 Not posted yet: this needs your OK again" if item.reason else "📝 A publication needs approval",
-                 "", item.label, *(["", item.reason] if item.reason else [])]
+        lines = [("📝 Not posted yet: this needs your OK again" if item.reason else FILM_CARD[0] if film
+                  else "📝 A publication needs approval"),
+                 "", item.label, *(["", item.reason] if item.reason else []), *(["", FILM_YES_DOES] if film else [])]
         if details_above:
             where = "OMA's earlier message about it" if details_earlier else "the preceding message"
             lines += ["", f"Review the full draft and release time in {where}."]
         elif item.preview:
             lines += ["", item.preview]
         if link:
-            lines += ["", "Review in OMA: " + link]
+            lines += ["", ("Watch it in OMA, or say there what to change: " if film else "Review in OMA: ") + link]
         return OmaAlert(
             kind, code, "\n".join(lines),
-            (AlertButton("Approve and queue", "approve", code, "primary"),),
+            (AlertButton(FILM_CARD[1] if film else "Approve and queue", "approve", code, "primary"),),
             "",
-            f'Reply "approve" to this message, or send: approve {code}',
+            f'Reply "{"yes" if film else "approve"}" to this message, or send: approve {code}',
         )
     lines = ["⛔ A task is blocked", "", item.label]
     if details_above:
@@ -351,6 +358,7 @@ def _actor(name: str, platform: str) -> str:
 
 def _approve(home: Path, record: dict, actor: str) -> ActionResult:
     from agent.runtime_scope import bind_profile_scope
+    from hermes_cli.oma_campaigns.launch_film import YES_SENDS
     from hermes_cli.oma_campaigns.publications import SCHEDULE_EXPIRED, PublicationError, approve_publication
 
     campaign, publication, revision = record["key"]
@@ -364,6 +372,8 @@ def _approve(home: Path, record: dict, actor: str) -> ActionResult:
         if exc.code == SCHEDULE_EXPIRED:
             return ActionResult(False, f"{exc} Open Approvals in OMA to pick one.", final=True)
         return ActionResult(False, str(exc), final=exc.status == 404)
+    if result.get("launch_film"):
+        return ActionResult(True, f"✅ Approved by {actor}. {YES_SENDS}", final=True)
     when = result.get("scheduled_at")
     detail = f"It will publish at {when}." if when else "It is queued for publishing."
     return ActionResult(True, f"✅ Approved by {actor}. {detail}", final=True)

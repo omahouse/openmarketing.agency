@@ -58,6 +58,8 @@ export type ShortPublication = {
   sentAt: string | null;
   /** The owner posts it from their own account; OMA never posts it. */
   person?: true;
+  /** The launch film: a yes uploads it to YouTube and adds it to the Product Hunt launch. */
+  film?: true;
   /** The live post, once there is one. */
   url?: string;
   /** A directory listing OMA sent that waits for the directory's review: no check has found it live yet. */

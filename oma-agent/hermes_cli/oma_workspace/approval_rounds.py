@@ -4,9 +4,9 @@ A round is one of the owner's approval times (``preferences approvals``). Everyt
 after it is made before it, so one message holds all of it. No planned post goes live within ``GAP`` after its round,
 and the message waits up to ``WAIT`` for a draft still being made, so the owner always has at least an hour.
 
-Replies and launches don't wait for a round, nor does a post that can't: one nobody planned (the owner asked for it,
-or it is urgent) that goes live before the next round. ``<home>/oma/approval-rounds.json`` keeps, for each chat, the
-last round it had, the drafts it was told about, and the ones its person asked to see one by one.
+Replies, launches and the launch film don't wait for a round, nor does a post that can't: one nobody planned (the owner
+asked for it, or it is urgent) that goes live before the next round. ``<home>/oma/approval-rounds.json`` keeps, for each
+chat, the last round it had, the drafts it was told about, and the ones its person asked to see one by one.
 """
 
 from __future__ import annotations
@@ -116,7 +116,7 @@ def _at(draft: dict) -> datetime | None:
 
 
 def _cannot_wait(draft: dict, following: datetime) -> bool:
-    if draft["kind"] in ("reply", "product-launch"):
+    if draft["kind"] in ("reply", "product-launch") or draft.get("launch_film"):
         return True
     at = _at(draft)
     return (draft["kind"] == "post" and at is not None and at < following + WAIT

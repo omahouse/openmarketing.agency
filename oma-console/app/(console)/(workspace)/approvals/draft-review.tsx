@@ -26,6 +26,7 @@ import { useNow } from "@/components/use-now";
 import { goesOutAt, missedTime } from "@/lib/campaign-overview";
 import { draftEditorPath } from "@/lib/console-links";
 import { deliveryStatus } from "@/lib/delivery-state";
+import { filmConnect, filmQuestion, filmSaveYes, filmYes, isLaunchFilm } from "@/lib/launch-film";
 import { platformName, sentListing } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 import { youPostConnectHref, youPostWhy, youPosted } from "@/lib/you-post";
@@ -140,6 +141,8 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
   const accountField = useId();
   const [account, setAccount] = useState("");
   const pending = status === "pending_approval";
+  // The launch film asks whether they like it: a yes has no time to pick, and a no says what to change.
+  const film = pending && isLaunchFilm(publication);
   const choosing = pending && publication.accountChoice === "choose";
   // OMA refused the approval because the release time expired (`schedule_expired`): a new time, or Post now.
   const [expired, setExpired] = useState(false);
@@ -185,7 +188,7 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
 
   // The owner's no, with why if they say: OMA keeps the reason and tells the team lead.
   const skip = <SkipDraft draft={{ id, revision, platform: publication.platform, media: content.media.length,
-    remade: Boolean(publication.remadeAfter) }}
+    remade: Boolean(publication.remadeAfter), film }} className={film ? "cb wh q-cush ml" : undefined}
     send={(form) => updateCampaignPublicationAction(campaignId, id, {}, form)} onDone={onDone} />;
 
   return <>
@@ -250,10 +253,11 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
       <button type="button" className="cb wh q-cush ml" disabled={busy || !text.trim()} onClick={() => run({ operation: "edit", ...words }, () => undefined)}>
         {busy ? "Saving…" : "Save changes"}</button>
     </div>}
+    {film && <p className="ap-note">{publication.needsConnection ? filmConnect : filmQuestion}</p>}
     {pending && <div className="ap-acts">
-      {canDelete(publication) && <DeletePublication verb="Delete" campaignId={campaignId} publication={publication} className="cb wh q-cush ml"
+      {film ? skip : canDelete(publication) && <DeletePublication verb="Delete" campaignId={campaignId} publication={publication} className="cb wh q-cush ml"
         onDone={onDone} onError={setError} />}
-      {canEditCopy(publication) && !dirty && <Link className={"cb wh q-cush" + (canDelete(publication) ? "" : " ml")} href={draftEditorPath(campaignId, id, "approvals")}>
+      {canEditCopy(publication) && !dirty && <Link className={"cb wh q-cush" + (film || canDelete(publication) ? "" : " ml")} href={draftEditorPath(campaignId, id, "approvals")}>
         <Pencil size={15} aria-hidden="true" />Edit</Link>}
       {publication.needsConnection ? <ConnectToApprove item={publication} campaignId={campaignId} className="cb wh q-cush" />
         // Approving as it is would be refused once its time expired; Post now is the reviewer's explicit choice.
@@ -262,15 +266,15 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
           <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? "Posting…" : "Post now"}</button>
         : <button type="button" className="cb pri q-cush" disabled={busy || !text.trim() || (choosing && !account)}
         onClick={() => run({ operation: dirty ? "edit-approve" : "approve", ...(dirty && words), ...(choosing && { account_id: account }) }, () => undefined)}>
-        <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? "Approving…" : dirty ? "Save and approve"
-          : now === null ? "Approve" : approveLabel(publication, now)}</button>}
+        <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? "Approving…" : dirty ? film ? filmSaveYes : "Save and approve"
+          : film ? filmYes : now === null ? "Approve" : approveLabel(publication, now)}</button>}
     </div>}
     {!pending && !ready && (canDelete(publication) || undoable) && <div className="ap-acts">
       {undoable && <UndoApproval campaignId={campaignId} id={id} revision={publication.revision}
         scheduleVersion={publication.scheduleVersion} onDone={onDone} />}
       {canDelete(publication) && <DeletePublication campaignId={campaignId} publication={publication} className="cb wh q-cush ml" onDone={onDone} onError={setError} />}
     </div>}
-    {!person && (pending || publication.scheduleEditable || publication.canPostNow) && <Timing item={publication} busy={busy} run={run} late={late}>
+    {!person && !film && (pending || publication.scheduleEditable || publication.canPostNow) && <Timing item={publication} busy={busy} run={run} late={late}>
       {pending && skip}
     </Timing>}
     {error && <p role="alert" className="ds-problem">{error}</p>}
