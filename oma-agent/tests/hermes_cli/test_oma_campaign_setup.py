@@ -146,6 +146,25 @@ def test_an_installation_gets_more_time_than_a_request(tmp_path, monkeypatch):
         process.run_campaign_command(tmp_path, ["sleep", "30"], {}, timeout=0.1)
 
 
+def test_the_console_reads_what_oma_thinks(tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr(server, "onboarding_thinking", lambda _home, cid, cursor: asked.append((cid, cursor)) or {"steps": []})
+    (tmp_path / "oma").mkdir()
+    with WorkspaceHTTPServer(("127.0.0.1", 0), tmp_path / "oma", KEY) as workspace:
+        thread = Thread(target=workspace.serve_forever)
+        thread.start()
+        try:
+            for path, status in (("seo", 200), ("seo?after=3:9", 200), ("seo?after=3", 404), ("seo/x", 404)):
+                conn = HTTPConnection(*workspace.server_address, timeout=10)
+                conn.request("GET", f"/workspace/onboarding/thinking/{path}", headers={"Authorization": f"Bearer {KEY}"})
+                assert conn.getresponse().status == status, path
+                conn.close()
+        finally:
+            workspace.shutdown()
+            thread.join()
+    assert asked == [("seo", ""), ("seo", "3:9")]
+
+
 def test_picking_a_campaign_wakes_the_worker(tmp_path, monkeypatch):
     """The suggested campaign's plan is often written before anyone picks it, so its installation starts with the pick."""
     setups, installed, looked = [], Event(), Event()

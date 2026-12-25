@@ -7,6 +7,7 @@ databases are opened read-only. Saved credentials and anything shaped like one a
 
 from __future__ import annotations
 
+from contextlib import closing, contextmanager
 import json
 from pathlib import Path
 import re
@@ -19,7 +20,8 @@ PROFILE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 TASK = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 MAX_RUNS = 20
 MAX_STEPS = 300
-LIMITS = {"thinking": 6000, "message": 4000, "result": 800, "args": 300}
+NEWEST_MESSAGES = 30
+LIMITS = {"thinking": 6000, "message": 4000, "result": 800, "args": 300, "live": 3000}
 # Read this much past a limit before redacting, so a credential that crosses the limit is still recognized.
 MARGIN = 8192
 
@@ -109,38 +111,85 @@ def _session_for(conn: sqlite3.Connection, task_id: str, started_at: float) -> s
     return None
 
 
+@contextmanager
+def _saved_run(home: Path, task_id: str, run: sqlite3.Row):
+    """The worker session of one run: its database, its ID, and what takes the credentials out of its text. None when it
+    isn't saved."""
+    profile = run["profile"] or ""
+    # The default agent's sessions are in the home itself.
+    state = (home if profile == "default" else home / "profiles" / profile) / "state.db"
+    if not PROFILE.fullmatch(profile) or not state.is_file() or state.is_symlink():
+        yield None
+        return
+    with closing(_read_only(state)) as conn:
+        session_id = _session_for(conn, task_id, float(run["started_at"]))
+        if not session_id:
+            yield None
+            return
+        with directory(home) as root, profile_directory(root, profile) as folder:
+            clean = redactor(root, folder)
+        yield conn, session_id, clean
+
+
 def task_trace(home: Path, board_db: Path, task_id: str, run_id: int | None = None) -> dict:
     """A task's runs, newest first. With ``run_id``, only that run, with its steps."""
     if not TASK.fullmatch(task_id) or not board_db.is_file():
         return {"runs": []}
-    with _read_only(board_db) as kanban:
+    with closing(_read_only(board_db)) as kanban:
         runs = kanban.execute(
             "SELECT id, profile, status, outcome, started_at, ended_at FROM task_runs WHERE task_id = ? "
             + ("AND id = ? " if run_id is not None else "") + "ORDER BY started_at DESC LIMIT ?",
             (task_id, *([run_id] if run_id is not None else []), MAX_RUNS)).fetchall()
     result = []
     for run in runs:
-        profile = run["profile"] or ""
-        entry = {"id": run["id"], "profile": profile, "status": run["status"] or "", "outcome": run["outcome"] or "",
+        entry = {"id": run["id"], "profile": run["profile"] or "", "status": run["status"] or "", "outcome": run["outcome"] or "",
                  "startedAt": run["started_at"], "endedAt": run["ended_at"], "steps": [], "found": False}
         if run_id is None:
             result.append(entry)
             continue
-        state = home / "profiles" / profile / "state.db"
-        if PROFILE.fullmatch(profile) and state.is_file() and not state.is_symlink():
-            try:
-                with _read_only(state) as conn:
-                    session_id = _session_for(conn, task_id, float(run["started_at"]))
-                    if session_id:
-                        prefix = str(home.resolve()) + "/"
-                        with directory(home) as root, profile_directory(root, profile) as folder:
-                            clean = redactor(root, folder)
-                        steps = _steps(conn, session_id, clean)
-                        for step in steps:
-                            if step["kind"] == "tool":
-                                step["text"] = step["text"].replace(prefix, "")
-                        entry["steps"], entry["found"] = steps, True
-            except (OSError, sqlite3.Error):
-                pass  # Without the saved credentials nothing can be left out, so the steps stay hidden.
+        try:
+            with _saved_run(home, task_id, run) as saved:
+                if saved:
+                    prefix = str(home.resolve()) + "/"
+                    steps = _steps(*saved)
+                    for step in steps:
+                        if step["kind"] == "tool":
+                            step["text"] = step["text"].replace(prefix, "")
+                    entry["steps"], entry["found"] = steps, True
+        except (OSError, sqlite3.Error):
+            pass  # Without the saved credentials nothing can be left out, so the steps stay hidden.
         result.append(entry)
     return {"runs": result}
+
+
+def newest_messages(home: Path, board_db: Path, task_id: str, describe: Callable[[object], list[tuple[str, str]]],
+                    cursor: str = "") -> dict | None:
+    """What a task's newest run has written so far, for a screen that follows it: each of its messages, oldest first, as
+    what it thought (or said, when it kept no thoughts) and its tool calls, each a name and what ``describe`` says of it.
+    Credentials are left out of both. ``cursor`` comes from the answer before and leaves out what the screen has. None
+    until the task has run."""
+    if not TASK.fullmatch(task_id) or not board_db.is_file():
+        return None
+    with closing(_read_only(board_db)) as kanban:
+        run = kanban.execute("SELECT id, profile, started_at, ended_at FROM task_runs WHERE task_id = ? "
+                             "ORDER BY started_at DESC, id DESC LIMIT 1", (task_id,)).fetchone()
+    if run is None:
+        return None
+    seen_run, _, seen = cursor.partition(":")
+    last = int(seen) if seen_run == str(run["id"]) and seen.isdigit() else 0
+    messages: list[dict] = []
+    with _saved_run(home, task_id, run) as saved:
+        if saved:
+            conn, session_id, clean = saved
+            root = str(home.resolve())
+            rows = conn.execute(
+                "SELECT id, content, tool_calls, reasoning, reasoning_content FROM messages WHERE session_id = ? "
+                "AND role = 'assistant' AND active = 1 AND id > ? ORDER BY id DESC LIMIT ?",
+                (session_id, last, NEWEST_MESSAGES)).fetchall()
+            for row in reversed(rows):
+                thought = row["reasoning_content"] or row["reasoning"] or _content(row["content"])
+                thought = clean(thought.strip()[:LIMITS["live"] + MARGIN]).replace(root + "/", "").replace(root, "the workspace")
+                messages.append({"thought": _clip(thought, LIMITS["live"]),
+                                 "calls": [(name[:80], clean(text)) for name, text in describe(row["tool_calls"])]})
+                last = row["id"]
+    return {"startedAt": run["started_at"], "endedAt": run["ended_at"], "cursor": f"{run['id']}:{last}", "messages": messages}

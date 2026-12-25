@@ -4,7 +4,7 @@ import json
 import sqlite3
 
 from hermes_cli.oma_workspace import task_trace as task_trace_module
-from hermes_cli.oma_workspace.task_trace import task_trace
+from hermes_cli.oma_workspace.task_trace import newest_messages, task_trace
 
 
 def _board(path, runs):
@@ -17,8 +17,9 @@ def _board(path, runs):
 
 
 def _profile(home, name, sessions):
-    (home / "profiles" / name).mkdir(parents=True)
-    conn = sqlite3.connect(home / "profiles" / name / "state.db")
+    folder = home if name == "default" else home / "profiles" / name
+    folder.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(folder / "state.db")
     conn.execute("CREATE TABLE sessions (id TEXT PRIMARY KEY, source TEXT, started_at REAL)")
     conn.execute("CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, role TEXT, content TEXT, "
                  "tool_calls TEXT, tool_name TEXT, reasoning TEXT, reasoning_content TEXT, timestamp REAL, active INTEGER)")
@@ -83,6 +84,32 @@ def test_credentials_stay_out_of_every_step(tmp_path):
     (tmp_path / ".env").symlink_to(tmp_path / "elsewhere")
     [hidden] = task_trace(tmp_path, board, "t_abc", 1)["runs"]
     assert hidden["steps"] == [] and hidden["found"] is False
+
+
+def test_a_screen_follows_the_newest_run_from_where_it_left_off(tmp_path):
+    board = tmp_path / "kanban.db"
+    _board(board, [(1, "t_abc", "default", "done", "completed", 1000, 1100), (2, "t_abc", "default", "running", None, 2000, None)])
+    saved, token = "plain-words-listmonk", "ghp_" + "a1B2" * 9
+    (tmp_path / ".env").write_text(f"LISTMONK_API_KEY={saved}\n")
+    call = json.dumps([{"function": {"name": "terminal", "arguments": "{}"}}])
+    asked = ("user", "Work on kanban task t_abc", None, None, None)
+    thought = f"The key {saved} and the token {token} are in {tmp_path.resolve()}/oma/brand."
+    _profile(tmp_path, "default", [
+        ("s-run1", "kanban", 1001, [asked, ("assistant", "", None, None, "An older try.")]),
+        ("s-run2", "kanban", 2001, [asked, ("assistant", "", call, None, thought), ("tool", "palette", None, "terminal", None),
+                                    ("assistant", "Only words, no thoughts.", None, None, None)])])
+
+    def newest(cursor="", task="t_abc"):
+        return newest_messages(tmp_path, board, task, lambda raw: [("terminal", f"Checked {saved}")] if raw else [], cursor)
+
+    first = newest()
+    assert (first["startedAt"], first["endedAt"]) == (2000, None)
+    assert [message["thought"] for message in first["messages"]] == [
+        "The key [redacted] and the token ghp_a1...a1B2 are in oma/brand.", "Only words, no thoughts."]
+    assert [message["calls"] for message in first["messages"]] == [[("terminal", "Checked [redacted]")], []]
+    assert newest(first["cursor"]) == {**first, "messages": []}, "nothing new"
+    assert newest("1:999")["messages"] == first["messages"], "a new run is told from its start"
+    assert newest(task="t_none") is None
 
 
 def test_unknown_tasks_and_profiles_return_nothing(tmp_path):

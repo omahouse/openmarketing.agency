@@ -493,6 +493,38 @@ def onboarding_activity(home: Path) -> dict:
     return {"items": items[-ACTIVITY_ITEMS:], "totals": totals}
 
 
+def onboarding_thinking(home: Path, campaign_id: str, cursor: str = "") -> dict:
+    """What OMA thinks and does for a picked campaign now, for the screen its owner waits on: the card that writes its plan
+    (``plan``) or, until that one starts, the card of the brand's look it waits for. A thought goes out as it was written,
+    without credentials; a tool call only as its name and what ``_describe`` says of it."""
+    from .task_trace import newest_messages
+
+    setup = next((entry for entry in onboarding_progress(home)["setup"] if entry["campaignId"] == campaign_id), None)
+    if setup is None:
+        raise WorkspaceError(404, "This campaign isn’t being set up.")
+
+    def describe(raw: object) -> list[tuple[str, str]]:
+        return [(name, text) for name, arguments in _calls(raw) for _, text in _describe(name, arguments) or [("", "")]]
+
+    try:
+        with connect_closing(board=BOARD) as conn:
+            tasks = {key[1]: task for task in kanban_db.list_tasks(conn)
+                     if task.created_by == BOARD and (key := KEY.fullmatch(task.idempotency_key or ""))}
+        started = [key for key in (setup["card"], *LOOK) if key in tasks and tasks[key].started_at]
+        card = next((key for key in started if key == setup["card"] or tasks[key].status == "running"), None)
+        run = newest_messages(home, kanban_db.kanban_db_path(board=BOARD), tasks[card].id, describe, cursor) if card else None
+    except (OSError, sqlite3.Error):
+        raise WorkspaceError(503, "Could not read what OMA is working on.") from None
+    steps = []
+    for message in run["messages"] if run else ():
+        if message["thought"]:
+            steps.append({"kind": "thought", "name": "", "text": message["thought"]})
+        steps += [{"kind": "tool", "name": name, "text": text} for name, text in message["calls"]]
+    return {"state": setup["state"], "card": "plan" if card == setup["card"] else card, "steps": steps,
+            **({key: run[key] for key in ("startedAt", "endedAt", "cursor")} if run
+               else {"startedAt": None, "endedAt": None, "cursor": ""})}
+
+
 # The brand's own collected posts, for the progress screen's preview.
 
 POST_PLATFORM = re.compile(r"[a-z]{1,20}")
