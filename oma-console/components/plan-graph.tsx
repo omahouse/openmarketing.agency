@@ -1,6 +1,7 @@
 /**
- * A plan as the setup chat draws it before a campaign starts: its few steps as cards, each with its tool, what it does,
- * who does it and how often, joined by lines. `PlanWindow` is the peek in the chat, which opens the whole plan in a dialog.
+ * A plan as the setup chat draws it before a campaign starts: the same steps as its Plan page, each a card with its tool,
+ * what it does, who does it and how often, joined by lines. `PlanWindow` is the peek in the chat, which opens the whole
+ * plan in a dialog.
  */
 
 "use client";
@@ -13,7 +14,7 @@ import { roleLabel } from "@/components/design-system";
 import type { PlanFlowAgent, PlanFlowTool } from "@/components/plan-flow";
 import { glyphIcons } from "@/components/plan-flow-glyphs";
 import { ToolLogo } from "@/components/tool-logo";
-import { GRAPH_WIDTH, layoutPlanGraph, PERSON, planCards, planRhythm, stepTools, type GraphNode, type PlanCard, type PlanFlow } from "@/lib/plan-flow";
+import { GRAPH_WIDTH, layoutPlanGraph, loopRhythm, PERSON, stepTools, type GraphNode, type PlanFlow, type PlanFlowStep } from "@/lib/plan-flow";
 import "./plan-graph.css";
 
 export type PlanDrawing = {
@@ -30,10 +31,10 @@ export type PlanDrawing = {
 const words = (id: string) => id.replace(/[-_]+/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
 const steps = (count: number) => `${count} ${count === 1 ? "step" : "steps"}`;
 
-function Tile({ card, tools }: { card: PlanCard; tools: PlanDrawing["tools"] }) {
-  const [id, ...more] = stepTools(card);
+function Tile({ step, tools }: { step: PlanFlowStep; tools: PlanDrawing["tools"] }) {
+  const [id, ...more] = stepTools(step);
   if (!id) {
-    const Icon = glyphIcons[card.glyph!];
+    const Icon = glyphIcons[step.glyph!];
     return <span className="plan-graph-tile"><Icon size={18} strokeWidth={2} aria-hidden="true" /></span>;
   }
   const tool = tools[id] ?? { name: words(id), slug: null };
@@ -44,28 +45,25 @@ function Tile({ card, tools }: { card: PlanCard; tools: PlanDrawing["tools"] }) 
   );
 }
 
-/** Who does the card's work: the first of them by name, and how many more help. */
-function Crew({ card, agents }: { card: PlanCard; agents: PlanDrawing["agents"] }) {
-  const each = card.agents.map((agent) => agent === PERSON ? { label: "You", mascot: "you" }
-    : agents[agent] ?? { label: roleLabel(words(agent)), mascot: undefined });
-  // The team lead goes by several role names.
-  const [first, ...more] = new Map(each.map((member) => [member.label, member])).values();
+/** Who does the step. */
+function Who({ step: { agent }, agents }: { step: PlanFlowStep; agents: PlanDrawing["agents"] }) {
+  const { label, mascot } = agent === PERSON ? { label: "You", mascot: "you" } : agents[agent] ?? { label: roleLabel(words(agent)), mascot: undefined };
   return (
     <>
-      <span className="plan-graph-face" data-mascot={first.mascot ?? "stone"} aria-hidden="true">{first.label.slice(0, 1)}</span>
-      <b title={more.length ? [first, ...more].map(({ label }) => label).join(", ") : undefined}><span>{first.label}</span>{more.length > 0 && ` +${more.length}`}</b>
+      <span className="plan-graph-face" data-mascot={mascot ?? "stone"} aria-hidden="true">{label.slice(0, 1)}</span>
+      <b>{label}</b>
     </>
   );
 }
 
-function Step({ node: { card, index, needs, x, y, w, h }, plan }: { node: GraphNode; plan: PlanDrawing }) {
+function Step({ node: { step, index, approval, needs, x, y, w, h }, plan }: { node: GraphNode; plan: PlanDrawing }) {
   const box = { left: x, top: y, width: w, height: h };
-  if (card.kind === "approve") {
+  if (approval) {
     return (
       <li className="plan-graph-review" style={box}>
         <span className="plan-graph-review-top">
           <span className="plan-graph-you" aria-hidden="true">You</span>
-          <span><b>{card.title}</b><small>In Approvals · nothing goes out</small></span>
+          <span><b>{step.title}</b><small>In Approvals · nothing goes out</small></span>
         </span>
         <span className="plan-graph-review-ways"><span>Approve</span><span>Ask for changes</span></span>
       </li>
@@ -74,15 +72,15 @@ function Step({ node: { card, index, needs, x, y, w, h }, plan }: { node: GraphN
   return (
     <li className="plan-graph-step" style={box} data-first={index === 0 || undefined} data-needs={needs || undefined}>
       <span className="plan-graph-head">
-        <Tile card={card} tools={plan.tools} />
-        <b>{card.title}</b>
+        <Tile step={step} tools={plan.tools} />
+        <b>{step.title}</b>
         <span className="plan-graph-turn">{index === 0 ? "Now" : "Next"}</span>
       </span>
-      <span className="plan-graph-text">{card.text}</span>
+      <span className="plan-graph-text">{step.text}</span>
       {needs && <span className="plan-graph-needs">Connect in step 4</span>}
       <span className="plan-graph-foot">
-        <Crew card={card} agents={plan.agents} />
-        {card.when && <span className="plan-graph-when">{card.when}</span>}
+        <Who step={step} agents={plan.agents} />
+        {step.when && <span className="plan-graph-when">{step.when}</span>}
       </span>
     </li>
   );
@@ -91,13 +89,10 @@ function Step({ node: { card, index, needs, x, y, w, h }, plan }: { node: GraphN
 /** The drawing, scaled down to `width` (and `height`, when it must fit one). It never grows past its own size. */
 function PlanGraph({ plan, width, height }: { plan: PlanDrawing; width: number; height?: number }) {
   const { flow, unconnected } = plan;
-  const { layout, rhythm } = useMemo(() => {
+  const layout = useMemo(() => {
     const missing = new Set(unconnected);
-    const cards = planCards(flow);
-    const often = planRhythm(cards);
     // Under two thirds of its size the words are too small to read, so the steps stand in one column instead.
-    return { rhythm: often, layout: layoutPlanGraph({ cards, loop: flow.loop && [flow.loop, often].filter(Boolean).join(" · ") },
-      width >= GRAPH_WIDTH * 0.62 ? GRAPH_WIDTH : width, (card) => stepTools(card).some((id) => missing.has(id))) };
+    return layoutPlanGraph(flow, width >= GRAPH_WIDTH * 0.62 ? GRAPH_WIDTH : width, (step) => stepTools(step).some((id) => missing.has(id)));
   }, [flow, width, unconnected]);
   const count = layout.nodes.length;
   const wide = layout.columns > 1 || count === 1;
@@ -105,7 +100,7 @@ function PlanGraph({ plan, width, height }: { plan: PlanDrawing; width: number; 
   return (
     <div className="plan-graph" style={{ width: layout.width * scale, height: layout.height * scale }}>
       <div className="plan-graph-host" style={{ width: layout.width, height: layout.height, scale } as CSSProperties}>
-        <div className="plan-graph-count">{steps(count)}<span aria-hidden="true">&nbsp;&nbsp;·&nbsp;&nbsp;</span>{flow.loop ? ["repeats", rhythm].filter(Boolean).join(" ") : "runs once"}</div>
+        <div className="plan-graph-count">{steps(count)}<span aria-hidden="true">&nbsp;&nbsp;·&nbsp;&nbsp;</span>{flow.loop ? ["repeats", loopRhythm(flow)].filter(Boolean).join(" ") : "runs once"}</div>
         <svg className="plan-graph-lines" width={layout.width} height={layout.height} aria-hidden="true">
           {layout.edges.map(({ path, tone }) => <path key={path} d={path} data-tone={tone} />)}
         </svg>
@@ -113,8 +108,8 @@ function PlanGraph({ plan, width, height }: { plan: PlanDrawing; width: number; 
         <svg className="plan-graph-lines" data-ends width={layout.width} height={layout.height} aria-hidden="true">
           {layout.edges.map(({ path, tone, ends }) => tone !== "loop" && ends.map(({ x, y }) => <circle key={`${path} ${x} ${y}`} cx={x} cy={y} r={3.6} data-tone={tone} />))}
         </svg>
-        {layout.pills.map(({ x, y, text, tone }) => (
-          <span key={`${tone}-${text}-${y}`} className="plan-graph-pill" data-tone={tone} style={{ left: x, top: y }}>
+        {layout.pills.map(({ x, y, text, tone, side }) => (
+          <span key={`${tone}-${text}-${y}`} className="plan-graph-pill" data-tone={tone} data-side={side} style={{ left: x, top: y }}>
             {text}
           </span>
         ))}
@@ -158,7 +153,7 @@ export function PlanWindow({ name, plan }: { name: string; plan: PlanDrawing }) 
       <div className="plan-graph-window-card"><div ref={ref}><PlanGraph plan={plan} width={width} /></div></div>
       <span className="plan-graph-window-fade" aria-hidden="true" />
       <PlanDialog name={name} plan={plan} open={open} onOpenChange={setOpen}
-        trigger={<button type="button" className="plan-graph-open"><OpenIcon />Open full plan <span>· {steps(planCards(plan.flow).length)}</span></button>} />
+        trigger={<button type="button" className="plan-graph-open"><OpenIcon />Open full plan <span>· {steps(plan.flow.steps.length)}</span></button>} />
     </div>
   );
 }
@@ -177,7 +172,7 @@ export function PlanDialog({ name, plan, open, onOpenChange, trigger }: {
             <div>
               <Dialog.Title>Full plan · {name}</Dialog.Title>
               <Dialog.Description>
-                {steps(planCards(plan.flow).length)}. Your team runs them in order{plan.approves ? ", and nothing goes out until you approve." : "."}
+                {steps(plan.flow.steps.length)}. Your team runs them in order{plan.approves ? ", and nothing goes out until you approve." : "."}
               </Dialog.Description>
             </div>
             <Dialog.Close className="plan-graph-dialog-close" aria-label="Close"><X size={20} strokeWidth={2.16} aria-hidden="true" /></Dialog.Close>

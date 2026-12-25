@@ -18,8 +18,8 @@ test("reads the same flow from YAML, JSON, an object or a campaign config that c
   const read = flow();
   assert.equal(read.steps.length, 6);
   assert.deepEqual(read.steps[0], {
-    title: "Search Console", text: "Connects the site's property and reads what Google indexes.", agent: "orchestrator",
-    tool: "google-search-console", when: "First", handoff: "Index data", from: [4],
+    title: "Search Console", text: "Reads which pages Google indexes and which ones slipped.", agent: "orchestrator",
+    tool: "google-search-console", when: "Weekly", handoff: "Index data", from: [4],
   });
   assert.equal(read.loop, "Next week");
   assert.deepEqual(parsePlanFlow(JSON.stringify(read)), { ok: true, flow: read });
@@ -76,6 +76,11 @@ test("snakes the nodes through rows of three, each hand-off on the line between 
   const five = layoutPlanFlow({ ...flow(), steps: flow().steps.slice(0, 5) });
   assert.equal(five.loopCloses, false);
   assert.equal(five.edges.length, 4);
+  // Set-up happens once: the loop closes on the card after it when the last one stands under that, and never on set-up.
+  const [first, ...rest] = flow().steps;
+  const after = (count: number) => layoutPlanFlow({ ...flow(), steps: [{ ...first, when: "First" }, ...rest].slice(0, count) });
+  assert.equal(after(6).loopCloses, false);
+  assert.deepEqual(after(5).edges.at(-1), { x1: 435.5, y1: 168, x2: 435.5, y2: 72, after: 4, loop: true });
   const noLoop = layoutPlanFlow({ ...flow(), loop: undefined });
   assert.equal(noLoop.pills.length, 5);
   assert.equal(noLoop.loopCloses, false);

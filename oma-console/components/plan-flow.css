@@ -90,21 +90,21 @@
 .pf-detail p { margin: 0; color: #14232e; font-size: 13.5px; line-height: 19px; }
 .pf-detail ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-left: 18px; color: #6b7680; font-size: 12.5px; line-height: 17px; }
 
-/* At rest the loop is fully drawn. With a loop, the work is back at the first node, which stays lit. */
-.pf[data-loop] .pf-steps > li[data-first] > .pf-node { box-shadow: var(--pf-lit); }
+/* At rest the loop is fully drawn. With a loop, the work is back at the node it starts over at, which stays lit. */
+.pf[data-loop] .pf-steps > li[data-again] > .pf-node { box-shadow: var(--pf-lit); }
 
 /* One run: before it starts the nodes wait faded and the lines grey; each node lights in turn (its --pf-at delay),
    and each line and its label as the work passes them. */
 .pf[data-state="armed"] .pf-node { opacity: 0.35; }
-.pf[data-state="armed"] .pf-steps > li[data-first] > .pf-node { box-shadow: var(--pf-rest); }
+.pf[data-state="armed"] .pf-steps > li[data-again] > .pf-node { box-shadow: var(--pf-rest); }
 .pf[data-state="armed"] .pf-edge { stroke: #c9c2b8; stroke-width: 1.5; opacity: 0.5; }
 .pf[data-state="armed"] .pf-pill { opacity: 0.45; border-color: #e3ded6; }
 .pf[data-state="armed"] .pf-ports > i { opacity: 0.5; }
 .pf:is([data-state="playing"], [data-state="paused"]) .pf-node {
   animation: pf-show 200ms ease-out var(--pf-at) backwards, pf-wake var(--pf-dur) linear var(--pf-at);
 }
-/* With a loop, the first node lights again once the work comes back round, and stays lit. */
-.pf[data-loop]:is([data-state="playing"], [data-state="paused"]) .pf-steps > li[data-first] > .pf-node {
+/* With a loop, the node it starts over at lights again once the work comes back round, and stays lit. */
+.pf[data-loop]:is([data-state="playing"], [data-state="paused"]) .pf-steps > li[data-again] > .pf-node {
   box-shadow: var(--pf-rest);
   animation: pf-show 200ms ease-out var(--pf-at) backwards, pf-wake var(--pf-dur) linear var(--pf-at),
     pf-return 240ms ease-out var(--pf-again) forwards;

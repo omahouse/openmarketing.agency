@@ -26,7 +26,7 @@ import {
 } from "@/lib/campaign-tools-view";
 import type { GuidedCampaign } from "@/lib/first-campaign";
 import { openComposioSignIn } from "@/lib/open-composio-sign-in";
-import { planCards, stepTools } from "@/lib/plan-flow";
+import { stepTools } from "@/lib/plan-flow";
 import type { BadgeHandling, CampaignAppLogin, CampaignMode, CampaignToolConnections, IntegrationBinding, ToolIntegration } from "@/lib/server/agent-workspace";
 import { useCampaignTools } from "@/lib/use-campaign-tools";
 import "@/components/app-login.css";
@@ -132,7 +132,7 @@ function Tools({ campaign, drawing, initial, appLogin, badges, savedRevision, on
   const ready = Boolean(data) && !missing.length;
   const tell = useEffectEvent(onReady);
   useEffect(() => { tell(ready); }, [ready]);
-  const steps = drawing ? planCards(drawing.flow).length : 0;
+  const steps = drawing?.flow.steps.length ?? 0;
   return (
     <>
       {ready ? <p>Everything is connected. Start the campaign when you’re ready.</p> : (
