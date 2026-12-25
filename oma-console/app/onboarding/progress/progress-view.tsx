@@ -420,32 +420,30 @@ function Channels({ names }: { names: string[] }) {
   );
 }
 
+/** Every campaign of the plan: it has six at most, and the card grows with them. */
 function CampaignRows({ campaigns }: { campaigns: CampaignPreview[] }) {
   return (
-    <>
-      <Section label="Campaigns">
-        <p className="flow-card-lead">{campaignCount(campaigns.length)} from your playbook. You’ll pick which to draft next.</p>
-        <ol className="flow-campaigns">
-          {campaigns.slice(0, 3).map((campaign) => (
-            <li key={campaign.id}>
-              <span className="flow-campaign-top">
-                <strong>{campaign.name}</strong>
-                {campaign.team.length > 0 && (
-                  <CrewStack size={20} roles={campaign.team.slice(0, 3).map(({ role, lead }) => lead ? "Team lead" : role)}
-                    label={`${campaign.team.length} ${campaign.team.length === 1 ? "agent" : "agents"}`} />
-                )}
-              </span>
-              {campaign.tools.length > 0 && (
-                <span className="flow-channels">
-                  {campaign.tools.slice(0, 3).map((tool) => <span key={tool}><span className="flow-channel-mark"><ChannelMark name={tool} size={11} /></span>{tool}</span>)}
-                </span>
+    <Section label="Campaigns">
+      <p className="flow-card-lead">{campaignCount(campaigns.length)} from your playbook. You’ll pick which to draft next.</p>
+      <ol className="flow-campaigns">
+        {campaigns.map((campaign) => (
+          <li key={campaign.id}>
+            <span className="flow-campaign-top">
+              <strong>{campaign.name}</strong>
+              {campaign.team.length > 0 && (
+                <CrewStack size={20} roles={campaign.team.slice(0, 3).map(({ role, lead }) => lead ? "Team lead" : role)}
+                  label={`${campaign.team.length} ${campaign.team.length === 1 ? "agent" : "agents"}`} />
               )}
-            </li>
-          ))}
-        </ol>
-      </Section>
-      {campaigns.length > 3 && <p className="flow-card-quiet">And {campaigns.length - 3} more on the next screen.</p>}
-    </>
+            </span>
+            {campaign.tools.length > 0 && (
+              <span className="flow-channels">
+                {campaign.tools.slice(0, 3).map((tool) => <span key={tool}><span className="flow-channel-mark"><ChannelMark name={tool} size={11} /></span>{tool}</span>)}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </Section>
   );
 }
 
