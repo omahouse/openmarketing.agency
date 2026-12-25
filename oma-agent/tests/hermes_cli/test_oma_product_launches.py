@@ -1,6 +1,6 @@
 """Exercise product launches: the launch catalog, forced approval, delivery, and the launch page OMA keeps."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import json
 from pathlib import Path
 import re
@@ -13,7 +13,8 @@ from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.kanban_db_dispatch import dispatch_once
 from hermes_cli.oma_campaigns import (
-    connection_state, directory_ledger, directory_listings, launch_catalog, launch_film, launches, publications,
+    connection_state, directory_ledger, directory_listings, launch_catalog, launch_film, launches, owner_posts, publications,
+    quota, skips,
 )
 from hermes_cli.oma_campaigns.directory_provider import DirectoryProviderError
 from hermes_cli.oma_campaigns.directory_web import load_catalog, web_directory
@@ -22,6 +23,7 @@ from hermes_cli.oma_campaigns.launch_producthunt import validate_details as prod
 from hermes_cli.oma_campaigns.launch_tinylaunch import TinyLaunchProvider
 from hermes_cli.oma_campaigns.launch_tinylaunch import validate_details as tinylaunch_details
 from hermes_cli.oma_campaigns.source import read_mapping
+from hermes_cli.oma_campaigns.storage import connect_campaign_data
 from tests.oma_campaign_fixtures import bundle
 
 AUTHOR = "demo__worker"
@@ -61,15 +63,21 @@ def launch_campaign(bundle):
     return home, path
 
 
+def _start_publisher():
+    """The board starts the publisher's next card. It ends each card after its delivery; one card per profile runs at a
+    time."""
+    with connect_closing(board="campaign-demo") as conn:
+        for card in kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER):
+            assert kanban_db.complete_task(conn, card.id, summary="Done.", expected_run_id=card.current_run_id)
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
+
+
 def _approve(home, payload):
     saved = publications.save_publication(home, "demo", AUTHOR, payload)
     approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
                                                 schedule_version=saved["schedule_version"])
+    _start_publisher()
     with connect_closing(board="campaign-demo") as conn:
-        # The publisher ends each card after its delivery; one card per profile runs at a time.
-        for card in kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER):
-            assert kanban_db.complete_task(conn, card.id, summary="Done.", expected_run_id=card.current_run_id)
-        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
         body = conn.execute("SELECT body FROM tasks WHERE id = ?", (approved["task_id"],)).fetchone()[0]
     return saved["id"], body
 
@@ -424,6 +432,171 @@ def test_the_films_upload_waits_in_approvals_for_youtube_to_be_connected(film_ca
     _connect(path, "gmail", "youtube")
     assert publications.approve_publication(home, "demo", saved["id"], 1, "operator",
                                             schedule_version=saved["schedule_version"])["status"] == "approved"
+
+
+def _yes(home, film):
+    return publications.approve_publication(home, "demo", film["id"], film["revision"], "operator",
+                                            schedule_version=film["schedule_version"])
+
+
+def _no(home, film, **skip):
+    return publications.delete_publication(home, "demo", film["id"], film["revision"], "operator", skip=skip)
+
+
+def _lead_heard():
+    """Everything the team lead was told about the owner's noes: the cards, and what was added to one before it started."""
+    with connect_closing(board="campaign-demo") as conn:
+        cards = [card for card in kanban_db.list_tasks(conn) if card.created_by == skips.AUTHOR]
+        return "\n\n".join([card.body for card in cards]
+                           + [comment.body for card in cards for comment in kanban_db.list_comments(conn, card.id)])
+
+
+def test_in_every_mode_the_owner_is_asked_about_the_film_and_a_yes_has_no_deadline(film_campaign, monkeypatch):
+    """Nobody else says they like it: not yolo, and not YouTube being connected. The owner may answer the next day."""
+    home, path = film_campaign
+    atomic_config_write(path, {**read_mapping(path), "mode": "yolo"})
+    _connect(path, "gmail")
+    film = publications.save_publication(home, "demo", AUTHOR, _upload())
+    assert (film["status"], film["approval"], film["launch_film"]) == ("pending_approval", None, True)
+    _connect(path, "gmail", "youtube")
+    assert publications.release_connection_holds(home, "demo") == []
+    # Any other video of a yolo campaign still goes out by itself.
+    other = publications.save_publication(home, "demo", AUTHOR, _upload(title="A second video", text="Another story.", media=[
+        {"asset_id": "clip", "kind": "video", "alt_text": "A clip.", "url": "https://cdn.example/clip.mp4"}]))
+    assert other["status"] == "approved" and "launch_film" not in other
+
+    later = datetime.fromisoformat(publications._now()) + timedelta(hours=30)
+    monkeypatch.setattr(publications, "_now", later.isoformat)
+    with connect_campaign_data(path.parent) as conn:
+        assert conn is not None
+        [row] = conn.execute(publications._SELECT + " WHERE p.id = ?", (film["id"],)).fetchall()
+    assert quota._expired_at(row, json.loads(row["draft"]), later) is None  # so the plan makes no second one
+    said = _yes(home, film)
+    assert said["status"] == "approved" and said["task_id"]
+
+
+def test_a_no_that_says_what_to_change_has_the_film_made_again_every_time(film_campaign):
+    """Any other draft is made again once. A launch has one film, so a second no doesn't leave it out."""
+    home, _ = film_campaign
+    film = publications.save_publication(home, "demo", AUTHOR, _upload())
+    for words in ("Show the product sooner.", "The music is too loud.", "The last line is hard to read."):
+        assert _no(home, film, note=words, remake=True)["remake"] is True
+        heard = _lead_heard()
+        assert f"> {words}" in heard and f"save --remake-of {film['id']}`, and the owner is asked again" in heard
+        assert "Leave the idea out: don't make it again." not in heard
+        film = publications.save_publication(home, "demo", AUTHOR, _upload(), remake_of=film["id"])
+        assert (film["status"], film["remade_after"]["note"]) == ("pending_approval", words)
+    assert _yes(home, film)["status"] == "approved"
+
+
+@pytest.mark.parametrize("button", ["Launch without a film", "Delete"])
+def test_a_no_with_nothing_to_change_launches_without_a_film(film_campaign, button):
+    """The launch page waits for the film's link, so the team lead hears of this no too, whichever button it came from,
+    and nobody asks for a link."""
+    home, _ = film_campaign
+    film = publications.save_publication(home, "demo", AUTHOR, _upload())
+    if button == "Delete":
+        assert publications.delete_publication(home, "demo", film["id"], 1, "operator")["stopped"] == "rejected"
+    else:
+        assert _no(home, film)["remake"] is False
+    heard = _lead_heard()
+    assert "the launch goes without a film" in heard and "`without_video: true`" in heard
+    assert "don't ask the owner to upload one or for a link" in heard
+    with pytest.raises(publications.PublicationError, match="didn't ask for this draft to be made again|skipped no draft"):
+        publications.save_publication(home, "demo", AUTHOR, _upload(), remake_of=film["id"])
+
+
+def test_words_alone_ask_for_a_new_film(film_campaign):
+    """A screen that sends the owner's words without "make a better one" never launches without a film by mistake."""
+    home, _ = film_campaign
+    film = publications.save_publication(home, "demo", AUTHOR, _upload())
+    assert _no(home, film, note="Show the product sooner.")["remake"] is True
+    assert "the owner wants it changed" in _lead_heard()
+
+
+def test_why_they_stopped_the_film_after_their_yes_is_what_to_change(film_campaign):
+    """From a chat the owner can still stop an upload they said yes to. Their reason has the film made again."""
+    home, _ = film_campaign
+    film = publications.save_publication(home, "demo", AUTHOR, _upload())
+    _yes(home, film)
+    owner_posts.cancel(home, "demo", film["id"], "operator", "The price in it is wrong.", False)
+    heard = _lead_heard()
+    assert "> The price in it is wrong." in heard and "the launch goes without a film" not in heard
+    again = publications.save_publication(home, "demo", AUTHOR, _upload(), remake_of=film["id"])
+    assert (again["status"], again["remade_after"]["note"]) == ("pending_approval", "The price in it is wrong.")
+
+
+def test_a_yes_after_launching_without_a_film_still_puts_it_in_the_page(film_campaign):
+    """They refused the film, then put it back from History and said yes: their last word counts, and the page comes to
+    them again with the film in it."""
+    home, _ = film_campaign
+    film = publications.save_publication(home, "demo", AUTHOR, _upload())
+    _no(home, film)
+    page = publications.save_publication(home, "demo", AUTHOR, _page_without_film(without_video=True))
+    assert _saved(home, page["id"]) == ("pending_approval", None)
+    back = publications.restore_publication(home, "demo", film["id"], "operator")
+    assert back["status"] == "pending_approval"
+    said = _yes(home, back)
+    _start_publisher()
+    token = publications.claim_publication(home, "demo", PUBLISHER, film["id"], said["revision"])["claim_token"]
+    out = publications.finish_publication(home, "demo", PUBLISHER, film["id"], said["revision"], token, FILM_OUT)
+    assert out["launch_page"] == {"id": page["id"], "revision": 2, "status": "pending_approval"}
+    assert _saved(home, page["id"]) == ("pending_approval", FILM_LINK)
+
+
+def test_a_page_told_to_go_without_the_film_after_the_yes_stays_without_it(film_campaign):
+    """The other way round: the owner changed their mind while the film was on its way to YouTube."""
+    home, _ = film_campaign
+    publication_id, _body = _approve(home, _upload())
+    token = publications.claim_publication(home, "demo", PUBLISHER, publication_id, 1)["claim_token"]
+    page = publications.save_publication(home, "demo", AUTHOR, _page_without_film(without_video=True))
+    out = publications.finish_publication(home, "demo", PUBLISHER, publication_id, 1, token, FILM_OUT)
+    assert "launch_page" not in out and _saved(home, page["id"]) == ("pending_approval", None)
+
+
+def test_a_chat_asks_whether_the_owner_likes_the_film_and_takes_a_late_yes(film_campaign, monkeypatch):
+    from gateway import oma_alert_actions
+    from hermes_cli.oma_workspace import approval_rounds
+    from hermes_cli.oma_workspace.attention import read_attention
+
+    home, _ = film_campaign
+    # However late a writer sets it, the question doesn't wait for the day's round of drafts.
+    ahead = (datetime.fromisoformat(publications._now()) + timedelta(days=3)).isoformat()
+    film = publications.save_publication(home, "demo", AUTHOR, {**_upload(), "scheduled_at": ahead})
+    items = read_attention(home, "approval")[0]
+    assert approval_rounds.split(home, items) == (items, [])
+    alert = oma_alert_actions.build_alert("approval", items[0], "https://oma.example")
+    assert alert.text.startswith("🎬 Do you like this film?\n\n")
+    assert "If yes, OMA uploads it to YouTube and uses it in your Product Hunt launch." in alert.text
+    assert "Watch it in OMA, or say there what to change: https://oma.example/approvals/demo/" in alert.text
+    assert "Release time" not in alert.text and [button.label for button in alert.buttons] == ["Yes, upload it"]
+    assert 'Reply "yes" to this message' in alert.plain_text
+
+    later = datetime.fromisoformat(ahead) + timedelta(days=1)
+    monkeypatch.setattr(publications, "_now", later.isoformat)
+    answer = oma_alert_actions._approve(home, {"key": ["demo", film["id"], 1], "schedule_version": film["schedule_version"]},
+                                        "Ana (whatsapp)")
+    assert answer.ok and "OMA uploads the film to YouTube" in answer.message
+    assert publications.get_publication(home, "demo", AUTHOR, film["id"])["status"] == "approved"
+
+
+def test_the_films_card_asked_for_in_a_chat_asks_the_same(film_campaign, monkeypatch):
+    """The owner can ask a chat what waits for them: there the film has no release time either."""
+    from gateway import oma_alert_actions
+    from hermes_cli.oma_workspace.attention import read_attention
+
+    home, _ = film_campaign
+    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "telegram")
+    monkeypatch.setenv("HERMES_SESSION_CHAT_ID", "42")
+    film = publications.save_publication(home, "demo", AUTHOR, _upload())
+    asked = owner_posts.ask(home, "demo", film["id"], "approve")
+    assert asked["post"]["goes_out"] == "when the owner says they like this film"
+    [card] = read_attention(home, "post_card")[0]
+    alert = oma_alert_actions.build_alert("post_card", card, "")
+    assert alert.text.startswith("🎬 Do you like this film?\n\n") and oma_alert_actions.FILM_YES_DOES in alert.text
+    assert [button.label for button in alert.buttons] == ["Yes, upload it"]
+    assert owner_posts.tapped(home, list(card.key), card.schedule_version, "Ana (telegram)") == launch_film.YES_SENDS
+    assert publications.get_publication(home, "demo", AUTHOR, film["id"])["status"] == "approved"
 
 
 def test_only_the_wide_film_is_the_launch_film(film_campaign):

@@ -33,8 +33,8 @@ everything in its control: the page, the people who already know the brand, the 
 2. **Make:** every public word with a pinned writing function, every image and video with a pinned asset function (see
    "Calling a function"). The designer and the video maker draw only from the captures manifest; a part the film still
    needs is taken from the brand's public pages and added to it.
-3. **Approve:** a person approves every launch page, with its gallery, in every mode. The film's YouTube upload, the
-   email and the badge follow the campaign's OMA approval mode ("Approvals").
+3. **Approve:** a person approves the film and the launch page, with its gallery, in every mode. The email and the
+   badge follow the campaign's OMA approval mode ("Approvals").
 4. **Schedule (end of week 1):** `ready.py` stage `schedule`, then the publisher submits the launch for its day.
 5. **Hand off (orchestrator):** the launch-day posts are asked of the brand's running social campaigns ("The social
    campaigns", below).
@@ -210,22 +210,31 @@ it to the brand's channel itself, whatever other campaigns the brand runs there:
    the name `?ref=launch-film-yt` ([links that people see](../../references/tracked-links.md)), and the credits the
    licences in `CREDITS.md` ask for, and the media are `film.mp4` and `cover.jpg` from the newest `launch-film`
    preview. OMA refuses it without the cover or those credits, and says what to add.
-3. **Approval:** the owner plays the film in Approvals and approves it there, under the campaign's mode. When YouTube
-   isn't connected, save the draft all the same, with the brand's channel or name as `account`: its Approve button
-   leads the owner to connect YouTube. Open no card for it, and nothing else waits meanwhile.
-4. **Out (publisher):** upload it public as soon as it is approved, as `channels/youtube.md` says ("How an upload goes
-   out").
+3. **The question (OMA):** in every mode OMA asks the owner "Do you like this film?", in Approvals, where it plays, and in
+   their chat. Their yes has no deadline: it uploads the film whenever it comes. When YouTube isn't connected, save the
+   draft all the same, with the brand's channel or name as `account`: its button leads the owner to connect YouTube.
+   Open no card for it, and nothing else waits meanwhile.
+4. **Out (publisher):** upload it public as soon as the owner said yes, as `channels/youtube.md` says ("How an upload
+   goes out").
 5. **The link:** OMA puts it into the launch page itself, and the page goes to Approvals when nothing else is missing.
    The writer leaves `video_url` out of the page and never types it.
 
 When it goes another way:
-- **The owner wants the film changed:** the video maker changes it and publishes the preview again, and the writer
-  saves the new version in the same publication (`--id`, `--revision`).
-- **The owner skips the upload, or YouTube refuses it for good:** when their reason already says what they want, do
-  that. Otherwise one card for the maker (`kind: needs_input`) with the film as a download: "Upload this to YouTube
-  and paste its youtube.com/watch?v= link here, or reply skip to launch without the film." A link goes into the page
-  as `video_url`, in its full form `https://www.youtube.com/watch?v=<id>`. On a skip the writer saves the page with
-  `without_video: true`; the review notes it once, and the launch goes on.
+- **The owner says no and what to change:** a card brings their words to the orchestrator. The video maker changes what
+  they said, keeps the rest and publishes the preview again, and the writer saves the new upload with `--remake-of <ID>`.
+  OMA asks the owner again, as often as they say no. When they asked for the change in a chat, the upload still waits
+  for them: the writer saves the new version in it (`--id`, `--revision`).
+- **The owner says no and nothing to change:** the launch goes without a film. The writer saves the page with
+  `without_video: true`, and the review notes it once. When they say yes to the film after all, OMA puts its link into the
+  page by itself, and the page comes back to Approvals.
+- **YouTube refuses the upload:** `channels/youtube.md` says what each answer means, and the publisher sends the same film
+  again once that is settled. What only the maker can settle (a channel to create, a connection that ended) is one card
+  that asks for that alone.
+- **OMA can't upload it at all** (YouTube isn't connected by the end of week 1, or refuses for good with nothing left to
+  settle): one card for the maker (`kind: needs_input`) with the film as a download: "Upload this to YouTube and paste its
+  youtube.com/watch?v= link here, or reply skip to launch without the film." Never ask this while OMA can upload the film
+  itself. A link goes into the page as `video_url`, in its full form `https://www.youtube.com/watch?v=<id>`. On a skip the
+  writer saves the page with `without_video: true`; the review notes it once, and the launch goes on.
 - **The film went out without its own cover:** the maker verifies the channel (the profile kit asks for it), and the
   publisher then sets the cover. That is an edit to a live video, so it needs no new approval.
 
@@ -299,7 +308,7 @@ goal becomes signups and a lasting page. The recap says so plainly.
   can't take a missing part. Save it as the parts arrive, and never tell the maker the page is waiting for approval
   before then. Approvals shows it laid out like the Product Hunt launch page, and the maker edits the first comment
   there before approving.
-- A person approves the launch page, with its gallery, in every mode. The film (as its YouTube upload), the launch
+- A person approves the film (as its YouTube upload) and the launch page, with its gallery, in every mode. The launch
   email and the badge pull request are separate approvals under the campaign's mode: in yolo mode OMA approves them
   itself. Approvals shows each as it will look, each claim with its items, and the gates passed.
 - The maker's kits are not approvals: they are cards for the maker.
@@ -377,8 +386,8 @@ A card that still has to ask puts every question in one card, each with the answ
   has.
 
 ## Fallbacks
-- The film can't go on YouTube, and the maker skips the card that asks: the launch goes on without the film ("The film on
-  YouTube").
+- The owner doesn't want the film, or it can't go on YouTube and the maker skips the card that asks: the launch goes on
+  without it ("The film on YouTube").
 - No running social campaign: the launch email, the brand's own community and the maker's own network carry the
   launch; the reach estimate says so, and the review says once that a social campaign would help. No card asks.
 - No demo account: the designer signs up for a free account itself where the product offers one, fills it with data

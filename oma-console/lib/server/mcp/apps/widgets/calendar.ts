@@ -4,6 +4,7 @@
  * card's popover (calendar-popover.tsx), whose release-time field reschedules through `schedule_publication`.
  */
 
+import { filmQuestion, filmWhen } from "../../../../launch-film";
 import type { WidgetSource } from "./types";
 
 export const calendarWidget: WidgetSource = {
@@ -508,8 +509,10 @@ export const calendarWidget: WidgetSource = {
     load(withCampaign({ week: isoDay(Date.parse(days[0] + "T00:00:00Z") + by * 7 * DAY) }), by < 0 ? "previous" : "next");
   }
   function keyOf(item) { return str(item.campaignId) + "/" + str(item.id); }
+  /** The launch film while it waits: it goes out whenever the owner says they like it, so it has no time to change. */
+  function asksFilm(item) { return item.launchFilm === true && item.status === "pending_approval"; }
   function editable(item) {
-    return Boolean(item.scheduleEditable) && !personPosts(item) && ["draft", "pending_approval", "approved"].indexOf(str(item.status)) >= 0;
+    return Boolean(item.scheduleEditable) && !personPosts(item) && !asksFilm(item) && ["draft", "pending_approval", "approved"].indexOf(str(item.status)) >= 0;
   }
   function reschedule(item, key) {
     var value = edits[key];
@@ -581,6 +584,7 @@ export const calendarWidget: WidgetSource = {
     var posted = item.basis === "published";
     var postBy = O.toDate(item.postBy);
     var whenText = person ? (posted ? "You posted it" + (when ? " · " + fieldWhen(when, f) : "") : "You post it" + (postBy ? " · by " + fieldWhen(postBy, f) : ""))
+      : asksFilm(item) ? ${JSON.stringify(filmWhen)}
       : when ? fieldWhen(when, f) + (posted ? " · Posted" : "")
         : item.basis === "blocked" ? "When you try it again" : "As soon as it is approved";
     var account = str(item.account);
@@ -632,7 +636,7 @@ export const calendarWidget: WidgetSource = {
         reschedule(item, key);
       } }) : null,
       item.status === "pending_approval" && approval ? h("button", { type: "button", class: "cal-btn", "data-tone": "ink", opens: approval },
-        [icon("check14"), "Review and approve"]) : null,
+        [icon("check14"), asksFilm(item) ? "Watch it and answer" : "Review and approve"]) : null,
       person && item.status === "approved" && approval ? h("button", { type: "button", class: "cal-btn", "data-tone": "ink", text: "Post it yourself", opens: approval }) : null,
       st === "published" && item.url ? h("button", { type: "button", class: "cal-btn", "data-tone": "ink",
         text: (item.listingState === "sent" ? "See what OMA sent" : "View post") + " ↗", opens: item.url }) : null
@@ -695,6 +699,7 @@ export const calendarWidget: WidgetSource = {
         mediaCount > 0 ? h("small", { text: mediaCount + " media file" + (mediaCount === 1 ? "" : "s") }) : null
       ]) : null,
       item.note ? h("p", { class: "cal-pop-note" }, [h("b", { text: "Note from OMA: " }), str(item.note)]) : null,
+      asksFilm(item) ? h("p", { class: "cal-pop-note", text: ${JSON.stringify(filmQuestion)} }) : null,
       item.status === "pending_approval" && O.isObject(item.remadeAfter) ? h("p", { class: "cal-pop-note", text: remadeLine(item.remadeAfter) }) : null,
       delivery && delivery.detail && st !== "blocker" ? h("p", { class: "cal-pop-note", text: delivery.detail }) : null,
       item.error && st !== "blocker" ? h("p", { class: "ds-problem", text: str(item.error) }) : null,

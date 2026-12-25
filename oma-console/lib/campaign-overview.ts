@@ -7,6 +7,7 @@ import type { BlockQuestion } from "./block-questions";
 import { asksAboutMail, mailTitle, mailWords } from "./directory-mail";
 import { answersSomeone, draftHeadline, draftPlace, draftShape } from "./draft-identity";
 import { agentRole } from "./onboarding-progress";
+import { isLaunchFilm } from "./launch-film";
 import { platformName, sentListing, sentListingLine } from "./publication-labels";
 import type { CampaignPublication } from "./server/agent-publications";
 import type { TeamStateItem } from "./server/agent-workspace";
@@ -299,11 +300,12 @@ export function wasDueAt(at: Date, now = new Date()) {
   return `on ${monthDay.format(at)} at ${time}`;
 }
 
-/** A pull request, a directory listing or a launch has no release time to miss: approved after its time, it goes out
- * at once, and oma-agent approves it as it is (`_NO_RELEASE_TIME`). Any other draft's time can pass while it waits. */
-export function hasReleaseTime(item: Parameters<typeof draftShape>[0]) {
+/** A pull request, a directory listing, a launch or the launch film has no release time to miss: approved after its
+ * time, it goes out at once, and oma-agent approves it as it is (`has_release_time`). Any other draft's time can pass
+ * while it waits. */
+export function hasReleaseTime(item: Parameters<typeof draftShape>[0] & { launchFilm?: boolean }) {
   const shape = draftShape(item);
-  return shape !== "listing" && shape !== "launch" && shape !== "pull-request";
+  return shape !== "listing" && shape !== "launch" && shape !== "pull-request" && !isLaunchFilm(item);
 }
 
 /**

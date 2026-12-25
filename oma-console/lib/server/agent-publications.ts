@@ -158,6 +158,8 @@ const publication = nativeCampaignPublication
     /** Made again after the owner skipped an earlier draft, and why they skipped it. */
     ...(value.remake_of && value.remade_after && {
       remadeAfter: { why: knownReasons(value.remade_after.why), note: value.remade_after.note?.trim() ?? "" } }),
+    /** The launch film's upload: instead of an approval it asks whether the owner likes the film (lib/launch-film.ts). */
+    ...(value.launch_film && { launchFilm: true as const }),
     approval: approval ? { approvedBy: approval.by ?? "", approvedAt: approval.at, source: approval.source } : null,
     result: publishedResult(value.platform, value.status, result),
   }));
@@ -499,6 +501,7 @@ const calendarItem = z.object({
   blocked_reason: z.string().nullish(), result_digest: z.string().regex(/^[a-f0-9]{64}$/).nullish(),
   mail: directoryMail.nullish(),
   remade_after: z.object({ why: z.array(z.string()), note: z.string().optional() }).nullish(),
+  launch_film: z.boolean().nullish(),
   note: publicationNoteField,
   listing_state: listingState.nullish(),
 }).transform((item) => ({
@@ -520,6 +523,8 @@ const calendarItem = z.object({
   ...(item.delivery === "person" && { delivery: "person" as const, postBy: instant(item.post_by ?? undefined) ?? null }),
   /** Made again after the owner skipped an earlier draft, and why they skipped it. */
   ...(item.remade_after && { remadeAfter: { why: knownReasons(item.remade_after.why), note: item.remade_after.note?.trim() ?? "" } }),
+  /** The launch film's upload, which asks whether the owner likes the film. */
+  ...(item.launch_film && { launchFilm: true as const }),
   /** A directory listing that went out: "sent" until a check finds it live on the directory. */
   ...(item.listing_state && { listingState: item.listing_state }),
 }));
