@@ -101,7 +101,7 @@ test("each step is done only when the workspace says so", () => {
   const started = checklist(session({ campaigns: [pulse, runningListening, tutorials] }));
   assert.deepEqual(started.map(({ state }) => state), ["done", "running", "done", "done", "now"]);
   assert.equal(started[2].detail, "1 of 4 connected, enough to start");
-  assert.equal(started[4].detail, "Arrives in a few minutes");
+  assert.equal(started[4].detail, "On its way");
   assert.ok(sessionDone(finished()));
   assert.equal(openStep(finished()), null);
   assert.ok(!sessionDone({ ...finished(), confirmed: false }));
@@ -125,16 +125,9 @@ test("the team lead's thread is the campaigns that can wait, then one message on
   assert.deepEqual(start[0].campaigns, { look: "list", items: [
     { id: "presentation-pulse", name: "Presentation Pulse", status: "paused",
       line: "Needs Resend and Google Analytics", href: "/campaigns/presentation-pulse?view=tools" },
-    { id: "youtube-tutorials", name: "YouTube tutorials", status: "setting-up", line: "Needs YouTube" },
+    { id: "youtube-tutorials", name: "YouTube tutorials", status: "setting-up", line: "Its plan is being written" },
   ] });
-  assert.equal(start[1].paragraphs[0], "Your 3 campaigns are being set up. It takes about a minute. While you wait, set up channel below and "
-    + "I’ll ping you there the moment setup is done, so you don’t have to keep this open.");
-  assert.deepEqual(start[1].link, { text: "set up channel", href: "/channels" });
   assert.equal(start[1].campaigns?.items[0].name, "Buying-Intent Listening");
-  // A chat app already connected is where the ping goes.
-  const pinged = firstSessionThread(session());
-  assert.match(pinged[1].paragraphs[0], /I’ll ping you on Telegram the moment setup is done/);
-  assert.equal(pinged[1].link, undefined);
 
   // Set up, not started: the one to start with, and what it needs before it can.
   const ready = firstSessionThread(session({ setup: { steps: [], running: false, problem: "" },
@@ -154,10 +147,13 @@ test("the team lead's thread is the campaigns that can wait, then one message on
   assert.deepEqual(drafts.at(-1)?.campaigns?.items[0], { id: "buying-intent", name: "Buying-Intent Listening", status: "needs",
     line: "3 drafts ready. Review them on the Approvals page.", href: "/approvals?campaign=buying-intent" });
   // Every campaign running: the design's own words.
-  const all = firstSessionThread(session({ setup: { steps: [], running: false, problem: "" }, campaigns: [runningListening],
-    draft: { campaignId: "buying-intent", item: draft }, waiting: 1 }));
-  assert.deepEqual(all.map(({ id }) => id), ["now"]);
-  assert.equal(all[0].paragraphs[0], "Setup is done and your campaigns are running. Buying-Intent Listening has 1 draft waiting for your OK. "
+  const oneDraft = { setup: { steps: [], running: false, problem: "" }, draft: { campaignId: "buying-intent", item: draft }, waiting: 1 };
+  const all = firstSessionThread(session({ ...oneDraft, campaigns: [runningListening, { ...pulse, state: "running" }] }));
+  assert.equal(all.at(-1)?.paragraphs[0], "Setup is done and your campaigns are running. Buying-Intent Listening has 1 draft waiting for your OK. "
+    + "Nothing goes live until you approve it.");
+  const only = firstSessionThread(session({ ...oneDraft, campaigns: [runningListening] }));
+  assert.deepEqual(only.map(({ id }) => id), ["now"]);
+  assert.equal(only[0].paragraphs[0], "Setup is done and Buying-Intent Listening is running. It has 1 draft waiting for your OK. "
     + "Nothing goes live until you approve it.");
   // Running, nothing waiting yet; then after the first approval.
   assert.match(firstSessionThread(session(running)).at(-1)!.paragraphs[0], /Its first draft comes to you as soon as it’s ready\./);
@@ -165,14 +161,61 @@ test("the team lead's thread is the campaigns that can wait, then one message on
   assert.equal(firstSessionThread(session({ confirmed: false })).length, 0);
 });
 
+/** One campaign picked from the plan, on its way through the setup chat; the plan's others are still ideas. */
+const picked = (fields: Partial<SessionCampaign> = {}) => session({
+  setup: { steps: [], running: false, problem: "" }, campaigns: [{ ...listening, guided: true, ...fields }],
+  ideas: [{ id: "seo", name: "Search articles" }, { id: "posts", name: "Founder posts" }],
+});
+
+test("a picked campaign goes on in the setup chat until it runs, and Home says what it waits for", () => {
+  const chat = "/onboarding/plan?campaign=buying-intent";
+  // Its plan is being written: no word about pings that don't come.
+  const writing = firstSessionThread({ ...picked({ state: "setting-up" }), setup: { steps: [], running: true, problem: "" } });
+  assert.deepEqual(writing.map(({ id }) => id), ["now"], "one thing at a time: no ideas yet");
+  assert.equal(writing[0].paragraphs[0], "Buying-Intent Listening is being set up: I’m writing its plan, which usually takes a few minutes. "
+    + "You don’t have to keep this open: I’ll tell you on Telegram when drafts wait for your OK.");
+  assert.deepEqual(writing[0].campaigns?.items[0], { id: "buying-intent", name: "Buying-Intent Listening", status: "setting-up",
+    line: "Its plan is being written. You can go on with its setup meanwhile.", href: chat });
+  const quiet = firstSessionThread({ ...picked({ state: "setting-up" }), apps: { telegram: false, slack: false, whatsapp: false, discord: false } });
+  assert.match(quiet[0].paragraphs[0], /set up channel below and I’ll tell you there when drafts wait for your OK\.$/);
+  assert.deepEqual(quiet[0].link, { text: "set up channel", href: "/channels" });
+  const stopped = firstSessionThread({ ...picked({ state: "setting-up" }), setup: { steps: [], running: false, problem: "This step stopped." } });
+  assert.match(stopped[0].paragraphs[0], /setup stopped before it finished\. Ask me here/);
+
+  // Set up, with a tool left for later: they go on in the setup chat, where they start it.
+  assert.deepEqual(firstSessionThread(picked())[0].campaigns?.items[0], { id: "buying-intent", name: "Buying-Intent Listening",
+    status: "paused", line: "Needs Reddit before it can start.", href: chat });
+  assert.deepEqual(firstSessionThread(picked({ tools: connectedListening.tools }))[0].campaigns?.items[0], { id: "buying-intent", name: "Buying-Intent Listening",
+    status: "paused", line: "Ready to start. Nothing goes out without your OK.", href: chat });
+});
+
+test("once a campaign runs, Home offers the plan's other ideas", () => {
+  const [ideas, now] = firstSessionThread(picked({ ...runningListening, guided: undefined }));
+  assert.match(now.paragraphs[0], /^Setup is done and Buying-Intent Listening is running\. Its first draft /, "one campaign goes by its name");
+  assert.equal(ideas.paragraphs[0], "Do you want to start another one? Your plan has 2 more campaigns, with the same four steps.");
+  assert.deepEqual(ideas.campaigns, { look: "list", items: [
+    { id: "seo", name: "Search articles", status: "idea", line: "Not set up yet", href: "/onboarding/plan?campaign=seo" },
+    { id: "posts", name: "Founder posts", status: "idea", line: "Not set up yet", href: "/onboarding/plan?campaign=posts" },
+  ] });
+  assert.equal(now.id, "now");
+  const html = home(picked({ ...runningListening, guided: undefined }));
+  assert.match(html, /<a class="hm-camp-row" href="\/onboarding\/plan\?campaign=seo">.*?<span class="hm-status" data-status="idea"><i aria-hidden="true"><\/i>Idea<\/span>/);
+});
+
+test("a campaign that is set up comes before one whose plan is still being written", () => {
+  assert.equal(focusCampaign([{ ...tutorials, tools: [] }, pulse])?.id, "presentation-pulse");
+});
+
 test("Home draws the thread as the design does: no heading, faces or Earlier, the campaigns as cards with their state", () => {
   const html = home(session({ apps: { telegram: false, slack: false, whatsapp: false, discord: false } }));
   assert.doesNotMatch(html, /<h1>|Welcome aboard|Earlier ·|hm-mascot/);
-  assert.match(html, /<article class="hm-msg"><b class="hm-msg-from">OMA<\/b><p>Your 3 campaigns are being set up\. It takes about a minute\. While you wait, <a href="\/channels">set up channel<\/a> below/);
+  assert.match(html, /<article class="hm-msg"><b class="hm-msg-from">OMA<\/b><p>Setup is done\. Start with Buying-Intent Listening: /);
+  assert.match(home({ ...picked({ state: "setting-up" }), apps: { telegram: false, slack: false, whatsapp: false, discord: false } }),
+    /this open: <a href="\/channels">set up channel<\/a> below/);
   assert.match(html, /<a class="hm-camp-row" href="\/campaigns\/presentation-pulse\?view=tools"><span class="hm-camp-text"><b>Presentation Pulse<\/b><small>Needs Resend and Google Analytics<\/small><\/span><span class="hm-status" data-status="paused"><i aria-hidden="true"><\/i>Paused<\/span><\/a>/);
   // Being set up, a campaign opens nothing yet: its pages would offer Start too early.
   assert.match(html, /<div class="hm-camp-row"><span class="hm-camp-text"><b>YouTube tutorials<\/b>/);
-  assert.match(html, /<span class="hm-status" data-status="paused"><i aria-hidden="true"><\/i>Paused<\/span><\/span><span class="hm-camp-line">Needs Reddit\. You can connect it when setup finishes\.<\/span>/);
+  assert.match(html, /<span class="hm-status" data-status="paused"><i aria-hidden="true"><\/i>Paused<\/span><\/span><span class="hm-camp-line">Needs Reddit before it can start\.<\/span>/);
   assert.doesNotMatch(html, /Start this campaign|Save these rules|ConnectAccounts|GroundRules/);
   assert.match(html, /the workspace chat/);
 

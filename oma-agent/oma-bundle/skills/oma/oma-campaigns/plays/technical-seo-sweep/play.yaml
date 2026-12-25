@@ -130,6 +130,18 @@ kickoff:
   - {owner: orchestrator, task: "Send the owner one setup note: what was found, and the connections that would let OMA make the fixes itself. Tell them each P0 at once. Queue the first fix."}
   - {owner: engineer, task: "Write the first fix with site-fix and save it for approval."}
 
+flow:
+  goal: "Every page that matters on your site can be found in search, and stays there."
+  loop: "Next fault"
+  steps:
+    - {title: "Site record", text: "Maps every page the way search engines and AI crawlers see it.", agent: auditor, glyph: crawl, when: "First", handoff: "Baseline"}
+    - {title: "Issue list", text: "Lists each fault that keeps a page out of search, with its cause.", agent: auditor, glyph: alert, when: "Daily", handoff: "Faults"}
+    - {title: "Fixes", text: "Writes one fix for one cause, with its proof and how to undo it.", agent: engineer, glyph: fix, when: "Per fault", handoff: "A fix"}
+    - {title: "You approve", text: "You say yes to each fix before it touches your site.", agent: you, glyph: approve, when: "Per fix", handoff: "Approved fix"}
+    - {title: "Shipping", text: "Opens the fix as a pull request, or gives you the exact steps.", agent: publisher, glyph: deploy, when: "On approval", handoff: "Live page"}
+    - {title: "Check", text: "Reads the live page again and confirms the fix with Google.", agent: auditor, glyph: re-check, when: "After 7 days", handoff: "Confirmed"}
+    - {title: "Review", text: "Shows what was fixed and queues the next one.", agent: orchestrator, glyph: results, when: "Daily"}
+
 plan:
   - Build the site record with every host, run the first crawl and prove the causes.
   - "Clean up: one fix at a time in the order of the list, P0 first, each tested on the live site."

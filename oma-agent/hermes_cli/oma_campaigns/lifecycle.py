@@ -283,13 +283,14 @@ def set_lifecycle(home: Path, campaign_id: str, target: str) -> dict:
         first_start = kickoff_pending(config)
         # Tools the owner changed before this start: the team lead updates the plan first, and all else waits for it.
         config = review_plan_on_resume(home, config, status["kanban_board"])
+        # A draft had no board when the owner saved its instructions, so its first start queues the team lead's card.
+        # The first tasks wait for it, so it comes before them.
+        queue_instructions(home, config, status["kanban_board"])
         config = queue_kickoff(home, config, status["kanban_board"])
         if first_start:
             from hermes_cli.oma_campaigns.app_logins import queue_check_at_start
 
             queue_check_at_start(home, config)
-        # A draft had no board when the owner saved its instructions, so its first start queues the team lead's card.
-        queue_instructions(home, config, status["kanban_board"])
         ask_for_flow(home, config, status["kanban_board"])
         held = hold_work(home, config, status["kanban_board"])
         if mode != "control":

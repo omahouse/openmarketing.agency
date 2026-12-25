@@ -4,6 +4,9 @@ When the tools changed since the plan was last reviewed, a start queues the team
 (``plan_review.on_resume``). Every other card that has not started waits for that card on the board, so no agent works
 from the old plan. The review may rewrite the play's first tasks before they run, and the monitoring plan is written
 again after it. A review that is blocked keeps the work waiting; one that is closed lets it go on.
+
+The play's first tasks wait the same way for the card that passes the owner's instructions on to the team
+(``instructions``): that card gives the teammates who start next what the owner asked of them.
 """
 
 from pathlib import Path
@@ -14,6 +17,7 @@ from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing
 
 REVIEW_AUTHOR = "oma-plan-tools"
+INSTRUCTIONS_AUTHOR = "oma-instructions"
 CLOSED = frozenset({"done", "archived"})
 _NOT_STARTED = frozenset({"todo", "ready"})
 # Posts the owner approved go out at their time, whatever the plan says next.
@@ -21,10 +25,19 @@ _NEVER_HELD = frozenset({"oma-publications"})
 _COLLECTOR_KEY = "oma-monitoring:"
 
 
+def _open_card(conn: sqlite3.Connection, orchestrator: str, author: str) -> str | None:
+    return next((task.id for task in kanban_db.list_tasks(conn, assignee=orchestrator)
+                 if task.created_by == author and task.status not in CLOSED), None)
+
+
 def open_review(conn: sqlite3.Connection, orchestrator: str) -> str | None:
     """The plan review card that is not finished yet."""
-    return next((task.id for task in kanban_db.list_tasks(conn, assignee=orchestrator)
-                 if task.created_by == REVIEW_AUTHOR and task.status not in CLOSED), None)
+    return _open_card(conn, orchestrator, REVIEW_AUTHOR)
+
+
+def open_instructions(conn: sqlite3.Connection, orchestrator: str) -> str | None:
+    """The card that applies the owner's instructions to the team, while it is not finished."""
+    return _open_card(conn, orchestrator, INSTRUCTIONS_AUTHOR)
 
 
 def review_open(home: Path, config: dict) -> bool:

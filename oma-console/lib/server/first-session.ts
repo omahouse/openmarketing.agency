@@ -7,7 +7,7 @@ import { draftLabels, waitingForYou } from "@/lib/campaign-overview";
 import { campaignTone } from "@/lib/campaign-tone";
 import { unconnectedTools } from "@/lib/campaign-tools-view";
 import {
-  campaignsSetUp, focusCampaign, openStep, reachApps, sessionDone, type FirstApproval, type FirstSessionState, type OpenStep,
+  campaignsUnderway, focusCampaign, openStep, reachApps, sessionDone, type FirstApproval, type FirstSessionState, type OpenStep,
   type ReachApp, type SessionCampaign, type ShortPublication,
 } from "@/lib/first-session";
 import { sentListing } from "@/lib/publication-labels";
@@ -31,7 +31,7 @@ export const firstSessionOver = (userId: string) => over(readUserMarks(userId));
 /** Facts that don't reverse, kept the first time they're seen: a campaign has run, and the first approval. */
 const startedMark = "started";
 const approvalMark = "first-approval";
-/** Every campaign of the plan was set up, kept the first time the chat sees it. */
+/** A campaign of the plan was set up, kept the first time the chat sees it. */
 const setUpMark = "campaigns-set-up";
 
 /** Where a campaign stands, as Home and the team lead's chat blocks show it. */
@@ -79,8 +79,10 @@ function keptApproval(value: string | undefined): FirstApproval | null {
  */
 export async function readFirstSession(userId: string, { refresh = true } = {}): Promise<FirstSessionState> {
   const { progress, records: onboarding } = await readOnboarding(userId);
-  const order = progress.campaignIds.length ? progress.campaignIds : onboarding.campaigns.map(({ id }) => id);
   const confirmed = progress.phase === "launching" || progress.phase === "saved";
+  const picked = progress.setup.map(({ campaignId }) => campaignId);
+  // The session is about the campaigns picked from the plan; an agent from before picking set up the whole plan.
+  const order = confirmed && picked.length ? picked : progress.campaignIds.length ? progress.campaignIds : onboarding.campaigns.map(({ id }) => id);
   const settingUp = progress.phase === "launching";
   const now = Date.now();
   const [tools, lists, channels, calendar] = await Promise.all([
@@ -105,7 +107,7 @@ export async function readFirstSession(userId: string, { refresh = true } = {}):
       revision: campaign.configuration?.revision ?? null,
       mode: campaign.configuration?.mode ?? campaign.mode ?? "approve", replies: campaign.configuration?.replies ?? "approve",
       tools: status?.integrations?.map(({ id, name }) => ({ id, name, connected: !missing.has(id) })) ?? null,
-      tone: campaignTone(campaign),
+      tone: campaignTone(campaign), ...(campaign.setup && { guided: true as const }),
     };
   });
   const marks = readUserMarks(userId);
@@ -127,6 +129,7 @@ export async function readFirstSession(userId: string, { refresh = true } = {}):
     },
     research: progress.steps.map(({ id, state, now: doing, startedAt, completedAt }) => ({ id, state, now: doing, startedAt, completedAt })),
     campaigns,
+    ideas: records.campaigns.filter(({ setup }) => setup === "idea").map(({ id, name }) => ({ id, name })),
     started: running || Boolean(marks[startedMark]),
     draft: first[0] ?? null,
     waiting: waiting.length,
@@ -184,19 +187,19 @@ export function markSessionDone(userId: string, state: FirstSessionState): First
 }
 
 /**
- * Whether onboarding is still going, by the rule Home's column shows its progress by: until every campaign is set up,
+ * Whether onboarding is still going, by the rule Home's column shows its progress by: until a campaign is set up,
  * and never for someone who skipped setup. Its end is kept the first time it's seen, so the chat beside every page asks
  * oma-agent only until then.
  */
 export async function onboardingUnderway(userId: string): Promise<boolean> {
   const marks = readUserMarks(userId);
   if (over(marks) || marks[setUpMark] || readProjectSetup(userId)?.setup.status === "skipped") return false;
-  const { progress: { phase, campaignIds, launch }, records } = await readOnboarding(userId);
+  const { progress: { phase, campaignIds, setup }, records } = await readOnboarding(userId);
   const settingUp = phase === "launching";
-  const plan = records.campaigns.filter(({ id }) => !campaignIds.length || campaignIds.includes(id));
-  const setUp = campaignsSetUp({
-    confirmed: settingUp || phase === "saved", setup: { running: settingUp && !launch.problem },
-    campaigns: plan.map((campaign) => ({ state: campaignState(campaign, settingUp) })),
+  const picked = setup.length ? setup.map(({ campaignId }) => campaignId) : campaignIds;
+  const plan = records.campaigns.filter(({ id }) => !picked.length || picked.includes(id));
+  const setUp = campaignsUnderway({
+    confirmed: settingUp || phase === "saved", campaigns: plan.map((campaign) => ({ state: campaignState(campaign, settingUp) })),
   });
   if (setUp) setUserMark(userId, setUpMark);
   return !setUp;

@@ -12,6 +12,11 @@ export type OnboardingCard = {
   blockReason: string;
 };
 
+/** A campaign the user picked from the plan, with the card that writes its own plan and how far OMA is with it. */
+export type CampaignSetup = {
+  campaignId: string; card: string; state: "planning" | "blocked" | "installing" | "installed" | "failed";
+};
+
 export type OnboardingSnapshot = {
   /** "missing" until oma-agent creates the board from the submitted link. */
   board: "missing" | "ready";
@@ -20,14 +25,16 @@ export type OnboardingSnapshot = {
   confirmed: boolean;
   provisioningComplete: boolean;
   provisioningFailed: boolean;
+  /** The campaigns the user picked, in that order; the plan's others stay ideas. An older agent set up the whole plan. */
+  setup?: CampaignSetup[];
 };
 
 /**
  * - starting: the link was sent and the board does not exist yet.
  * - researching: the first stage is running.
- * - review: the plan is ready and waits for the user's confirmation.
- * - launching: the user confirmed; the second stage and campaign installs are running.
- * - saved: setup finished; onboarding does not start any campaigns.
+ * - review: the plan is ready and waits for the user to pick a campaign.
+ * - launching: a picked campaign is being planned or installed.
+ * - saved: every picked campaign is installed; onboarding does not start any campaigns.
  */
 export type OnboardingPhase = "starting" | "researching" | "review" | "launching" | "saved";
 export type StepState = "waiting" | "running" | "done" | "blocked";
@@ -75,7 +82,7 @@ export type LaunchStep = {
 
 export type LaunchProgress = {
   total: number; done: number; current: string[]; installing: boolean; problem: string;
-  /** Every step of the second stage in board order: the brand's visuals, then a briefing per campaign. */
+  /** What the picked campaigns wait for, in board order: the brand's visuals, then a briefing per campaign. */
   steps: LaunchStep[];
 };
 
@@ -84,8 +91,9 @@ export type OnboardingView = {
   steps: ResearchStep[];
   feed: FeedItem[];
   launch: LaunchProgress;
-  /** The plan's campaigns, in order; they stay drafts until the second stage has set them up. */
+  /** The plan's campaigns, in order; the ones not in `setup` are ideas the user can still pick. */
   campaignIds: string[];
+  setup: CampaignSetup[];
   /** oma-agent is applying changes the user asked for; the plan can't be confirmed until it finishes. */
   revising: boolean;
 };
@@ -136,7 +144,7 @@ export const stepOrder: StepId[] = ["brand", "market", "search", "posts", "playb
 /** The board card behind each step, which the research workers' activity is filed under. */
 export const stepCard = Object.fromEntries(stepOrder.map((id) => [id, stepCopy[id].card])) as Record<StepId, string>;
 
-/** Cards that `board.py confirm` adds once the user reviews the plan. */
+/** Cards of the brand's look, which every campaign's own plan waits for. */
 const launchCopy: Record<string, string> = {
   visuals: "Capturing your site’s pages and visual assets",
   "design-system": "Building your design system",
@@ -214,23 +222,30 @@ function researchFeed(snapshot: OnboardingSnapshot, steps: ResearchStep[]): Feed
   return feed.sort((a, b) => a.at - b.at);
 }
 
+/** The campaigns being set up with their cards. An agent that doesn't say which set up the whole plan, a card each. */
+function pickedCampaigns({ setup, campaignIds }: OnboardingSnapshot): Pick<CampaignSetup, "campaignId" | "card">[] {
+  return setup ?? campaignIds.map((campaignId, index) => ({ campaignId, card: `campaign-${index + 1}` }));
+}
+
 function launchProgress(snapshot: OnboardingSnapshot): LaunchProgress {
+  const picked = pickedCampaigns(snapshot);
   const expected = new Map(Object.entries(launchCopy));
-  snapshot.campaignIds.forEach((_, index) => expected.set(`campaign-${index + 1}`, `Briefing the agents for campaign ${index + 1}`));
+  picked.forEach(({ card }, index) => expected.set(card, `Briefing the agents for campaign ${index + 1}`));
   const cards = snapshot.cards.filter(({ key }) => expected.has(key));
   const done = cards.filter(({ status }) => status === "done").length;
   const current = cards.flatMap(({ status, key }) => status === "running" ? expected.get(key) ?? [] : []);
   const blocked = cards.find(({ status }) => status === "blocked");
-  const installing = snapshot.confirmed && done === expected.size && !snapshot.provisioningComplete && !snapshot.provisioningFailed;
+  const installing = snapshot.setup ? !current.length && snapshot.setup.some(({ state }) => state === "installing")
+    : snapshot.confirmed && done === expected.size && !snapshot.provisioningComplete && !snapshot.provisioningFailed;
   const problem = blocked ? problemOf(blocked) : snapshot.provisioningFailed ? "Campaign installation needs attention." : "";
   const byKey = new Map(cards.map((card) => [card.key, card]));
   const steps = [...expected.keys()].map((key): LaunchStep => {
-    const briefing = /^campaign-(\d+)$/.exec(key);
-    const campaignId = briefing ? snapshot.campaignIds[Number(briefing[1]) - 1] : undefined;
+    const briefing = picked.findIndex(({ card }) => card === key);
+    const campaignId = picked[briefing]?.campaignId;
     const card = byKey.get(key);
     const state = cardState(card);
     return {
-      key, label: launchLabels[key] ?? `Campaign ${briefing?.[1]}`, state, ...(campaignId ? { campaignId } : {}),
+      key, label: launchLabels[key] ?? `Campaign ${briefing + 1}`, state, ...(campaignId ? { campaignId } : {}),
       startedAt: ms(card?.startedAt ?? null), completedAt: state === "done" ? ms(card?.completedAt ?? null) : null,
     };
   });
@@ -250,7 +265,10 @@ export function onboardingView(snapshot: OnboardingSnapshot, site: string): Onbo
   const steps = researchSteps(snapshot, site);
   const launch = launchProgress(snapshot);
   const revising = !snapshot.confirmed && snapshot.cards.some(({ key, status }) => revisionCard.test(key) && status !== "done");
-  return { phase: phaseOf(snapshot, steps), steps, feed: researchFeed(snapshot, steps), launch, campaignIds: snapshot.campaignIds, revising };
+  return {
+    phase: phaseOf(snapshot, steps), steps, feed: researchFeed(snapshot, steps), launch, campaignIds: snapshot.campaignIds,
+    setup: snapshot.setup ?? [], revising,
+  };
 }
 
 /** Where a signed-in user with a delivered project link belongs. */

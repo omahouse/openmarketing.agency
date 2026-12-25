@@ -65,3 +65,18 @@ def test_campaign_shows_the_notice_of_its_play(tmp_path):
     play.write_text("id: [cartoon\n")
     os.utime(play, ns=(3, 3))
     assert notice() == ""
+
+
+def test_a_campaign_without_a_short_plan_shows_the_one_of_its_play(tmp_path):
+    play = tmp_path / "oma" / "plays" / "cartoon" / "play.yaml"
+    play.parent.mkdir(parents=True)
+    play.write_text("id: cartoon\nflow:\n  goal: People laugh.\n  steps: [{title: Drawing, text: Draws it., agent: artist, glyph: draft}]\n")
+
+    def campaign(source):
+        return project("campaigns", source, None, home=tmp_path)
+
+    draft = campaign(b"id: demo\nplay: cartoon\n")
+    assert draft["playFlow"]["goal"] == "People laugh." and "flow" not in draft
+    own = campaign(b"id: demo\nplay: cartoon\nflow: {goal: People subscribe., steps: []}\n")
+    assert own["flow"]["goal"] == "People subscribe." and "playFlow" not in own
+    assert "playFlow" not in campaign(b"id: demo\n")

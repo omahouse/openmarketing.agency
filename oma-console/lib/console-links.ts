@@ -25,6 +25,8 @@ export const assetEditHref = (campaign: string, name: string, version: number) =
 /** One run of a Kanban card: what the agent thought and did. */
 /** A campaign, on one of its tabs. */
 export const campaignPath = (campaignId: string, view?: string) => `/campaigns/${part(campaignId)}` + (view ? "?" + new URLSearchParams({ view }) : "");
+/** The setup chat: picking a campaign of the plan, or going on with the one given. */
+export const campaignSetupPath = (campaignId?: string) => "/onboarding/plan" + (campaignId ? "?" + new URLSearchParams({ campaign: campaignId }) : "");
 /** A campaign's Tools, offering the tools a card waits for that the campaign doesn't have yet (`connect`). */
 export const campaignToolsPath = (campaignId: string, tools: string[] = []) =>
   `/campaigns/${part(campaignId)}?` + new URLSearchParams(tools.length ? { view: "tools", connect: tools.join(",") } : { view: "tools" });

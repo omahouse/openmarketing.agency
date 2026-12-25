@@ -12,18 +12,24 @@ The board owns card creation and dependencies. Workers load the stage skills nam
 | Own posts, labels, and summary; ad libraries recorded as deferred | Brand core |
 | Playbook: search program tier and draft campaigns with named roles | Brand core, market, search foundation, own posts |
 
-## After Confirmation (`confirm`)
-
-The user can untick draft campaigns on the plan screen. Nothing changes until they confirm: `confirm --leave-out <id>` then takes each unticked campaign out of the plan and deletes its draft before the stage below is added, so no card is created for it.
+`start` also prepares what the first campaign needs, so its plan can be ready when the user picks. The review doesn't wait for these cards, and on a small machine the research goes first:
 
 | Card | Waits for |
 | --- | --- |
 | Screenshots and visual assets | Brand core |
 | Design system | Visual assets, own posts |
 | Playbook refresh | Playbook, design system |
-| Agents and plan per draft campaign: configs, personas, goals, plans, and declared schedules | Playbook refresh |
+| Agents and plan of the campaign the plan puts first, which OMA suggests: configs, personas, goals, plans, and declared schedules | Playbook refresh |
 
-There are five campaign slots by default, or up to seven for a comprehensive search program. `confirm` registers a script-only job that checks every ten minutes. Once the campaign cards finish, it promotes the enriched drafts and installs new campaigns **paused**. It removes itself after a provisioning attempt; it does not start campaign work or turn declared role schedules into active work.
+A change request (`revise`) adds a revision card, stops the suggested campaign's card if it isn't done, and adds one that plans the suggestion of the changed plan. The revision and the playbook refresh never edit the playbook at the same time.
+
+## After the User Picks a Campaign (`setup`)
+
+`setup <id>` sets up one campaign. The first pick confirms the plan. It uses the card that was prepared for that campaign, or adds one, which waits for the playbook refresh. The campaigns not picked stay in the plan as drafts, and nothing deletes them. `confirm` does the same for the whole plan at once; its `--leave-out <id>` takes a campaign out of the plan and deletes its draft.
+
+While a picked campaign's card writes its plan, `steer <id>` passes on what the user asks for in a chat, as a comment on that card.
+
+`setup` in `.onboarding.yaml` lists the picked campaigns with the card that writes each one, and `briefs` lists the campaign and plan revision of every campaign card. Setting up a campaign registers a script-only job that checks every ten minutes. Once a campaign's own card is done, it promotes the enriched draft and installs the campaign **paused**; a campaign still being planned holds up no other. The job tries each campaign once and removes itself after the last; picking a failed campaign again tries it again. It does not start campaign work or turn declared role schedules into active work.
 
 ## Competitors (`competitors`, on request)
 

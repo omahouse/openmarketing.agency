@@ -100,6 +100,38 @@ def test_a_campaign_change_refuses_what_has_its_own_command(home, say):
     assert path.read_bytes() == before
 
 
+PICKED = {"setup": [{"campaign": "demo", "card": "campaign-1"}], "briefs": [{"campaign": "demo", "revision": 0}]}
+IDEA = {**PICKED, "setup": []}
+
+
+@pytest.mark.parametrize("plan, card, says", [
+    (PICKED, "running", "board steer"),
+    (PICKED, "blocked", "board steer"),
+    (PICKED, "done", "being installed right now"),
+    ({**PICKED, "provisioned": {"demo": "failed"}}, "done", None),
+    # OMA prepares the plan of the campaign it suggests before the owner picks one.
+    (IDEA, "todo", "board steer"),
+    (IDEA, "done", None),
+    ({**IDEA, "briefs": [{"campaign": "demo", "revision": 0, "dropped": True}]}, "archived", None),
+    ({**IDEA, "campaigns": ["other"]}, "running", None),
+])
+def test_a_change_never_goes_into_a_draft_that_its_plan_will_replace(home, say, monkeypatch, plan, card, says):
+    from hermes_cli.oma_workspace import onboarding
+
+    path = home / "oma/campaigns/demo/config.yaml"
+    atomic_config_replace(path, {key: value for key, value in read_mapping(path).items() if key != "installation_state"})
+    (home / "oma/brand").mkdir(parents=True, exist_ok=True)
+    atomic_config_write(home / "oma/brand/.onboarding.yaml",
+                        {"campaigns": ["demo"], "confirmed_at": "2026-12-24T10:00:00+00:00", **plan})
+    monkeypatch.setattr(onboarding, "_cards", lambda: (True, [{"key": "campaign-1", "status": card}]))
+    before = path.read_bytes()
+    answer = _change(say, "campaign", "demo", ok=says is None, set={"name": "Spring demo"})
+    if says:
+        assert says in answer and path.read_bytes() == before
+    else:
+        assert answer["saved"] and read_mapping(path)["name"] == "Spring demo"
+
+
 def test_only_the_owners_chat_changes_things(brand, say, monkeypatch):
     for name in ("HERMES_KANBAN_TASK", "HERMES_CRON_SESSION", "HERMES_SESSION_AUTOMATIC"):
         with monkeypatch.context() as patch:

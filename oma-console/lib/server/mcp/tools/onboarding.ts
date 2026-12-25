@@ -12,6 +12,7 @@ import { phaseHome } from "@/lib/onboarding-progress";
 import { planFiles, planRequest } from "@/lib/onboarding-attachments";
 import { AgentChatError, answerAgentPrompt, getAgentRunProgress } from "../../agent-chat";
 import { loadAgentWorkspace, workspaceId, WorkspaceRequestError } from "../../agent-workspace";
+import { pickFirstCampaign, readFirstCampaign } from "../../first-campaign";
 import {
   beginOnboarding, completeOnboarding, readOnboarding as readLegacyOnboarding, refreshOnboarding, skipOnboarding,
   submitOnboardingAnswer,
@@ -138,16 +139,15 @@ const readOnboardingProgressTool = defineTool({
   title: "Read onboarding progress",
   description: "Read onboarding research and plan progress, as the progress and plan screens show it: the phase (starting, "
     + "researching, review, launching, saved), each research step, the feed, launch progress, the plan's campaign ids, "
-    + "whether a revision is running, and the findings each finished step saved. In the review phase, confirm the plan "
-    + "with confirm_onboarding_plan or ask for changes with request_onboarding_plan_changes. Needs a project link saved.",
+    + "the campaigns picked so far (`setup`, with how far each is), whether a revision is running, and the findings each "
+    + "finished step saved. In the review phase, set up one campaign with set_up_campaign or ask for changes with "
+    + "request_onboarding_plan_changes. Needs a project link saved.",
   access: "read",
   input: {
     detail: z.enum(["summary", "full"]).default("summary")
       .describe("summary keeps the last 20 feed items and the activity totals; full returns every feed item and worker action."),
   },
-  covers: [
-    "route:app/api/onboarding/route.ts#GET", "page:app/onboarding/progress/page.tsx", "page:app/onboarding/plan/page.tsx",
-  ],
+  covers: ["route:app/api/onboarding/route.ts#GET", "page:app/onboarding/progress/page.tsx"],
   run: async (input, context) => {
     const userId = context.user.id;
     await requireAgentsReady(userId);
@@ -352,16 +352,16 @@ const skipProjectSetup = defineTool({
 const confirmOnboardingPlan = defineTool({
   name: "confirm_onboarding_plan",
   title: "Confirm onboarding plan",
-  description: "Confirm the drafted onboarding plan (phase review, not revising, in read_onboarding_progress). oma-agent then "
-    + "sets up the plan's campaigns paused, ready to resume once their tools are connected. Campaigns named in leaveOut "
-    + "leave the plan for good.",
+  description: "Set up every campaign of the drafted onboarding plan at once (phase review, not revising, in "
+    + "read_onboarding_progress), paused and ready to resume once their tools are connected. Campaigns named in leaveOut "
+    + "leave the plan for good. To start with one and keep the others as ideas, as the Console does, use set_up_campaign.",
   access: "write",
   destructive: true,
   input: {
     leaveOut: z.array(z.string()).max(100).default([])
       .describe("Ids of plan campaigns (from read_onboarding_progress campaignIds) to leave out; they are removed. Empty keeps them all."),
   },
-  covers: ["action:app/actions/onboarding.ts#confirmPlan"],
+  covers: ["page:app/onboarding/plan/page.tsx"],
   run: async (input, context) => {
     await requireLinkedProject(context.user.id);
     const leaveOut = [...new Set(input.leaveOut)];
@@ -376,18 +376,64 @@ const confirmOnboardingPlan = defineTool({
   },
 });
 
+const readFirstCampaignTool = defineTool({
+  name: "read_first_campaign",
+  title: "Read first campaign setup",
+  description: "Read the steps that follow a finished plan, as the Console's setup chat shows them: the campaign ideas still "
+    + "open (OMA's suggestion first), and the campaign being set up with its short plan, its team, how far its setup is "
+    + "(planning, blocked, installing, installed, failed) and whether it runs. Pick an idea with set_up_campaign.",
+  access: "read",
+  input: {},
+  covers: ["page:app/onboarding/plan/page.tsx", "route:app/api/first-campaign/route.ts#GET"],
+  run: async (_input, context) => {
+    await requireLinkedProject(context.user.id);
+    try {
+      const read = await readFirstCampaign(context.user.id);
+      if ("next" in read) return { next: read.next };
+      const { ideas, campaign, revising } = read.screen;
+      return { ideas: ideas.filter(({ picked }) => !picked), campaign: campaign ?? null, revising, next: "/onboarding/plan" };
+    } catch (error) {
+      actionFailure(error, "Couldn’t read the campaign setup. Try again.", "First campaign read failed");
+    }
+  },
+});
+
+const setUpCampaignTool = defineTool({
+  name: "set_up_campaign",
+  title: "Set up campaign",
+  description: "Set up one campaign of the onboarding plan, as picking it in the Console does (campaignIds in "
+    + "read_onboarding_progress, or ideas in read_first_campaign). OMA writes a plan of its own for it and installs it; it "
+    + "isn't started. The first one confirms the plan, and the others stay in it as ideas to set up any time later. Call it "
+    + "again for a campaign whose setup stopped. Then add instructions with save_campaign_instructions, connect its tools, "
+    + "and start it with set_campaign_run_state.",
+  access: "write",
+  idempotent: true,
+  input: { campaignId: workspaceId.describe("The campaign's id in the plan.") },
+  covers: ["action:app/actions/first-campaign.ts#pickCampaignAction"],
+  run: async ({ campaignId }, context) => {
+    await requireLinkedProject(context.user.id);
+    try {
+      await pickFirstCampaign(context.user.id, campaignId, 0);
+    } catch (error) {
+      actionFailure(error, "Couldn’t start setting up this campaign. Try again.", "Campaign setup failed");
+    }
+    refreshConsole("/home", "/campaigns", "/onboarding/plan");
+    return { settingUp: campaignId, next: "/onboarding/plan" };
+  },
+});
+
 const requestOnboardingPlanChanges = defineTool({
   name: "request_onboarding_plan_changes",
   title: "Request onboarding plan changes",
-  description: "Ask oma-agent to revise the onboarding plan before it is confirmed, such as dropping a channel or \"Add a "
-    + "campaign: …\". Attach files saved with upload_onboarding_file. The plan can't be confirmed until the revision "
+  description: "Ask oma-agent to revise the onboarding plan before a campaign is picked, such as dropping a channel or \"Add a "
+    + "campaign: …\". Attach files saved with upload_onboarding_file. No campaign can be set up until the revision "
     + "finishes; guide a running one with steer_onboarding_plan_revision.",
   access: "write",
   input: {
     changes: z.string().max(4000).default("").describe("What to change, in the owner's words. May be empty when files are attached."),
     files: z.array(planFileInput).max(5).optional().describe("Files saved with upload_onboarding_file to send with the request."),
   },
-  covers: ["action:app/actions/onboarding.ts#requestPlanChanges"],
+  covers: ["page:app/onboarding/plan/page.tsx"],
   run: async (input, context) => {
     await requireLinkedProject(context.user.id);
     const files = planFiles(input.files ?? []);
@@ -413,7 +459,7 @@ const steerOnboardingPlanRevision = defineTool({
     text: z.string().max(4000).default("").describe("The guidance, in the owner's words. May be empty when files are attached."),
     files: z.array(planFileInput).max(5).optional().describe("Files saved with upload_onboarding_file to send with the guidance."),
   },
-  covers: ["action:app/actions/onboarding.ts#steerPlanChanges"],
+  covers: ["page:app/onboarding/plan/page.tsx"],
   run: async (input, context) => {
     await requireLinkedProject(context.user.id);
     const files = planFiles(input.files ?? []);
@@ -589,7 +635,7 @@ export const area: ToolArea = {
   tools: [
     readOnboardingStatus, readOnboardingProgressTool, readOnboardingReportTool, readOnboardingPostImage,
     startProjectSetup, retryProjectSetup, answerProjectSetupQuestion, skipProjectSetup,
-    confirmOnboardingPlan, requestOnboardingPlanChanges, steerOnboardingPlanRevision,
+    readFirstCampaignTool, setUpCampaignTool, confirmOnboardingPlan, requestOnboardingPlanChanges, steerOnboardingPlanRevision,
     uploadOnboardingFile, startOnboardingFileUpload, uploadOnboardingFilePart,
     readLegacyOnboardingTool, startLegacyOnboarding, refreshLegacyOnboarding, answerLegacyOnboardingQuestion,
     finishLegacyOnboarding, skipLegacyOnboarding,
@@ -601,6 +647,7 @@ export const area: ToolArea = {
     "page:app/login/page.tsx": `${signIn}; the sign-in form has nothing else on it.`,
     "page:app/register/page.tsx": "The registration form runs before the account and its MCP keys exist.",
     "page:app/page.tsx": "Only redirects to /home; it has no content or action of its own.",
+    "action:app/actions/first-campaign.ts#finishStepAction": "Only turns the setup chat's page, from the plan to the team or to the instructions; set_up_campaign, save_campaign_instructions and set_campaign_run_state do the work.",
     "action:app/actions/leave-setup.ts#leaveSetup": "Only sets the browser-session cookie oma-setup-later, which the Console layout reads to open before the plan is confirmed; it changes no server state, and MCP tools don't go through that layout gate.",
     "action:app/onboarding-backup/actions.ts#resetDevelopmentSetup": "Development-only: it resets the backup conversation only when NODE_ENV is development and otherwise just reads it (read_legacy_onboarding).",
   },

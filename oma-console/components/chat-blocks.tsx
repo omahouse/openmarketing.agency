@@ -29,7 +29,7 @@ import { SkipDraft } from "@/components/skip-draft";
 import { remadeLine } from "@/lib/skip-reasons";
 import { useNow } from "@/components/use-now";
 import { draftLabels, goesOutAt, missedTime, wasDueAt } from "@/lib/campaign-overview";
-import { approvalPath, askAboutDraftPath, campaignPath, draftEditorPath } from "@/lib/console-links";
+import { approvalPath, askAboutDraftPath, campaignPath, campaignSetupPath, draftEditorPath } from "@/lib/console-links";
 import { draftShape, sendVerb } from "@/lib/draft-identity";
 import { platformName } from "@/lib/publication-labels";
 import {
@@ -64,12 +64,11 @@ function useBlockData() {
 const listed = (names: string[]) => new Intl.ListFormat("en-GB", { type: "conjunction" }).format(names);
 
 /**
- * Where the person connects a campaign's accounts: its Setup tab, as the campaign's Overview links there. A campaign
- * that hasn't started yet and still misses an account goes on from there to its connect step. None while the campaign
- * is being set up: both pages offer Start, which would install it before its setup finishes.
+ * Where the person connects a campaign's accounts: the setup chat until it first runs, then its Setup tab, as the
+ * campaign's Overview links there. None while an older agent sets it up: its pages offer Start too early.
  */
 function setupPath(campaign: SessionCampaign) {
-  return campaign.state === "setting-up" ? null : campaignPath(campaign.id, "tools");
+  return campaign.guided ? campaignSetupPath(campaign.id) : campaign.state === "setting-up" ? null : campaignPath(campaign.id, "tools");
 }
 
 /** A block whose campaign or draft is gone, or that has no workspace to draw from. */
@@ -242,8 +241,9 @@ export function CampaignsWaiting({ campaignIds }: { campaignIds: string[] }) {
             <li key={campaign.id} className="cb-row cb-row-act">
               <span className="cb-logo" aria-hidden="true"><ChannelMark name={missing[0]?.name ?? campaign.tools?.[0]?.name ?? campaign.name} size={16} /></span>
               <span className="cb-text"><b>{campaign.name}</b><small>{detail}</small></span>
-              {/* While it is being set up its pages would offer Start too early, so it waits here without a link. */}
-              {!setup ? null : missing.length > 0 && campaign.state !== "running"
+              {!setup ? null : campaign.guided && campaign.state === "setting-up"
+                ? <Cushion asChild size="sm" tone="white"><Link href={setup}>Continue</Link></Cushion>
+                : missing.length > 0 && campaign.state !== "running"
                 ? <Cushion asChild size="sm" tone="white"><Link href={setup}>Connect</Link></Cushion>
                 : <Cushion asChild size="sm" tone="white"><Link href={campaignPath(campaign.id)}>Open</Link></Cushion>}
             </li>
