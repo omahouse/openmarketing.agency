@@ -75,9 +75,10 @@ Ask what the product handles: patterns, receipts, texts, errors, ads, songs, rou
 big, and let the interface appear only where a hand changes it.** A viewer remembers receipts falling on a bench; nobody
 remembers a dashboard on a white card. This one choice does more for a film than any effect.
 
-The interface goes the same way: take its parts, not its pages. The field while someone writes in it, the button under a
-finger, the result as it comes out, each large and alone (`<Piece>`), say more in three seconds than a camera over the
-whole screen does in ten.
+The interface goes the same way: show it where something happens. Its real page, close, with the word going into the field and the
+numbers changing under it, is a product at work (`<Screen>` or `<Flight>` with `states`, `<InPage>`). One thing out of it, large and
+alone, is stronger still when there is enough in it to look at: a result, a picture, a card (`<Piece>`). A camera over a page on
+which nothing happens is neither, and nor are a few small parts on an empty ground: a viewer sees a page there, and loose text here.
 
 ## Choose the form
 
@@ -114,7 +115,7 @@ Open the brand's own site and design system and fill `Look` from what is there, 
 
 | `Look` | Read it from |
 |---|---|
-| `ground`, and the film's other `grounds` | the site's strongest surfaces: its hero, its dark section, its brand colour, its paper. Three or four across the film. Plain white only when white is the brand |
+| `ground`, and the film's other `grounds` | the site's strongest surfaces: its hero, its dark section, its brand colour, its paper. Three or four across the film. A product whose own pages are white stands on one with a colour or on the dark one: white on white has no edges, and a viewer sees a blank page with loose words. White is for what brings colour and weight of its own: a photo, a drawing, huge type |
 | `accent` | the colour of its main button |
 | `font`, `display` | the text family and the heading family (a serif, a mono, a condensed: use it) |
 | `weight`, `tracking`, `upper` | how its largest heading is set |
@@ -148,8 +149,8 @@ and end with the pile gone. **Words** in a voice from that world (a till's print
 drawn as grey boxes; leaving the material behind after ten seconds for cards.
 
 ### run: one job, start to finish
-Open on the request itself, at full size, as a person would say or type it (the product's own field as a `<Piece>`, `<Ask>`, or
-spoken words landing). Then follow that
+Open on the request itself, at full size, as a person would say or type it: the product's own field and the button that sends it, on
+one card (`<Piece of={around(page, [field, button])}>`), `<Ask>`, or spoken words landing. Then follow that
 one thing: every shot is the same request in a new place, a step further on, until it is done in the world (sent, shipped,
 paid, booked), not on a dashboard. Change the ground as the work changes hands. **Words** short, one a shot. **Kills it:**
 a new request in every scene; stopping at the generated answer.
@@ -161,9 +162,10 @@ Come close for the card that matters, back out for the next. Leave the phone onc
 **Words** in a column beside it. **Kills it:** messages nobody would send; a phone full of small interface.
 
 ### flight: inside the interface
-Lay the real screens out as panels in one dark or paper-like space (`<Flight>` `planes`, each a 2x capture) and fly: close
-on one broken or glowing thing, back over all of it, then from panel to panel as the story moves. No two stops at one
-angle; each keeps a side clear for words. Break it once with a full flood of the accent and a few huge words. **Words**
+Lay the real pages out as cards in one dark or paper-like space (`<Flight>` `planes`, each a 2x capture) and fly: close
+on one broken or glowing thing, back over all of it, then from page to page as the story moves. Where the story turns, the page
+works under the camera: its `states` change it while you are there. A stop frames whole things, its edges between them. No two stops
+at one angle; each keeps a side clear for words. Break it once with a full flood of the accent and a few huge words. **Words**
 few, low or beside. **Kills it:** a tour of panels with no story; everything at one distance.
 
 ### system: the drawing
