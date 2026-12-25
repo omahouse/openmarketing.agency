@@ -768,6 +768,8 @@ const toolConnections = z.object({
   configured: z.boolean(), connections: z.record(toolkitSlug, z.boolean().nullable()),
   instant: z.record(toolkitSlug, z.boolean()).optional(),
   revision: revision.optional(),
+  // The campaign's own plan is still being written: these are the apps its play always uses, to sign in to meanwhile.
+  early: z.boolean().optional(),
   // Older agents send none; a shape this Console doesn't know leaves the reuse choices out, never the tools.
   elsewhere: z.array(elsewhereTool).max(256).optional().catch(undefined),
   // Old Agents included undeclared recommendations; do not render them or treat them as required for start.

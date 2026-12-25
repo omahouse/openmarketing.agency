@@ -580,7 +580,9 @@ const readCampaignTools = defineTool({
   app: "tool-connections",
   description: "Read a campaign's tools and how each connects: saved source (`binding`), Composio connection state, local app "
     + "deployments, approved external MCP endpoints and connections other campaigns or OMA have that can be reused "
-    + "(`elsewhere`). Ids here feed save_campaign_tool_connection, reuse_campaign_tool_connection and update_campaign_tool.",
+    + "(`elsewhere`). Ids here feed save_campaign_tool_connection, reuse_campaign_tool_connection and update_campaign_tool. "
+    + "`early` means the campaign's own plan is still being written: these are the apps it always uses, to sign in to with "
+    + "request_composio_sign_in meanwhile, and nothing can be saved on it yet.",
   access: "read",
   input: { id: campaignId },
   covers: ["route:app/api/campaigns/[id]/tools/route.ts#GET"],

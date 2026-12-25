@@ -60,6 +60,24 @@ test("the setup ends with the running campaign and offers nothing more", () => {
   assert.doesNotMatch(html, /<button|another one/);
 });
 
+test("while the plan is written, the apps the campaign always uses can be connected", () => {
+  const rows = [row("gmail", "Gmail"), row("github", "GitHub")];
+  const early = connect("planning", tools(rows, { gmail: false, github: true }, { early: true }));
+  assert.match(text(early), /Last step\. This campaign always uses Gmail and GitHub, so you can connect them now\./);
+  assert.match(text(early), /I’m writing the full plan for your brand now, .* You can close this page: I’ll keep your place\.$/);
+  assert.match(early, /<button [^>]*aria-label="Connect: Gmail"[^>]*>Connect<\/button>/);
+  assert.match(early, /data-on="true"><span class="fc-tool-on">/, "GitHub is signed in already");
+  assert.doesNotMatch(early, /Remove|Add tools|team lead/, "nothing can be saved on the campaign yet");
+  assert.match(text(connect("installing", tools(rows, { gmail: true, github: true }, { early: true }))), /Last step\. Gmail and GitHub are connected\./);
+
+  // A play without such an app, and an agent from before it offered them, wait for the plan.
+  for (const nothing of [tools([], {}, { early: true }), tools([], {}), undefined]) {
+    const html = connect("planning", nothing);
+    assert.match(text(html), /Last step\. I need the full plan first, because it says which tools the campaign uses\./);
+    assert.doesNotMatch(html, /fc-tool"/);
+  }
+});
+
 test("connecting everything only makes the campaign ready: the owner starts it", () => {
   const gmail = row("gmail", "Gmail", { binding: { source: "composio" }, explicit: true });
   const waiting = connect("installed", tools([gmail, row("reddit", "Reddit")], { gmail: true, reddit: false }));

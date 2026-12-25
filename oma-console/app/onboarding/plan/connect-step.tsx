@@ -38,6 +38,7 @@ import { Stepper, Working } from "./steps";
 
 type Badges = { mode: CampaignMode; chosen: BadgeHandling | null };
 const names = new Intl.ListFormat("en-GB", { type: "conjunction" });
+const unchecked = "Couldn’t check the tools. Check that oma-agent is running, then try again.";
 
 export function ConnectStep({ campaign, drawing, initial, appLogin, badges, revision, retrying, onSetUpAgain, onReady }: {
   campaign: GuidedCampaign;
@@ -57,10 +58,8 @@ export function ConnectStep({ campaign, drawing, initial, appLogin, badges, revi
     <>
       <Stepper step="connect" />
       {running ? <p>Everything is connected.</p>
-        : setup === "planning" || setup === "installing" ? <>
-          <p>Last step. I need the full plan first, because it says which tools the campaign uses.</p>
-          <Working>I’m writing it for your brand now, which usually takes a few minutes. You can close this page: I’ll keep your place.</Working>
-        </> : setup === "blocked" ? <>
+        : setup === "planning" || setup === "installing" ? <EarlyTools campaign={campaign} initial={initial} />
+        : setup === "blocked" ? <>
           <p>I can’t finish this campaign’s plan yet: a step of it stopped and needs you.</p>
           <p className="fc-ask"><Cushion asChild size="control"><Link href="/approvals">See what it needs</Link></Cushion></p>
         </> : setup === "failed" ? <>
@@ -71,13 +70,48 @@ export function ConnectStep({ campaign, drawing, initial, appLogin, badges, revi
   );
 }
 
+function ComposioKeyNote() {
+  return <p className="fc-notice">OMA signs in to your apps through Composio. <a href="/settings#composio-url" target="_blank" rel="noreferrer">Add your Composio key</a> first, then come back here.</p>;
+}
+
+/**
+ * While the campaign's own plan, which names all its tools, is being written: the apps its play always uses, to connect
+ * meanwhile. The owner only signs in; the campaign takes the accounts over once it is installed.
+ */
+function EarlyTools({ campaign, initial }: { campaign: GuidedCampaign; initial?: CampaignToolConnections }) {
+  const { status: { data, loading }, refresh, expectSignIn } = useCampaignTools(campaign.id, initial, unchecked);
+  const rows = data?.early ? data.integrations ?? [] : [];
+  const apps = names.format(rows.map(({ name }) => name));
+  return (
+    <>
+      <p>
+        Last step. {!data || !rows.length ? "I need the full plan first, because it says which tools the campaign uses."
+          : rows.every((row) => signedIn(row, data)) ? `${apps} ${rows.length === 1 ? "is" : "are"} connected.`
+            : `This campaign always uses ${apps}, so you can connect ${rows.length === 1 ? "it" : "them"} now.`}
+      </p>
+      {data && rows.length > 0 && (
+        <>
+          {!data.configured && <ComposioKeyNote />}
+          <div className="fc-tools">
+            {rows.map((row) => <ToolTile key={row.id} campaign={campaign} row={row} status={data} revision={data.revision} checking={loading}
+              refresh={refresh} expectSignIn={expectSignIn} />)}
+          </div>
+        </>
+      )}
+      <Working>
+        I’m writing the full plan for your brand now, which usually takes a few minutes. {rows.length > 0 && "If it needs more tools, they show up here. "}
+        You can close this page: I’ll keep your place.
+      </Working>
+    </>
+  );
+}
+
 function Tools({ campaign, drawing, initial, appLogin, badges, savedRevision, onReady }: {
   campaign: GuidedCampaign; drawing?: PlanDrawing; initial?: CampaignToolConnections; appLogin?: CampaignAppLogin; badges?: Badges;
   savedRevision?: string; onReady: (ready: boolean) => void;
 }) {
   const router = useRouter();
-  const { status, refresh, expectSignIn } = useCampaignTools(campaign.id, initial,
-    "Couldn’t check the tools. Check that oma-agent is running, then try again.");
+  const { status, refresh, expectSignIn } = useCampaignTools(campaign.id, initial, unchecked);
   const [adding, setAdding] = useState(false);
   const [reading, setReading] = useState(false);
   const { data } = status;
@@ -104,9 +138,7 @@ function Tools({ campaign, drawing, initial, appLogin, badges, savedRevision, on
         <PlanDialog name={campaign.name} plan={drawing} open={reading} onOpenChange={setReading}
           trigger={<button type="button" className="fc-plan-ready"><Check size={14} strokeWidth={2.6} aria-hidden="true" />The full plan is ready <span>· {steps} {steps === 1 ? "step" : "steps"}, written for your brand</span></button>} />
       )}
-      {data?.configured === false && rows.some(({ composio }) => composio) && (
-        <p className="fc-notice">OMA signs in to your apps through Composio. <a href="/settings#composio-url" target="_blank" rel="noreferrer">Add your Composio key</a> first, then come back here.</p>
-      )}
+      {data?.configured === false && rows.some(({ composio }) => composio) && <ComposioKeyNote />}
       {!data && status.loading && <SectionSkeleton label="Checking the campaign’s tools…" shape="cards" count={3} />}
       {status.error && <p className="fc-problem" role="alert">{status.error} <button type="button" className="ds-quiet-link" onClick={() => void refresh(true)}>Try again</button></p>}
       {data && (
@@ -151,6 +183,9 @@ function Tile({ logo, name, note, done, action, remove, problem }: {
   );
 }
 
+/** Whether the owner's account of a tool is there for the campaign to use, before the campaign can have a link to it. */
+const signedIn = (row: ToolIntegration, { connections }: CampaignToolConnections) => connections[row.composio ?? ""] === true;
+
 /** One way to connect a tool, to choose from when there is more than one, or when it costs something or leads elsewhere. */
 type Way = { label: string; note: string; href?: string; press?: () => void };
 
@@ -163,7 +198,9 @@ function ToolTile({ campaign, row, status, revision, checking, refresh, expectSi
   const [signingIn, setSigningIn] = useState(false);
   const [problem, setProblem] = useState<string>();
   const { name } = row;
-  const done = toolConnected(row, status);
+  // Until its own plan is written, nothing can be saved on the campaign: signing in is all there is to do.
+  const { early } = status;
+  const done = early ? signedIn(row, status) : toolConnected(row, status);
   const step = campaign.plan?.flow.steps.find((item) => stepTools(item).includes(row.id));
 
   async function change(what: "connect" | "remove", save: (revision: string) => Promise<{ staged?: boolean; error?: string }>, failure: string) {
@@ -189,7 +226,7 @@ function ToolTile({ campaign, row, status, revision, checking, refresh, expectSi
     setChoosing(false);
     if (next.check) return void refresh(true);
     // Choosing Composio first means it's used as soon as the account is signed in.
-    if (next.binding) void connect(next.binding);
+    if (next.binding && !early) void connect(next.binding);
     if (!next.composio) return;
     // Opens its tab inside this click, before any wait, so no pop-up blocker stops it.
     void openComposioSignIn(() => composioSignInAction(campaign.id, row.id)).then((result) => {
@@ -201,7 +238,7 @@ function ToolTile({ campaign, row, status, revision, checking, refresh, expectSi
   }
 
   // A connection another campaign or OMA has for this tool comes first, then an account of its own, then the owner's server.
-  const choices = done ? [] : reuseChoices(status, row.id, row.binding);
+  const choices = done || early ? [] : reuseChoices(status, row.id, row.binding);
   const way = (next: ToolStep, label = next.label): Way => ({ label, note: next.note, ...(next.href ? { href: next.href } : { press: () => act(next) }) });
   const signIn = row.composio ? toolStep(row, status, campaign.id, "connect") : undefined;
   const another = signIn && (choices.length ? anotherAccount(signIn, choices) : signIn);
@@ -219,7 +256,7 @@ function ToolTile({ campaign, row, status, revision, checking, refresh, expectSi
       <Tile logo={<ToolLogo row={row} letterClass="fc-tool-letter" />} name={name} note={note} done={done} problem={problem}
         action={signingIn ? { label: checking ? "Checking…" : "Check again", busy: checking, press: () => void refresh(true) }
           : { label: busy === "connect" ? "Connecting…" : "Connect", busy: Boolean(busy) || !revision, press: only ?? (() => setChoosing(true)) }}
-        remove={{ busy: Boolean(busy) || !revision, press: remove }} />
+        remove={early ? undefined : { busy: Boolean(busy) || !revision, press: remove }} />
       {choosing && (
         <HarborDialog title={`Connect ${name}`} onClose={() => setChoosing(false)}>
           {paid && <ComposioWalletNote name={name} />}

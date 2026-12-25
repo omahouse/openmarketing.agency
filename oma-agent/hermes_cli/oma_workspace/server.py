@@ -37,7 +37,7 @@ from ruamel.yaml.scalarstring import LiteralScalarString
 
 from hermes_cli.oma_campaigns import connection_state, error_reports, workspace_tools
 from hermes_cli.oma_campaigns.integrations import canonical_integration_id, composio_integration_ids, connectable, integration_catalog
-from hermes_cli.oma_campaigns.kickoff import pending as kickoff_pending, play_flow, play_notice
+from hermes_cli.oma_campaigns.kickoff import pending as kickoff_pending, play_flow, play_notice, play_tools
 from tools.mcp_approved_http import DIRECT_MCP_ENV_PREFIX, POLICY_KEY, load_endpoints
 
 from . import DEFAULT_WORKSPACE_PORT
@@ -59,6 +59,7 @@ from .monitoring_plan import MonitoringPlanWorker, plan_in_background, read_camp
 from .onboarding import (
     confirm_onboarding, onboarding_activity, onboarding_post_media, onboarding_posts, onboarding_progress,
     onboarding_search, request_plan_changes, require_plan, setup_campaign, setup_states, start_onboarding, steer_plan_revision,
+    unwritten_plan,
 )
 from . import document_design
 from .paths import MAX_FILE_SIZE, managed_path, open_directory, open_relative_file, read_file, relative_path, replace_file
@@ -1992,9 +1993,10 @@ def campaign_tool_connections(root, campaign_id, edit_lock=None, *, fresh=False)
 
     With ``edit_lock``, an integration that has no saved source and whose Composio toolkit has an
     active connection defaults to Composio: the binding is saved like a Change source choice.
+    While the campaign's own plan is being written the answer is ``early``, and nothing is saved.
     """
     result = _campaign_tool_connections(root, campaign_id, fresh=fresh)
-    if edit_lock is None or not result["configured"]:
+    if edit_lock is None or not result["configured"] or result.get("early"):
         return result
     defaults = [row["id"] for row in result["integrations"]
                 if not row["explicit"] and row["composio"]
@@ -2035,6 +2037,10 @@ def default_composio_bindings(root, campaign_id, keys, edit_lock):
 def _campaign_tool_connections(root, campaign_id, *, probe=None, fresh=False):
     with editable_record(root, "campaigns", campaign_id) as (_, source, _):
         data = parse_record(source, campaign_id)
+    # The plan that names its tools isn't there yet. The owner can already sign in to the apps its play always uses.
+    early = unwritten_plan(root.parent, campaign_id) is not None
+    if early and not connection_state.selected_ids(data):
+        data = {**data, "integrations": play_tools(root.parent, data)}
     try:
         saved = connection_state.saved_bindings(data)
         effective = connection_state.effective_sources(data)
@@ -2081,7 +2087,7 @@ def _campaign_tool_connections(root, campaign_id, *, probe=None, fresh=False):
                                       labels=composio_labels(root, slugs) if configured else {},
                                       endpoints=endpoints, inventory=inventory)
     return {"revision": sha256(source).hexdigest(), "configured": configured, "connections": connections,
-            "instant": instant, "integrations": rows, "elsewhere": shared}
+            "instant": instant, "integrations": rows, "elsewhere": shared, **({"early": True} if early else {})}
 
 
 def _external_endpoint_choices(home):

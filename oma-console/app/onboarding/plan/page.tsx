@@ -50,8 +50,10 @@ async function Setup({ searchParams }: { searchParams: Search }) {
     agentStatus("default"),
     loadChatHistory(user.id, undefined, other ?? guide.chat),
     loadChannelSettings().catch(() => undefined),
-    // Its tools are known once it is installed. The connect step checks again in the browser, and offers a retry.
-    campaign?.setup === "installed" && !campaign.running ? refreshCampaignToolConnections(campaign.id).catch(() => undefined) : undefined,
+    // Its tools are known once it is installed; before that, the connect step offers the apps its play always uses. That
+    // step asks Composio afresh: the owner may be signing in to one of them just when the plan arrives.
+    campaign && !campaign.running && (campaign.setup === "installed" || step === "connect")
+      ? refreshCampaignToolConnections(campaign.id, step === "connect").catch(() => undefined) : undefined,
     campaign && (step === "instructions" || step === "connect") ? readCampaignInstructions(campaign.id).catch(() => undefined) : undefined,
   ]);
   const record = records.campaigns.find(({ id }) => id === campaign?.id);

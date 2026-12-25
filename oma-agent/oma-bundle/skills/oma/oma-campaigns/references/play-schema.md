@@ -42,7 +42,7 @@ Unknown fields fail validation, so typos are caught. `TODO` anywhere in `play.ya
 - `mode`: `read` or `write`.
 - `fallback`: what happens when the channel is not connected. `assisted` (writes only): OMA prepares the work, a person publishes it, and the publisher reads it back and records the URL. `research_only` (reads only): the campaign runs on public data and makes no performance claims. `none`: the play is not eligible without this access.
 - Plan writes based on the authorized connector, account permissions, and the platform's rules for the action and destination. `write_policy` labels are planning metadata, not gates. Use `assisted` only as a fallback where a person is both available and permitted to act.
-- `optional: true` means the play uses the channel when it is there. Non-optional entries are the play's core channels.
+- `optional: true` means the play uses the channel when it is there. Non-optional entries are the play's core channels. The Console offers their apps to connect while the campaign's own plan is being written, so mark a channel some campaigns leave out as optional.
 
 ## `roster`
 

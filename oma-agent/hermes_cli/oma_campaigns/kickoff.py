@@ -166,6 +166,23 @@ def play_flow(home: Path, config: dict) -> dict | None:
     return flow if isinstance(flow, dict) else None
 
 
+# Channels whose app has another name in the tool catalog.
+_CHANNEL_APPS = {"inbox": "gmail", "product_hunt": "product-hunt-mcp", "search_console": "google-search-console"}
+
+
+def play_tools(home: Path, config: dict) -> list[str]:
+    """The apps every campaign of this play signs in to, so the owner can connect them before the campaign's own plan
+    names all its tools. A channel the brand has an app of its choice for, such as its blog, waits for that plan."""
+    from hermes_cli.oma_campaigns.integrations import connectable, integration_catalog
+
+    requires = _play(home, config).get("requires")
+    core = [item.get("channel") for item in (requires if isinstance(requires, list) else [])
+            if isinstance(item, dict) and not item.get("optional")]
+    catalog = integration_catalog()
+    apps = dict.fromkeys(_CHANNEL_APPS.get(channel, channel) for channel in core if isinstance(channel, str))
+    return [app for app in apps if (row := catalog.get(app)) and row.get("composio") and connectable(row)]
+
+
 def play_kickoff(home: Path, play_id: str) -> list[dict]:
     """The ``kickoff`` list of the play with this id: the owner's own play first, then the bundled one."""
     from hermes_cli.oma_campaigns.source import read_mapping

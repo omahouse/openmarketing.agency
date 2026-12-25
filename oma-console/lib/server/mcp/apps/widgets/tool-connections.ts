@@ -144,8 +144,10 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
     return Object.keys(a).concat(Object.keys(b)).every(function (key) { return a[key] === b[key]; });
   }
 
-  // The same test as Console's toolConnected: a saved source that works now.
+  // The same test as Console's toolConnected: a saved source that works now. Until the campaign's own plan is written
+  // nothing can be saved on it, so there a signed-in account counts.
   function connected(row, data) {
+    if (data.early) return signedInTo(row, data);
     var binding = row.binding;
     if (!O.isObject(binding)) return false;
     if (binding.source === "oma-managed") {
