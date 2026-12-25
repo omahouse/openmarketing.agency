@@ -10,7 +10,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { anotherAccount, choosesAccount, reuseChoices, toolAccounts, toolConnected, toolState, toolStep, toolVia } from "../lib/campaign-tools-view";
+import { accountInUse, anotherAccount, choosesAccount, reuseChoices, toolAccounts, toolConnected, toolState, toolStep, toolVia } from "../lib/campaign-tools-view";
 import {
   readCampaignToolConnections, requestComposioSignIn, saveCampaignConfiguration, saveCampaignIntegrationConnection,
   type CampaignToolConnections, type ToolIntegration,
@@ -27,20 +27,23 @@ const chosen = (account: string, more: Partial<ToolIntegration> = {}) => row({ b
 const status: CampaignToolConnections = { configured: true, connections: { instagram: true }, revision };
 
 test("a connected tool says which account it works on", () => {
-  assert.equal(toolVia(row({ accounts: [studio] }), status), "acme.studio · through Composio");
-  assert.equal(toolVia(chosen(ines.id), status), "ines.d · through Composio");
+  assert.equal(toolVia(row({ accounts: [studio] }), status), "@acme.studio · through Composio");
+  assert.equal(toolVia(chosen(ines.id), status), "@ines.d · through Composio");
   assert.equal(toolVia(row(), status), "2 accounts signed in · the agents pick one");
   // An app that doesn't name its account, and an agent from before it sent any.
   for (const accounts of [[{ ...studio, name: null }], [], undefined]) {
     assert.equal(toolVia(row({ accounts }), status), "Connected through Composio");
   }
   // Before the campaign's own plan is written nothing is saved on it, and the account still shows.
-  assert.equal(toolVia(row({ binding: null, accounts: [studio] }), { ...status, early: true }), "acme.studio · through Composio");
+  assert.equal(toolVia(row({ binding: null, accounts: [studio] }), { ...status, early: true }), "@acme.studio · through Composio");
+  // A tool on the owner's own server doesn't work on the account that is signed in as well.
+  assert.equal(accountInUse(row({ accounts: [studio], binding: { source: "external-mcp", endpoint_id: "own" } })), undefined);
 });
 
 test("every account to choose has a name of its own", () => {
-  const labels = (accounts: ToolIntegration["accounts"]) => toolAccounts({ accounts }).map(({ label }) => label);
-  assert.deepEqual(toolAccounts(row()), [{ id: studio.id, label: "acme.studio" }, { id: ines.id, label: "ines.d" }]);
+  const labels = (accounts: ToolIntegration["accounts"]) => toolAccounts({ id: "google-search-console", accounts }).map(({ label }) => label);
+  assert.deepEqual(toolAccounts(row()), [{ ...studio, label: "@acme.studio" }, { ...ines, label: "@ines.d" }]);
+  assert.equal(toolAccounts(row({ accounts: [{ ...studio, name: "Acme Studio" }] }))[0].label, "Acme Studio", "a name isn't a handle");
   assert.deepEqual(labels([{ ...studio, name: "Acme" }, { ...ines, name: "Acme" }]), ["Acme · blue-fox", "Acme · red-owl"]);
   assert.deepEqual(labels([{ ...studio, name: null }, ines, { id: "google_search_console_new-elk", name: null }, { id: "plain", name: null }]),
     ["Account · blue-fox", "ines.d", "Account · new-elk", "Account · plain"]);
@@ -104,23 +107,29 @@ function rowOf(t: import("node:test").TestContext) {
   }));
 }
 
-test("a Tools row shows the account, or a list to switch between several with the one in use selected", (t) => {
+/** What the account menu offers: whether each choice is the one in use, and its name. */
+const menu = (html: string) => [...html.matchAll(/role="menuitemradio" aria-checked="(true|false)".*?<b>(.*?)<\/b>/g)].map(([, checked, name]) => [checked, name]);
+
+test("a Tools row shows the account, or a menu to switch between several with the one in use checked", (t) => {
   const render = rowOf(t);
   const one = render(row({ accounts: [studio] }));
-  assert.match(one, /<span>acme\.studio · through Composio<\/span>/);
-  assert.doesNotMatch(one, /<select/);
+  assert.match(one, /<span>@acme\.studio · through Composio<\/span>/);
+  assert.doesNotMatch(one, /role="menu"/);
 
   const several = render(chosen(ines.id));
   assert.match(several, /data-state="connected"/);
-  assert.match(several, /<select aria-label="Instagram account">/);
-  assert.match(several, /<option value="instagram_blue-fox">acme\.studio<\/option><option value="instagram_red-owl" selected="">ines\.d<\/option><option value="">Agents pick<\/option>/);
-  assert.doesNotMatch(several, /through Composio/, "the list names the account, so the line doesn't say it again");
-  assert.match(render(row()), /<option value="" selected="">Agents pick<\/option>/, "nothing chosen yet");
+  assert.match(several, /aria-label="Instagram account: @ines\.d"/);
+  assert.deepEqual(menu(several), [["false", "@acme.studio"], ["true", "@ines.d"], ["false", "Let agents choose"]]);
+  assert.doesNotMatch(several, /through Composio/, "the button names the account, so the line doesn't say it again");
+  const open = render(row());
+  assert.match(open, /aria-label="Instagram account: 2 accounts"/, "nothing chosen yet");
+  assert.deepEqual(menu(open), [["false", "@acme.studio"], ["false", "@ines.d"], ["true", "Let agents choose"]]);
 
   const gone = render(chosen("instagram_gone-bat", { accounts: [ines], account_missing: true }));
   assert.match(gone, />Needs attention</);
   assert.match(gone, /isn’t signed in any more\. Choose another one, or sign in again\./);
-  assert.match(gone, /<option value="instagram_gone-bat" disabled="" selected="">Choose one<\/option><option value="instagram_red-owl">ines\.d<\/option>/);
+  assert.match(gone, /aria-label="Instagram account: Choose another"/);
+  assert.deepEqual(menu(gone), [["false", "@ines.d"], ["false", "Let agents choose"]]);
   assert.match(gone, /title="Sign in with Instagram">Reconnect<\/button>/);
 });
 
@@ -153,9 +162,10 @@ test("the agent's accounts reach the Console, and the owner's choice reaches the
   process.env.OMA_WORKSPACE_SOCKET = socket;
   const read = async () => (await readCampaignToolConnections("demo")).integrations?.[0];
 
-  integration = { ...chosen(ines.id), accounts: [{ ...studio, person: "7", token: "secret" }, ines] };
+  integration = { ...chosen(ines.id), accounts: [{ ...studio, title: "Acme", picture: "https://cdn.test/a.jpg", person: "7", token: "secret" }, { ...ines, picture: "http://cdn.test/i.jpg" }] };
   const known = await read();
-  assert.deepEqual([known?.accounts, known?.binding], [[studio, ines], { source: "composio", account: ines.id }]);
+  assert.equal(known?.accounts?.[1].picture, undefined, "only a safe link is shown");
+  assert.deepEqual([known?.accounts?.map((account) => JSON.parse(JSON.stringify(account))), known?.binding], [[{ ...studio, title: "Acme", picture: "https://cdn.test/a.jpg" }, ines], { source: "composio", account: ines.id }]);
   // Accounts in a shape this Console doesn't know leave the names out, never the tool.
   integration = { ...row(), accounts: "odd" };
   assert.deepEqual([(await read())?.id, (await read())?.accounts], ["instagram", undefined]);

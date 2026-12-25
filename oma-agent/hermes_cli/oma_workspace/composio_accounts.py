@@ -12,6 +12,11 @@ from hermes_cli.oma_campaigns.connection_state import ACCOUNT
 # What apps call the account, most telling first.
 _NAMES = ("login", "username", "handle", "screen_name", "email", "emailAddress", "customUrl", "display_name", "displayName",
           "name", "title")
+# The name it goes by in public, which the Console shows over the handle or email above.
+_TITLES = ("display_name", "displayName", "name", "title")
+# Its picture, and what an app may wrap the link in (Facebook's picture, YouTube's thumbnails).
+_PICTURES = ("profile_picture_url", "profile_image_url", "avatar_url", "avatar_URL", "avatar", "picture", "icon_img", "thumbnails")
+_WRAPS = ("data", "medium", "default", "url")
 # What stays the same when one person signs in twice.
 _IDS = ("sub", "id", "ID", "user_id", "open_id")
 # Where an app puts the account when it isn't at the top of its answer. Nothing else is looked into, so the name of a
@@ -19,20 +24,31 @@ _IDS = ("sub", "id", "ID", "user_id", "open_id")
 _WITHIN = ("data", "user", "me", "viewer", "profile", "account", "channel", "items", "snippet", "response")
 # Answers that list the account's websites instead: Search Console and Bing Webmaster Tools.
 _SITES = (("siteEntry", "siteUrl"), ("d", "Url"))
-_MAX_NAME = 80
+_MAX_NAME, _MAX_PICTURE = 80, 2000
+
+
+def _values(info: dict, keys: tuple[str, ...]):
+    """What the answer has under *keys*, in their order: at the top first, then further inside."""
+    level = [info]
+    while level:
+        yield from [part[key] for key in keys for part in level if key in part]
+        inside = [part[key] for part in level for key in _WITHIN if part.get(key)]
+        level = [item for value in inside for item in (value[:1] if isinstance(value, list) else [value]) if isinstance(item, dict)]
 
 
 def _first(info: dict, keys: tuple[str, ...]) -> str | None:
-    """The first of *keys* the answer has, at the top or else further inside."""
-    level = [info]
-    while level:
-        for key in keys:
-            for part in level:
-                value = part.get(key)
-                if isinstance(value, (str, int)) and not isinstance(value, bool) and str(value).strip():
-                    return str(value).strip()
-        inside = [part[key] for part in level for key in _WITHIN if part.get(key)]
-        level = [item for value in inside for item in (value[:1] if isinstance(value, list) else [value]) if isinstance(item, dict)]
+    """The first of *keys* that says something."""
+    return next((str(value).strip() for value in _values(info, keys)
+                 if isinstance(value, (str, int)) and not isinstance(value, bool) and str(value).strip()), None)
+
+
+def _picture(info: dict) -> str | None:
+    """The link to the account's own picture, when its app gives a safe one."""
+    for value in _values(info, _PICTURES):
+        while isinstance(value, dict):
+            value = next((value[key] for key in _WRAPS if key in value), None)
+        if isinstance(value, str) and value.startswith("https://") and len(value) <= _MAX_PICTURE:
+            return value
     return None
 
 
@@ -71,6 +87,7 @@ def _person(info: dict) -> str | None:
 
 def signed_in(row: object) -> list[dict]:
     """The active accounts of one toolkit in the router's "list" answer: ``id``, ``name`` (None when the app doesn't say),
+    ``title`` (the name it goes by, when that is another one) and ``picture`` (its link), each None when the app has none,
     ``default`` (Composio's own pick) and ``person``, equal for two sign-ins of one."""
     accounts = row.get("accounts") if isinstance(row, dict) else None
     found = []
@@ -79,8 +96,9 @@ def signed_in(row: object) -> list[dict]:
                 or not isinstance(account.get("id"), str) or not ACCOUNT.fullmatch(account["id"])):
             continue
         info = account["user_info"] if isinstance(account.get("user_info"), dict) else {}
-        found.append({"id": account["id"], "name": _name(account, info), "default": account.get("is_default") is True,
-                      "person": _person(info)})
+        name, title = _name(account, info), _first(info, _TITLES)
+        found.append({"id": account["id"], "name": name, "title": title[:_MAX_NAME] if title and title != name else None,
+                      "picture": _picture(info), "default": account.get("is_default") is True, "person": _person(info)})
     return found
 
 

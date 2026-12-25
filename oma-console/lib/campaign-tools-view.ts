@@ -190,15 +190,31 @@ export function appLoginAsk(login: { url: string; saved: { note?: string } | nul
     : `OMA needs a test account for ${host}.\n\nUse one with sample data, not your own.`;
 }
 
+/** An account signed in to a tool's app, with the label its owner tells it from the others by. */
+export type ToolAccount = NonNullable<ToolIntegration["accounts"]>[number] & { label: string };
+
+/** The apps whose accounts people know by their @handle. */
+const byHandle = new Set(["instagram", "threads", "x"]);
+
 /**
  * The accounts signed in to a tool's app, each by a name its owner can tell from the others: what the app calls it, with
  * Composio's words for it (blue-fox in instagram_blue-fox) when the app gives no name, or gives two accounts the same one.
  */
-export function toolAccounts({ accounts = [] }: Pick<ToolIntegration, "accounts">) {
-  return accounts.map(({ id, name }) => {
-    const known = name && accounts.filter((other) => other.name === name).length === 1;
-    return { id, label: known ? name : `${name ?? "Account"} · ${id.slice(id.lastIndexOf("_") + 1)}` };
+export function toolAccounts({ id: tool, accounts = [] }: Pick<ToolIntegration, "id" | "accounts">): ToolAccount[] {
+  return accounts.map((account) => {
+    const { id, name } = account;
+    const called = name && byHandle.has(tool) && /^[\w.]+$/.test(name) ? `@${name}` : name;
+    const alone = accounts.filter((other) => other.name === name).length === 1;
+    return { ...account, label: called && alone ? called : `${called || "Account"} · ${id.slice(id.lastIndexOf("_") + 1)}` };
   });
+}
+
+/** The account a tool works on, when that is known: the one chosen, or the only one signed in. */
+export function accountInUse(row: ToolIntegration, chosen?: string) {
+  const { binding } = row;
+  if (binding && binding.source !== "composio") return;
+  const accounts = toolAccounts(row), id = chosen ?? binding?.account;
+  return id ? accounts.find((account) => account.id === id) : accounts.length === 1 ? accounts[0] : undefined;
 }
 
 /** Whether the owner has an account to choose: several are signed in, or the chosen one isn't any more while another is. */
@@ -283,10 +299,9 @@ export function toolVia(row: ToolIntegration, status: CampaignToolConnections) {
     return `Connected through ${row.external_endpoints.find(({ id }) => id === binding.endpoint_id)?.name ?? "an External MCP"}`;
   }
   if (!row.composio_instant || status.connections[row.composio ?? ""] === true) {
-    const { accounts = [] } = row;
-    const account = binding?.account ? accounts.find(({ id }) => id === binding.account) : accounts.length === 1 ? accounts[0] : undefined;
-    if (account?.name) return `${account.name} · through Composio`;
-    return !account && accounts.length > 1 ? `${accounts.length} accounts signed in · the agents pick one` : "Connected through Composio";
+    const account = accountInUse(row), count = row.accounts?.length ?? 0;
+    if (account?.name) return `${account.label} · through Composio`;
+    return !account && count > 1 ? `${count} accounts signed in · the agents pick one` : "Connected through Composio";
   }
   return status.hostKeys ? "No account needed" : "Runs on Composio Instant · paid from your Composio wallet";
 }

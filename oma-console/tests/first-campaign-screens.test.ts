@@ -114,20 +114,26 @@ test("connecting everything only makes the campaign ready: the owner starts it",
   assert.doesNotMatch(ready, /Starting|starts on its own|flow-spinner/);
 });
 
-test("a connected tile names its account, and lets the owner switch between several", () => {
-  const accounts = [{ id: "gmail_blue-fox", name: "hi@acme.test" }, { id: "gmail_red-owl", name: "ines@acme.test" }];
+test("a connected tile shows its account, and lets the owner switch between several", () => {
+  const accounts = [{ id: "gmail_blue-fox", name: "hi@acme.test" }, { id: "gmail_red-owl", name: "ines@acme.test", title: "Ines Duarte", picture: "https://cdn.test/ines.jpg" }];
   const gmail = (more: Partial<ToolIntegration>) => connect("installed", tools([row("gmail", "Gmail", { binding: { source: "composio" }, ...more })], { gmail: true }));
   const one = gmail({ accounts: accounts.slice(0, 1) });
-  assert.match(one, /<span class="fc-tool-note" title="hi@acme\.test · through Composio">/);
-  assert.doesNotMatch(one, /<select/);
+  assert.match(one, /<strong title="Gmail">Gmail<\/strong><span class="fc-tool-note" title="hi@acme\.test">hi@acme\.test<\/span>/);
+  assert.doesNotMatch(one, /role="menu"|tool-face/);
+  // An account with a name and picture of its own shows them, with the app's badge on the picture.
+  const own = gmail({ accounts: accounts.slice(1) });
+  assert.match(own, /<article class="fc-tool" aria-label="Gmail" data-on="true">/);
+  assert.match(own, /<span class="tool-face"><img src="https:\/\/cdn\.test\/ines\.jpg"[^>]*><span class="tool-face-badge" data-tool="gmail">/);
+  assert.match(own, /<strong title="Ines Duarte">Ines Duarte<\/strong><span class="fc-tool-note" title="ines@acme\.test">/);
   const several = gmail({ accounts, binding: { source: "composio", account: "gmail_red-owl" } });
-  assert.match(several, /<select aria-label="Gmail account">.*<option value="gmail_red-owl" selected="">ines@acme\.test<\/option>/);
+  assert.match(several, /<strong title="Ines Duarte">.*aria-label="Gmail account: ines@acme\.test"/);
   assert.doesNotMatch(several, /through Composio/);
   assert.match(text(several), /Everything is connected\./);
   // The chosen account signed out: the campaign waits, and the tile offers the other account.
   const gone = gmail({ accounts: accounts.slice(0, 1), binding: { source: "composio", account: "gmail_red-owl" }, account_missing: true });
   assert.match(text(gone), /Once Gmail is connected, you can start the campaign\./);
-  assert.match(text(gone), /The chosen account is signed out\. Choose another or sign in again\. Account Choose one hi@acme\.test/);
+  assert.match(text(gone), /The chosen account is signed out\. Choose another or sign in again\. Choose another Gmail accounts/);
+  assert.doesNotMatch(gone, /<strong title="Ines Duarte">/, "the tile stands for the app until an account is chosen");
   assert.match(gone, /aria-label="Connect: Gmail"/);
 });
 
