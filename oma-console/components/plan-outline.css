@@ -39,11 +39,11 @@
 .plan-outline-by > small { color: #6b7680; font-size: 12px; font-weight: 400; }
 
 /* The setup chat's dialogs: as tall as the screen leaves them, or with `data-fit` only as tall as what they show. */
-.plan-outline-scrim { position: fixed; inset: 0; z-index: 90; background: rgba(20, 35, 46, 0.38); animation: ds-fade 0.2s ease both; }
+.plan-outline-scrim { position: fixed; inset: 0; z-index: 90; background: rgba(20, 35, 46, 0.38); animation: ds-fade 0.35s ease-out both; }
 .plan-outline-dialog {
   position: fixed; top: 55px; bottom: 55px; left: 50%; z-index: 91; display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; width: min(1040px, calc(100vw - 32px));
   max-height: 920px; margin-block: auto; padding: 24px; border-radius: 20px; background: #fff; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.2); color: #14232e; translate: -50% 0;
-  font-family: Figtree, system-ui, sans-serif; animation: plan-outline-dialog-in 0.2s ease both;
+  font-family: Figtree, system-ui, sans-serif; animation: plan-outline-dialog-in 0.4s ease-out both;
 }
 .plan-outline-dialog[data-fit] { width: min(680px, calc(100vw - 32px)); height: fit-content; max-height: min(920px, calc(100dvh - 110px)); }
 .plan-outline-dialog:focus { outline: none; }
@@ -55,7 +55,7 @@
 .plan-outline-dialog-close:hover { background: #ebe7e0; }
 .plan-outline-dialog-foot { display: flex; flex: none; align-items: center; gap: 8px; margin: 0; color: #6b7680; font-size: 13px; line-height: 16px; }
 .plan-outline-dialog-foot > svg { flex: none; }
-@keyframes plan-outline-dialog-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+@keyframes plan-outline-dialog-in { from { opacity: 0; transform: scale(0.94); } }
 
 @media (max-width: 700px) {
   .plan-outline-dialog { top: 16px; bottom: 16px; padding: 18px 16px; }

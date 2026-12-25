@@ -1,6 +1,6 @@
 /**
  * The last step: the campaign's tools, each a tile to connect or take off, with the test account and the badge choice
- * when the campaign asks for them. Once nothing is missing, the chat's own button starts the campaign.
+ * when the campaign asks for them. Once nothing is missing, the button in the row under them starts the campaign.
  */
 
 "use client";

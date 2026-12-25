@@ -134,7 +134,7 @@ function MessageBody({ text, user }: { text: string; user: boolean }) {
 function GuideMessage({ step: { said, body }, from }: { step: ChatGuide["thread"][number]; from: string }) {
   return <>
     {said && <div className="runtime-message from-user"><strong>You</strong><ChatMessageText text={said} /></div>}
-    <div className="runtime-message chat-guide-step"><strong>{from}</strong>{body}</div>
+    <div className="runtime-message chat-guide-step" tabIndex={-1}><strong>{from}</strong>{body}</div>
   </>;
 }
 
@@ -213,7 +213,7 @@ export function HermesChat({
   // draft named as the chat opens, as the draft editor does, shows at once.
   const panel = useContext(CampaignChatContext);
   const side = panel?.side;
-  // A page may lead the person through steps in here (`ChatGuide`): its messages, and the step's main button in the box.
+  // A page may lead the person through steps in here (`ChatGuide`): its messages, and the row that leads back and on.
   const guide = panel?.guide;
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (guide?.focus) box.current?.focus(); }, [guide?.focus]);
@@ -343,7 +343,7 @@ export function HermesChat({
   // then brings each new message into view; a refresh leaves it where it is.
   const agentName = panel?.agentName ?? "OMA";
   const faceSize = panel?.page ? 40 : 28;
-  // A step opens at the top of the chat, under the words that led to it when both fit, however short it is.
+  // A step opens at the top of the chat, however short it is, with what led to it out of view above.
   const openedStep = guide?.thread.at(-1)?.key;
   const seenStep = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -352,24 +352,28 @@ export function HermesChat({
     if (!log || !step || !openedStep) return;
     const opening = seenStep.current === undefined;
     seenStep.current = openedStep;
+    // The step's own end is its row, unless the chat went on in between.
+    const foot = () => step.nextElementSibling?.classList.contains("chat-guide-foot") ? step.nextElementSibling as HTMLElement : undefined;
+    const atEnd = () => (foot() ?? step) === log.lastElementChild;
     // Opened again later, a chat that went on after the step stays at its latest message.
-    if (opening && step !== log.lastElementChild) return;
+    if (opening && !atEnd()) return;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const top = (element: HTMLElement) => element.offsetTop - (element.offsetParent === log ? 0 : log.offsetTop);
     const show = (still: boolean) => {
-      const before = step.previousElementSibling;
-      const end = top(step) + step.offsetHeight + 22;
-      const said = before instanceof HTMLElement && before.classList.contains("from-user") ? top(before) - 9 : undefined;
-      const start = Math.max(0, said !== undefined && end - said <= log.clientHeight ? said : top(step) - 22);
+      const last = foot() ?? step;
+      const end = top(last) + last.offsetHeight + 22;
+      const start = Math.max(0, top(step) - 9);
       log.style.setProperty("--chat-room", `${Math.max(0, start + log.clientHeight - end)}px`);
       log.scrollTo({ top: start, behavior: still ? "auto" : "smooth" });
     };
-    show(opening || calm);
+    show(true);
+    // The pressed button left with its step, so someone on the keyboard goes on from the new one.
+    if (!opening && document.activeElement === document.body) step.focus({ preventScroll: true });
     // What a step waited for can arrive and make it taller: it stays in view until the person scrolls away themselves.
     const sizes = () => `${step.offsetHeight} ${log.clientHeight}`;
     let size = sizes();
     const observer = new ResizeObserver(() => {
-      if (sizes() === size || step !== log.lastElementChild) return;
+      if (sizes() === size || !atEnd()) return;
       size = sizes();
       show(calm);
     });
@@ -656,7 +660,7 @@ export function HermesChat({
   return (
     <section className="runtime-chat" aria-labelledby={headingId} aria-busy={navigating || undefined} data-panel={panel ? "" : undefined}
       data-page={panel?.page ? "" : undefined} data-compact={compact || undefined}
-      data-side={side?.mode} data-listing={side?.mode === "panel" && listing || undefined}
+      data-side={side?.mode} data-listing={side?.mode === "panel" && listing || undefined} data-one-line={guide?.oneLine || undefined}
       data-setup={history.active?.isProjectSetup ? "" : undefined}>
       {side ? <header className="chat-side-heading">
         {/* OMA's mark and name, then New chat, Chat history, and beside a page Expand and Close, as one row. */}
@@ -779,6 +783,9 @@ export function HermesChat({
           </div>)}
           {trailingApps.map(appFrame)}
           {steps.last.map((step) => <GuideMessage key={step.key} step={step} from={agentName} />)}
+          {/* Keyed by its step, so it comes in with it. */}
+          {guide?.foot && <div key={"foot:" + openedStep} className="chat-guide-foot">
+            {guide.foot(steps.sent + (onItsWay ? 1 : 0), sending || Boolean(handle))}</div>}
         </div>
         </ReplyBlocksProvider>
       </>}</AgentActivity>
@@ -902,19 +909,15 @@ export function HermesChat({
               }}
               placeholder={handle ? "Steer this turn…" : guide?.placeholder ?? (side?.mode === "page" ? "Ask anything, or tell me what to change"
                 : panel?.placeholder ?? (held ? held.start?.hint ?? "Tell OMA what to change…" : editing ? "What should change?" : `Ask ${panel?.agentName ?? (panel ? "the agents" : agentName)} anything`))}
-              maxLength={maxChatMessageLength} rows={side ? (side.mode === "page" ? 2 : 1) : compact ? 2 : panel?.page ? 1 : panel ? 3 : 1}
+              maxLength={maxChatMessageLength} rows={side ? (side.mode === "page" && !guide?.oneLine ? 2 : 1) : compact ? 2 : panel?.page ? 1 : panel ? 3 : 1}
               required={!attached.length} disabled={navigating} autoFocus={Boolean(editing || (held?.start && !history.active))} />
-            {guide?.action && !message.trim() && !files.length && !handle ? <Cushion key="guide" type="button" tone="navy" className="chat-guide-go"
-              disabled={guide.action.disabled || guide.action.busy || sending} aria-busy={guide.action.busy || undefined}
-              onClick={() => guide.action?.press(steps.sent + (onItsWay ? 1 : 0))}>
-              {guide.action.busy && <span className="ds-ring" style={{ "--ring-size": "16px" } as CSSProperties} aria-hidden="true" />}{guide.action.label}
-            </Cushion> : <Cushion key="send" className="chat-compose-send" tone={canSend && !uploading && (message.trim() || attached.length) ? "navy" : "idle"}
+            <Cushion className="chat-compose-send" tone={canSend && !uploading && (message.trim() || attached.length) ? "navy" : "idle"}
               disabled={!canSend || uploading || !(message.trim() || attached.length)}
               aria-label={steering ? "Steering…" : handle ? "Steer" : campaignId ? "Send" : "Send message"}
               title={handle ? "Steer this turn" : "Send"}>
               {steering || sending ? <span className="ds-ring" style={{ "--ring-size": "16px" } as CSSProperties} aria-hidden="true" />
                 : side ? <OmaIcon name="send" width={16} height={16} /> : <Send size={17} strokeWidth={2.2} aria-hidden="true" />}
-            </Cushion>}
+            </Cushion>
           </div>
           {!side && <p className="chat-compose-hint"><kbd className="ds-kbd">Enter</kbd> to send · <kbd className="ds-kbd">Shift</kbd> + <kbd className="ds-kbd">Enter</kbd> for a new line · drop or paste files to attach them</p>}
         </form>

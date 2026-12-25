@@ -6,7 +6,7 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import {
-  afterStep, currentStep, guidedCampaign, planIdeas, readGuide, type Guide, type GuidedCampaign, type GuideStep, type Idea,
+  afterStep, beforeStep, currentStep, guidedCampaign, planIdeas, readGuide, type Guide, type GuidedCampaign, type GuideStep, type Idea,
 } from "@/lib/first-campaign";
 import { phaseHome } from "@/lib/onboarding-progress";
 import { changeCampaignRunState, WorkspaceRequestError, type AgentWorkspace } from "./agent-workspace";
@@ -104,6 +104,12 @@ export async function finishGuideStep(userId: string, step: Exclude<GuideStep, "
   const guide = savedGuide(userId);
   if (!guide?.campaign) throw new WorkspaceRequestError(409, "Pick a campaign first. Reload the page to see where you are.");
   if (currentStep(guide) === step) saveGuide(userId, afterStep(guide, step, sent));
+}
+
+/** The person goes back from a step to the one before it. What they wrote and connected stays. */
+export async function leaveGuideStep(userId: string, step: GuideStep, sent: number) {
+  const guide = savedGuide(userId);
+  if (guide?.campaign) saveGuide(userId, beforeStep(guide, step, sent));
 }
 
 /** The person starts the campaign at the end of its steps. Nothing else starts it, however ready it is. */

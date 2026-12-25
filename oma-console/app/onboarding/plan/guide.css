@@ -11,19 +11,46 @@
 .fc-leave { display: contents; }
 .fc-chat .chat-side-button { color: #666; }
 
-/* The thread starts at the top, and fades out under the header and over the box, as the design's washes do. */
+/* The thread starts right under the header, and fades out there and over the box, as the design's washes do. */
 .fc-chat .runtime-chat[data-side="page"] .runtime-messages {
-  gap: 20px; padding-block: 22px; mask-image: linear-gradient(180deg, transparent 0, #000 22px, #000 calc(100% - 18px), transparent);
+  gap: 20px; padding-block: 9px 22px; mask-image: linear-gradient(180deg, transparent 0, #000 22px, #000 calc(100% - 18px), transparent);
 }
 .fc-chat .runtime-chat[data-side="page"] .runtime-messages > :first-child { margin-top: 0; }
 /* Room below a short last step, so it stands at the top of the chat as a tall one does. */
-.fc-chat .runtime-chat[data-side="page"] .runtime-messages:has(> .chat-guide-step:last-child) { padding-bottom: calc(22px + var(--chat-room, 0px)); }
+.fc-chat .runtime-chat[data-side="page"] .runtime-messages:has(> .chat-guide-step:last-child, > .chat-guide-step + .chat-guide-foot) {
+  padding-bottom: calc(22px + var(--chat-room, 0px));
+}
 
 /* A step: OMA's name, the four steps, the words and what they are about, 12 apart. */
-.fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step { gap: 12px; animation: fc-in 0.32s ease both; }
+.fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step { gap: 12px; }
+.fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step:has(> .fc-ideas) { gap: 8px; }
+.fc-chat .chat-guide-step:focus { outline: none; }
 .fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step > p { margin: 0; color: #14232e; font-size: 15px; line-height: 22px; }
-.fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step > :not(strong, .fc-more, .fc-ask, .fc-plan-ready) { align-self: stretch; }
-@keyframes fc-in { from { opacity: 0; transform: translateY(8px); } }
+.fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step > :not(strong, .fc-ask, .fc-plan-ready) { align-self: stretch; }
+/* The step that opens comes in with its row. One the chat went on after stays still, also when its message is drawn again. */
+@media (prefers-reduced-motion: no-preference) {
+  .fc-chat :is(.chat-guide-step:last-child, .chat-guide-step:has(+ .chat-guide-foot), .chat-guide-foot) { animation: fc-fade 0.4s ease-out, fc-rise 0.7s ease-out; }
+}
+@keyframes fc-fade { from { opacity: 0; } }
+@keyframes fc-rise { from { translate: 0 36px; } }
+
+/* The row under the last step: the way back on the left, the step's number and the way on on the right. */
+.chat-guide-foot { margin-top: -8px; }
+.fc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; min-height: 32px; }
+.fc-foot-link {
+  display: inline-flex; align-items: center; gap: 6px; margin-right: auto; padding: 8px 4px 8px 0; border: 0; border-radius: 6px; background: none; color: #3f4a54;
+  font: inherit; font-size: 13.5px; font-weight: 500; line-height: 16px; cursor: pointer;
+}
+.fc-foot-link:hover:not(:disabled) { color: #14232e; text-decoration: underline; text-underline-offset: 3px; }
+.fc-foot-link:focus-visible { outline: 2px solid #14232e; outline-offset: 2px; }
+.fc-foot-link:disabled { cursor: default; opacity: 0.5; }
+.fc-foot-count { color: #4c4c4c; font-size: 12.5px; line-height: 15px; }
+.fc-chat .fc-foot > .ds-cushion {
+  --cushion: linear-gradient(180deg, var(--harbor-coal-top) 0%, var(--harbor-coal) 55%, var(--harbor-coal-deep) 100%); --cushion-hover: var(--cushion);
+  max-width: 100%; box-shadow: inset 2px 0 6px #8a847e40, inset 0 -3px 5px #00000073, inset 0 2px 3px #ffffff47, 0 3px 8px rgba(31, 51, 64, 0.22);
+}
+.fc-chat .fc-foot > .ds-cushion:hover:not(:disabled) { filter: brightness(1.15); }
+.fc-foot > .ds-cushion > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 
 .fc-steps { display: flex; align-items: center; gap: 8px; margin: 0; padding: 2px 0 4px; list-style: none; }
 .fc-steps > li { display: flex; flex: none; align-items: center; gap: 7px; color: #6b7680; font-size: 13.5px; font-weight: 500; line-height: 16px; }
@@ -35,14 +62,6 @@
 .fc-steps > li[data-state] { color: #14232e; }
 .fc-steps > li[data-state] > span { background: #14232e; color: #fff; }
 .fc-steps > li[data-state="now"] { font-weight: 600; }
-
-/* The main button in the box, in the place of Send. */
-.runtime-chat[data-side="page"] .chat-guide-go.ds-cushion {
-  grid-area: send; justify-self: end; gap: 8px; max-width: 100%; height: 38px; min-height: 0; padding: 8px 9px; border-radius: 11px;
-  background: linear-gradient(180deg, #45423f 0%, #262422 55%, #151413 100%); box-shadow: 0 3px 8px rgba(31, 51, 64, 0.22); color: #fff;
-  font-size: 14px; font-weight: 500; line-height: 18px; white-space: nowrap;
-}
-.chat-guide-go.ds-cushion:disabled { opacity: 0.6; }
 
 .fc-problem { margin: 0; color: #a33a1a; font-size: 14px; font-weight: 500; line-height: 20px; }
 .fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step > .fc-problem { color: #a33a1a; font-size: 14px; line-height: 20px; }
@@ -83,18 +102,11 @@
 .fc-idea-body { display: flex; flex-direction: column; gap: 4px; padding: 0 20px; }
 .fc-idea-body > strong { color: #191919; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; line-height: 17px; }
 .fc-idea-body > span { display: -webkit-box; overflow: hidden; color: #4a4843; font-size: 13px; line-height: 16px; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
-.fc-more { display: flex; flex-wrap: wrap; gap: 16px; margin-top: -4px; }
-.fc-more > button {
-  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 4px; border: 0; border-radius: 8px; background: none; color: #14232e; font: inherit;
-  font-size: 14px; font-weight: 500; line-height: 18px; cursor: pointer;
-}
-.fc-more > button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
-.fc-more > button:disabled { cursor: default; opacity: 0.5; }
 
 /* Agents: four cards to a row, each with its mascot. */
-.fc-team { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 19.6px 12px; margin: 0; padding: 0; list-style: none; }
+.fc-team { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 12px; margin: 0; padding: 0; list-style: none; }
 .fc-team > li {
-  --ink: #5f5e5a; position: relative; display: flex; flex-direction: column; box-sizing: border-box; min-height: 219px; padding: 136px 13px 12px; border: 1px solid #ece9e4; border-radius: 8.4px;
+  --ink: #5f5e5a; position: relative; display: flex; flex-direction: column; box-sizing: border-box; min-height: 189px; padding: 106px 13px 12px; border: 1px solid #ece9e4; border-radius: 8.4px;
   background: #fff; box-shadow: 0 0.7px 1.4px rgba(27, 27, 34, 0.04), 0 5.6px 14px -4.2px rgba(27, 27, 34, 0.05), 0 11.2px 28px -8.4px rgba(31, 77, 115, 0.05),
     inset 0 1.4px 2.1px rgba(255, 255, 255, 0.9), inset 0 -2.1px 4.2px rgba(140, 133, 120, 0.06);
 }
@@ -104,8 +116,8 @@
 .fc-team > li[data-mascot="clover"] { --ink: #2f7a45; }
 .fc-team > li[data-mascot="ball"] { --ink: #4a4843; }
 .fc-team-number { position: absolute; top: 12px; left: 13px; color: var(--ink); font-size: 12px; line-height: 14px; }
-.fc-team > li > img { position: absolute; top: 12px; left: 50%; width: 123.5px; height: 105px; object-fit: contain; translate: -50% 0; }
-.fc-team > li::before { content: ""; position: absolute; top: 117px; left: 50%; width: 84px; height: 10px; border-radius: 50%; background: #14232e; opacity: 0.12; filter: blur(5.6px); translate: -50% 0; }
+.fc-team > li > img { position: absolute; top: 2px; left: calc(50% + 2px); width: 100px; height: 85px; object-fit: contain; translate: -50% 0; }
+.fc-team > li::before { content: ""; position: absolute; top: 87px; left: calc(50% + 2px); width: 68px; height: 8px; border-radius: 50%; background: #14232e; opacity: 0.12; filter: blur(2.3px); translate: -50% 0; }
 .fc-team > li > strong { font-size: 14px; font-weight: 600; line-height: 17px; }
 .fc-team > li > span:last-child { margin-top: 4px; color: #6b7680; font-size: 13px; line-height: 16px; }
 
@@ -143,7 +155,7 @@
 .fc-readers > p { margin: 0; color: #6b7680; font-size: 12.5px; line-height: 18px; }
 
 /* Connect: a tile for each tool, four to a row. */
-.fc-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding-block: 12px 9px; border-bottom: 1px solid #f0eee9; }
+.fc-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding-top: 10px; }
 .fc-tool {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; min-height: 158px; padding: 17px 10px; border: 1px solid #ece9e4; border-radius: 12px;
   background: #fff; color: #14232e; font: inherit; text-align: center;
@@ -325,7 +337,7 @@
 @keyframes flow-sail-typing { 0%, 99.9% { opacity: 1; } 100% { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step, .flow-sail, .flow-sail-voyage, .flow-sail-head, .flow-sail-head > span, .flow-sail-stack,
+  .flow-sail, .flow-sail-voyage, .flow-sail-head, .flow-sail-head > span, .flow-sail-stack,
   .flow-sail-thought, .flow-sail-thought .flow-typing { animation: none; }
   .fc-idea { transition: none; }
   .flow-sail-voyage { translate: 0 0; }

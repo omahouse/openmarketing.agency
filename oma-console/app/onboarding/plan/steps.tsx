@@ -1,14 +1,14 @@
 /**
  * OMA's messages in the setup chat: the campaigns to pick from, how the picked one works, who works on it, and that it
- * runs. The instructions and the tools have files of their own.
+ * runs, with the row under them that leads back and on. The instructions and the tools have files of their own.
  */
 
 "use client";
 
-import { ArrowRight, Check, Info } from "lucide-react";
-import { useId, useSyncExternalStore } from "react";
+import { Check, ChevronLeft, Info, Plus } from "lucide-react";
+import { useId, useSyncExternalStore, type CSSProperties } from "react";
 
-import { agents as mascots, HarborWord } from "@/components/design-system";
+import { agents as mascots, Cushion, HarborWord } from "@/components/design-system";
 import { PlanOutline, type PlanDrawing } from "@/components/plan-outline";
 import { flowAgents } from "@/lib/campaign-plan";
 import { campaignTone } from "@/lib/campaign-tone";
@@ -33,6 +33,40 @@ export function Stepper({ step }: { step: GuideStep }) {
   );
 }
 
+/** A button of the row under a step. `busy` turns a ring in it; both keep it from being pressed. */
+export type StepMove = { label: string; busy?: boolean; disabled?: boolean; press?: () => void };
+
+/** The row under a step: the way back, or a campaign of the owner's own to ask for, then where they are and the way on. */
+export function StepFoot({ step, back, custom, next }: {
+  /** None while the owner picks a campaign, and once it runs. */
+  step?: GuideStep;
+  back?: Omit<StepMove, "label">;
+  custom?: Omit<StepMove, "label">;
+  next?: StepMove;
+}) {
+  const at = step ? guideSteps.indexOf(step) : -1;
+  return (
+    <div className="fc-foot">
+      {at > 0 && back && (
+        <button type="button" className="fc-foot-link" disabled={back.disabled} onClick={back.press}>
+          <ChevronLeft size={16} strokeWidth={2.1} aria-hidden="true" />Back to {guideSteps[at - 1]}
+        </button>
+      )}
+      {custom && (
+        <button type="button" className="fc-foot-link" disabled={custom.disabled} onClick={custom.press}>
+          <Plus size={16} strokeWidth={1.9} aria-hidden="true" />Custom campaign
+        </button>
+      )}
+      {at >= 0 && <span className="fc-foot-count">Step {at + 1} of {guideSteps.length}</span>}
+      {next && (
+        <Cushion type="button" tone="navy" size="sm" disabled={next.disabled || next.busy} aria-busy={next.busy || undefined} onClick={next.press}>
+          {next.busy && <span className="ds-ring" style={{ "--ring-size": "14px" } as CSSProperties} aria-hidden="true" />}<span>{next.label}</span>
+        </Cushion>
+      )}
+    </div>
+  );
+}
+
 /** Something OMA is busy with, or that went wrong, inside a message. */
 export function Working({ children }: { children: React.ReactNode }) {
   return <p className="fc-working" role="status"><span className="flow-spinner" aria-hidden="true" /><span>{children}</span></p>;
@@ -49,7 +83,7 @@ function useDraftsBy() {
 }
 
 /** The plan's campaigns: OMA suggests the first one to pick, and the ones not picked stay for later. */
-export function PickStep({ ideas, pick, chosen, done, later, revising, onChoose, onCustom }: {
+export function PickStep({ ideas, pick, chosen, done, later, revising, onChoose }: {
   ideas: Idea[];
   /** OMA's own pick. */
   pick?: Idea;
@@ -60,7 +94,6 @@ export function PickStep({ ideas, pick, chosen, done, later, revising, onChoose,
   later: boolean;
   revising: boolean;
   onChoose: (id: string) => void;
-  onCustom: () => void;
 }) {
   const name = useId();
   const draftsBy = useDraftsBy();
@@ -79,11 +112,6 @@ export function PickStep({ ideas, pick, chosen, done, later, revising, onChoose,
       </fieldset>
       {notice && !done && <Notice>{notice}</Notice>}
       {revising && !done && <Working>I’m changing your plan now. It takes a few minutes, and these campaigns update by themselves.</Working>}
-      {!done && (
-        <div className="fc-more">
-          <button type="button" onClick={onCustom} disabled={revising}>Custom campaign<ArrowRight size={16} strokeWidth={1.4} aria-hidden="true" /></button>
-        </div>
-      )}
     </>
   );
 }
