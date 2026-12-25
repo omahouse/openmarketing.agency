@@ -30,7 +30,7 @@ The script finds and counts. You find the hosts, explain the causes and decide n
 4. A host with the same pages that should not be in search has the role `copy`.
 
 ### Each run
-1. `crawl --mode watch` (daily: key pages, two pages of each kind, robots.txt, sitemaps, copies, bots; 1 to 2 minutes) or `crawl --mode full` (weekly). Give both `--issues ISSUES.json`: a crawl reads a sample of the pages, and with the list it also reads the pages of each open issue. Without it, an issue outside the sample stays open.
+1. `crawl --mode watch` (daily: key pages, two pages of each kind, robots.txt, sitemaps, copies, bots; 1 to 2 minutes) or `crawl --mode full` (weekly). Give both `--issues ISSUES.json`: a crawl reads a sample of the pages, and with the list it also reads the pages of each open issue. Without it, the crawl closes no issue.
 2. Give `--search` the page rows of the last 28 days when Search Console is connected. They put the issues that cost the most clicks first.
 3. Give `--inspect` the URL Inspection rows. Before a full crawl, `inspect-list SITE.json --issues ISSUES.json` prints the pages to ask Google about, one on each line: the key pages, the pages whose fix waits for Google, and a few of each kind of page. Before a watch, the key pages are enough.
 4. `merge` the snapshot into `ISSUES.json`. Its answer says what is new, back and gone, and which are an `alert` (P0). A watch reads only a sample of the pages: it never makes an issue smaller (fewer pages, lower rank). Only a full crawl can do that.
@@ -83,8 +83,8 @@ found → proposed → applied → live → confirmed
 - `proposed` and `applied`: use `mark` with the publication or the owner's answer as the note.
 - `live`: only the script sets it, when a later read no longer shows the issue. Run `check` right after a fix: when the issue is `applied` and the check passes, `check` sets `live` itself. It reads the issue's own pages again, also for issues that a full crawl finds (old versions, theme parts, broken schema, two addresses, made-up addresses, pages that compete, broken links: then it reads the pages that link). Only `temporary-redirect` and `templated-set` wait for the next full crawl.
 - `google-other-canonical`, `key-page-not-indexed` and `pages-not-indexed` are Google's own answer. After the fix, inspect the pages in the issue's `examples` again and run `check SITE.json ISSUES.json <id> --inspect ROWS.json`. Without the new rows, or before Google has read the pages again, the check does not pass.
-- A crawl closes an issue only when it read the issue's pages again, so give it `--issues`. When the owner fixed something without a card, `mark` it `applied` with that note and run `check`.
-- A check fails when most pages did not answer, or robots.txt did not for an issue about robots.txt. It then proves nothing: run it again later, and never call the fix live.
+- A crawl closes an issue only when it got `--issues`, tested the issue's own pages again and got every answer that it needs. A page, a sitemap or a bot's request without an answer keeps the issue open until a later crawl. When the owner fixed something without a card, `mark` it `applied` with that note and run `check`.
+- A check fails when most pages did not answer, or when one answer that the issue needs is missing: `note` says so. It then proves nothing: run it again later, and never call the fix live.
 - `confirmed`: use `mark` when Google has read the page again after the fix (`lastCrawlTime`) and its answer agrees (`googleCanonical` is the declared one, or the page is indexed). For a fix that Google does not report, such as a broken link, `live` is the end.
 - `accepted`: the owner wants it this way. Add it to `accepted` in `SITE.json` with the reason. It is not reported again.
 

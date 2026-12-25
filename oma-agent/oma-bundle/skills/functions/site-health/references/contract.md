@@ -36,6 +36,8 @@ All files of a campaign are in one folder: `SITE.json`, `HOSTS.json`, `ISSUES.js
 ## ISSUES.json (the script writes it)
 Each issue: `id` (`<check>:<scope>`), `priority` (`P0` alert at once, `P1` weekly list, `digest`), `what`, `count` of `checked` pages, `kinds` (how many of each page kind), `examples`, `rank`, `route` (who can fix it: `code`, `cms`, `cms-or-code`, `hosting`, `content`, `decision`, `cause`), `state`, `first_seen`, `last_seen`, `times_back`, `history`.
 
+In `examples`, `clicks_before` is the visits that a page had when it was found, when it has fewer now: a page that left search has no visits, and that is not a fix. `empty_for` names the AI bots that get no text when another one does.
+
 The count is of the pages that were read. When `checked` is smaller than the number of pages of that kind, say "78 of the 209 pages read".
 
 ## Commands
@@ -50,4 +52,6 @@ site_health.py show ISSUES.json "canonical-redirects:www.rotafox.com"
 site_health.py check SITE.json ISSUES.json "canonical-redirects:www.rotafox.com"
 site_health.py mark ISSUES.json "canonical-redirects:www.rotafox.com" proposed --note "pull request 41"
 ```
+`settled` in a snapshot lists the open issues that the crawl tested again with all the answers it needs. `merge` closes only those, and only when the crawl did not find them.
+
 `check` ends with code 0 when the issue is gone and 1 when it is still there.
