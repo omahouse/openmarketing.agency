@@ -146,8 +146,12 @@ def anthropic_unsaved(monkeypatch):
     return asked
 
 
+def _offered(home, provider, **kwargs):
+    return next(row for row in model_catalog.catalog(home, **kwargs)["providers"] if row["id"] == provider)["models"]
+
+
 def _claude(home, **kwargs):
-    return next(row for row in model_catalog.catalog(home, **kwargs)["providers"] if row["id"] == "anthropic")["models"]
+    return _offered(home, "anthropic", **kwargs)
 
 
 def test_without_a_key_newer_public_claude_models_lead_the_built_in_list(anthropic_unsaved, monkeypatch, tmp_path):
@@ -168,3 +172,45 @@ def test_an_unsaved_claude_sign_in_lists_what_anthropic_offers_that_account(anth
     assert _claude(tmp_path) == expected and keys == ["sign-in-token"]  # asked once
     assert _claude(tmp_path, refresh=True) == expected and len(keys) == 2  # an outage keeps the last answer
     assert anthropic_unsaved == []
+
+
+@pytest.fixture
+def in_use(monkeypatch, tmp_path):
+    """Sets the saved model. No provider has a credential, and the dashboard's answer is its real one."""
+    from hermes_cli import inventory
+
+    def dashboard(home, path, **_):
+        if path == "/api/providers/oauth":
+            return 200, {"providers": []}
+        return 200, inventory.build_model_options_payload(
+            inventory.load_picker_context(), include_unconfigured=True, refresh="refresh=true" in path)
+
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setattr(model_catalog, "request_local_dashboard", dashboard)
+    monkeypatch.setattr("agent.models_dev.fetch_models_dev",
+                        lambda *_, **__: {"openrouter": {"env": ["OPENROUTER_API_KEY"]}})
+    monkeypatch.setattr("agent.account_usage_cache.refresh_account_usage_async", lambda *_, **__: None)
+    monkeypatch.setattr("agent.anthropic_credentials.read_claude_code_credentials", lambda: None)  # this machine's own
+    return lambda provider, model: (tmp_path / "config.yaml").write_text(
+        f"model: {{provider: {provider}, default: {model}}}\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("provider", ["openrouter", "anthropic"])
+def test_openrouter_offers_the_same_models_before_and_after_its_key_is_saved(in_use, monkeypatch, tmp_path, provider):
+    """OpenRouter lists its models without a key. A new installation already names it, with a starter model."""
+    public, asked = ["vendor/newest", "vendor/starter"], []
+    monkeypatch.setattr(models, "fetch_openrouter_models",
+                        lambda **how: asked.append(how) or [(model, "") for model in public])
+    in_use(provider, "vendor/starter")
+    assert _offered(tmp_path, "openrouter") == public
+    assert _offered(tmp_path, "openrouter", refresh=True) == public
+    # Only a refresh waits for OpenRouter.
+    assert asked == [{"force_refresh": False, "cache_only": True}, {"force_refresh": True, "cache_only": False}]
+    monkeypatch.setenv("OPENROUTER_API_KEY", "saved")
+    assert _offered(tmp_path, "openrouter") == public
+
+
+@pytest.mark.parametrize("provider", ["deepseek", "anthropic", "openai-codex"])
+def test_a_provider_in_use_without_its_credential_offers_more_than_the_saved_model(in_use, tmp_path, provider):
+    in_use(provider, "saved-model")
+    assert _offered(tmp_path, provider) == [*models.static_catalog(provider), "saved-model"]

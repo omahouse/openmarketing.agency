@@ -112,12 +112,26 @@ def _auth(slug: str, row: dict, card: dict | None) -> str:
     return "unsupported"
 
 
-def _models(slug: str, row: dict, *, fallback: bool) -> list[str]:
-    models = [model for model in row.get("models") or [] if isinstance(model, str) and model]
-    if not models and fallback:
-        from hermes_cli.models import static_catalog
+def _no_credential(row: dict) -> bool:
+    """True until this provider has a key or sign-in. The dashboard looks no models up before that, and the row
+    of the provider in use then has only its saved model."""
+    return row.get("authenticated") is False
 
-        models = list(static_catalog(slug))
+
+def _offered(slug: str, *, refresh: bool) -> list[str]:
+    """What a provider offers without a credential: OpenRouter lists its models to anyone, the others have
+    Hermes' built-in list. Only a refresh waits for OpenRouter."""
+    from hermes_cli.models import fetch_openrouter_models, static_catalog
+
+    if slug == "openrouter":
+        return [model for model, _ in fetch_openrouter_models(force_refresh=refresh, cache_only=not refresh)]
+    return list(static_catalog(slug))
+
+
+def _models(slug: str, row: dict, *, fallback: bool, refresh: bool = False) -> list[str]:
+    models = [model for model in row.get("models") or [] if isinstance(model, str) and model]
+    if fallback and (not models or _no_credential(row)):
+        models = list(dict.fromkeys([*_offered(slug, refresh=refresh), *models]))
     return models[:MAX_MODELS]
 
 
@@ -133,11 +147,13 @@ def _claude_models(row: dict, *, refresh: bool) -> list[str]:
     known = list(static_catalog("anthropic"))
     if live := account_models(refresh=refresh):
         return list(dict.fromkeys([*known, *live]))[:MAX_MODELS]
-    if saved := _models("anthropic", row, fallback=False):
+    saved = _models("anthropic", row, fallback=False)
+    if saved and not _no_credential(row):
         return saved
     public = fetch_models_dev(allow_network=refresh).get("anthropic")
     models = public.get("models") if isinstance(public, dict) else None
-    return [*new_claude_models(models if isinstance(models, dict) else {}, known), *known]
+    new = new_claude_models(models if isinstance(models, dict) else {}, known)
+    return list(dict.fromkeys([*new, *known, *saved]))
 
 
 def _speeds(row: dict) -> dict[str, list[str]]:
@@ -162,7 +178,8 @@ def _custom_row(slug: str, row: dict) -> dict | None:
 
 def _named_row(slug: str, row: dict, card: dict | None, *, refresh: bool) -> dict:
     auth = _auth(slug, row, card)
-    models = _claude_models(row, refresh=refresh) if slug == "anthropic" else _models(slug, row, fallback=True)
+    models = (_claude_models(row, refresh=refresh) if slug == "anthropic"
+              else _models(slug, row, fallback=True, refresh=refresh))
     return {
         "id": slug, "name": str(row.get("name") or slug), "provider": slug, "auth": auth,
         "signedIn": auth == "account" and _logged_in(card),
