@@ -47,7 +47,7 @@
   gap: 10px;
   width: 100%;
   min-height: 48px;
-  padding: 4px 5px 4px 11px;
+  padding: 4px 5px;
   border: 1px solid var(--ds-hairline);
   border-radius: 12px;
   background: var(--ds-paper);
@@ -58,7 +58,6 @@
 .flow-field:focus-within { border-color: var(--ds-focus); }
 .flow-field[data-invalid] { border-color: var(--negative); }
 .flow-field[data-described] { align-items: flex-end; }
-.flow-field-icon { flex: none; align-self: center; color: var(--ds-ink); }
 .flow-field-scheme { align-self: center; margin-right: -10px; color: var(--ds-cool); font-size: 15px; }
 /* One line for a link; a description grows to a few lines, then scrolls. */
 .flow-field textarea {
@@ -85,7 +84,8 @@
 .flow-field textarea:placeholder-shown { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .flow-field textarea[readonly] { color: var(--ds-muted); }
 .flow-go { height: 38px; padding: 0 14px; border-radius: 12px; font-size: 14px; }
-.flow-go[aria-disabled="true"] { opacity: 0.88; }
+/* Something typed that isn't usable yet keeps the button nearly solid; with nothing at all it is off, as elsewhere. */
+.flow-go[aria-disabled="true"]:not(:disabled) { opacity: 0.88; }
 @keyframes flow-field-call {
   0%, 100% { border-color: var(--ds-hairline); box-shadow: 0 0 0 0 rgba(51, 102, 240, 0), var(--field-shadow); }
   30% { border-color: var(--ds-focus); box-shadow: 0 0 10px 4px rgba(51, 102, 240, 0.22), var(--field-shadow); }
@@ -107,7 +107,7 @@
 .flow-start-note .ds-quiet-link { margin-left: 4px; }
 .flow-start-error { color: var(--negative); font-weight: 600; }
 
-/* Files about the business: a paperclip beside the button, and a chip per file under the field. */
+/* Files about the business: a paperclip at the start of the field, and a chip per file under it. */
 .flow-attach {
   display: inline-grid;
   place-items: center;
@@ -115,6 +115,7 @@
   align-self: center;
   width: 30px;
   height: 30px;
+  margin-right: -8px;
   border: 0;
   border-radius: 8px;
   background: transparent;

@@ -7,7 +7,7 @@
 
 "use client";
 
-import { ArrowRight, FileText, Paperclip, PenLine, X } from "lucide-react";
+import { ArrowRight, FileText, Paperclip, X } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
@@ -51,6 +51,8 @@ export function ProjectForm({ initialLink, initialFiles = [], needsRetry }: {
     : described ? [...trimmed].length >= descriptionMin : trimmed.length > 3 && trimmed.indexOf(".") > 0;
   // The button waits for something link-shaped, a sentence or a file; the server still checks it properly.
   const ready = !uploading && (plausible || (needsRetry && Boolean(trimmed) && link === initialLink));
+  // With nothing typed and no file attached there is nothing to start from, so the button is off.
+  const empty = !trimmed && !files.length;
   const start = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const business = described || (!trimmed && files.length > 0);
@@ -108,7 +110,10 @@ export function ProjectForm({ initialLink, initialFiles = [], needsRetry }: {
       }} />
       <div className="flow-field" data-invalid={Boolean(state.error) || undefined} data-empty={!trimmed || undefined}
         data-described={described || undefined}>
-        <PenLine className="flow-field-icon" size={16} strokeWidth={1.6} aria-hidden="true" />
+        <button type="button" className="flow-attach" aria-label="Attach files about your business" title="Attach files"
+          disabled={pending || uploads.length >= maxFiles} onClick={() => fileInput.current?.click()}>
+          <Paperclip size={16} strokeWidth={2} aria-hidden="true" />
+        </button>
         {trimmed && !described && !hasScheme.test(link) && <span className="flow-field-scheme" aria-hidden="true">https://</span>}
         <textarea ref={field} id="project-link" name="projectUrl" rows={1} autoComplete="off" autoCapitalize={described ? "sentences" : "none"}
           spellCheck={described} maxLength={2048} placeholder="Paste a link, or describe what you do"
@@ -119,11 +124,7 @@ export function ProjectForm({ initialLink, initialFiles = [], needsRetry }: {
             attach(event.clipboardData.files);
           }}
           aria-invalid={Boolean(state.error)} aria-describedby={error ? "project-link-error" : "project-link-hint"} />
-        <button type="button" className="flow-attach" aria-label="Attach files about your business" title="Attach files"
-          disabled={pending || uploads.length >= maxFiles} onClick={() => fileInput.current?.click()}>
-          <Paperclip size={16} strokeWidth={2} aria-hidden="true" />
-        </button>
-        <Cushion ref={start} type="submit" size="control" tone="coal" className="flow-go" disabled={pending}
+        <Cushion ref={start} type="submit" size="control" tone="coal" className="flow-go" disabled={pending || empty}
           aria-disabled={!ready || undefined}
           aria-label={uploading ? "Get started (wait for your files to attach)"
             : !ready ? "Get started (enter a link, describe your business or attach files first)" : undefined}>
