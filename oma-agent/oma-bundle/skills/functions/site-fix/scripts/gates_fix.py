@@ -24,8 +24,8 @@ def check(given, out):
     def fail(gate, why):
         fails.append(f"FAIL {gate}: {why}")
 
-    if out.get("function") != "site-fix@1":
-        fail("shape", "`function` must be site-fix@1")
+    if out.get("function") != "site-fix@2":
+        fail("shape", "`function` must be site-fix@2")
     status = out.get("status")
     if status == "needs_input":
         if not out.get("needs") or not all(item.get("what") and item.get("how") for item in out["needs"]):

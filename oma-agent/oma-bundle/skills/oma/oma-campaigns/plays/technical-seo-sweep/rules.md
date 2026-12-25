@@ -10,8 +10,8 @@ All of it is in `oma/campaigns/<campaign id>/site-health/` under the default Her
 
 ## Rhythm
 1. **Setup, once (auditor, orchestrator):** the site record and the first crawl. Then one setup note to the owner. See "Setup".
-2. **Watch, daily (auditor):** `crawl --mode watch`, then `merge`. Nothing new, back or gone: finish with one line. An `alert`: run `check` again. When it still fails, find the cause and tell the orchestrator.
-3. **Crawl, weekly (auditor):** `crawl --mode full` with the page rows of the last 28 days, then `merge`, then the cause of each new issue.
+2. **Watch, daily (auditor):** `crawl --mode watch` with the issue list, then `merge`. Nothing new, back or gone: finish with one line. An `alert`: run `check` again. When it still fails, find the cause and tell the orchestrator.
+3. **Crawl, weekly (auditor):** `inspect-list` and URL Inspection of the pages it prints, then `crawl --mode full` with the issue list, these rows and the page rows of the last 28 days, then `merge`, then the cause of each new issue.
 4. **Fix (engineer, publisher):** one at a time. See "From issue to fix".
 5. **Review, daily (orchestrator):** move each issue to its next state. Queue the next fix when none is in progress.
 6. **Proof, monthly (orchestrator):** see "Measuring".
@@ -48,14 +48,14 @@ A fix that waits for the owner is not in progress: the review starts the next on
 **Join the waiting cards.** When two cards wait for the same place, or a new fix is for a place where a card waits, the orchestrator makes one new card with all of their fixes and closes the old cards with a link to it. A fix that already passed its check is not on the new card. After "Done", OMA runs the check of each fix on the card. A new card holds only the fixes that still fail, with what the check saw.
 
 ## Alerts
-- P0 only: key pages that do not open, say noindex or are blocked; robots.txt that does not answer; an open copy; canonicals to another host or all to the home page; a visited page that is gone; a search engine that the server refuses.
+- P0 only: key pages that do not open, say noindex or are blocked; pages with 5% of the visits or more that say noindex; robots.txt that does not answer or blocks a large part of the pages; an open copy; canonicals to another host or all to the home page; a visited page that is gone; a search engine that the server refuses.
 - The alert is the fix itself: the fix card blocks for the owner the same day, with three lines on top: what is broken and the date OMA found it (say "since" only when a proof shows the start), what it costs, and what one yes does. Not a note in one place and a fix in another.
 - One alert for one issue. A reminder only after 3 days, and only for a P0.
 - `bot-refused` is not an alert until the firewall log or Search Console shows it too.
 
 ## After a fix
 - The auditor runs `check` for each issue of the fix as soon as it is applied. Pass: `check` makes it `live`, also for an issue that only a full crawl finds. Do not wait for the weekly crawl. Fail: undo it when the site is worse than before, and go back to the cause. A check that says the pages did not answer proves nothing: run it again in the next run.
-- `google-other-canonical` and `key-page-not-indexed` are Google's own answer, so their check passes only after Google has read the pages again. Leave the issue in `applied`, and in each weekly crawl inspect its pages again and run `check` with the new rows (`--inspect`).
+- `google-other-canonical`, `key-page-not-indexed` and `pages-not-indexed` are Google's own answer, so their check passes only after Google has read the pages again. Leave the issue in `applied`, and in each weekly crawl inspect its pages again and run `check` with the new rows (`--inspect`).
 - An issue that stays in `applied` (the pages did not answer, a cache still served the old page, or the owner applied it before a check ran) gets `check` again in each daily watch until it passes. The review runs `check` for each one that the watch did not check that day.
 - For a rule on a host or a proxy, open three pages of the real site and the CMS connection first, before anything else. When one fails, undo the rule at once.
 - The publisher saves the old value before each change, in the fix's folder.
@@ -65,7 +65,7 @@ A fix that waits for the owner is not in progress: the review starts the next on
 Look in `oma/campaigns/` for a campaign from the `seo-blog-engine` play. The team leads talk with OMA's messages: `hermes --run-module hermes_cli.oma_campaigns message <campaign id> --kind share|ask --title "<one line>"`, with the text on stdin. A message arrives as a card on the other campaign's board. Only the orchestrator sends, and only in its scheduled campaign review: OMA refuses a message from a run that works on a card. A card that finds something for another campaign writes it in its result, with the pages and the numbers, and the next review sends it. One message for each review at most, with all its points. Never leave it in a file for the other campaign instead.
 
 - **This campaign keeps** every fault of addresses, canonicals, redirects, sitemaps, index rules, bots and copies, on the blog and the docs too.
-- **Send to content**, as a `share`: pages that compete, thin sets of pages and title problems, each with the pages, their visits and what was seen. Content decides what to write. When no content campaign runs, the issue waits in the list and the monthly note names it.
+- **Send to content**, as a `share`: pages that compete, thin sets of pages, pages that Google leaves out because of their text, and title problems, each with the pages, their visits and what was seen. Content decides what to write. When no content campaign runs, the issue waits in the list and the monthly note names it.
 - **Receive:** a fault that another campaign shares is a lead, not a finding. The auditor checks it on the live site. When it is true, it goes in the issue list, and a P0 is checked the same day.
 - **An `ask` for a redirect** comes after content rewrote the stronger of two competing pages. Check that the stronger page is live and answers the same need, then write the fix from the weaker one to it, with the visits of both. In the review after the redirect is live, answer with `message-reply <message id>`, or with the reason why not.
 - **Before a change of addresses**, send content a `share` with the list of old and new addresses and the day. Content then does not judge those pages on the weeks of the move.

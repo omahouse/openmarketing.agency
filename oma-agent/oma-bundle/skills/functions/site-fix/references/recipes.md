@@ -71,14 +71,43 @@ Vercel: a redirect with `has: [{"type": "host", "value": "rotafox-web.vercel.app
 
 **Expect.** Bing and AI crawlers see it at their next visit. Google's index drops the copy in some weeks.
 
-## Noindex and robots.txt (`key-page-noindex`, `key-page-blocked`, `robots-unavailable`)
+## Noindex and robots.txt (`key-page-noindex`, `visited-page-noindex`, `key-page-blocked`, `robots-blocks-pages`, `robots-unavailable`)
 Find the switch, not the tag: WordPress → Settings → Reading → "Discourage search engines"; the SEO plugin's page setting; `robots` in Next.js metadata that depends on an environment value; an `X-Robots-Tag` in the CDN. Fix the condition so that production can never get the staging value. **Expect.** Pages come back in days after Google reads them again.
+
+One page or one page type (`visited-page-noindex`): the page's own setting in the SEO plugin, or the plugin's setting for that type. Turn it off there, and the plugin puts the page back in the sitemap by itself.
+
+A line in robots.txt (`robots-blocks-pages`): `rule` in the issue is the line. Find out what it was for, then make it match only that: `Disallow: /blog` also blocks `/blog-ideas` and every post, `Disallow: /blog/drafts/` blocks the drafts. Give the list of addresses that open again. Never empty the file. WordPress with no file on the server: the SEO plugin or a filter writes it, so change it there.
 
 ## Wrong canonicals (`canonical-other-host`, `canonical-all-home`, `bot-gets-other-canonical`)
 Next.js: a canonical in the root layout applies to every page with none of its own; set it per page and keep only `metadataBase` in the layout. A catch-all rewrite to `index.html` gives each address the home page's head. WordPress behind a proxy: the site address (`home`) decides the host.
 
 ## Metadata that bots do not get (`metadata-not-in-head`)
 Next.js 15.2 and later can send metadata after the head when `generateMetadata` is slow. Make it static, or add the missing bots to `htmlLimitedBots`, with the default list kept. A page that sets its title in the browser needs server rendering.
+
+## Text that only a script shows (`text-not-in-html`)
+The page must arrive with its text in it. Change the pages in the issue, not the whole app.
+- Next.js: move the loading of the text from `useEffect` in a client component to the server component, and pass it down. Take `ssr: false` off a part that holds the main text.
+- An app with no server (Vite, Create React App): build the public pages to HTML at deploy time with the pre-render option of its router or framework.
+- A page builder or a widget that fills the page: put the main text in the page itself, next to the widget.
+- An example with `google_cannot_load`: text in the HTML solves it for the main text. When other pages need the same script, let robots.txt allow that one file too (`Allow: /app.js`), and keep the rule for the web app.
+
+Never make a second page only for bots. **Test.** `curl -s` the page and find a sentence from the middle of it. **Expect.** AI crawlers can read the page at their next visit. Say "can be read". Do not say "will be cited".
+
+## Addresses that do not exist (`soft-404`)
+An address that does not exist must answer 404 and show a helpful page. `ends_at` in the issue says where it goes now.
+- An app with a catch-all rewrite to `index.html`: list the app's real routes in the rewrite, and let the rest get the 404 page.
+- Next.js: call `notFound()` before any part of the page is sent. With a `loading.tsx` above the page the answer has already started as 200, so look up the entry before that point.
+- WordPress: turn off the plugin setting that sends missing pages to the home page.
+
+List the routes that people use now and open each one after the change: a route that is missing from the list becomes a dead page. The next full crawl can show broken links that this fault was hiding.
+
+## Pages that Google leaves out (`pages-not-indexed`)
+There is no switch for this, so never send the owner to one, and never ask Google for the same pages again and again. The proven cause decides:
+- Another issue on the same pages: fix that one.
+- No or few links from the site's own pages: add links from pages that bring visits, in the template or the menu.
+- Thin text, or pages that say the same: return `not_mine` with `send_to: content` and the list of pages.
+
+**Expect.** Google can need some weeks, and it never takes every page.
 
 ## Visited pages that are gone or in no sitemap (`visited-page-down`, `sitemap-missing`)
 A page that is gone and still gets visits: a 301 to the page that answers the same need, or bring it back. In no sitemap: find the page type or folder that the sitemap leaves out (a custom post type in the SEO plugin's sitemap settings, a route that `sitemap.ts` does not list) and add the type, not the single pages. **Expect.** Search engines find changes to those pages sooner. Pages that already get visits keep them.
@@ -105,7 +134,7 @@ Never advise to take out the whole set because it is large.
 Set the plugin's page type to noindex and take it out of the sitemap (Yoast → Settings → Content types, Rank Math → Titles & Meta). One setting for all of them.
 
 ## AI search bots (`ai-search-blocked`, `bot-refused`)
-A block can be the owner's choice. Ask before you change it, in one line: "Claude's search cannot read your site, so it cannot cite you. Open it?" robots.txt in the repository, the "block AI bots" switch in Cloudflare, the firewall rules in Vercel. Blocking a training bot does not take the site out of that company's search.
+A block can be the owner's choice. Ask before you change it, in one line: "Claude's search cannot read your site, so it cannot cite you. Open it?" When only a part is blocked, name the part: "Claude's search cannot read your blog." robots.txt in the repository, the "block AI bots" switch in Cloudflare, the firewall rules in Vercel. Blocking a training bot does not take the site out of that company's search.
 
 ## Moved and broken pages (`broken-link`, `redirect-chain`, `temporary-redirect`)
 Change the link when the page moved. Add a 301 or 308 from an address that other sites link to. Never send every missing page to the home page.

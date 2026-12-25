@@ -148,6 +148,26 @@ class Checks(unittest.TestCase):
         found = {item["id"]: item for item in sh.crawl(SITE, Web(pages), "full", rows)["findings"]}[f"templated-set:{MAIN}/gallery/*"]
         self.assertEqual((found["route"], found["search_28d"]["clicks"], found["examples"][0]["pages_with_visits"]), ("decision", 200, 50))
 
+    def test_a_large_set_needs_titles_from_a_pattern_and_the_brand_alone_is_none(self):
+        base = f"https://{MAIN}"
+        words = [f"{a}{b}" for a in "abcdefghijklmnopqrst" for b in ("alpha", "bravo", "cargo", "delta", "eager", "forge", "grape", "hotel", "index", "jolly", "karma")]
+        def site(title):
+            pages = healthy() | {f"{base}/": html("Plan shifts | Rotafox", f"{base}/")}
+            pages |= {f"{base}/docs/{word}": html(title(word), f"{base}/docs/{word}") for word in words}
+            pages[f"{base}/sitemap.xml"] = (200, {}, "<urlset>" + "".join(f"<url><loc>{base}/docs/{word}</loc></url>" for word in words) + "</urlset>")
+            return pages
+        self.assertEqual(ids(site(lambda word: f"{word} settings explained | Rotafox")), {})
+        for title in (lambda word: f"Rota planner in {word} | Rotafox", lambda word: f"{word} rota | Free template | Rotafox"):
+            self.assertEqual(set(ids(site(title))), {f"templated-set:{MAIN}/docs/*"})
+
+    def test_the_issue_that_costs_the_most_visits_is_first_also_when_it_is_on_one_page(self):
+        pages = robots(healthy() | {f"{BLOG}1": html("A long enough post title 1", f"{BLOG}1", extra=HIDDEN)}, "User-agent: *\nDisallow: /blog/post-7")
+        for number in range(70, 79):
+            pages[f"{BLOG}{number}"] = html(f"A long enough post title about {number}", f"{BLOG}{number}")
+        rows = [{"page": f"https://{MAIN}/", "clicks": 700}, {"page": f"{BLOG}1", "clicks": 220}] + [{"page": f"{BLOG}{number}", "clicks": 8} for number in range(70, 79)]
+        found = sh.crawl(SITE, Web(pages), "full", rows)["findings"]
+        self.assertEqual([item["check"] for item in found][:2], ["visited-page-noindex", "robots-blocks-pages"])
+
     def test_search_rows_raise_the_issue_that_costs_the_most(self):
         pages, base = healthy(), f"https://{MAIN}"
         pages[f"{base}/robots.txt"] = (200, {}, f"User-agent: PerplexityBot\nDisallow: /\n\nUser-agent: *\nAllow: /\nSitemap: {base}/sitemap.xml\n")
@@ -155,6 +175,235 @@ class Checks(unittest.TestCase):
         rows = [{"page": f"{base}/blog/post-1", "clicks": 900, "impressions": 9000}, {"page": f"{base}/", "clicks": 100, "impressions": 900}]
         order = [item["check"] for item in sh.crawl(SITE, Web(pages), "full", rows)["findings"]]
         self.assertEqual(order, ["canonical-broken", "sitemap-not-canonical", "ai-search-blocked"])
+
+
+BLOG, HIDDEN = f"https://{MAIN}/blog/post-", '<meta name="robots" content="noindex">'
+ROWS = [{"page": f"{BLOG}1", "clicks": 60, "impressions": 900}, {"page": f"https://{MAIN}/", "clicks": 940, "impressions": 9000}]
+
+
+def robots(pages, text):
+    return pages | {f"https://{MAIN}/robots.txt": (200, {}, f"{text}\nSitemap: https://{MAIN}/sitemap.xml\n")}
+
+
+def out_of_sitemap(pages, *urls):
+    address = f"https://{MAIN}/sitemap.xml"
+    text = pages[address][2]
+    for url in urls:
+        text = text.replace(f"<url><loc>{url}</loc></url>", "")
+    return pages | {address: (200, {}, text)}
+
+
+def shell(url, body='<nav><a href="/">Rotafox</a> Product Pricing Customers Docs</nav><div id="root"></div><noscript>Turn on JavaScript.</noscript><script src="/static/main.js"></script>'):
+    return f'<html><head><title>Rotafox</title><link rel="canonical" href="{url}"></head><body>{body}</body></html>'
+
+
+def listed(pages, mode="full", rows=None, inspect=None):
+    issues = {"issues": []}
+    sh.merge(sh.crawl(SITE, Web(pages), mode, rows, inspect), issues)
+    return issues
+
+
+class HiddenPages(unittest.TestCase):
+    def test_a_visited_page_with_noindex_is_found_when_the_plugin_took_it_out_of_the_sitemap(self):
+        url = f"{BLOG}1"
+        pages = out_of_sitemap(healthy(), url) | {url: html("A long enough post title 1", url, extra=HIDDEN)}
+        for mode in ("watch", "full"):
+            found = ids(pages, mode=mode, search=ROWS)
+            self.assertEqual({name: item["priority"] for name, item in found.items()}, {f"visited-page-noindex:{MAIN}/blog/*": "P0"})
+        few = [ROWS[0] | {"clicks": 3}, ROWS[1]]
+        self.assertEqual(ids(pages, search=few)[f"visited-page-noindex:{MAIN}/blog/*"]["priority"], "P1")
+
+    def test_pages_that_sites_hide_on_purpose_are_no_issue(self):
+        urls = [f"https://{MAIN}{path}" for path in ("/login", "/archive/v1.2/exports", "/elementor-hf/footer", "/blog/post-1?sort=new")]
+        pages = healthy() | {url: html("A page nobody should find", url, extra=HIDDEN) for url in urls}
+        self.assertEqual(ids(pages, search=[{"page": url, "clicks": 50} for url in urls]), {})
+
+    def test_a_watch_does_not_close_an_issue_on_a_visited_page_that_it_did_not_read(self):
+        busy = {f"https://{MAIN}/guides/{number}": html(f"Guide number {number}", f"https://{MAIN}/guides/{number}") for number in range(30)}
+        gone, hidden = f"https://{MAIN}/old-offer", f"https://{MAIN}/tips/rota"
+        pages = healthy() | busy | {hidden: html("Tips for a fair rota", hidden, extra=HIDDEN)}
+        rows = [{"page": url, "clicks": 100} for url in busy] + [{"page": gone, "clicks": 2}, {"page": hidden, "clicks": 1}]
+        issues = listed(pages, rows=rows)
+        names = {f"visited-page-down:{gone}", f"visited-page-noindex:{MAIN}/tips/*"}
+        self.assertLessEqual(names, {issue["id"] for issue in issues["issues"]})
+        self.assertFalse(names & set(sh.merge(sh.crawl(SITE, Web(pages), "watch", rows), issues)["gone"]))
+        fixed = pages | {gone: (301, {"location": "/pricing"}, ""), hidden: html("Tips for a fair rota", hidden)}
+        self.assertLessEqual(names, set(sh.merge(sh.crawl(SITE, Web(fixed), "full", rows), issues)["gone"]))
+
+
+class BlockedPages(unittest.TestCase):
+    def test_a_robots_rule_on_a_section_is_one_issue_that_names_the_line(self):
+        found = ids(robots(healthy(), "User-agent: *\nDisallow: /blog"), mode="watch")
+        self.assertEqual(set(found), {f"robots-blocks-pages:{MAIN}"})
+        issue = found[f"robots-blocks-pages:{MAIN}"]
+        self.assertEqual((issue["priority"], issue["count"], issue["examples"][0]["rule"]), ("P0", 8, "Disallow: /blog"))
+
+    def test_a_section_closed_to_one_ai_search_bot_names_that_bot_only(self):
+        found = ids(robots(healthy(), "User-agent: OAI-SearchBot\nDisallow: /blog\n\nUser-agent: *\nAllow: /"))
+        self.assertEqual({name: item["priority"] for name, item in found.items()}, {f"ai-search-blocked:{MAIN} OAI-SearchBot": "P1"})
+
+    def test_a_blocked_section_is_fixed_only_when_robots_answers_and_every_page_is_open(self):
+        issues = listed(robots(healthy(), "User-agent: *\nDisallow: /blog"))
+        issue = issues["issues"][0]
+        down = healthy() | {f"https://{MAIN}/robots.txt": (503, {}, "")}
+        half = robots(healthy(), "User-agent: *\nDisallow: /blog/post-7")
+        no_map = robots(healthy(), "User-agent: *") | {f"https://{MAIN}/sitemap.xml": (503, {}, "")}
+        for broken in (down, half, no_map):
+            self.assertEqual(sh.merge(sh.crawl(SITE, Web(broken), "watch"), copy.deepcopy(issues))["gone"], [])
+        for broken in (down, half):
+            self.assertFalse(sh.check_one(SITE, Web(broken), issue)["pass"])
+        self.assertIn("robots.txt did not answer", sh.check_one(SITE, Web(down), issue)["note"])
+        self.assertTrue(sh.check_one(SITE, Web(healthy()), issue)["pass"])
+        self.assertEqual(sh.merge(sh.crawl(SITE, Web(healthy()), "watch"), issues)["gone"], [issue["id"]])
+
+
+class TextForReadersWithoutScripts(unittest.TestCase):
+    def test_a_key_page_that_only_a_script_fills_is_found(self):
+        url = f"https://{MAIN}/pricing"
+        found = ids(healthy() | {url: shell(url)}, mode="watch")
+        self.assertEqual(set(found), {f"text-not-in-html:{MAIN}"})
+        self.assertEqual(found[f"text-not-in-html:{MAIN}"]["examples"], [{"url": url, "characters": 0}])
+
+    def test_pages_with_their_text_a_form_or_pictures_are_not_empty(self):
+        url, script = f"https://{MAIN}/pricing", '<script src="/app.js"></script>'
+        for body in (f"<p>{'Every plan has the same rota tools. ' * 10}</p>{script}", f"<form><input name=email></form>{script}",
+                     f"<img src=a.png><img src=b.png><img src=c.png>{script}", "<p>Short, and it runs no script.</p>",
+                     f"<nav>A menu that nobody closed<main><p>{'Every plan has the same rota tools. ' * 10}</p></main>{script}",
+                     f"<div hidden>{'Text that the server sent late. ' * 10}</div>{script}"):
+            self.assertEqual(ids(healthy() | {url: shell(url, body)}), {}, body[:60])
+
+    def test_a_script_that_google_may_not_load_makes_an_empty_key_page_urgent(self):
+        url = f"https://{MAIN}/pricing"
+        page = healthy() | {url: shell(url).replace("/static/main.js", "/app.js")}  # robots.txt closes /app for the web app
+        found = ids(page)[f"text-not-in-html:{MAIN}"]
+        self.assertEqual((found["priority"], found["examples"]), ("P0", [{"url": url, "characters": 0, "google_cannot_load": f"https://{MAIN}/app.js", "rule": "Disallow: /app"}]))
+        self.assertEqual(ids(healthy() | {url: shell(url)})[f"text-not-in-html:{MAIN}"]["priority"], "P1")
+
+    def test_one_page_without_even_a_heading_is_an_issue_when_the_sitemap_lists_it(self):
+        url = f"https://{MAIN}/features"
+        pages = healthy() | {url: shell(url).replace("Rotafox</title>", "Features</title>")}
+        self.assertEqual(ids(pages), {})  # in no sitemap and with no visits, so nobody reads it
+        pages[f"https://{MAIN}/sitemap.xml"] = (200, {}, pages[f"https://{MAIN}/sitemap.xml"][2].replace("</urlset>", f"<url><loc>{url}</loc></url></urlset>"))
+        self.assertEqual(ids(pages)[f"text-not-in-html:{MAIN}"]["urls"], [url])
+        pages[url] = shell(url, "<main><h1>Status of the service</h1><p>All works.</p></main><script src=/static/main.js></script>").replace("Rotafox</title>", "Status</title>")
+        self.assertEqual(ids(pages), {})
+
+    def test_one_short_page_is_no_issue_and_most_pages_of_a_kind_are(self):
+        self.assertEqual(ids(healthy() | {f"{BLOG}1": shell(f"{BLOG}1", "<h1>A short note</h1><script src=/static/main.js></script>")}), {})
+        found = ids(healthy() | {f"{BLOG}{number}": shell(f"{BLOG}{number}").replace("Rotafox</title>", f"Post {number}</title>") for number in range(5)})
+        self.assertEqual({name: item["count"] for name, item in found.items()}, {f"text-not-in-html:{MAIN}": 5})
+
+    def test_short_finished_pages_are_not_empty_and_a_cookie_notice_is_no_text(self):
+        def stories(body):
+            return healthy() | {f"{BLOG}{number}": shell(f"{BLOG}{number}", f"<main><h1>Story {number}</h1>{body}</main><script src=/app.js></script>").replace("Rotafox</title>", f"Story {number}</title>") for number in range(8)}
+        self.assertEqual(ids(stories("<p>Café Lind plans the shifts of nine people with Rotafox and closes the month in one hour instead of six.</p>")), {})
+        for body in ("<p>Loading…</p>", "<div>We use cookies and similar tools to make this site better and to count the visits. Accept all or choose.</div>"):
+            self.assertEqual(set(ids(stories(body))), {f"text-not-in-html:{MAIN}"}, body)
+
+    def test_a_site_that_sends_crawlers_the_finished_page_is_fine(self):
+        url = f"https://{MAIN}/pricing"
+        ready = {(url, agent): html("Rotafox pricing", url, extra="") + "Every plan has the same rota tools. " * 10 for agent in sh.BOTS.values()}
+        self.assertEqual(ids(healthy() | {url: shell(url)} | ready), {})
+
+    def test_a_check_passes_when_the_text_is_in_the_html_and_a_watch_does_not_close_it(self):
+        url = f"https://{MAIN}/pricing"
+        issues = listed(healthy() | {url: shell(url)})
+        self.assertFalse(sh.check_one(SITE, Web(healthy() | {url: shell(url)}), issues["issues"][0])["pass"])
+        self.assertTrue(sh.check_one(SITE, Web(healthy()), issues["issues"][0])["pass"])
+        self.assertEqual(sh.merge(sh.crawl(SITE, Web(healthy()), "watch"), issues)["gone"], [])
+        self.assertEqual(sh.merge(sh.crawl(SITE, Web(healthy()), "full"), issues)["gone"], [f"text-not-in-html:{MAIN}"])
+
+
+class AcceptedPages(unittest.TestCase):
+    def test_one_accepted_page_does_not_hide_the_same_fault_on_another_page(self):
+        short, other = f"https://{MAIN}/pricing", f"https://{MAIN}/"
+        site = SITE | {"accepted": [{"check": "text-not-in-html", "page": short, "reason": "Short in the browser too"}]}
+        name, one = f"text-not-in-html:{MAIN}", healthy() | {short: shell(short)}
+        issues = listed(one)
+        out = sh.merge(sh.crawl(site, Web(one), "full"), issues)
+        self.assertEqual((issues["issues"][0]["state"], out["gone"], out["open"]), ("accepted", [], 0))
+        both = one | {other: shell(other)}
+        out = sh.merge(sh.crawl(site, Web(both), "watch"), issues)
+        self.assertEqual((issues["issues"][0]["state"], out["back"]), ("found", [name]))
+        self.assertEqual([example["url"] for example in ids(both, site)[name]["examples"]], [other])
+
+
+class AddressesThatDoNotExist(unittest.TestCase):
+    ROOT, POST = f"https://{MAIN}/{sh.NO_SUCH_PAGE}", f"{BLOG.removesuffix('post-')}{sh.NO_SUCH_PAGE}"
+
+    def test_a_page_or_the_home_page_for_a_made_up_address_is_found(self):
+        for answer in (html("Rotafox"), (302, {"location": "/"}, "")):
+            found = ids(healthy() | {self.POST: answer})
+            self.assertEqual(set(found), {f"soft-404:{MAIN}"})
+            self.assertEqual((found[f"soft-404:{MAIN}"]["count"], found[f"soft-404:{MAIN}"]["checked"]), (1, 2))
+
+    def test_not_found_the_login_a_noindex_and_a_blocked_address_are_fine(self):
+        for answer in ((404, {}, ""), (410, {}, ""), (302, {"location": "/login"}, ""), html("Not found", extra=HIDDEN)):
+            self.assertEqual(ids(healthy() | {f"https://{MAIN}/login": html("Log in"), self.ROOT: answer}), {})
+        self.assertEqual(ids(robots(healthy(), f"User-agent: *\nDisallow: /{sh.NO_SUCH_PAGE}") | {self.ROOT: html("Rotafox")}), {})
+
+    def test_the_made_up_address_has_the_shape_of_the_real_ones(self):
+        home, folder = f"https://{MAIN}", f"https://{MAIN}/gallery/decks"
+        pages = healthy() | {f"{folder}/{number}": html(f"Deck number {number} of the gallery", f"{folder}/{number}") for number in range(1, 5)}
+        pages[f"{home}/sitemap.xml"] = (200, {}, "<urlset>" + "".join(f"<url><loc>{folder}/{number}</loc></url>" for number in range(1, 5)) + "</urlset>")
+        self.assertEqual(ids(pages), {})
+        found = ids(pages | {f"{folder}/987654321": html("Gallery")})  # any number opens a page, a word does not
+        self.assertEqual(found[f"soft-404:{MAIN}"]["urls"], [f"{folder}/987654321"])
+
+    def test_it_is_fixed_when_the_address_says_not_found_and_not_when_the_server_is_down(self):
+        issues = listed(healthy() | {self.ROOT: html("Rotafox")})
+        down = healthy() | {self.ROOT: (503, {}, "")}
+        self.assertEqual(sh.merge(sh.crawl(SITE, Web(down), "full"), issues)["gone"], [])
+        self.assertFalse(sh.check_one(SITE, Web(down), issues["issues"][0])["pass"])
+        self.assertFalse(sh.check_one(SITE, Web(healthy() | {self.ROOT: html("Rotafox")}), issues["issues"][0])["pass"])
+        self.assertTrue(sh.check_one(SITE, Web(healthy()), issues["issues"][0])["pass"])
+
+
+class PagesGoogleLeavesOut(unittest.TestCase):
+    def rows(self, *left_out, state="Crawled - currently not indexed"):
+        return [{"url": f"{BLOG}{number}", "verdict": "NEUTRAL" if number in left_out else "PASS",
+                 "coverageState": state if number in left_out else "Submitted and indexed", "lastCrawlTime": "2026-12-20T08:00:00Z"} for number in range(5)]
+
+    def test_most_pages_of_a_kind_are_an_issue_and_single_pages_are_not(self):
+        found = ids(healthy(), inspect=self.rows(0, 1, 2))
+        self.assertEqual({name: (item["count"], item["checked"]) for name, item in found.items()}, {f"pages-not-indexed:{MAIN}/blog/*": (3, 5)})
+        self.assertEqual(ids(healthy(), inspect=self.rows(0, 1)), {})
+        self.assertEqual(ids(healthy(), inspect=self.rows(0, 1, 2, state="Excluded by 'noindex' tag")), {})  # another check's issue
+
+    def test_only_new_answers_from_google_close_it(self):
+        issues = listed(healthy(), inspect=self.rows(0, 1, 2, 3))
+        issue = issues["issues"][0]
+        self.assertEqual(sh.merge(sh.crawl(SITE, Web(healthy()), "full"), issues)["gone"], [])
+        self.assertFalse(sh.check_one(SITE, Web(healthy()), issue)["pass"])
+        self.assertFalse(sh.check_one(SITE, Web(healthy()), issue, self.rows(0, 1))["pass"])
+        self.assertTrue(sh.check_one(SITE, Web(healthy()), issue, self.rows(0))["pass"])
+
+    def test_the_inspect_list_has_key_pages_waiting_pages_and_a_sample_of_each_kind(self):
+        waiting = {"id": "x", "check": "canonical-redirects", "state": "live", "examples": [{"url": f"https://{MAIN}/guides/one"}]}
+        done = {**waiting, "state": "confirmed", "examples": [{"url": f"https://{MAIN}/guides/two"}]}
+        urls = sh.inspect_list(SITE, Web(healthy()), {"issues": [waiting, done]})
+        self.assertEqual(urls[:3], [f"https://{MAIN}/", f"https://{MAIN}/pricing", f"https://{MAIN}/guides/one"])
+        self.assertEqual((len(urls), len({url for url in urls if url.startswith(BLOG)})), (8, 5))
+        small = SITE | {"limits": {"inspect_sample": 2}}
+        self.assertEqual(len(sh.inspect_list(small, Web(healthy()), {})), 4)
+
+    def test_the_inspect_list_gives_each_section_a_share_and_the_address_that_opens(self):
+        home, pages = f"https://{MAIN}", healthy()
+        sections = {"gallery": 400, "compare": 6, "guides": 12}
+        urls = [f"{home}/{name}/{number}/" for name, size in sections.items() for number in range(size)]
+        for url in urls:
+            pages |= {url: (308, {"location": url[:-1]}, ""), url[:-1]: html(f"Page {url}", url[:-1])}
+        pages[f"{home}/sitemap.xml"] = (200, {}, "<urlset>" + "".join(f"<url><loc>{url}</loc></url>" for url in urls) + "</urlset>")
+        asked = sh.inspect_list(SITE, Web(pages), {})[2:]
+        self.assertEqual({name: sum(f"/{name}/" in url for url in asked) for name in sections}, {"gallery": 5, "compare": 5, "guides": 5})
+        self.assertFalse([url for url in asked if url.endswith("/")])
+
+    def test_googles_choice_is_no_second_issue_when_the_canonical_only_redirects_to_it(self):
+        url = f"{BLOG}1"
+        pages = healthy() | {url: html("A long enough post title 1", f"{url}/"), f"{url}/": (308, {"location": url}, "")}
+        row = {"url": url, "verdict": "PASS", "coverageState": "Submitted and indexed", "userCanonical": f"{url}/", "googleCanonical": url}
+        self.assertEqual(set(ids(pages, inspect=[row])), {f"canonical-redirects:{MAIN}"})
+        self.assertIn(f"google-other-canonical:{MAIN}/blog/*", ids(pages, inspect=[{**row, "googleCanonical": f"{BLOG}2"}]))
 
 
 class Discover(unittest.TestCase):
@@ -187,9 +436,97 @@ class Rules(unittest.TestCase):
         self.assertEqual([robots.allows("c", site + path) for path in ("/x", "/file.pdf", "/file.pdf?1", "/same")], [True, False, True, True])
 
 
+class NothingLooksFixedThatIsNot(unittest.TestCase):
+    """A crawl reads a sample. What it did not read stays open."""
+    base = f"https://{MAIN}"
+
+    def merged(self, before, after, mode="full", site=SITE, know=True):
+        issues = {"issues": []}
+        sh.merge(sh.crawl(site, Web(before), "full"), issues)
+        opened = {issue["id"] for issue in issues["issues"]}
+        out = sh.merge(sh.crawl(site, Web(after), mode, issues=issues if know else None), issues)
+        return opened, out
+
+    def refused(self, *urls):
+        return {(url, sh.BOTS[bot]): (403, {}, "") for url in urls for bot in ("Googlebot", "Bingbot")}
+
+    def test_a_bot_that_may_read_the_pages_but_not_the_sitemap_is_refused(self):
+        sitemap = f"{self.base}/sitemap.xml"
+        pages = healthy() | self.refused(sitemap)
+        for mode in ("full", "watch"):
+            found = ids(pages, mode=mode)
+            self.assertEqual({key: item["priority"] for key, item in found.items()}, {f"bot-refused:{MAIN} Googlebot": "P0", f"bot-refused:{MAIN} Bingbot": "P0"})
+            self.assertEqual(found[f"bot-refused:{MAIN} Googlebot"]["urls"], [sitemap])
+        issue = {**found[f"bot-refused:{MAIN} Googlebot"], "state": "applied"}
+        self.assertFalse(sh.check_one(SITE, Web(pages), issue)["pass"])
+        self.assertTrue(sh.check_one(SITE, Web(healthy()), issue)["pass"])
+        self.assertEqual(ids(pages, SITE | {"bot_test": False}), {})
+
+    def test_a_refused_bot_is_fixed_only_when_the_same_address_was_asked_again(self):
+        sitemap = f"{self.base}/sitemap.xml"
+        pages = healthy() | self.refused(sitemap)
+        opened, out = self.merged(pages, healthy(), "watch")
+        self.assertEqual(set(out["gone"]), opened)
+        self.assertEqual(self.merged(pages, healthy() | {sitemap: (503, {}, "")}, "watch")[1]["gone"], [])
+        self.assertEqual(self.merged(pages, healthy(), "watch", SITE | {"bot_test": False})[0], set())
+
+    def linked(self, size=40, broken=True):
+        pages = healthy()
+        pages[f"{self.base}/blog/post-3"] = html("A long enough post title 3", f"{self.base}/blog/post-3", links=[f"{self.base}/old/{number}" for number in range(size)])
+        pages |= {f"{self.base}/old/{number}": html(f"Old page {number}") for number in range(size)}
+        return pages | ({f"{self.base}/old/7": (404, {}, "")} if broken else {})
+
+    def test_a_known_broken_link_is_tested_first_when_the_crawl_has_no_room_for_all_links(self):
+        small = SITE | {"limits": {"max_links": 5}}
+        issues = {"issues": []}
+        sh.merge(sh.crawl(SITE, Web(self.linked()), "full"), issues)
+        self.assertEqual([issue["id"] for issue in issues["issues"]], [f"broken-link:{MAIN}"])
+        self.assertEqual(ids(self.linked(), small), {})  # it is not among the five
+        out = sh.merge(sh.crawl(small, Web(self.linked()), "full", issues=issues), issues)
+        self.assertEqual((out["gone"], out["open"]), ([], 1))
+        out = sh.merge(sh.crawl(small, Web(self.linked(broken=False)), "full", issues=issues), issues)
+        self.assertEqual(out["gone"], [f"broken-link:{MAIN}"])
+
+    def test_one_address_with_many_queries_does_not_fill_the_link_test(self):
+        pages = healthy()
+        pages[f"{self.base}/"] = html("Rotafox", f"{self.base}/", links=[*(f"{self.base}/make?design={number}" for number in range(90)), f"{self.base}/zebra"])
+        pages |= {f"{self.base}/make?design={number}": html("Make") for number in range(90)}
+        snapshot = sh.crawl(SITE | {"limits": {"max_links": 10}}, Web(pages), "full")
+        self.assertEqual([item["id"] for item in snapshot["findings"]], [f"broken-link:{MAIN}"])
+        self.assertEqual(snapshot["facts"]["links"], {"found": 91, "to_test": 6, "tested": 6})
+
+    def test_an_issue_on_a_page_outside_the_sample_stays_open_until_the_page_is_read_again(self):
+        def site(second):
+            pages = healthy()
+            urls = [f"{self.base}/gallery/{number}" for number in range(300)]
+            pages |= {url: html(f"Gallery picture {number}", url) for number, url in enumerate(urls)}
+            pages[urls[7]] = html(second, urls[7])
+            pages[f"{self.base}/sitemap.xml"] = (200, {}, "<urlset>" + "".join(f"<url><loc>{url}</loc></url>" for url in urls) + "</urlset>")
+            return pages
+        issues, small = {"issues": []}, SITE | {"limits": {"max_urls": 20}}
+        sh.merge(sh.crawl(SITE, Web(site("Gallery picture 9")), "full"), issues)
+        compete = f"pages-compete:{MAIN}/gallery/*"
+        self.assertIn(compete, [issue["id"] for issue in issues["issues"]])
+        self.assertNotIn(compete, sh.merge(sh.crawl(small, Web(site("Gallery picture 9")), "full"), copy.deepcopy(issues))["gone"])
+        self.assertNotIn(compete, sh.merge(sh.crawl(small, Web(site("Gallery picture 9")), "full", issues=issues), copy.deepcopy(issues))["gone"])
+        self.assertIn(compete, sh.merge(sh.crawl(small, Web(site("Gallery picture 7")), "full", issues=issues), copy.deepcopy(issues))["gone"])
+
+    def test_sitemap_issues_are_not_fixed_while_a_sitemap_does_not_open(self):
+        old = f"{self.base}/blog/post-1"
+        broken = healthy() | {old: (404, {}, "")}
+        self.assertEqual(self.merged(broken, healthy() | {f"{self.base}/sitemap.xml": (500, {}, "")})[1]["gone"], [])
+        self.assertEqual(self.merged(broken, healthy())[1]["gone"], [f"sitemap-broken:{MAIN}"])
+
+    def test_the_crawl_reads_a_few_pages_of_every_open_issue(self):
+        issue = lambda name, state, size: {"id": name, "check": "canonical-redirects", "state": state, "rank": size, "examples": [{"url": f"{self.base}/{name}/{number}"} for number in range(size)]}
+        issues = {"issues": [issue("long", "found", 8), issue("short", "proposed", 1), issue("done", "confirmed", 3), issue("kept", "accepted", 3)]}
+        self.assertEqual(sh.again(issues)[:3], [f"{self.base}/long/0", f"{self.base}/short/0", f"{self.base}/long/1"])
+        self.assertEqual(len(sh.again(issues)), 9)
+
+
 class IssueList(unittest.TestCase):
-    def snapshot(self, pages, mode="full", site=SITE):
-        return sh.crawl(site, Web(pages), mode)
+    def snapshot(self, pages, mode="full", site=SITE, issues=None):
+        return sh.crawl(site, Web(pages), mode, issues=issues)
 
     def test_found_proposed_live_confirmed_and_back(self):
         url, issues = f"https://{MAIN}/pricing", {"issues": []}
@@ -212,8 +549,8 @@ class IssueList(unittest.TestCase):
         pages = healthy() | {a: html("A", a, "How to plan a café rota"), b: html("B", b, "How to plan a café rota")}
         pages[f"https://{MAIN}/sitemap.xml"] = (200, {}, pages[f"https://{MAIN}/sitemap.xml"][2].replace("</urlset>", f"<url><loc>{a}</loc></url><url><loc>{b}</loc></url></urlset>"))
         sh.merge(self.snapshot(pages), issues)
-        self.assertEqual(sh.merge(self.snapshot(healthy(), "watch"), issues)["gone"], [])
-        self.assertEqual(len(sh.merge(self.snapshot(healthy()), issues)["gone"]), 1)
+        self.assertEqual(sh.merge(self.snapshot(healthy(), "watch", issues=issues), issues)["gone"], [])
+        self.assertEqual(len(sh.merge(self.snapshot(healthy(), issues=issues), issues)["gone"]), 1)
 
     def add_to_sitemap(self, pages, *urls):
         home = f"https://{MAIN}"

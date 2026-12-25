@@ -11,7 +11,7 @@ HOST = "rotafox-old.example-host.com"
 GIVEN = {"issues": [{"id": f"open-copy:{HOST}", "check": "open-copy", "scope": HOST}],
          "cause": {"what": "The hosting address stayed open", "proof": [{"where": f"https://{HOST}/", "shows": "200"}], "sure": True},
          "stack": {"uses_host": ["the app loads /blog from it"]}, "routes": {"repository": None, "cms": None}, "files": []}
-GOOD = {"function": "site-fix@1", "status": "ok", "issues": [f"open-copy:{HOST}"], "pass": [f"open-copy:{HOST}"], "route": "owner-steps",
+GOOD = {"function": "site-fix@2", "status": "ok", "issues": [f"open-copy:{HOST}"], "pass": [f"open-copy:{HOST}"], "route": "owner-steps",
         "title": "Close the second copy of your blog", "why": "A full copy of your blog is open on the hosting address. Bing and AI search can show it in place of your own site.",
         "change": {"where": "Hosting panel, File manager", "steps": [f"Open .htaccess and paste at the top: RewriteCond %{{HTTP_HOST}} ^{HOST}$ and the 301 rule, except /wp-json.", "Save. The copy's address now opens your own blog."]},
         "touches": ["The hosting address"], "risk": "The blog stops loading if the rule also applies to your own address.", "undo": "Delete the four lines from .htaccess and save.",

@@ -1,6 +1,6 @@
 ---
 name: site-fix
-version: 1
+version: 2
 description: >-
   Writes the fix for one cause from a site-health issue list: a pull request for the site's repository,
   new values for fields in the CMS, or exact steps for the owner when no tool reaches the setting. Each
@@ -9,7 +9,7 @@ description: >-
 humanize: false
 ---
 
-# Site fix (v1)
+# Site fix (v2)
 
 Read `references/contract.md` (input and output) and the part of `references/recipes.md` for your issue first.
 

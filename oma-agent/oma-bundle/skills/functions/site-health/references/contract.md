@@ -13,14 +13,18 @@ All files of a campaign are in one folder: `SITE.json`, `HOSTS.json`, `ISSUES.js
   ],
   "key_pages": [{"url": "https://www.rotafox.com/pricing", "why": "pricing"}],
   "sitemaps": ["https://www.rotafox.com/sitemap.xml"],
-  "accepted": [{"check": "ai-search-blocked", "scope": "www.rotafox.com PerplexityBot", "reason": "The owner's choice, 3 March 2026"}],
-  "limits": {"max_urls": 600, "watch_urls": 80, "max_links": 300},
+  "accepted": [{"check": "ai-search-blocked", "scope": "www.rotafox.com PerplexityBot", "reason": "The owner's choice, 3 March 2026"},
+               {"check": "text-not-in-html", "page": "https://www.rotafox.com/status", "reason": "Short in the browser too"}],
+  "limits": {"max_urls": 600, "watch_urls": 80, "max_links": 800, "inspect_sample": 50},
   "bot_test": true
 }
 ```
 - `role`: `main`, `app`, `blog` and `docs` serve pages for search. `redirect` only sends visitors on. `copy` shows the same pages and must not be in search. `closed` asks for a password. `other` is anything else, such as an API.
 - `paths` of a copy: pages of the main site that the copy also has. Leave it out and the script uses the sitemap.
 - `sitemaps`: only those that robots.txt does not name.
+- `accepted`: `scope` accepts the whole issue, `page` accepts one page and keeps the issue open for all others. Use `page` when only that page is right as it is.
+- `inspect_sample`: how many pages `inspect-list` adds to the key pages and the pages that wait for Google: 4 or 5 of each kind of page. Google answers 2,000 a day for one property.
+- `max_links`: how many internal links a full crawl tests besides the pages it reads. `facts.links` in the snapshot says how many there were.
 - `bot_test`: requests with the names of search and AI bots. Only for a site that the owner runs.
 
 ## ROWS.json for `--search` and `--inspect`
@@ -37,7 +41,8 @@ The count is of the pages that were read. When `checked` is smaller than the num
 ## Commands
 ```
 site_health.py discover SITE.json --out HOSTS.json
-site_health.py crawl SITE.json --mode watch|full --out snapshots/2026-03-02-full.json [--search ROWS.json] [--inspect ROWS.json]
+site_health.py crawl SITE.json --mode watch|full --out snapshots/2026-03-02-full.json --issues ISSUES.json [--search ROWS.json] [--inspect ROWS.json]
+site_health.py inspect-list SITE.json --issues ISSUES.json
 site_health.py merge snapshots/2026-03-02-full.json ISSUES.json
 site_health.py report ISSUES.json [--json]
 site_health.py show snapshots/2026-03-02-full.json
