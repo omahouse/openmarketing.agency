@@ -22,7 +22,7 @@ import { PlanDialog, type PlanDrawing } from "@/components/plan-graph";
 import { SectionSkeleton } from "@/components/skeleton-parts";
 import { ToolLogo } from "@/components/tool-logo";
 import {
-  anotherAccount, appHost, localAppPreview, needsAppLogin, reuseChoices, runsOnInstant, signInFallback, toolConnected, toolStep, toolVia, type ToolStep,
+  anotherAccount, appHost, localAppPreview, needsAppLogin, reuseChoices, signInFallback, spendsOwnWallet, toolConnected, toolStep, toolVia, type ToolStep,
 } from "@/lib/campaign-tools-view";
 import type { GuidedCampaign } from "@/lib/first-campaign";
 import { openComposioSignIn } from "@/lib/open-composio-sign-in";
@@ -70,7 +70,9 @@ export function ConnectStep({ campaign, drawing, initial, appLogin, badges, revi
   );
 }
 
-function ComposioKeyNote() {
+/** Without Composio nothing can be signed in to: the owner adds its key, unless the hosting service supplies the keys. */
+function ComposioKeyNote({ hostKeys }: { hostKeys?: boolean }) {
+  if (hostKeys) return <p className="fc-notice">Your hosting service hasn’t turned on app sign-ins yet.</p>;
   return <p className="fc-notice">OMA signs in to your apps through Composio. <a href="/settings#composio-url" target="_blank" rel="noreferrer">Add your Composio key</a> first, then come back here.</p>;
 }
 
@@ -91,7 +93,7 @@ function EarlyTools({ campaign, initial }: { campaign: GuidedCampaign; initial?:
       </p>
       {data && rows.length > 0 && (
         <>
-          {!data.configured && <ComposioKeyNote />}
+          {!data.configured && <ComposioKeyNote hostKeys={data.hostKeys} />}
           <div className="fc-tools">
             {rows.map((row) => <ToolTile key={row.id} campaign={campaign} row={row} status={data} revision={data.revision} checking={loading}
               refresh={refresh} expectSignIn={expectSignIn} />)}
@@ -138,7 +140,7 @@ function Tools({ campaign, drawing, initial, appLogin, badges, savedRevision, on
         <PlanDialog name={campaign.name} plan={drawing} open={reading} onOpenChange={setReading}
           trigger={<button type="button" className="fc-plan-ready"><Check size={14} strokeWidth={2.6} aria-hidden="true" />The full plan is ready <span>· {steps} {steps === 1 ? "step" : "steps"}, written for your brand</span></button>} />
       )}
-      {data?.configured === false && rows.some(({ composio }) => composio) && <ComposioKeyNote />}
+      {data?.configured === false && rows.some(({ composio }) => composio) && <ComposioKeyNote hostKeys={data.hostKeys} />}
       {!data && status.loading && <SectionSkeleton label="Checking the campaign’s tools…" shape="cards" count={3} />}
       {status.error && <p className="fc-problem" role="alert">{status.error} <button type="button" className="ds-quiet-link" onClick={() => void refresh(true)}>Try again</button></p>}
       {data && (
@@ -157,7 +159,7 @@ function Tools({ campaign, drawing, initial, appLogin, badges, savedRevision, on
       )}
       {adding && (
         <HarborDialog title="Add tools" description="Search for an app, add it to the campaign, then connect it here." width="wide" onClose={() => setAdding(false)}>
-          <CampaignToolPicker campaignId={campaign.id} revision={revision} added={new Set(rows.map(({ id }) => id))} disabled={status.loading}
+          <CampaignToolPicker campaignId={campaign.id} revision={revision} added={new Set(rows.map(({ id }) => id))} disabled={status.loading} hostKeys={data?.hostKeys}
             onAdded={() => void refresh()} onClose={() => setAdding(false)} />
         </HarborDialog>
       )}
@@ -229,9 +231,9 @@ function ToolTile({ campaign, row, status, revision, checking, refresh, expectSi
     if (next.binding && !early) void connect(next.binding);
     if (!next.composio) return;
     // Opens its tab inside this click, before any wait, so no pop-up blocker stops it.
-    void openComposioSignIn(() => composioSignInAction(campaign.id, row.id)).then((result) => {
+    void openComposioSignIn(() => composioSignInAction(campaign.id, row.id), status.hostKeys).then((result) => {
       if (result.signedIn) void refresh(true);
-      else if (!result.url) setProblem(signInFallback(result, name));
+      else if (!result.url) setProblem(signInFallback(result, name, status.hostKeys));
     });
     expectSignIn();
     setSigningIn(true);
@@ -239,22 +241,24 @@ function ToolTile({ campaign, row, status, revision, checking, refresh, expectSi
 
   // A connection another campaign or OMA has for this tool comes first, then an account of its own, then the owner's server.
   const choices = done || early ? [] : reuseChoices(status, row.id, row.binding);
-  const way = (next: ToolStep, label = next.label): Way => ({ label, note: next.note, ...(next.href ? { href: next.href } : { press: () => act(next) }) });
+  const way = (next: ToolStep, label = next.label ?? `Connect ${name}`): Way => ({ label, note: next.note, ...(next.href ? { href: next.href } : { press: () => act(next) }) });
   const signIn = row.composio ? toolStep(row, status, campaign.id, "connect") : undefined;
-  const another = signIn && (choices.length ? anotherAccount(signIn, choices) : signIn);
+  const another = signIn && !signIn.unavailable && (choices.length ? anotherAccount(signIn, choices) : signIn);
   const hosted = row.local && localAppPreview(row).state !== "unsupported";
   const ways: Way[] = done ? [] : [
     ...choices.map(({ label, note, binding }) => ({ label, note, press: () => { setChoosing(false); void connect(binding); } })),
     ...(another ? [way(another, choices.length ? "Connect another account" : undefined)] : []),
     ...(hosted || !row.composio ? [way(toolStep(row, status, campaign.id, "self"))] : []),
   ];
-  const paid = !done && runsOnInstant(row, status);
+  // A tool the hosting service can't connect yet has nothing to press: its tile says so, and it can be removed.
+  const unavailable = !done && !ways.length && signIn?.unavailable ? signIn.note : undefined;
+  const paid = !done && spendsOwnWallet(row, status);
   const only = ways.length === 1 && !paid ? ways[0].press : undefined;
-  const note = done ? toolVia(row, status) : signingIn ? "Sign in on Composio’s page, then come back here." : step?.text ?? "For the work in this campaign’s plan.";
+  const note = done ? toolVia(row, status) : unavailable ?? (signingIn ? "Sign in on Composio’s page, then come back here." : step?.text ?? "For the work in this campaign’s plan.");
   return (
     <>
       <Tile logo={<ToolLogo row={row} letterClass="fc-tool-letter" />} name={name} note={note} done={done} problem={problem}
-        action={signingIn ? { label: checking ? "Checking…" : "Check again", busy: checking, press: () => void refresh(true) }
+        action={unavailable ? undefined : signingIn ? { label: checking ? "Checking…" : "Check again", busy: checking, press: () => void refresh(true) }
           : { label: busy === "connect" ? "Connecting…" : "Connect", busy: Boolean(busy) || !revision, press: only ?? (() => setChoosing(true)) }}
         remove={early ? undefined : { busy: Boolean(busy) || !revision, press: remove }} />
       {choosing && (

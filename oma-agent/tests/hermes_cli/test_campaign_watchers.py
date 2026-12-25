@@ -19,6 +19,7 @@ from hermes_cli import kanban_db as kb
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.kanban_db_dispatch import _lane_rows
 from hermes_cli.oma_campaigns import watchers, watchers_cron
+from hermes_cli.oma_workspace import host_keys
 from hermes_yaml import safe_dump
 
 from tests.hermes_cli.test_campaign_monitoring import CONFIG
@@ -431,6 +432,23 @@ def test_an_empty_composio_wallet_asks_the_owner_once_and_closes_by_itself(home,
     [(card, _)] = _tasks(home)
     assert card.status == "done"
     assert not (home / "oma/campaigns/news/watchers/wallet.json").exists()
+
+
+def test_on_a_hosts_composio_an_empty_wallet_asks_the_owner_for_nothing(home, inbox):
+    watchers.save_watcher(home, "news", "listmonk", GOOD)
+    assert watchers.try_watcher(home, "news", "listmonk")["passed"]
+    _inbox(inbox[1], HISTORY, fault=WALLET)
+    # A card from before the host said the Composio key is its own closes; no later check opens another.
+    assert watchers.run_due(home, "news", force=True)["wallet_card"]
+    host_keys.record(home / "oma")
+    runs = [watchers.run_due(home, "news", force=True) for _ in range(3)]
+    assert not any(run.get("wallet_card") or run.get("repair_card") for run in runs)
+    [(card, _)] = _tasks(home)
+    assert card.status == "done"
+    assert not (home / "oma/campaigns/news/watchers/wallet.json").exists()
+    # The checks go on by themselves once the host's wallet has money again.
+    _inbox(inbox[1], HISTORY)
+    assert watchers.run_due(home, "news", force=True)["failed"] == []
 
 
 def test_a_second_campaign_joins_the_open_wallet_card(home, inbox):

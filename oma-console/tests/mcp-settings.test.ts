@@ -12,6 +12,7 @@ import { after, before, test } from "node:test";
 import { z } from "zod";
 
 import { getDb } from "../lib/db";
+import { hostKeysMessage, recordHostKeys } from "../lib/server/host-keys";
 import { registerUser } from "../lib/server/identity/users";
 import type { ConsoleTool, ToolContext } from "../lib/server/mcp/registry";
 import { readSecretRequest, submitSecretRequest } from "../lib/server/mcp/secret-requests";
@@ -213,6 +214,18 @@ test("agent model: never takes keys over MCP, links to Console while setup needs
   const model = last("/workspace/agents/model")?.body ?? {};
   assert.ok(!("setModelKey" in model) && !("setComposioKey" in model), JSON.stringify(model));
   assert.deepEqual(last("/workspace/agents/default/sync")?.body, { revision: hex("2") });
+});
+
+test("agent model: a host that supplies the keys keeps its model, and no key is asked for", async () => {
+  recordHostKeys();
+  try {
+    calls.length = 0;
+    assert.equal(await failure("save_agent_model", { revision: hex("1"), provider: "openrouter", model_id: "own/model" }), hostKeysMessage);
+    assert.equal(await failure("request_agent_keys", { keys: ["model", "composio"] }), hostKeysMessage);
+    assert.equal(last("/workspace/agents/model"), undefined);
+  } finally {
+    getDb().exec("DELETE FROM host_keys");
+  }
 });
 
 test("provider sign-in returns the device URL and code and forwards poll, cancel and disconnect", async () => {

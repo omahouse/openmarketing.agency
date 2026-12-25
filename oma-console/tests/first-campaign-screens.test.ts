@@ -88,3 +88,23 @@ test("connecting everything only makes the campaign ready: the owner starts it",
   assert.match(text(ready), /Everything is connected\. Start the campaign when you’re ready\./);
   assert.doesNotMatch(ready, /Starting|starts on its own|flow-spinner/);
 });
+
+test("on a hosted install, connecting never sends the owner to Composio's key, credentials or wallet", () => {
+  // X has no one-click sign-in, and Gemini runs on Composio Instant.
+  const rows = [row("x", "X", { composio: "twitter", connectable: false }), row("gemini", "Gemini", { composio_instant: true }), row("reddit", "Reddit")];
+  const connections = { twitter: false, gemini: false, reddit: false };
+  const hosted = connect("installed", tools(rows, connections, { hostKeys: true }));
+  assert.match(text(hosted), /X can’t be connected here yet\. Remove it to run this campaign without it\./);
+  assert.doesNotMatch(hosted, /aria-label="Connect: X"/, "there is nothing the owner could press");
+  assert.match(hosted, /aria-label="Remove X from the campaign"/);
+  assert.match(hosted, /aria-label="Connect: Reddit"/);
+  assert.doesNotMatch(hosted, /settings#composio-url|dashboard\.composio|docs\.composio|wallet/i);
+  assert.match(connect("installed", tools(rows, connections)), /aria-label="Connect: X"/, "an owner with a Composio project of their own can add credentials");
+
+  for (const [setup, early] of [["planning", true], ["installed", undefined]] as const) {
+    const without = (hostKeys?: boolean) => connect(setup, tools([row("reddit", "Reddit")], {}, { configured: false, early, hostKeys }));
+    assert.match(text(without(true)), /Your hosting service hasn’t turned on app sign-ins yet\./);
+    assert.doesNotMatch(without(true), /Composio/);
+    assert.match(without(), /href="\/settings#composio-url"[^>]*>Add your Composio key</);
+  }
+});
