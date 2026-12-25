@@ -13,8 +13,10 @@ to the plan's long text; the details stay in the plan.
   pixels (one column below it), draws a line from each node's edge to the next's with its hand-off on it, and closes
   the loop with a line back up when the last node sits under the first.
 - `stages.ts`: `planStages(flow)` puts the same steps in at most five stages (get ready, make the drafts, the owner's
-  approval, go live, review), the way the setup chat tells a plan before it starts. `components/plan-outline.tsx`
-  draws them.
+  approval, go live, review), and `planCards(flow)` tells each as one card: a stage's only step as it is, several as one.
+- `graph.ts`: `layoutPlanGraph({ cards, loop }, width)` places those cards the way the setup chat shows a plan before it
+  starts: larger, with their tool and their text. The owner's approval goes on to the next step, and their notes go back
+  to the step before it. `components/plan-graph.tsx` draws it.
 - `timeline.ts`: `planFlowTimeline(layout)` times the single run: when each node lights and each hand-off after it.
   A long flow runs faster, never longer than `LONGEST_RUN`.
 
