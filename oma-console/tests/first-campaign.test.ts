@@ -55,7 +55,7 @@ test("each step stays where it was shown while the person and OMA go on talking"
   assert.deepEqual([keys(placed.now), keys(placed.last)], [[], ["running"]]);
 });
 
-test("the play's short plan stands in until the team lead has written the campaign's own", () => {
+test("the play's short plan stands in until the campaign's own is written", () => {
   const early = guidedCampaign({ ...saved, playFlow: flow("Be found.") }, "planning");
   assert.deepEqual([early.plan?.own, early.plan?.flow.goal, early.running], [false, "Be found.", false]);
   const written = guidedCampaign({ ...saved, flow: flow("Get listed."), playFlow: flow("Be found."), installationState: "installed",

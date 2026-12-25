@@ -161,7 +161,7 @@ def play_notice(home: Path, config: dict) -> str:
 
 
 def play_flow(home: Path, config: dict) -> dict | None:
-    """The short plan of the campaign's play, which stands in for the campaign's own until its team lead wrote it."""
+    """The short plan of the campaign's play, which stands in for the campaign's own until that is written."""
     flow = _play(home, config).get("flow")
     return flow if isinstance(flow, dict) else None
 

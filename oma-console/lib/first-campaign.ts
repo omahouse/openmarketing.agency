@@ -75,7 +75,7 @@ export type GuidedCampaign = {
   /** What its owner should know before it starts, from its play. */
   notice?: string;
   setup: CampaignSetup["state"];
-  /** Its plan as a short flow. Until the team lead has written the campaign's own (`own`), its play's stands in. */
+  /** Its plan as a short flow. Until the campaign's own is written (`own`), its play's stands in. */
   plan?: { flow: PlanFlow; own: boolean };
   team: TeamMember[];
   agentIds: string[]; orchestrator: string;

@@ -129,7 +129,7 @@ def onboarding_progress(home: Path) -> dict:
 
 _UNPLANNED = {
     "idea": "This campaign is still an idea from your plan. Set it up first, so its team gets a plan of its own.",
-    "planning": "This campaign’s team lead is still writing its plan. It can start once the plan is done.",
+    "planning": "This campaign’s plan is still being written. It can start once the plan is done.",
     "blocked": "This campaign’s plan isn’t finished: a step of it stopped and needs you.",
 }
 

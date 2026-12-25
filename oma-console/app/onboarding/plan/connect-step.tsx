@@ -60,7 +60,7 @@ export function ConnectStep({ campaign, drawing, initial, appLogin, badges, revi
       {running ? <p>Everything is connected, so I started the campaign.</p>
         : setup === "planning" || setup === "installing" ? <>
           <p>Last step. I need the full plan first, because it says which tools the campaign uses.</p>
-          <Working>Your team lead is writing it now. This can take ten minutes. You can close this page: I’ll keep your place.</Working>
+          <Working>I’m writing it for your brand now, which usually takes a few minutes. You can close this page: I’ll keep your place.</Working>
         </> : setup === "blocked" ? <>
           <p>I can’t finish this campaign’s plan yet: a step of it stopped and needs you.</p>
           <p className="fc-ask"><Cushion asChild size="control"><Link href="/approvals">See what it needs</Link></Cushion></p>

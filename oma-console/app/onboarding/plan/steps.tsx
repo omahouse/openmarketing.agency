@@ -127,8 +127,8 @@ export function PlanStep({ campaign, drawing }: { campaign: GuidedCampaign; draw
       {campaign.notice && <Notice>{campaign.notice}</Notice>}
       {writing && !plan?.own && (
         <Working>
-          {plan ? "This is the short version. Your team lead is writing the full plan for your brand now, and you’ll see it before anything starts."
-            : "Your team lead is writing the plan now, and you’ll see it before anything starts. You can go on meanwhile."}
+          {plan ? "This is the short version. I’m writing the full plan for your brand now, and you’ll see it before anything starts."
+            : "I’m writing the plan now, and you’ll see it before anything starts. You can go on meanwhile."}
         </Working>
       )}
     </>

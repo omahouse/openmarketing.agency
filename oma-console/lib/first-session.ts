@@ -283,7 +283,7 @@ function waitingCampaign(campaign: SessionCampaign, row = false): ThreadCampaign
   return {
     id: campaign.id, name: campaign.name, status: settingUp ? "setting-up" : "paused",
     line: row ? (settingUp ? "Its plan is being written" : needs || "Ready to start")
-      : settingUp ? "Its team lead is writing the plan. You can go on with its setup meanwhile."
+      : settingUp ? "Its plan is being written. You can go on with its setup meanwhile."
       : needs ? (itself ? `${needs}. It starts on its own once ${missing.length === 1 ? "it is" : "they are"} connected.` : `${needs} before it can start.`)
       : itself ? "Everything is connected. It starts in a moment." : "Ready to start. Nothing goes out without your OK.",
     // Until it first runs, the person goes on with it in the setup chat. Its own page would offer Start too early.
@@ -315,7 +315,7 @@ export function firstSessionThread(state: FirstSessionState): ThreadMessage[] {
   const app = state.apps && reachApps.find((name) => state.apps?.[name]);
   if (focus.state === "setting-up") {
     const being = `${focus.name} is being set up`;
-    const long = `${being}: its team lead is writing the plan, which can take ten minutes.`;
+    const long = `${being}: I’m writing its plan, which usually takes a few minutes.`;
     messages.push({
       id: "now", from: lead, step: "setup",
       paragraphs: [state.setup.problem ? `${being}, and setup stopped before it finished. Ask me here and I’ll look into it.`

@@ -403,7 +403,7 @@ const setUpCampaignTool = defineTool({
   name: "set_up_campaign",
   title: "Set up campaign",
   description: "Set up one campaign of the onboarding plan, as picking it in the Console does (campaignIds in "
-    + "read_onboarding_progress, or ideas in read_first_campaign). Its team lead writes its own plan and OMA installs it; it "
+    + "read_onboarding_progress, or ideas in read_first_campaign). OMA writes a plan of its own for it and installs it; it "
     + "isn't started. The first one confirms the plan, and the others stay in it as ideas to set up any time later. Call it "
     + "again for a campaign whose setup stopped. Then add instructions with save_campaign_instructions, connect its tools, "
     + "and have it start by itself with start_campaign_when_ready.",

@@ -169,13 +169,13 @@ const picked = (fields: Partial<SessionCampaign> = {}) => session({
 
 test("a picked campaign goes on in the setup chat until it runs, and Home says what it waits for", () => {
   const chat = "/onboarding/plan?campaign=buying-intent";
-  // Its plan is being written: no word about pings that don't come, or about a minute that is ten.
+  // Its plan is being written: no word about pings that don't come.
   const writing = firstSessionThread({ ...picked({ state: "setting-up" }), setup: { steps: [], running: true, problem: "" } });
   assert.deepEqual(writing.map(({ id }) => id), ["now"], "one thing at a time: no ideas yet");
-  assert.equal(writing[0].paragraphs[0], "Buying-Intent Listening is being set up: its team lead is writing the plan, which can take ten minutes. "
+  assert.equal(writing[0].paragraphs[0], "Buying-Intent Listening is being set up: I’m writing its plan, which usually takes a few minutes. "
     + "You don’t have to keep this open: I’ll tell you on Telegram when drafts wait for your OK.");
   assert.deepEqual(writing[0].campaigns?.items[0], { id: "buying-intent", name: "Buying-Intent Listening", status: "setting-up",
-    line: "Its team lead is writing the plan. You can go on with its setup meanwhile.", href: chat });
+    line: "Its plan is being written. You can go on with its setup meanwhile.", href: chat });
   const quiet = firstSessionThread({ ...picked({ state: "setting-up" }), apps: { telegram: false, slack: false, whatsapp: false, discord: false } });
   assert.match(quiet[0].paragraphs[0], /set up channel below and I’ll tell you there when drafts wait for your OK\.$/);
   assert.deepEqual(quiet[0].link, { text: "set up channel", href: "/channels" });

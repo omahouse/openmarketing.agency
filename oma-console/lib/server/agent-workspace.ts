@@ -191,7 +191,7 @@ const campaign = record.extend({
   goals: strings, plans: strings, board: z.string(),
   /** The plan's short flow, as the team lead saved it; read with `readSavedPlanFlow`, which refuses a malformed one. */
   flow: z.unknown().optional(),
-  /** The short flow of the campaign's play, sent only until the team lead has saved the campaign's own. */
+  /** The short flow of the campaign's play, sent only until the campaign has its own. */
   playFlow: z.unknown().optional(),
   /** Its owner asked for it to start by itself once everything it needs is connected; `failed` says why it didn't. */
   startWhenReady: z.object({ state: z.enum(["waiting", "failed"]), error: z.string().optional() }).optional(),

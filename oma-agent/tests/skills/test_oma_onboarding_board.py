@@ -698,7 +698,7 @@ def test_a_campaign_is_installed_only_once_its_own_plan_is_written(tmp_path, mon
     assert {item["id"]: item.get("setup") for item in server.records(root)["campaigns"]} == {
         "listings": "idea", "seo": "planning", "posts": "blocked", "launch": "installing", "ready": "installed",
         "running": None, "own": None}, "a campaign says how far its setup is until it first runs"
-    for cid, reason in (("listings", "still an idea"), ("seo", "still writing its plan"), ("posts", "needs you")):
+    for cid, reason in (("listings", "still an idea"), ("seo", "plan is still being written"), ("posts", "needs you")):
         with pytest.raises(ValueError, match=reason):
             installer.install(tmp_path, cid)
         revision = hashlib.sha256((root / f"campaigns/{cid}/config.yaml").read_bytes()).hexdigest()
