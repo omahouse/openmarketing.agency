@@ -135,13 +135,11 @@ flow:
   loop: "Next directories"
   steps:
     - {title: "Existing listings", text: "Finds where you're already listed and the facts every listing needs.", agent: researcher, glyph: baseline, when: "First", handoff: "Known listings"}
-    - {title: "Copy deck", text: "Writes the words every listing draws from, checked against your site.", agent: writer, glyph: draft, when: "First", handoff: "Copy"}
     - {title: "Listing kit", text: "Makes the logo sizes, cover and screenshots the directories ask for.", agent: designer, glyph: graphic, when: "First", handoff: "Images"}
     - {title: "Today's picks", text: "Picks the day's free directories, the highest rated first.", agent: orchestrator, glyph: schedule, when: "Daily", handoff: "A directory"}
     - {title: "Listing drafts", text: "Fills in each directory's form in different words and saves it for you.", agent: writer, glyph: post, when: "Per directory", handoff: "Drafts"}
     - {title: "You approve", text: "Nothing is sent to a directory until you say yes.", agent: you, glyph: approve, when: "Per listing", handoff: "Approved"}
-    - {title: "Listings live", text: "Sends what you approved and clears sign-ups and confirmations.", agent: publisher, glyph: submit-url, when: "On approval", handoff: "Live listings"}
-    - {title: "Week check", text: "Checks each listing is live and links to you, then reports the week.", agent: orchestrator, glyph: results, when: "Weekly"}
+    - {title: "Listings live", text: "Sends what you approved and clears sign-ups and confirmations.", agent: publisher, glyph: submit-url, when: "On approval"}
 
 plan:
   - "Day 1: where the product is already listed (a web search for its domain and name), the product facts and captures, the copy deck (listing-copy) and the listing kit (listing-kit); shortlist.py picks the first five directories, and their listings reach Approvals the same day."

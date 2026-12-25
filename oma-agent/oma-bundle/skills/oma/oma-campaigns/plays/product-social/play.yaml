@@ -171,12 +171,10 @@ flow:
   loop: "Next week"
   steps:
     - {title: "Material", text: "Collects your photos, files and clips, and asks once for what's missing.", agent: orchestrator, glyph: brand-kit, when: "First", handoff: "Material"}
-    - {title: "Ideas", text: "Plans the week's posts for each channel.", agent: orchestrator, glyph: schedule, when: "Weekly", handoff: "The week's posts"}
     - {title: "Scripts", text: "Finishes the script before any video is made.", agent: writer, glyph: script, when: "Per video", handoff: "Script"}
     - {title: "Videos and images", text: "Makes each one from your pictures and generated ones, and checks it.", agent: video-maker, glyph: video, when: "Per post", handoff: "Drafts"}
     - {title: "You approve", text: "You see each post before it goes out.", agent: you, glyph: approve, when: "Per post", handoff: "Approved posts"}
-    - {title: "Posting", text: "Approved posts go out on Instagram, YouTube and TikTok.", agent: publisher, glyph: publish, when: "On approval", handoff: "Live posts"}
-    - {title: "Comments", text: "Answers comments, and brings orders and complaints to you.", agent: writer, glyph: reply, when: "Daily", handoff: "Questions"}
+    - {title: "Posting", text: "Approved posts and replies go out on Instagram, YouTube and TikTok.", agent: publisher, glyph: publish, when: "On approval", handoff: "Live posts"}
     - {title: "Review", text: "Compares every post with the others and changes the mix.", agent: orchestrator, glyph: results, when: "Weekly"}
 
 plan:

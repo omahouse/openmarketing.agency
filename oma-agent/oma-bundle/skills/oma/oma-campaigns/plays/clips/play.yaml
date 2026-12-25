@@ -125,13 +125,11 @@ flow:
   goal: "More people find your brand through short clips, then watch the full recording."
   loop: "Next recording"
   steps:
-    - {title: "Your recordings", text: "Lists the talks, webinars and demos you have, and who agreed to clips.", agent: orchestrator, glyph: podcast, when: "First", handoff: "Recordings"}
-    - {title: "Next recording", text: "Picks the one recording to cut next, and says why.", agent: orchestrator, glyph: priorities, when: "Per recording", handoff: "The pick"}
+    - {title: "Next recording", text: "Picks the next talk, webinar or demo to cut, by what viewers watch.", agent: orchestrator, glyph: podcast, when: "Per recording", handoff: "The pick"}
     - {title: "Clips", text: "Cuts the few moments worth seeing into vertical clips and checks each.", agent: producer, glyph: clip, when: "Per recording", handoff: "Up to 5 clips"}
     - {title: "Words", text: "Writes each clip's title and post from what is said in it.", agent: writer, glyph: script, when: "Per clip", handoff: "Drafts"}
     - {title: "You approve", text: "You watch each clip before it goes out.", agent: you, glyph: approve, when: "Per clip", handoff: "Approved clips"}
-    - {title: "Posting", text: "Approved clips go out at their booked times, one a day at most.", agent: publisher, glyph: publish, when: "On approval", handoff: "Live clips"}
-    - {title: "Review", text: "Tells the makers what viewers watched, and picks better moments.", agent: orchestrator, glyph: results, when: "Weekly"}
+    - {title: "Posting", text: "Approved clips go out at their booked times, one a day at most.", agent: publisher, glyph: publish, when: "On approval"}
 
 plan:
   - "Find the recordings: the shelf, the campaigns that make them, and the owner's own files; settle who agreed to clips."

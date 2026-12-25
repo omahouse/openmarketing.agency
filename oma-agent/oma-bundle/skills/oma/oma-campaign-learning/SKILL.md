@@ -41,9 +41,9 @@ analysts and `maintenance` can't load this skill, and OMA refuses `plan-tools` a
 
 | Command | What it gives you |
 | --- | --- |
-| `plan-tools [<id>]` | `goals`, `plans`, `flow`, `tools` and their `changes`, `learnings` and `learnings_path`, `state` (`done`, `doing` and `next`, read live as in `campaign-state`), `recent_changes` (the last five revisions and their reasons), `tools_digest`, `plans_revision`, `kickoff` (the play's first tasks while they wait for your plan review for changed tools, else null), `results_through` (latest saved results day) and `results_learned_through` (day last learned from). |
+| `plan-tools [<id>]` | `goals`, `plans`, `flow` and its `flow_notes`, `tools` and their `changes`, `learnings` and `learnings_path`, `state` (`done`, `doing` and `next`, read live as in `campaign-state`), `recent_changes` (the last five revisions and their reasons), `tools_digest`, `plans_revision`, `kickoff` (the play's first tasks while they wait for your plan review for changed tools, else null), `results_through` (latest saved results day) and `results_learned_through` (day last learned from). |
 | `analytics-read <id> [--source S] [--account A] [--metric M] [--start YYYY-MM-DD] [--end YYYY-MM-DD] [--limit N] [--before C]` | Saved results, newest first, `--limit` rows (default 50, at most 100). When `next_cursor` is set, pass it as `--before` for the next page. Never calls a provider. |
-| `plan-save [<id>] --reviewed <tools_digest> --revision <plans_revision> [--reason "..."] [--results-through <date>] < <file>` | Saves the revised goals, plans and flow from the JSON file (step 4). Answers with `changed_items`, `flow_cleared` and `results_learned_through`. |
+| `plan-save [<id>] --reviewed <tools_digest> --revision <plans_revision> [--reason "..."] [--results-through <date>] < <file>` | Saves the revised goals, plans and flow from the JSON file (step 4). Answers with `changed_items`, `flow_cleared`, `flow_notes` and `results_learned_through`. |
 | `skips [<id>] [--since <time>]` | The drafts the owner skipped and why, newest first: the reasons they picked (`why`), their own `words`, whether they asked for a better one (`remake`), whether the draft was itself made again after an earlier skip (`was_remake`), and whether they put it back (`put_back`). `reasons` counts each reason over the skips that still stand, `without_reason` the ones with none, `remakes_skipped` the remakes the owner skipped too. |
 | `messages [--open]`, `campaign-learnings <id>` | What other campaigns told you, and what they know (`oma-campaign-comms`). |
 
@@ -196,8 +196,9 @@ hermes --run-module hermes_cli.oma_campaigns plan-save <campaign_id> \
   out `goals` or `plans` when they don't change. Copy every item your reason doesn't cover word for word from
   `plan-tools`; a reworded item counts as a change.
 - **Flow:** rewrite it in the same save whenever goals or plans change; a save without one clears the old flow
-  (`flow_cleared: true`). Its format is in `references/plan-flow.md`, which you load with `skill_view` in
-  `oma-campaigns` ([plan flow](../oma-campaigns/references/plan-flow.md)).
+  (`flow_cleared: true`). When `plan-tools` gives `flow_notes`, fix the flow even if the plan stays as it is: save
+  `{"flow": {...}}`, which needs no `--reason`. Its format is in `references/plan-flow.md`, which you load with
+  `skill_view` in `oma-campaigns` ([plan flow](../oma-campaigns/references/plan-flow.md)).
 - **Reason:** changed goals or plans need `--reason` with the step 3 observation behind each change and its
   evidence, under 1000 characters. The Console shows it to the person with a way to restore what it replaced.
 - **Limits:** at most 32 goals and 32 plan items, each up to 2000 characters.
@@ -210,6 +211,7 @@ Check the answer:
 | `changed_items` names an item your reason doesn't cover | Restore that item word for word from your earlier `plan-tools` output, run `plan-tools` again for the new `plans_revision`, and save again. Items are matched by name (the text before ` — `), so rewording a name shows as removed plus added. |
 | `flow_cleared: true` | Write the flow now and save `{"flow": {...}}`. |
 | A flow field is invalid | Fix the field it names and save again. |
+| `flow_notes` isn't empty | The flow is saved but hard to read: fix each note and save `{"flow": {...}}` again. |
 | No results are saved through that day | Use `results_through` from `plan-tools`, not a later day. |
 
 Done when `plan-save` exits cleanly and `changed_items` lists only what your reason covers.

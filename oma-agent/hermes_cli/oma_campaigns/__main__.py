@@ -21,6 +21,7 @@ from hermes_cli.oma_campaigns.overview import overview
 from hermes_cli.oma_campaigns.liaison import campaign_learnings, campaign_state, list_campaigns
 from hermes_cli.oma_campaigns.collectors import collector_status, run_collectors, save_collector, try_collector
 from hermes_cli.oma_campaigns.monitoring import move_to_gap, read_plan
+from hermes_cli.oma_campaigns.plan_flow_notes import flow_notes
 from hermes_cli.oma_campaigns.plan_review import plan_tools, save_plan
 from hermes_cli.oma_campaigns.schema import KINDS, validate_record
 from hermes_cli.oma_campaigns.skips import owner_skips, since_time
@@ -696,7 +697,8 @@ def main(argv=None) -> int:
             record = read_mapping(args.path)
             validate_record(args.kind, record, args.path)
             _check_reserved_skills(args.kind, record)
-            print(json.dumps({"kind": args.kind, "valid": True}))
+            notes = flow_notes(get_default_hermes_root(home=get_hermes_home().resolve()), record) if args.kind == "campaign" else []
+            print(json.dumps({"kind": args.kind, "valid": True, **({"flow_notes": notes} if notes else {})}))
             return 0
         if args.command == "directory-add":
             from .directory_catalog import add_directory

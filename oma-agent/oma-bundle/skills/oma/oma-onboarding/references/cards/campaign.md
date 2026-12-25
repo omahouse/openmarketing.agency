@@ -15,6 +15,8 @@ Honor the reviewed evidence, first deliverable, and write scope where supplied. 
 
 Write the full definition to `oma/staging/{campaign}.yaml` using the existing campaign fields. Use `goals` for the target audience, outcome and how it will be measured. Order `plans` around work that can start now, prerequisites and approvals for later steps, how to verify the result, and what to repeat. Open them with the campaign start ([how a campaign starts](../../../oma-campaigns/references/review-signals.md#how-a-campaign-starts)): see what each channel already has, answer what is waiting, make the opening batch on each channel, then keep its cadence. Give each step a short label, a role, a concrete output, and a fallback when a dependency can block it. For a prelaunch or release campaign, use the capture, readiness, distribution, release and measurement stages in the tool guide. If the scope ends at prelaunch, include the handoff conditions for the release.
 
+Write the `flow` last, from the `plans` you just wrote. Load `references/plan-flow.md` with `skill_view` in `oma-campaigns` and follow it. The user sees this drawing in the setup chat and decides from it whether to start the campaign; until you are done, the play's short plan stands in for it. So never copy the play's `flow`: show this campaign's own work in four to six cards, with what it picks, makes and ships for this brand, on its own channels, at its own pace.
+
 For founder posts, buying-intent answers and product social, X, TikTok and Threads have no one-click sign-in: when the brand uses one that isn't connected, say once in the proposal that it starts when the brand adds its own app in Campaign → Tools (`channels/<platform>.md`, Connection). Name platforms without assuming brand-research handles are connected.
 
 For the tutorials campaign, follow the `tutorials` rules: one tutorial job in progress at a time, the kit set up first (a missing tool blocks the job and names the tool), and recording only from the product URL. When the app needs a sign-in, set `app_login: {url, why}` so OMA asks the owner for a test account before the first start; leave it out for an app that opens without one, or an open-source app the team can run itself.
@@ -35,6 +37,7 @@ Do not edit the draft or provision: once this card is done, the board replaces t
 
 - Run `{python} {campaign_helper} validate campaign oma/staging/{campaign}.yaml` and `validate agent <path>` for each of its agents.
 - Confirm the plan shows the first deliverable, its evidence and fallback, the channel decisions, and any verified write targets.
+- Confirm that `validate campaign` answers without `flow_notes`: fix each one and run it again.
 - Confirm that each request of the owner in this card's comments is applied, or its conflict explained in your summary.
 - Confirm the plan opens with the campaign start: existing work read, waiting replies answered, and the opening batch on each channel before its cadence.
 - Confirm the orchestrator's `campaign-review` runs at least once a day, and `2n` times a day when the plan ships `n` items a day (twice a day for directory listings).

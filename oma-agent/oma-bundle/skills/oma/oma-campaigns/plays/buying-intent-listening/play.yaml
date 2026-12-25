@@ -166,8 +166,7 @@ flow:
   goal: "People asking for a product like yours get a useful answer while the thread is fresh."
   loop: "Next reading"
   steps:
-    - {title: "Where buyers ask", text: "Finds the communities where your buyers really ask for help.", agent: scout, glyph: audience, when: "First", handoff: "Communities"}
-    - {title: "Listening", text: "Reads new posts on Reddit, Hacker News, X and other sites.", agent: scout, glyph: listening, when: "Hourly", handoff: "Buyer threads"}
+    - {title: "Listening", text: "Finds where your buyers ask for help and reads the new posts there.", agent: scout, glyph: listening, when: "Hourly", handoff: "Buyer threads"}
     - {title: "Answers", text: "Writes a helpful answer for each young thread and saves it for you.", agent: writer, glyph: reply, when: "Per thread", handoff: "Drafts"}
     - {title: "You approve", text: "You read each answer. Outside Reddit you also post it yourself.", agent: you, glyph: approve, when: "Per answer", handoff: "Approved"}
     - {title: "Posting", text: "Approved Reddit answers go out from your connected account.", agent: publisher, glyph: publish, when: "On approval", handoff: "Live answers"}

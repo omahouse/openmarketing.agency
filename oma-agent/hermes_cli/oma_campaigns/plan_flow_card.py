@@ -30,14 +30,15 @@ _BODY = "\n".join([
     "1. Load `references/plan-flow.md` with `skill_view` in `oma-campaigns` and follow it.",
     f"2. Run `{CLI} plan-tools` to read the goals, the plan, its flow, the tools and the revision values. If it "
     "already shows a flow for this plan, close this card.",
-    "3. Write what the campaign does as its main loop, not the plan in detail: usually four to six cards in the "
-    "order the work happens. Each card is a two- or three-word title, one plain line on what that step does, its "
-    "agent (the role part of the agent id, or `you` for a person's step), the campaign tool that does it or a step "
-    "icon, how often it happens, what it hands to the next card, and the plan items it stands for. Add the loop "
-    "label if the work repeats, then the goal in one short sentence. No phases; add nothing the plan doesn't say.",
+    "3. Write what this campaign does as its main loop, not the plan in detail: four to six cards of its own work in "
+    "the order it happens, never the play's short plan with other words. Each card is a two- or three-word title, one "
+    "plain line on what that step does, its agent (the role part of the agent id, or `you` for a person's step), the "
+    "campaign tool that does it or a step icon, how often it happens, what it hands to the next card, and the plan "
+    "items it stands for. Add the loop label if the work repeats, then the goal in one short sentence. No phases; add "
+    "nothing the plan doesn't say.",
     f"4. Write `{{\"flow\": {{...}}}}` to a file and run `{CLI} plan-save --reviewed <tools_digest> --revision "
-    "<plans_revision> < <file>`. If it refuses the flow, fix the field it names and save again; if it says the "
-    "plan changed, run plan-tools again.",
+    "<plans_revision> < <file>`. If it refuses the flow, fix the field it names and save again; do the same for each "
+    "of the `flow_notes` it answers with. If it says the plan changed, run plan-tools again.",
     "Don't change the goals or plan steps on this card. Reply with the card titles.",
 ])
 
