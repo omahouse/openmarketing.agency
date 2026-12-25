@@ -116,7 +116,7 @@ def _document_errors(kind: object, every: list[dict]) -> list[str]:
 
 
 def _document_post_errors(name: str, limits: dict, media: list[dict], pages: list[dict],
-                          covers: list[dict]) -> list[str]:
+                          covers: list[dict], reviewer: bool = False) -> list[str]:
     """What the platform refuses in a post's document: page pictures where it doesn't show pages, and (LinkedIn) a
     document beside other media, without a title, or without its page pictures."""
     errors = []
@@ -129,7 +129,8 @@ def _document_post_errors(name: str, limits: dict, media: list[dict], pages: lis
     if limits.get("document_title") == "required" and any(not str(item.get("title") or "").strip()
                                                            for item in documents):
         errors.append(f"Give the {name} document a `title`: {name} shows it on the document.")
-    if documents and limits.get("document_pages") == "required" and not pages:
+    # The pages are for the owner to look through, who knows the document they put in themselves.
+    if documents and limits.get("document_pages") == "required" and not pages and not reviewer:
         errors.append("Add one picture per page of the document (`kind: image`, `role: page`, in page order) so the "
                       "owner sees the pages in Approvals.")
     if len(pages) > limits.get("max_document_pages", len(pages)):
@@ -150,8 +151,9 @@ def _profile_link_errors(rule: dict, content: dict) -> list[str]:
             if _LINK.fullmatch(field["value"].strip()) and len(field["value"].strip()) > limit]
 
 
-def check(draft: dict) -> tuple[list[str], list[str]]:
-    """The problems that stop this draft being saved for review, and advice that does not."""
+def check(draft: dict, *, reviewer: bool = False) -> tuple[list[str], list[str]]:
+    """The problems that stop this draft being saved for review, and advice that does not. ``reviewer`` is the owner's
+    own edit of it."""
     platform, kind = draft.get("platform"), draft.get("kind")
     rule = rules().get(platform) if isinstance(platform, str) else None
     content = draft.get("content") or {}
@@ -193,7 +195,7 @@ def check(draft: dict) -> tuple[list[str], list[str]]:
             errors.append(f"{name} posts take at most {limits['max_media']} media items; this has {len(media)}.")
         if limits.get("single_video") and any(item.get("kind") == "video" for item in media) and len(media) > 1:
             errors.append(f"A {name} video post has exactly one video and nothing else.")
-        errors += _document_post_errors(name, limits, media, pages, covers)
+        errors += _document_post_errors(name, limits, media, pages, covers, reviewer)
         if covers:
             videos = [item for item in media if item.get("kind") == "video"]
             if not limits.get("cover"):

@@ -12,7 +12,9 @@ export type Pager = { index: number; total: number; move: (step: number) => void
 
 /** The open item's first line: where it goes, what it is, its campaign, and "2 of 5" with arrows. */
 export function DetailHead({ mark, place, kind, campaign, pager, children }: {
-  mark: ReactNode; place: string; kind?: string; campaign?: string; pager: Pager; children?: ReactNode;
+  mark: ReactNode; place: string; kind?: string; campaign?: string; pager: Pager;
+  /** What sits at the far end: the open window's chat and close buttons. */
+  children?: ReactNode;
 }) {
   return (
     <div className="ap-dh">
@@ -20,7 +22,6 @@ export function DetailHead({ mark, place, kind, campaign, pager, children }: {
       <strong>{place}</strong>
       {kind && <span className="k">{kind}</span>}
       {campaign && <span className="cp">{campaign}</span>}
-      {children}
       {pager.total > 0 && <span className="pg">
         <button type="button" aria-label="Previous" aria-disabled={pager.index <= 0} onClick={() => pager.index > 0 && pager.move(-1)}>
           <ChevronLeft size={16} aria-hidden="true" /></button>
@@ -28,6 +29,7 @@ export function DetailHead({ mark, place, kind, campaign, pager, children }: {
         <button type="button" aria-label="Next" aria-disabled={pager.index >= pager.total - 1}
           onClick={() => pager.index < pager.total - 1 && pager.move(1)}><ChevronRight size={16} aria-hidden="true" /></button>
       </span>}
+      {children}
     </div>
   );
 }

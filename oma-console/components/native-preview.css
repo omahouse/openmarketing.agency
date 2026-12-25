@@ -346,7 +346,7 @@ video.np-ig-photo { aspect-ratio: var(--np-ratio, 9 / 16); max-height: 560px; ba
 .np-yt-chead strong { font-size: 20px; font-weight: 700; }
 .np-yt-chead span { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .np-yt-add { display: flex; align-items: center; gap: 14px; }
-.np-yt-add span { flex: 1; padding-bottom: 4px; border-bottom: 1px solid #ccc; color: #606060; }
+.np-yt-add > span:last-child { flex: 1; padding-bottom: 4px; border-bottom: 1px solid #ccc; color: #606060; }
 .np-yt-comment { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; }
 .np-yt-cwho { display: flex; gap: 6px; font-size: 13px; }
 .np-yt-cwho strong { font-weight: 500; }
@@ -371,6 +371,16 @@ video.np-ig-photo { aspect-ratio: var(--np-ratio, 9 / 16); max-height: 560px; ba
 .np-tt-words { line-height: 18px; white-space: pre-wrap; }
 .np-tt-sound { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .np-tt .np-edit-area { background: rgba(0, 0, 0, 0.45); }
+/* A comment or a reply on TikTok: the comment list of the video it is on. */
+.np-ttc { padding: 14px 16px 18px; }
+.np-ttc-on { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #f1f1f2; color: #161823; font-size: 14px; line-height: 19px; }
+.np-ttc-count { margin: 0 0 12px; text-align: center; font-size: 13px; font-weight: 600; }
+.np-ttc-one { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
+.np-ttc-who { color: #75767d; font-size: 13px; font-weight: 600; }
+.np-ttc-text { margin-top: 2px; color: #161823; font-size: 15px; line-height: 20px; white-space: pre-wrap; }
+.np-ttc-acts { display: flex; align-items: center; gap: 14px; margin-top: 5px; color: #8a8b91; font-size: 13px; }
+.np-ttc-acts > span:last-child { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; }
+.np-ttc-nested { margin-top: 14px; padding-left: 52px; }
 
 /* Hacker News: the orange bar, the story, and comments indented by depth. */
 .np-hn { border-radius: 10px; background: #f6f6ef; color: #000; font-family: Verdana, Geneva, sans-serif; font-size: 13.3px; }
@@ -834,18 +844,7 @@ video.np-ig-photo { aspect-ratio: var(--np-ratio, 9 / 16); max-height: 560px; ba
 .np-ph-problems { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 10px 16px; list-style: none;
   border-bottom: 1px solid #fecaca; background: #fef2f2; color: #b91c1c; font-size: 13px; font-weight: 650; }
 .np-ph-problems li { display: flex; align-items: center; gap: 6px; }
-.np-ph-bar { display: flex; padding: 8px 10px; border-bottom: 1px solid #eef1f5; }
 
-/* The icon that opens a preview full size (expand-preview.tsx), and the modal it opens over the page. */
-.np-expand { display: inline-grid; flex: none; place-items: center; width: 30px; height: 30px; padding: 0;
-  border: 1px solid var(--border, #e5e9f0); border-radius: 8px; background: var(--surface, #fff); color: var(--muted, #4b587c); cursor: pointer; }
-.np-expand:hover { border-color: var(--accent, #c5cfdd); color: var(--text, #21293c); }
-.np-expand:focus-visible { outline: 2px solid var(--accent, #276392); outline-offset: 2px; }
-.np-expand-overlay { position: fixed; inset: 0; z-index: 70; background: rgb(0 0 0 / 50%); }
-.np-expand-modal { position: fixed; inset: 3vh 3vw; z-index: 71; overflow: auto; max-width: 1120px; margin-inline: auto; padding: 16px;
-  border: 1px solid var(--border, #e5e9f0); border-radius: 14px; background: var(--surface, #fff); box-shadow: 0 24px 60px rgb(0 0 0 / 25%); }
-.np-expand-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.np-expand-head h2 { margin: 0; color: var(--text, #21293c); font-size: 1.1rem; font-weight: 650; overflow-wrap: anywhere; }
 .np-ph-page { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; padding: 24px; }
 .np-ph-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .np-ph-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }

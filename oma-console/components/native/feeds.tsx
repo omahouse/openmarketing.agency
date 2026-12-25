@@ -51,7 +51,7 @@ function Post({ app, post, platform, community }: {
         : <MoreHorizontal size={18} aria-hidden="true" className="np-fd-more" />}
     </header>
     {post.title && <p className="np-fd-title">{post.title}</p>}
-    {post.text && <Folded lines={4} label={app === "linkedin" ? "…more" : "See more"} className="np-fd-text"><Rich text={post.text} /></Folded>}
+    {post.text && <Folded theirs lines={4} label={app === "linkedin" ? "…more" : "See more"} className="np-fd-text"><Rich text={post.text} /></Folded>}
     <Counts app={app} stats={post.stats} />
     <Acts app={app} />
   </div>;

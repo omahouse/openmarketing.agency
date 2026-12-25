@@ -296,11 +296,6 @@ export function approvedLine(item: CampaignPublication, now: number) {
 /** Whether a row is a reply to someone (a comment, a reply, a message), which the Replies tab lists. */
 export const isReplyRow = (row: Row) => row.type === "draft" && answersSomeone(draftShape(row.entry.publication));
 
-/** Whether a reply opens in the reply drawer: one OMA sends, waiting for a yes it can take as it is. One the owner posts
- * themselves, or one with a question left, opens its full review. */
-export const opensAsReply = (row: Row, now: number) => row.type === "draft" && isReplyRow(row) && !row.linked
-  && row.entry.publication.delivery !== "person" && approvesOnCard(row.entry.publication, now);
-
 /** A card's state: waits for a yes, can't go further until the reviewer acts, or is approved and waits for them to post it. */
 export type CardState = "approval" | "blocked" | "ready" | "linked";
 

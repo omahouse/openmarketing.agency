@@ -8,7 +8,7 @@
 "use client";
 
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ImageIcon, Play, Triangle, X } from "lucide-react";
+import { ImageIcon, Play, Plus, Triangle, X } from "lucide-react";
 
 import { launchFormFields, youtubeId } from "@/components/launch-preview";
 import { useListingLogo } from "@/components/native/pages";
@@ -17,19 +17,21 @@ import { platformName } from "@/lib/publication-labels";
 import { labelledFields, listingCard, withLabelledValue, type ListingFact } from "@/lib/listing-card";
 import { fieldCount, nameKey, submissionData, submissionFields, submissionText, submissionValues, type EditField } from "@/lib/submission-fields";
 
-/** Fields that hand over a picture or a film: shown as pictures, not edited as words. */
+/** Fields that hand over a picture or a film: shown as pictures and changed under "Pictures and video". */
 const pictureKey = /logo|icon|image|thumbnail|screenshot|gallery|banner|media|video/i;
 const httpsImage = (value: string) => URL.parse(value)?.protocol === "https:" ? value : "";
 
 type Change = { title: string; text: string };
 
-export function SubmissionCanvas({ item, title, text, onChange, tools, focus }: {
+export function SubmissionCanvas({ item, title, text, onChange, tools, focus, pickLink }: {
   item: Item;
   title: string;
   text: string;
   onChange: (next: Change) => void;
   tools?: (words: WordsTools) => ReactNode;
   focus?: (label: string) => void;
+  /** Opens the picker and gives the picture chosen as a public link. */
+  pickLink?: PickLink;
 }) {
   const launch = item.kind === "product-launch";
   // The fields stay the ones the draft opened with, so clearing one doesn't make it vanish while it is being changed.
@@ -46,7 +48,7 @@ export function SubmissionCanvas({ item, title, text, onChange, tools, focus }: 
     onChange({ title: next[nameKey] ?? "", text: submissionText(text, fields, next, true) });
   };
   const edit = (key: string): DraftEdit => ({ setText: (value) => set(key, value), tools, focus });
-  const props = { fields, values, set, edit };
+  const props = { fields, values, set, edit, pickLink };
   return item.platform === "product-hunt" ? <ProductHunt item={item} text={text} {...props} /> : <Listing item={item} text={text} {...props} />;
 }
 
@@ -55,7 +57,9 @@ type FieldProps = {
   values: Record<string, string>;
   set: (key: string, value: string) => void;
   edit: (key: string) => DraftEdit;
+  pickLink?: PickLink;
 };
+type PickLink = (title: string, set: (url: string) => void) => void;
 
 const labelOf = (field: EditField) => `the ${field.label.toLowerCase()}`;
 const isPicture = (field: EditField) => pictureKey.test(field.key);
@@ -124,6 +128,42 @@ function pictures(fields: EditField[], values: Record<string, string>, skip: str
     .flatMap((field) => values[field.key].split(/\r?\n/).map((url) => httpsImage(url.trim())).filter(Boolean));
 }
 
+/** The form's pictures and film, field by field: each picture can be replaced or taken out, a gallery takes more, and
+ * a video is the link the board plays it from. */
+function Media({ fields, values, set, edit, pickLink }: FieldProps) {
+  const media = fields.filter(isPicture);
+  if (!media.length) return null;
+  return <section className="sc-media" aria-label="Pictures and video">
+    <h4>Pictures and video</h4>
+    {media.map((field) => {
+      const { key, label } = field;
+      const noun = label.toLowerCase();
+      if (/video|film/i.test(key)) {
+        return <div key={key} className="sc-media-field"><span>{label}</span>
+          <Words value={values[key]} edit={edit(key)} label={labelOf(field)} single show={(words) => words} placeholder="Add the video’s link" /></div>;
+      }
+      const urls = values[key].split(/\r?\n/).map((url) => url.trim()).filter(Boolean);
+      const many = field.kind === "list";
+      const put = (next: string[]) => set(key, next.join("\n"));
+      return <div key={key} className="sc-media-field"><span>{label}{field.required && <span className="sc-required" aria-hidden="true"> *</span>}</span>
+        <ul>
+          {urls.map((url, index) => <li key={url + index}>
+            <span className="de-thumb">{httpsImage(url) ? /* eslint-disable-next-line @next/next/no-img-element */
+              <img src={url} alt={many ? `${label} ${index + 1}` : label} referrerPolicy="no-referrer" /> : <ImageIcon size={20} aria-hidden="true" />}</span>
+            <span className="de-media-acts">
+              {pickLink && <button type="button" aria-label={`Replace ${noun}${many ? ` picture ${index + 1}` : ""}`}
+                onClick={() => pickLink(`Replace the ${many ? `${noun} picture` : noun}`, (next) => put(urls.map((old, at) => at === index ? next : old)))}>Replace</button>}
+              {(many || !field.required) && <button type="button" aria-label={`Remove ${noun}${many ? ` picture ${index + 1}` : ""}`}
+                onClick={() => put(urls.filter((_, at) => at !== index))}>Remove</button>}
+            </span></li>)}
+          {pickLink && (many || !urls.length) && <li><button type="button" className="de-tile de-tile-add" aria-label={`Add a ${many ? `${noun} picture` : noun}`}
+            onClick={() => pickLink(`Add a ${many ? `${noun} picture` : noun}`, (next) => put([...urls, next]))}>
+            <span className="de-thumb"><Plus size={18} strokeWidth={1.6} aria-hidden="true" /></span><span className="de-num">Add</span></button></li>}
+        </ul></div>;
+    })}
+  </section>;
+}
+
 /** The rest of the form, side by side when short and as question and answer when long. */
 function Details({ fields, values, set, edit, title }: FieldProps & { title?: string }) {
   if (!fields.length) return null;
@@ -143,11 +183,10 @@ function Details({ fields, values, set, edit, title }: FieldProps & { title?: st
   </>;
 }
 
-function Listing({ item, text, fields, values, set, edit }: FieldProps & { item: Item; text: string }) {
+function Listing({ item, text, fields, values, set, edit, pickLink }: FieldProps & { item: Item; text: string }) {
   const name = values[nameKey] ?? "";
   const data = submissionData(text) ?? {};
   const site = typeof data.website === "string" ? data.website : typeof data.url === "string" ? data.url : item.target?.url;
-  const shots = pictures(fields, values);
   const logo = fields.find((field) => isPicture(field) && /logo|icon|thumbnail/i.test(field.key));
   const rest = fields.filter((field) => field.key !== nameKey && !isPicture(field));
   return <article className="sc" aria-label={`${item.kind === "product-launch" ? "Launch" : "Listing"} on ${platformName(item.platform)}`}>
@@ -159,15 +198,13 @@ function Listing({ item, text, fields, values, set, edit }: FieldProps & { item:
       </div>
     </header>
     <Details fields={rest} values={values} set={set} edit={edit} title="The form's answers" />
-    {shots.length > 0 && <ul className="sc-shots" aria-label="Pictures it hands over">{shots.slice(0, 6).map((src, index) => <li key={src + index}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={`Picture ${index + 1}`} referrerPolicy="no-referrer" /></li>)}</ul>}
+    <Media fields={fields} values={values} set={set} edit={edit} pickLink={pickLink} />
   </article>;
 }
 
 const productHuntOwn = new Set([nameKey, "tagline", "topics", "description", "first_comment"]);
 
-function ProductHunt({ item, text, fields, values, set, edit }: FieldProps & { item: Item; text: string }) {
+function ProductHunt({ item, text, fields, values, set, edit, pickLink }: FieldProps & { item: Item; text: string }) {
   const byKey = (key: string) => fields.find((field) => field.key === key);
   const name = values[nameKey] ?? "";
   const data = submissionData(text) ?? {};
@@ -202,6 +239,7 @@ function ProductHunt({ item, text, fields, values, set, edit }: FieldProps & { i
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt={`Gallery image ${index + 1}`} referrerPolicy="no-referrer" /></li>)}
     </ul>}
+    <Media fields={fields} values={values} set={set} edit={edit} pickLink={pickLink} />
     {own("description", "sc-text")}
     {byKey("first_comment") && <section className="sc-maker" aria-label="Your first comment">
       <p className="sc-maker-who"><b>{maker} · Maker</b><span>First comment</span></p>

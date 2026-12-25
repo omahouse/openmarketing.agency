@@ -665,15 +665,16 @@ def _draft_json(draft: dict) -> str:
     return payload
 
 
-def _prepare_draft(draft: dict) -> tuple[str, bool, list[str]]:
+def _prepare_draft(draft: dict, *, reviewer: bool = False) -> tuple[str, bool, list[str]]:
     """A draft is ready for approval once it names its exact platform, its account (or the connected accounts
-    a reviewer chooses from) and any reply target, and fits what the platform accepts."""
+    a reviewer chooses from) and any reply target, and fits what the platform accepts. ``reviewer`` is the owner's
+    own edit of it."""
     payload = _draft_json(draft)
     if draft["kind"] in SUBMISSION_KINDS:
         from .directory_listings import listing_destination
 
         listing_destination(draft)
-    errors, warnings = platform_rules.check(draft)
+    errors, warnings = platform_rules.check(draft, reviewer=reviewer)
     if errors:
         raise PublicationError(422, " ".join(errors))
     # A person posts from their own account, so no connected account is needed.
@@ -1190,9 +1191,11 @@ def unapprove_publication(home: Path, campaign_id: str, publication_id: str, rev
 
 
 def edit_publication(home: Path, campaign_id: str, publication_id: str, revision: int, approver: str,
-                     text: str, title: str | None = None) -> dict:
+                     text: str, title: str | None = None, media: list | None = None) -> dict:
     """A reviewer's own wording for a draft awaiting approval. It becomes the next revision, still awaiting approval,
     with the same destination, account and release time, so the reviewer approves exactly what they wrote.
+
+    ``media`` is a post's pictures and videos as the reviewer left them (``media.edited_media``); without it they stay.
 
     A launch or listing is edited as the same copy its writer saved (the board's fields as JSON, or the listing text)
     and passes the same checks as the writer's save, so an edit can't approve what the board would refuse."""
@@ -1208,14 +1211,18 @@ def edit_publication(home: Path, campaign_id: str, publication_id: str, revision
     if not campaign_data_exists(directory):
         raise PublicationError(404, "Publication not found.")
     with connect_campaign_data(directory) as conn:
-        draft = _edited_draft(_row(conn, publication_id), revision, text, title)
+        draft = _edited_draft(_row(conn, publication_id), revision, text, title, media)
     try:
-        payload, _ready, warnings = _prepare_draft(draft)
+        payload, _ready, warnings = _prepare_draft(draft, reviewer=True)
+        if media is not None:
+            from .media import check_draft_media  # media imports this module, so it is resolved at call time
+
+            check_draft_media(home, campaign_id, draft, publication_id=publication_id, reviewer=True)
         if draft["kind"] == LAUNCH_KIND and draft["platform"] == "product-hunt":
             from .launch_producthunt import check_topics
 
             check_topics(home, draft["content"].get("text", ""), draft["target"]["url"])
-        if faults := launch_film.upload_faults(home, campaign_id, draft):
+        if faults := launch_film.upload_faults(home, campaign_id, draft, reviewer=True):
             raise PublicationError(422, " ".join(faults))
     except PublicationError:
         raise
@@ -1224,7 +1231,7 @@ def edit_publication(home: Path, campaign_id: str, publication_id: str, revision
     with connect_campaign_data(directory, write=True) as conn:
         row = _row(conn, publication_id)
         # The checks ran outside the write lock: the draft must still be the one they checked.
-        if _edited_draft(row, revision, text, title) != draft:
+        if _edited_draft(row, revision, text, title, media) != draft:
             raise PublicationError(409, "This publication changed while you edited it. Refresh and try again.")
         updated = row["revision"] + 1
         conn.execute("UPDATE publications SET revision = ?, updated_at = ? WHERE id = ?", (updated, _now(), publication_id))
@@ -1343,8 +1350,9 @@ def restore_publication(home: Path, campaign_id: str, publication_id: str, appro
     return view
 
 
-def _edited_draft(row: sqlite3.Row, revision: int, text: str, title: str | None) -> dict:
-    """The draft of *row* with the reviewer's wording, refused when it is stale, no longer pending or unchanged."""
+def _edited_draft(row: sqlite3.Row, revision: int, text: str, title: str | None, media: list | None = None) -> dict:
+    """The draft of *row* with the reviewer's wording and media, refused when it is stale, no longer pending or
+    unchanged."""
     _check_revision(row, revision)
     draft = json.loads(row["draft"])
     # A person may still change their own words after approval, until they post it.
@@ -1358,8 +1366,14 @@ def _edited_draft(row: sqlite3.Row, revision: int, text: str, title: str | None)
             raise PublicationError(422, "Name the product before saving.")
         else:
             content.pop("title", None)
+    if media is not None:
+        from .media import edited_media
+
+        content["media"] = edited_media(draft, media)
+        if not content["media"] and not draft["content"].get("media"):
+            content = {key: value for key, value in content.items() if key != "media" or key in draft["content"]}
     if content == draft["content"]:
-        raise PublicationError(422, "Change the wording before saving.")
+        raise PublicationError(422, "Change the wording before saving." if media is None else "Change something before saving.")
     # The writer's checks were for their own words, not the reviewer's.
     return {**{key: value for key, value in draft.items() if key != "checks"}, "content": content}
 
@@ -1479,7 +1493,9 @@ def _enqueue(home: Path, directory: Path, config: dict, publication_id: str, rev
                                 launch_platform=launch, listing_platform=view["platform"],
                                 captcha=config.get("captcha_directories", "ask"), badges=badge_route(config),
                                 pull_request=view["kind"] == PULL_REQUEST_KIND,
-                                film_upload=launch_film.film_item(view) is not None),
+                                film_upload=launch_film.film_item(view) is not None,
+                                film_cover=any(item.get("role") == "cover" for item in view["content"].get("media") or []),
+                                campaign_files=any(item.get("preview") for item in view["content"].get("media") or [])),
                 user_summary=summary,
                 idempotency_key=f"oma-publication:{publication_id}:{revision}",
                 publication_hold=_waiting(_schedule(row)),

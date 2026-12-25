@@ -190,9 +190,9 @@ const previewSlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 function withPreviewMedia(item: CampaignPublication, campaignId: string): CampaignPublication {
   if (!item.content.media.some((media) => "preview" in media)) return item;
   const media = item.content.media.map(({ preview, ...media }) => {
-    if (!preview || media.url || !previewSlug.test(preview.name) || preview.file.split("/").some((part) => !part || part === ".." || part === ".")) return media;
+    if (!preview || !previewSlug.test(preview.name) || preview.file.split("/").some((part) => !part || part === ".." || part === ".")) return media;
     const path = preview.file.split("/").map(encodeURIComponent).join("/");
-    return { ...media, url: `/preview-files/${previewToken(campaignId, preview.name, preview.version)}/${path}` };
+    return { ...media, preview, url: media.url || `/preview-files/${previewToken(campaignId, preview.name, preview.version)}/${path}` };
   });
   return { ...item, content: { ...item.content, media } };
 }
@@ -258,7 +258,15 @@ export async function editCampaignPublication(campaignId: string, id: string, in
     throw new WorkspaceRequestError(404, "Publication not found.");
   }
   const edited = z.object({ revision: publicationRevision, approver: z.string().min(1).max(128),
-    text: z.string().trim().min(1).max(editLimits.text), title: z.string().trim().max(editLimits.title).optional() }).safeParse(input);
+    text: z.string().trim().min(1).max(editLimits.text), title: z.string().trim().max(editLimits.title).optional(),
+    // A post's pictures and videos as the reviewer left them (lib/post-media.ts); without it they stay as they are.
+    media: z.array(z.union([z.strictObject({ asset_id: z.string().min(1).max(256) }),
+      z.strictObject({ url: z.url({ protocol: /^https$/ }).max(2000), kind: z.enum(["image", "video"]) }), z.strictObject({ role: z.literal("cover").optional(),
+      preview: z.strictObject({ name: z.string().max(64).regex(previewSlug), version: z.number().int().positive(), file: z.string().min(1).max(512) }) })]))
+      .max(20).optional() }).safeParse(input);
+  if (!edited.success && edited.error.issues.every(({ path }) => path[0] === "media")) {
+    throw new WorkspaceRequestError(422, "The post’s pictures and videos couldn’t be saved. Refresh and try again.");
+  }
   if (!edited.success) {
     throw new WorkspaceRequestError(422, `Write the post in at most ${editLimits.text.toLocaleString("en")} characters, and a title in at most ${editLimits.title}.`);
   }

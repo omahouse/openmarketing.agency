@@ -72,7 +72,7 @@
 .apx-card > .apx-preview {
   > .apx-post > div > .np { max-width: none; border-radius: 0; box-shadow: none; font-size: 14px; }
   :is(.np-mb-acts, .np-fd-acts, .np-rd-acts, .np-rd-cacts, .np-fd-cacts, .np-ig-cacts, .np-yt-cacts, .np-yt-pills, .np-yt-sub,
-    .np-media-note, .np-fd-note, .np-ph-bar) { display: none; }
+    .np-media-note, .np-fd-note) { display: none; }
   /* A picture or a video shows whole and never fills the card, so the words beside it show too. */
   :is(img.np-ig-photo, .np-media[data-count="1"] > img, .np-doc-picture, .np-whole, .np-fd-slide, .np-pin-image) {
     max-height: 300px; background: #f7f5f1; object-fit: contain;

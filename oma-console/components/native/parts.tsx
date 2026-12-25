@@ -5,7 +5,7 @@
 
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { useNow } from "@/components/use-now";
@@ -341,9 +341,19 @@ export function Media({ item, className }: { item: Item; className?: string }) {
   </>;
 }
 
+/** On where a draft is read in full, as in its open view in Approvals: its own long copy shows whole there. */
+const WholeContext = createContext(false);
+export const Whole = WholeContext.Provider;
+
 /** Long copy folds after a few lines, as the platform folds it, and opens in place. */
-export function Folded({ children, lines, label = "more", className }: { children: ReactNode; lines: number; label?: string; className?: string }) {
-  const [open, setOpen] = useState(false);
+export function Folded({ children, lines, label = "more", className, theirs = false }: {
+  children: ReactNode; lines: number; label?: string; className?: string;
+  /** Someone else's words, there for context: they fold even where the draft is read in full. */
+  theirs?: boolean;
+}) {
+  const whole = useContext(WholeContext) && !theirs;
+  const [opened, setOpen] = useState(false);
+  const open = opened || whole;
   const [cut, setCut] = useState(false);
   const text = useRef<HTMLDivElement>(null);
   // Only copy the clamp actually cuts offers "more"; it is measured again whenever the box changes size.

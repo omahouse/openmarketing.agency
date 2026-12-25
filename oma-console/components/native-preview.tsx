@@ -18,7 +18,7 @@ import { PageEditLook } from "./native/page-edit";
 import { livePageEdit } from "@/lib/page-edit";
 import { BlogLook, EmailLook, EmailTile, GenericLook, ListingLook, ListingTile, PinterestLook, ProfileLook, ReviewReplyLook } from "./native/pages";
 import { PullRequestLook, PullRequestTile } from "./native/pull-request";
-import { linkPattern, type DraftEdit, type Item, type PickedSlide } from "./native/parts";
+import { Whole, linkPattern, type DraftEdit, type Item, type PickedSlide } from "./native/parts";
 import { RedditLook } from "./native/reddit";
 import { ChatLook, HackerNewsLook } from "./native/talk";
 import { VideoLook } from "./native/video";
@@ -100,9 +100,15 @@ export function editsInPlace(item: Pick<Item, "platform" | "kind">) {
  * The draft the way it will look where it goes out. With `edit`, its words can be clicked and changed; `full` draws
  * the platform's own bars around it, as the draft editor does; `slide` opens a carousel on the slide the editor picked.
  * `tile` is for a card on a board: a page of its own (a listing, an email, a pull request, a Product Hunt launch) is
- * drawn there as its short version, not whole.
+ * drawn there as its short version, not whole. `whole` is for reading it in full: nothing of its own copy is folded.
  */
-export function NativePreview({ item, edit, full, slide, tile }: { item: Item; edit?: DraftEdit; full?: boolean; slide?: PickedSlide; tile?: boolean }) {
+export function NativePreview({ whole = false, ...look }: LookProps & { whole?: boolean }) {
+  return <Whole value={whole}><DraftLook {...look} /></Whole>;
+}
+
+type LookProps = { item: Item; edit?: DraftEdit; full?: boolean; slide?: PickedSlide; tile?: boolean };
+
+function DraftLook({ item, edit, full, slide, tile }: LookProps) {
   const kind = previewKind(item);
   if (tile) {
     if (item.kind === "product-launch" && item.platform === "product-hunt") return <ProductHuntTile item={item} />;

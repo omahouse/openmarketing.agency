@@ -6,7 +6,7 @@
 
 "use client";
 
-import { useId, useState, useSyncExternalStore, useTransition } from "react";
+import { useId, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { CalendarClock, RotateCcw, SkipForward } from "lucide-react";
 
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
@@ -24,8 +24,12 @@ export function blockedFields(revision: number, blocked: BlockedFacts, operation
   return { operation, revision: String(revision), result_digest: blocked.digest, ...(scheduledAt && { scheduled_at: scheduledAt }) };
 }
 
-export function BlockedDelivery({ campaignId, id, revision, blocked, onDone }: {
+export function BlockedDelivery({ campaignId, id, revision, blocked, quiet, onDone, children }: {
   campaignId: string; id: string; revision: number; blocked: BlockedFacts; onDone: (message: string) => void;
+  /** Something else on the page is the main action, such as a form that answers what stopped it. */
+  quiet?: boolean;
+  /** The delivery's other actions, such as Undo approval, in the same row. */
+  children?: ReactNode;
 }) {
   const zone = useSyncExternalStore(subscribe, browserZone, () => null);
   const field = useId();
@@ -48,11 +52,12 @@ export function BlockedDelivery({ campaignId, id, revision, blocked, onDone }: {
 
   return <div className="ap-blocked">
     <div className="ap-acts">
-      <button type="button" className="cb pri q-cush" disabled={busy} onClick={() => send("retry")}>
+      <button type="button" className={quiet ? "cb wh q-cush" : "cb pri q-cush"} disabled={busy} onClick={() => send("retry")}>
         <RotateCcw size={16} strokeWidth={2.6} aria-hidden="true" />{busy ? "Working…" : "Try again now"}</button>
       <button type="button" className="cb wh q-cush" disabled={busy || !zone} aria-expanded={picking} onClick={() => setPicking(!picking)}>
         <CalendarClock size={16} aria-hidden="true" />Try again at…</button>
-      <button type="button" className="qb" disabled={busy} onClick={() => {
+      {children}
+      <button type="button" className="cb wh q-cush" disabled={busy} onClick={() => {
         if (window.confirm("Drop this delivery? It won’t go out, and the campaign can fill its place.")) send("drop");
       }}><SkipForward size={15} aria-hidden="true" />Drop it</button>
     </div>

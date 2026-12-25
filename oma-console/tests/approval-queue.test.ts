@@ -26,6 +26,7 @@ const require = createRequire(import.meta.url);
 // The reader's clock: null as on the server, unless a test sets the minute it reads the page at.
 let clock: number | null = null;
 for (const [path, exports] of Object.entries<Record<string, unknown>>({
+  "../app/actions/post-media.ts": { postFilesAction: async () => ({}), addPostFileAction: async () => ({}), linkPostFileAction: async () => ({}) },
   "../app/actions/workspace.ts": { updateCampaignPublicationAction: async () => ({}), updateAppLoginAction: async () => ({}) },
   "../app/actions/tasks.ts": { answerBlockedTask: async () => ({}) },
   "../app/actions/chat.ts": { sendChatMessage: async () => ({ ok: true }) },
@@ -410,7 +411,7 @@ test("opens a draft's own link drawn as its platform shows it, with its checks, 
   const groups = [{ id: "launch", name: "Product Launch", skipped: 0, items: [redditReply, xReply] }];
   const html = render(createElement(ApprovalQueue, { groups, initial: { campaignId: "launch", publicationId: "x1" } }));
   assert.match(html, /aria-selected="true">Replies<em>2<\/em>/, "a reply's link opens the Replies tab");
-  assert.match(html, /<article class="apx-reply" data-selected="true">[^]*?<strong>@dana_ships<\/strong>/, "the linked draft is the open one");
+  assert.match(html, /<article class="apx-reply" data-selected="true"[^>]*>[^]*?<strong>@dana_ships<\/strong>/, "the linked draft is the open one");
   assert.match(html, /<strong>u\/kdelta<\/strong><span>in r\/selfhosted<\/span>/, "a Reddit reply names who it answers and where");
   assert.match(html, /<span class="k">Reply to a post<\/span>/, "the system names what the draft is");
   assert.match(html, /<b>Responder<\/b>/, "and which agent wrote it");
@@ -421,9 +422,8 @@ test("opens a draft's own link drawn as its platform shows it, with its checks, 
   assert.doesNotMatch(html, /Why this one\?/, "not hidden behind a button");
   assert.match(html, /href="\/campaigns\/launch\/drafts\/x1\?from=approvals"><svg[^]*?<\/svg>Edit<\/a>/);
   assert.doesNotMatch(html, /Ask for changes/, "changes are made in Edit");
-  assert.match(html, /<div class="ap-dock">[^]*?Edit<\/a>[^]*?Approve<\/button>/, "the actions sit in the pinned dock");
-  assert.match(html, /<div class="ap-time">[^]*?<button type="button" class="qb ap-reject"><svg[^]*?<\/svg>Skip<\/button>/,
-    "the reviewer can say no as well as yes");
+  assert.match(html, /<div class="ap-dock"><div class="ap-time">[^]*?<\/div><div class="ap-acts">[^]*?Approve<\/button>[^]*?Edit<\/a>[^]*?Delete<\/button>[^]*?Skip<\/button><\/div>/,
+    "when it goes out, then the main action and the others beside each other, pinned below");
   assert.match(html, /class="cb pri q-cush"><svg[^]*?<\/svg>Approve<\/button>/);
   assert.doesNotMatch(html, /Remade after/);
   // Made again after the owner skipped an earlier one: the draft says so, in their reasons.
@@ -440,13 +440,13 @@ test("opens a draft's own link drawn as its platform shows it, with its checks, 
   const posted = { ...xReply, status: "published" as const, result: { providerId: "9", url: "https://x.com/presentonai/status/10", publishedAt: "2035-01-01T09:00:00+00:00" } };
   const done = render(createElement(ApprovalQueue, { groups: [{ id: "launch", name: "Product Launch", skipped: 0, items: [posted] }],
     initial: { campaignId: "launch", publicationId: "x1" } }));
-  assert.match(done, /<article class="apx-reply" data-selected="true">[^]*?>Open<\/button>/, "nothing to approve on its row");
+  assert.match(done, /<article class="apx-reply" data-selected="true"[^>]*>[^]*?>Open<\/button>/, "nothing to approve on its row");
   assert.match(done, /href="https:\/\/x\.com\/presentonai\/status\/10"[^>]*>View it on X/);
   assert.doesNotMatch(done, />Approve</);
   assert.doesNotMatch(done, />(?:Skip|Cancel)</, "what went out can't be cancelled from here");
   const queued = render(createElement(ApprovalQueue, { groups: [{ id: "launch", name: "Product Launch", skipped: 0,
     items: [{ ...xReply, status: "approved" as const }] }], initial: { campaignId: "launch", publicationId: "x1" } }));
-  assert.match(queued, /<div class="ap-acts"><button type="button" class="cb wh q-cush ml"><svg[^]*?<\/svg>Cancel<\/button><\/div>/,
+  assert.match(queued, /<div class="ap-acts"><button type="button" class="cb wh q-cush"><svg[^]*?<\/svg>Cancel<\/button><\/div>/,
     "an approved post that hasn't gone out can still be taken back");
 });
 
@@ -455,14 +455,17 @@ test("a held publication's parts have keys of their own, so a redraw never adds 
     needsPassword: { message: "Toolhub already has an account." },
     needsInput: { message: "Toolhub needs the funding facts.", questions: ["Total funding", "Funding rounds"] },
     blocked: { digest: "d1", nextStep: "needs_input", error: "The form asks for the funding." } });
-  let drawn: ReactElement<{ children: ReactNode }> | undefined;
+  let drawn: ReactElement<{ children: ReactNode; dock: ReactNode }> | undefined;
   // Static rendering never redraws, so this reads the keys React would match the parts by.
   const Probe = () => drawn = PublicationBlocker({ entry: { campaignId: "seo", campaignName: "Listings", publication: item },
     head: null, onDone: () => {} });
   render(createElement(Probe));
-  const keys = [drawn!.props.children].flat().filter(isValidElement).map(({ key }) => key).filter((key) => key !== null);
-  assert.ok(keys.length >= 3, "the password, the questions and the retry row");
+  const keysOf = (parts: ReactNode) => [parts].flat().filter(isValidElement).map(({ key }) => key).filter((key) => key !== null);
+  const keys = keysOf(drawn!.props.children);
+  assert.ok(keys.length >= 2, "the password and the questions");
   assert.deepEqual(keys, [...new Set(keys)]);
+  const dock = drawn!.props.dock as ReactElement<{ children: ReactNode }>;
+  assert.equal(keysOf(dock.props.children).length, 1, "and the retry row, in the dock");
 });
 
 test("asks for what a held publication needs: answers, a browser step, a password or an account", () => {
@@ -634,7 +637,7 @@ test("a draft whose time passed says so: Approve sends it now, or the reviewer p
   try {
     const html = render(createElement(ApprovalQueue, { groups: [{ id: "news", name: "Newsletter", skipped: 0, items: [tonight, editable] }],
       initial: { campaignId: "news", publicationId: "n8" } }));
-    assert.match(html, /<p class="ap-note" data-tone="late">It was due yesterday at [^<]+\. Another newsletter from this campaign is set for today at [^<]+\.<\/p><div class="ap-dock"><div class="ap-acts">/);
+    assert.match(html, /<p class="ap-note" data-tone="late">It was due yesterday at [^<]+\. Another newsletter from this campaign is set for today at [^<]+\.<\/p><div class="ap-dock">/, "right above the decision it is about");
     assert.match(html, /class="cb pri q-cush"><svg[^]*?<\/svg>Post now<\/button>/);
     assert.doesNotMatch(html, />Approve and send now</);
     assert.match(html, /<div class="ap-time"><span>Was due <time /);
@@ -762,7 +765,9 @@ test("an Instagram carousel's editor changes its caption in place and shows its 
   assert.match(html, /<div class="de-strip" role="radiogroup" aria-label="Slides">/);
   assert.match(html, /role="radio" aria-checked="true" class="de-tile" aria-label="Slide 1"/);
   assert.equal(html.match(/class="de-tile"/g)?.length, 4);
-  assert.match(html, /class="de-tile de-tile-add"/, "the strip asks OMA for one more slide");
+  assert.match(html, /class="de-tile de-tile-add" aria-label="Add a picture or video"/, "the strip takes one more slide");
+  assert.match(html, /class="de-photo-replace">Replace photo<\/button>/, "the photo's own button opens the picker");
+  assert.match(html, /<button type="button">Replace picture<\/button>[^]*?<button type="button">Remove<\/button>/);
   assert.match(html, /<span class="np-slides-count" aria-hidden="true">1\/4<\/span>/);
 });
 
@@ -820,7 +825,7 @@ test("a failed sign-in check waits in Blockers with the form that saves another 
     summary: "It asks for a code by email." };
   const html = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [check], more: 0 }, appLogins: { launch: login },
     focusTask: "campaign-launch/t5" }));
-  assert.match(html, /<h2 class="q-h">Check the app sign-in<\/h2><div class="ap-waiting"><b>WAITING ON YOU<\/b><div class="doc-prose q-p"><p>It asks for a code by email\.<\/p><\/div><\/div><div class="app-login-fix">/);
+  assert.match(html, /<h2 class="q-h">Check the app sign-in<\/h2><div class="ap-waiting"><b>WAITING ON YOU<\/b><div class="doc-prose q-p"><p>It asks for a code by email\.<\/p><\/div><\/div>[^]*?<div class="app-login-fix">/);
   assert.match(html, /name="identifier" value="demo@tallyloop\.example"/);
   assert.match(html, />Save and try again</);
   assert.match(html, /placeholder="How should Producer unblock this\?"/, "the person can still answer in words");
@@ -858,7 +863,7 @@ test("a publisher's delivery card that asks the owner can always be stopped, wha
     title: "Canva Alternative: 7 Tools Compared", assignee: "launch__publisher",
     delivery: { campaignId: "launch", id: "c".repeat(32), revision: 2 } };
   const html = render(createElement(ApprovalQueue, { groups: [], blocked: { more: 0, items: [asking] }, focusTask: "campaign-launch/t5" }));
-  assert.match(html, /<strong>Done — published the rewrite on the live post<\/strong>[^]*?<div class="ap-acts"><button type="button" class="qb"><svg[^]*?<\/svg>Don’t publish it<\/button><\/div>/);
+  assert.match(html, /<strong>Done — published the rewrite on the live post<\/strong>[^]*?<div class="ap-acts"><button type="button" class="cb wh q-cush"><svg[^]*?<\/svg>Don’t publish it<\/button><\/div>/);
   const other = render(createElement(ApprovalQueue, { groups: [], blocked: { more: 0, items: [blockedTask("t6", "2035-01-01T06:00:00+00:00", ["Blue"])] },
     focusTask: "campaign-launch/t6" }));
   assert.doesNotMatch(other, /Don’t publish it/, "other tasks have no publication to stop");
@@ -912,4 +917,91 @@ test("a card says when it goes out, and Approve on it only sends a draft that ha
   assert.equal(approvesOnCard({ ...later, status: "approved" }, now), false);
 
   assert.equal(plainWords("Verify in [Search Console](https://x.test) with **care** and `code`."), "Verify in Search Console with care and code.");
+});
+
+/** The part of a page between two marks, such as the post inside the open view. */
+const between = (html: string, from: string, to: string) => html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from)));
+
+test("the open view is for reading and copying on every platform; Edit goes to the edit page", () => {
+  const film = { assetId: "film", kind: "video" as const, url: "https://cdn.example/film.mp4", alt: "" };
+  const photo = { assetId: "photo", kind: "image" as const, url: "https://cdn.example/photo.png", alt: "" };
+  const answers = { kind: "reply" as const, answers: "comment" as const, target: target({ text: "How does it work?", authorName: "Dana", handle: "dana" }) };
+  const drafts: Record<string, Partial<CampaignPublication>> = {
+    x: {}, threads: {}, bluesky: {}, mastodon: {}, linkedin: {}, facebook: {}, slack: {}, discord: {}, telegram: {}, reddit: {},
+    instagram: { content: { text: "A caption", media: [photo] } }, pinterest: { content: { title: "A pin", text: "Words", media: [photo] } },
+    youtube: { content: { title: "The film", text: "What it shows", media: [film] } }, tiktok: { content: { text: "A caption", media: [film] } },
+    listmonk: { content: { title: "This week", text: "Three things we shipped.", media: [] } }, wordpress: { content: { title: "An article", text: "Its first line.", media: [] } },
+    "toolhub.com": { kind: "directory-listing", content: { title: "Presenton", text: JSON.stringify({ description: "Decks from a prompt." }), media: [] } },
+    "product-hunt": { kind: "product-launch", content: { title: "Presenton", text: JSON.stringify({ tagline: "Decks from a prompt" }), media: [] } },
+  };
+  const cases = [...Object.entries(drafts), ...["x", "linkedin", "facebook", "instagram", "reddit", "youtube", "tiktok", "hacker-news", "whatsapp"]
+    .map((platform): [string, Partial<CampaignPublication>] => [platform, answers])];
+  for (const [platform, extra] of cases) {
+    const item = publication("p1", "pending_approval", "Our words", { platform, ...extra });
+    const html = render(createElement(ApprovalQueue, { groups: [{ id: "launch", name: "Launch", skipped: 0, items: [item] }],
+      initial: { campaignId: "launch", publicationId: "p1" } }));
+    const name = `${platform} ${item.kind}`;
+    const open = html.slice(html.indexOf('role="dialog"'));
+    assert.doesNotMatch(open, /<textarea|contenteditable|np-edit|Click to change|Click the text/i, `${name}: nothing can be changed`);
+    assert.match(open, /class="apx-copy"[^]*?>Copy text</, `${name}: its words can be copied`);
+    assert.match(open, /href="\/campaigns\/launch\/drafts\/p1\?from=approvals"><svg[^]*?<\/svg>Edit<\/a>/, `${name}: Edit opens the edit page`);
+    assert.equal(html.match(/role="dialog"/g)?.length, 1, `${name}: one window`);
+    assert.doesNotMatch(open, /full size/, `${name}: with no second one inside`);
+  }
+});
+
+test("what waits on the reviewer opens with the post its card shows, beside what it needs", () => {
+  const listing = publication("l1", "approved", JSON.stringify({ category: "AI Marketing", why_review_it: "It pairs research with a studio." }), {
+    platform: "aitoolscapital.com", kind: "directory-listing", account: { id: "listings@product.example", displayName: "", handle: "", avatar: "" },
+    content: { title: "Adlume", text: JSON.stringify({ category: "AI Marketing", why_review_it: "It pairs research with a studio." }), media: [] },
+    deliveryState: "blocked", blocked: { digest: "d1", nextStep: null, error: "The form answered with an error twice." } });
+  const open = (item: CampaignPublication) => render(createElement(ApprovalQueue, {
+    groups: [{ id: "launch", name: "Launch", skipped: 0, items: [item] }], initial: { campaignId: "launch", publicationId: item.id } }));
+  const cases: [string, Partial<CampaignPublication>, RegExp][] = [
+    ["stopped", {}, /Try again now<\/button>[^]*?Try again at…<\/button>[^]*?Drop it<\/button>/],
+    ["questions", { needsInput: { message: "It needs a year.", questions: ["Founding year"] } }, /Founding year<\/label>[^]*?Save answers and retry/],
+    ["password", { needsPassword: { message: "It has an account." } }, /Save password and retry/],
+    ["browser", { status: "publishing", deliveryState: undefined, blocked: undefined,
+      personStep: { url: "https://aitoolscapital.com/submit", reason: "Solve the check", askedAt: "2035-01-01T08:10:00+00:00" } }, /name="operation" value="person-done"/],
+  ];
+  for (const [name, extra, needs] of cases) {
+    const html = open({ ...listing, ...extra } as CampaignPublication);
+    const sheet = between(html, 'class="apx-open-sheet"', 'class="apx-open-side"');
+    assert.match(sheet, /aria-label="Preview on [^"]+"[^]*?Adlume[^]*?It pairs research with a studio\./, `${name}: the listing itself`);
+    assert.match(html.slice(html.indexOf('role="dialog"')), needs, `${name}: and what it needs`);
+  }
+  // A form that saves and tries again is the one main action; trying again as it is steps back.
+  const asks = open({ ...listing, needsInput: { message: "It needs a year.", questions: ["Founding year"] } } as CampaignPublication);
+  assert.match(asks, /<button type="button" class="cb wh q-cush"><svg[^]*?<\/svg>Try again now<\/button>/);
+  assert.match(open(listing), /<button type="button" class="cb pri q-cush"><svg[^]*?<\/svg>Try again now<\/button>/);
+
+  // A post its platform refused shows its post the same way.
+  const failed = open(publication("f1", "failed", "Our words", { platform: "x", deliveryIssue: { error: "X refused it.", nextStep: null } }));
+  assert.match(between(failed, 'class="apx-open-sheet"', 'class="apx-open-side"'), /aria-label="Preview on X"[^]*?Our words/);
+
+  // A task that delivers a post shows that post; one about nothing to show keeps to one column.
+  const post = publication("p9", "approved", "The post it delivers", { platform: "x" });
+  const asked = render(createElement(ApprovalQueue, { groups: [{ id: "launch", name: "Launch", skipped: 0, items: [post] }], focusTask: "campaign-launch/t7",
+    blocked: { more: 0, items: [{ ...blockedTask("t7", "2035-01-01T06:00:00+00:00", ["I accepted it"]),
+      delivery: { campaignId: "launch", id: "p9", revision: 2 } } as BlockedTask] } }));
+  assert.match(between(asked, 'class="apx-open-sheet"', 'class="apx-open-side"'), /The post it delivers/);
+  assert.match(asked.slice(asked.indexOf('class="apx-open-side"')), /Pick a logo for t7[^]*?I accepted it/, "with the question and its answers together beside it");
+});
+
+test("a TikTok reply shows under the comment it answers, not as a video's caption", () => {
+  const item = publication("t1", "pending_approval", "Yes, on the free plan too.", { platform: "tiktok", kind: "reply", answers: "comment",
+    target: target({ text: "Does it work on the free plan?", authorName: "Dana", handle: "dana_ships",
+      parent: { providerId: "v1", url: "", title: "", authorName: "Sam", handle: "samroe", text: "Three hooks that work", postedAt: null, stats: { comments: 18 } } }) });
+  const html = render(createElement(ApprovalQueue, { groups: [{ id: "launch", name: "Launch", skipped: 0, items: [item] }],
+    initial: { campaignId: "launch", publicationId: "t1" } }));
+  const sheet = between(html, 'class="apx-open-sheet"', 'class="apx-open-side"');
+  assert.match(sheet, /Three hooks that work[^]*?18 comments[^]*?Does it work on the free plan\?[^]*?Yes, on the free plan too\./);
+  assert.doesNotMatch(sheet, /original sound|np-tt-phone/);
+});
+
+test("a reply's row opens in full, and its Edit opens the edit page", () => {
+  const html = render(createElement(ApprovalQueue, { groups: [{ id: "launch", name: "Product Launch", skipped: 0, items: [redditReply, xReply] }] }));
+  const row = between(html, '<article class="apx-reply"', "</article>");
+  assert.match(row, /<a class="apx-soft" href="\/campaigns\/launch\/drafts\/[^"]+\?from=approvals">Edit<\/a>/);
+  assert.match(row, /aria-label="Open in full"/);
 });

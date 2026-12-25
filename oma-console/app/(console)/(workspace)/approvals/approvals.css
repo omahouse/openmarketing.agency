@@ -1,7 +1,7 @@
 /*
  * Approvals in the Harbor design: a heading with Approve all, Posts and Replies, tabs, a campaign filter and a search;
- * posts as cards drawn the way their platform shows them, in two columns; replies as rows; and a panel centred over the
- * board for an item's full review. The review and blocker screens inside it keep the classes below.
+ * posts as cards drawn the way their platform shows them, in two columns; replies as rows; and one big window over the
+ * board that opens any of them. The review and blocker screens inside it keep the classes below.
  */
 
 .apx-page {
@@ -118,139 +118,120 @@
 .apx-busy-people .apx-avatar { margin-left: -6px; border: 2px solid #fff; font-size: 10px; }
 .apx-busy-people .apx-more { background: #14232e; color: #fff; }
 
-/* The open item: its full review, or what moves it on, in a panel centred over the board on a navy scrim. */
-/* With a chat about it, the panel is centred over the page and the chat stays bright beside it. */
+/* The open view: one window for every approval, as big as the page allows, over the board on a navy scrim. On the left
+   what it is about, whole and at its platform's own width; on the right what it needs, with the decisions pinned below.
+   Each side scrolls by itself. With a chat about it, the window is centred over the page and the chat stays bright. */
 .apx-scrim { position: fixed; inset: 0; z-index: 59; background: rgba(10, 37, 48, 0.32); animation: ds-fade 0.2s ease both; }
 .apx-drawer {
-  --apx-top: clamp(16px, 7vh, 72px);
-  position: fixed; z-index: 60; top: var(--apx-top); left: 50%; box-sizing: border-box; display: flex; flex-direction: column;
-  width: min(680px, calc(100vw - 32px)); max-height: calc(100dvh - var(--apx-top) - 24px); overflow: hidden; border-radius: 22px;
-  background: #fff; box-shadow: 0 40px 80px -30px rgba(10, 37, 48, 0.6), 0 4px 14px -6px rgba(10, 37, 48, 0.2), 0 0 0 1px rgba(10, 37, 48, 0.06);
-  transform: translateX(-50%); animation: apx-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both; outline: none;
+  position: fixed; z-index: 60; top: 3vh; left: 50%; box-sizing: border-box; display: flex; flex-direction: column;
+  width: min(1400px, 94vw); height: 94vh; height: 94dvh; overflow: hidden; border-radius: 22px; background: #fff;
+  box-shadow: 0 40px 80px -30px rgba(10, 37, 48, 0.6), 0 4px 14px -6px rgba(10, 37, 48, 0.2), 0 0 0 1px rgba(10, 37, 48, 0.06);
+  transform: translateX(-50%); animation: apx-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both; outline: none; container: apx-window / inline-size;
 }
 @media (min-width: 1001px) {
   .workbench:not([data-chat-minimized="true"]):has(.apx-drawer[data-beside]) .workbench-chat { z-index: 60; }
   .workbench:not([data-chat-minimized="true"]) .apx-drawer[data-beside] {
     --apx-room: calc(100vw - var(--workbench-rail) - var(--workbench-chat));
-    left: calc(var(--workbench-rail) + var(--apx-room) / 2); width: min(680px, calc(var(--apx-room) - 32px));
+    left: calc(var(--workbench-rail) + var(--apx-room) / 2); width: min(1400px, calc(var(--apx-room) - 32px));
   }
-  .workbench:not([data-chat-minimized="true"]) .apx-drawer[data-beside][data-kit] { width: min(840px, calc(var(--apx-room) - 32px)); }
 }
 @keyframes apx-in { from { transform: translate(-50%, 10px) scale(0.985); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
-.apx-drawer-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px 12px; }
-.apx-drawer-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: #14232e; font-size: 16px; font-weight: 600; }
 .apx-close {
   display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px;
   background: none; color: #6b7680; font: inherit; font-size: 24px; line-height: 1; cursor: pointer;
 }
-.apx-head-acts { display: inline-flex; align-items: center; gap: 4px; }
+.apx-head-acts { display: inline-flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
+.pg + .apx-head-acts { margin-left: 4px; }
 .apx-chat {
   display: inline-flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px;
   background: none; color: #6b7680; cursor: pointer;
 }
 :is(.apx-close, .apx-chat):hover { background: #f7f5f1; color: #14232e; }
-.apx-chat:focus-visible { outline: 2px solid #3858e9; outline-offset: -2px; }
-.apx-drawer-body.ap-d { flex: 1; overflow-y: auto; padding: 4px 24px 24px; border-radius: 0; box-shadow: none; }
-/* The open view scrolls as one: its parts keep their own height, or a preview that hides its overflow would be squeezed
-   to fit and cut its words off. */
-.apx-drawer-body.ap-d > *, .apx-rv-body > * { flex-shrink: 0; }
-/* What the reviewer does next (Delete, Edit, Approve and its time) stays pinned at the bottom of the open view. */
-.ap-dock { display: flex; flex-direction: column; gap: 12px; }
-.apx-drawer-body > .ap-dock {
-  position: sticky; z-index: 2; bottom: -24px; margin: 0 -24px -24px; padding: 14px 24px 18px; border-top: 1px solid #f0ede8;
-  background: #fff; box-shadow: 0 -12px 24px -18px rgba(10, 37, 48, 0.35);
-}
-.apx-drawer-body > .ap-dock:empty { display: none; }
+:is(.apx-close, .apx-chat):focus-visible { outline: 2px solid #3858e9; outline-offset: -2px; }
 
-/* A profile change open over the board: 840 wide, its own bar with the platform, campaign and "2 of 6", the profile to
-   copy from in a 720 column, and "Mark as done" pinned at the bottom. Notes of what was copied or saved drop in on top. */
-.apx-drawer[data-kit] { width: min(840px, calc(100vw - 32px)); height: min(727px, calc(100dvh - var(--apx-top) - 24px)); border: 1px solid #ece9e4;
-  border-radius: 20px; box-shadow: 0 10px 30px rgba(20, 36, 46, 0.14), 0 10px 28px rgba(28, 28, 33, 0.08); }
-.pkr { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.pkr-bar { display: flex; flex: none; align-items: center; gap: 8px; height: 56px; padding: 0 12px 0 22px; border-bottom: 1px solid #ece9e4; }
-.pkr-bar h2 { margin: 0; color: #14232e; font-size: 15px; font-weight: 600; line-height: 1.3; }
-.pkr-campaign { display: inline-flex; flex: 1; align-items: center; gap: 6px; min-width: 0; overflow: hidden; color: #9aa3aa; font-size: 11px; font-weight: 500;
-  white-space: nowrap; }
-.pkr-pager { color: #6b7680; font-size: 13px; font-weight: 500; }
-.pkr-icon { display: grid; flex: none; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: #14232e;
-  cursor: pointer; transition: background 0.15s ease; }
-.pkr-icon:hover:not([aria-disabled="true"]) { background: #f7f5f1; }
-.pkr-icon[aria-disabled="true"] { color: #c3c7ca; cursor: default; }
-.pkr-icon:focus-visible { outline: 2px solid #3858e9; outline-offset: -2px; }
-.pkr-rule { flex: none; width: 1px; height: 18px; background: #ece9e4; }
-.pkr-body { flex: 1; min-height: 0; overflow-x: clip; overflow-y: auto; padding: 24px; }
-.pkr-sheet { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 720px; margin: 0 auto; animation: pkr-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
-@keyframes pkr-in { from { opacity: 0; transform: translateY(6px); } }
-.pkr-note { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 20px; padding: 12px 16px 12px 14px; border-radius: 10px; background: #f7f5f1;
+/* Stacked, as in the chat: the post, then what it needs. The right side's parts sit in the same column as the post, so
+   the pinned decisions stay in view while the post scrolls. */
+.apx-open-panes { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.apx-open-side { display: contents; }
+/* Its parts keep their own height, or a preview that hides its overflow would be squeezed to fit and cut its words off. */
+:is(.apx-open-panes, .apx-open-side) > * { flex-shrink: 0; min-width: 0; }
+.apx-open-sheet { display: flex; flex-direction: column; gap: 16px; }
+.apx-sheet { width: 100%; max-width: var(--apx-sheet, 600px); margin-inline: auto; }
+.apx-sheet > .np { max-width: none; }
+.apx-sheet-bar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.apx-copy {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 1px solid #e3e2de; border-radius: 9px; background: #fff;
+  color: #14232e; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.apx-copy:hover { background: #f6f5f2; }
+.apx-copy:focus-visible { outline: 2px solid #3858e9; outline-offset: 1px; }
+.apx-copy[data-state="copied"] { border-color: #bfe0c9; background: #eef8f1; color: #1f6b45; }
+.apx-sheet > .pk-wrap { box-sizing: border-box; padding: 20px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.1); }
+.apx-open-sheet > .kit, .apx-open-sheet > .live-browser { width: 100%; margin-inline: auto; }
+.ap-dock { display: flex; flex-direction: column; gap: 12px; }
+
+.apx-open.ap-d { flex: 1; gap: 0; min-height: 0; padding: 0; border-radius: 0; box-shadow: none; }
+.apx-drawer .apx-open-head { flex: none; padding: 12px 14px 12px 20px; border-bottom: 1px solid #ece9e4; }
+.apx-drawer .apx-open-head .ap-dh { flex-wrap: nowrap; }
+.apx-drawer .apx-open-head .ap-dh > :is(strong, .cp) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apx-drawer .apx-open-head .ap-dh > :is(svg, .k, .pg) { flex: none; }
+.apx-drawer .apx-open-panes { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px; }
+.apx-drawer .apx-open-sheet { margin: 0 -16px; padding: 16px; background: #f7f5f1; }
+.apx-drawer .ap-dock {
+  position: sticky; z-index: 2; bottom: 0; margin: auto -16px 0; padding: 14px 16px 16px; border-top: 1px solid #ece9e4; background: #fff;
+}
+.apx-drawer .apx-open-side > :nth-last-child(1):not(.ap-dock) { margin-bottom: 16px; }
+/* Stacked, what waits on the reviewer comes before the post it is about, or they would scroll past all of it to answer. */
+@container apx-window (max-width: 879.98px) {
+  .apx-open:is([data-type="task"], [data-type="issue"]) {
+    .apx-open-panes { padding-top: 16px; }
+    .apx-open-sheet { order: 1; }
+    .ap-dock { order: 2; }
+  }
+}
+.rb-review[data-state="blocked"] { .apx-open-sheet { order: 1; } .ap-dock { order: 2; } }
+@container apx-window (min-width: 880px) {
+  .apx-drawer .apx-open-panes {
+    display: grid; grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: minmax(0, 1fr); gap: 0; overflow: hidden; padding: 0;
+  }
+  .apx-drawer .apx-open-sheet { overflow-y: auto; margin: 0; padding: 24px; }
+  /* A short post sits in the middle; a long one starts at the top and scrolls. */
+  .apx-drawer .apx-open-sheet > :first-child { margin-top: auto; }
+  .apx-drawer .apx-open-sheet > :last-child { margin-bottom: auto; }
+  .apx-drawer .apx-open-side {
+    box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; padding: 20px 20px 0; border-left: 1px solid #ece9e4;
+  }
+  .apx-drawer .ap-dock { margin: auto -20px 0; padding: 14px 20px 18px; }
+  /* With nothing to show beside it, what it needs takes the middle of the window. */
+  .apx-drawer .apx-open-panes[data-alone] { grid-template-columns: minmax(0, 680px); justify-content: center; }
+  .apx-drawer .apx-open-panes[data-alone] > .apx-open-side { border-left: 0; }
+}
+
+/* A profile change, whose words and pictures are to copy: a note of what was copied or saved drops in over it. */
+.pkr-note { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 16px 12px 14px; border-radius: 10px; background: #f7f5f1;
   color: #3a4650; font-size: 13.5px; line-height: 20px; }
 .pkr-note > svg { flex: none; margin-top: 1px; color: #6b7680; }
 .pkr-note b { display: block; margin-bottom: 2px; color: #14232e; font-size: 14px; font-weight: 600; }
-.pkr-steps { margin-top: 12px; border-top: 1px solid #f0ede8; padding-top: 12px; color: #3a4650; font-size: 14px; }
+.pkr-steps { color: #3a4650; font-size: 14px; }
 .pkr-steps summary { display: inline-flex; align-items: center; gap: 6px; color: #6b7680; font-size: 13px; font-weight: 600; list-style: none; cursor: pointer; }
 .pkr-steps summary::-webkit-details-marker { display: none; }
 .pkr-steps summary > svg { transition: transform 0.2s ease; transform: rotate(-90deg); }
 .pkr-steps[open] summary > svg { transform: none; }
 .pkr-steps > :not(summary) { margin-top: 10px; }
-.pkr-foot { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 16px; border-top: 1px solid #ece9e4; background: #fff; }
-.pkr-foot .ds-problem { flex: 1; margin: 0; }
-.pkr-open { display: inline-flex; flex: 1; align-items: center; gap: 4px; min-width: 0; color: #3858e9; font-size: 13.5px; font-weight: 500; text-decoration: none; }
-.pkr-open:hover { text-decoration: underline; }
-.pkr-done { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border: 0; border-radius: 8px; color: #fff;
-  background: linear-gradient(180deg, #45423f 0%, #262422 55%, #151413 100%);
-  box-shadow: inset 2px 0 6px #8a847e40, inset 0 -3px 5px #00000073, inset 0 2px 3px #ffffff47;
-  font: inherit; font-size: 16px; font-weight: 500; line-height: 19px; cursor: pointer; filter: drop-shadow(0 3px 4px #1f334038);
-  transition: transform 0.17s cubic-bezier(0.2, 0.9, 0.3, 1.2), filter 0.15s ease; }
-.pkr-done:hover:not(:disabled) { filter: drop-shadow(0 3px 4px #1f334038) brightness(1.15); }
-.pkr-done:active:not(:disabled) { transform: scale(0.95); transition-duration: 0.08s; }
-.pkr-done:disabled { cursor: progress; opacity: 0.6; }
-.pkr-toast { position: absolute; z-index: 3; top: 68px; left: 50%; max-width: calc(100% - 32px);
+.pkr-toast { position: fixed; z-index: 3; top: 68px; left: 50%; max-width: calc(100% - 32px);
   white-space: nowrap; transform: translateX(-50%); animation: pkr-toast 0.3s ease-out both, pkr-toast-out 0.3s ease-in 2.3s forwards; }
 @keyframes pkr-toast { from { opacity: 0; transform: translate(-50%, -10px); } }
 @keyframes pkr-toast-out { to { opacity: 0; transform: translate(-50%, -6px); } }
-@media (max-width: 640px) {
-  .pkr-bar { padding-left: 16px; }
-  .pkr-campaign { display: none; }
-  .pkr-bar h2 { flex: 1; }
-  .pkr-body { padding: 16px; }
-}
-@media (prefers-reduced-motion: reduce) { .pkr-sheet, .pkr-toast { animation-duration: 0.01ms; animation-delay: 0s; } }
-.apx-rv { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.apx-rv-body { display: flex; flex: 1; flex-direction: column; gap: 4px; overflow-y: auto; padding: 0 24px 16px; }
-.apx-rv-body section { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; }
-.apx-rv-body h3 { display: flex; margin: 0; color: #9aa3aa; font-size: 12px; font-weight: 400; }
-.apx-rv-body h3 label { display: inline-flex; align-items: center; gap: 6px; }
-.apx-rv-post { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 10px; background: #f7f5f1; }
-.apx-rv-post > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.apx-rv-post strong { color: #14232e; font-size: 13px; font-weight: 500; }
-.apx-rv-post small { color: #9aa3aa; font-size: 12px; }
-.apx-rv-comment { display: flex; align-items: flex-start; gap: 10px; }
-.apx-rv-comment > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.apx-rv-comment p { margin: 0; color: #14232e; font-size: 14px; line-height: 19px; }
-.apx-rv-comment small { display: inline-flex; align-items: center; gap: 4px; color: #9aa3aa; font-size: 12px; }
-.apx-rv-reply { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid #ece9e4; border-radius: 12px; }
-.apx-rv-reply textarea {
-  min-height: 72px; padding: 0; border: 0; background: none; color: #14232e; font: inherit; font-size: 14px; line-height: 19px; resize: none;
-}
-.apx-rv-reply small { color: #9aa3aa; font-size: 11px; }
-.apx-rv-reply small[data-over] { color: #c4272d; }
-.apx-rv-why { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: #9aa3aa; font-size: 12px; line-height: 16px; }
-.apx-rv-why > svg { flex: none; margin-top: 1px; }
-.apx-rv-more { align-self: flex-start; margin-top: 4px; font-size: 12px; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
-/* A blocker, drawn as the design draws one: a status pill and the campaign on the top row beside the close button, a
-   short title, what it waits on in a pink box, a slim box to answer in and flat buttons. */
-.apx-drawer-head[data-blocker] { position: absolute; z-index: 1; top: 14px; right: 16px; padding: 0; }
-.apx-drawer-body.ap-d:is([data-type="task"], [data-type="issue"]) { gap: 14px; padding: 18px 24px 24px; }
-.apx-drawer-body:is([data-type="task"], [data-type="issue"]) {
-  .ap-dh { gap: 6px; padding-right: 40px; }
-  .apx-drawer-head:has(.apx-chat) + & .ap-dh { padding-right: 74px; }
+@media (prefers-reduced-motion: reduce) { .pkr-toast { animation-duration: 0.01ms; animation-delay: 0s; } }
+/* What waits on the reviewer says so in a warm pill at the start of its head. */
+.apx-open:is([data-type="task"], [data-type="issue"]) {
   .ap-dh > svg { display: none; }
   .ap-dh > strong {
     display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 8px; background: #fdeedd; color: #a8520c;
     font-size: 11px; font-weight: 600; line-height: normal;
   }
-  .ap-dh > strong::before { width: 6px; height: 6px; border-radius: 999px; background: currentColor; content: ""; }
+  .ap-dh > strong::before { flex: none; width: 6px; height: 6px; border-radius: 999px; background: currentColor; content: ""; }
   .ap-dh > .k { color: #6e6e73; font-size: 12px; font-weight: 500; }
-  .ap-dh > .cp { height: auto; padding: 4px 8px; border-radius: 8px; background: #f0efeb; color: #45515c; font-size: 11px; font-weight: 600; }
 }
 /* Every review (a draft, a blocker, and the same panels opened in the chat) uses the flat look: a compact title, slim
    boxes and flat buttons. */
@@ -263,7 +244,6 @@
   .ap-note { font-size: 13px; }
   .ap-note[data-tone="asked"], .ap-note[data-tone="late"] { border-radius: 12px; font-weight: 600; }
   :is(.ap-note, .ap-standing) a, .ap-open { font-weight: 600; }
-  .ap-hint { font-size: 12px; }
   .nck { height: 26px; font-size: 12px; font-weight: 600; }
   .ap-time label, .ap-account label { font-weight: 600; }
   .pg { height: 26px; margin-left: auto; border-radius: 8px; font-size: 12px; font-weight: 600; }
@@ -292,9 +272,13 @@
     background: linear-gradient(180deg, rgb(69, 66, 63) 0%, rgb(38, 36, 34) 55%, rgb(21, 20, 19) 100%); box-shadow: 0 3px 8px #1f334038;
   }
   .ap-send svg { width: 14px; height: 14px; }
-  .ap-acts { justify-content: flex-end; gap: 8px; }
-  .ap-acts > .qb:first-child { margin-right: auto; }
-  .ap-acts .ml { margin-left: 0; }
+  /* The main action takes a row of its own; the others share the next one as equal, quiet buttons. */
+  .ap-acts { gap: 8px; padding: 0; }
+  .ap-acts > .cb { flex: 1 1 auto; padding: 9px 10px; }
+  .ap-acts > .cb.pri { flex-basis: 100%; padding-block: 11px; }
+  .ap-acts:not(:has(> .pri)) > .cb { flex-basis: 40%; }
+  .ap-acts > .cb.wh svg { display: none; }
+  .ap-acts > .cb.wh[target] svg { display: block; }
   .cb {
     flex: none; justify-content: center; gap: 6px; height: auto; padding: 8px 14px; border: 1px solid #e3e2de;
     border-radius: 11px; background: #fff; color: #1a1a1a; font-size: 13px; font-weight: 600; box-shadow: none;
@@ -322,18 +306,13 @@
   .q-thread .task-thread, .tech pre { border-radius: 12px; background: #f6f5f2; }
 }
 
-.apx-drawer-foot { display: flex; flex: none; align-items: center; gap: 8px; padding: 14px 24px; border-top: 1px solid #ece9e4; }
-.apx-drawer-foot > .apx-soft:first-of-type, .apx-drawer-foot > .apx-ink { margin-left: auto; }
-.apx-drawer-foot > .apx-soft + .apx-ink { margin-left: 0; }
-.apx-drawer-foot :is(.apx-soft, .apx-ink) { padding: 8px 14px; font-size: 13px; }
-
 @media (max-width: 700px) {
   .apx-page { padding: 28px 18px 56px; }
   .apx-search { width: 100%; }
   .apx-tools { flex-wrap: wrap; width: 100%; }
   .apx-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .apx-tabs button { padding: 0 9px; }
-  .apx-drawer { --apx-top: 8px; width: calc(100vw - 16px); border-radius: 18px; }
+  .apx-drawer { top: 8px; width: calc(100vw - 16px); height: calc(100dvh - 16px); border-radius: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .apx-card[data-selected] { animation: none; border-color: #3366f0; }
@@ -347,7 +326,6 @@
 .ap-alert { color: #c2620f; }
 .qtag { display: inline-flex; flex: none; align-items: center; height: 20px; padding: 0 7px; border-radius: 999px; background: #ffe18e; color: #5a4508;
   font-size: 11px; font-weight: 600; }
-.ap-hint { margin: 0; padding: 4px 6px; color: var(--ds-faint); font-size: 12.5px; }
 
 .ap-d { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 20px 22px; border-radius: 24px; background: #fff;
   box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.06), 0 30px 46px -30px rgba(10, 37, 48, 0.55); }
@@ -532,6 +510,20 @@
 .publication-approval form label { margin-right: 10px; }
 .publication-approval > p > label { display: block; margin-bottom: 6px; }
 .publication-approval > p > .ds-input { width: min(100%, 420px); }
+.apx-open .publication-approval {
+  &, form { flex-flow: column nowrap; align-items: stretch; gap: 12px; }
+  > :is(p, .ds-problem) { flex-basis: auto; }
+  p > label { display: block; margin: 0 0 6px; }
+  p > .ds-input { width: 100%; }
+}
+/* When it goes out on one line, and what can change that on the next. */
+.apx-open .ap-dock .ap-time { gap: 4px 16px; > span { flex-basis: 100%; } }
+.apx-open .apx-note { color: #45515c; font-size: 13px; line-height: 1.5; }
+/* The directory account's sign-in is there to look up, not the next thing to do: a quiet link. */
+.apx-open .listing-account > .ds-cushion {
+  justify-self: start; height: auto; padding: 0; border: 0; background: none; box-shadow: none; color: #45515c; font-size: 13px; font-weight: 600;
+  text-decoration: underline; text-underline-offset: 3px;
+}
 .publication-approval .ds-problem { flex-basis: 100%; margin: 0; }
 
 /* A person step's instructions, and the finished work it hands over: a profile kit per platform, or a preview's files. */
@@ -571,7 +563,6 @@
 .kit-files { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
 
 /* Corrections on the card itself, and the steps for a draft the owner posts from their own account. */
-.ap-hint { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ds-body); font-size: 13px; font-weight: 700; }
 .yp { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--ds-well); }
 .yp-steps { display: flex; flex-direction: column; gap: 12px; margin: 0; padding-left: 22px; font-size: 14px; font-weight: 700; }
 .yp-steps li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }

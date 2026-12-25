@@ -257,6 +257,14 @@ function publicationVersion(value: FormDataEntryValue | null) {
   return typeof value === "string" && /^[0-9]+$/.test(value) ? Number(value) : undefined;
 }
 
+function jsonOf(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+}
+
 export async function updateCampaignPublicationAction(
   campaignId: string, publicationId: string, _previous: PublicationApprovalResult, form: FormData,
 ): Promise<PublicationApprovalResult> {
@@ -280,8 +288,9 @@ export async function updateCampaignPublicationAction(
       const lines = (value: FormDataEntryValue | null) => typeof value === "string" ? value.replace(/\r\n?/g, "\n") : undefined;
       const text = lines(form.get("text"));
       const title = lines(form.get("title"));
+      const media = form.get("media");
       const edited = await editCampaignPublication(campaignId, publicationId, { revision: reviewed.revision, approver: user.id,
-        text, ...(title !== undefined && { title }) });
+        text, ...(title !== undefined && { title }), ...(typeof media === "string" && { media: jsonOf(media) }) });
       if (operation === "edit") return { message: "Edit saved. Approve it when it reads right." };
       // The reviewer approves the words they just wrote: the edit's own revision, so nobody else's change slips in.
       const accountId = form.get("account_id");

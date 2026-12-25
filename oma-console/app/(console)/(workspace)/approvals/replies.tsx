@@ -1,27 +1,23 @@
 /**
- * The Replies tab: each comment with OMA's answer under it, as a row with Edit and Approve; a post with many replies
- * waiting folds them into one row that names it; and the reply drawer, which shows the post, the comment, OMA's reply
- * to correct, and why OMA answered that way.
+ * The Replies tab: each comment with OMA's answer under it, as a row with Edit, which opens its edit page, and Approve;
+ * a click on the row opens it in full. A post with many replies waiting folds them into one row that names it.
  */
 
 "use client";
 
-import { useId, useState, useTransition, type ReactNode } from "react";
-import { BookOpen, Heart, Sparkles } from "lucide-react";
+import Link from "next/link";
+import type { KeyboardEvent, MouseEvent } from "react";
 
-import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { PlatformMark, characterBudget } from "@/components/native-preview";
+import { OmaIcon } from "@/components/oma-icons";
 import { canEditCopy } from "@/components/publication-editor";
-import { SkipDraft } from "@/components/skip-draft";
-import { useNow } from "@/components/use-now";
+import { draftEditorPath } from "@/lib/console-links";
 import { draftPlace, personName } from "@/lib/draft-identity";
-import { remadeLine } from "@/lib/skip-reasons";
 import { platformName } from "@/lib/publication-labels";
 
 import { useCardApprove } from "./post-card";
-import { approvedLine, approvesOnCard, spelledWait, type Row } from "./queue";
+import { approvesOnCard, type Row } from "./queue";
 
-const numbers = new Intl.NumberFormat("en");
 type Draft = Extract<Row, { type: "draft" }>;
 
 /** "12m", "3h", "2d": how long ago, as a row says it. */
@@ -68,8 +64,14 @@ export function ReplyRow({ row, now, selected, onOpen, onDone }: {
   const name = whoOf(row);
   const on = onWhat(row);
   const when = now === null ? "" : ago(item.target?.postedAt ?? item.createdAt, now);
+  function open(event: MouseEvent | KeyboardEvent) {
+    if ((event.target as Element).closest("a, button")) return;
+    if (event.type === "keydown" && (event as KeyboardEvent).key !== "Enter" && (event as KeyboardEvent).key !== " ") return;
+    event.preventDefault();
+    onOpen();
+  }
   return (
-    <article className="apx-reply" data-selected={selected || undefined}>
+    <article className="apx-reply" data-selected={selected || undefined} tabIndex={0} aria-label={`Reply to ${name}`} onClick={open} onKeyDown={open}>
       <Avatar name={name} src={item.target?.avatar} />
       <div className="apx-reply-body">
         <p className="apx-reply-meta"><PlatformMark platform={item.platform} size={14} /><strong>{name}</strong>
@@ -80,10 +82,12 @@ export function ReplyRow({ row, now, selected, onOpen, onDone }: {
       <div className="apx-reply-acts">
         <span className="apx-buttons">
           {waiting ? <>
-            <button type="button" className="apx-soft" onClick={onOpen}>Edit</button>
+            {canEditCopy(item) && <Link className="apx-soft" href={draftEditorPath(row.entry.campaignId, item.id, "approvals")}>Edit</Link>}
             {direct ? <button type="button" className="apx-ink" disabled={busy} onClick={approve}>{busy ? "Approving…" : "Approve"}</button>
               : <button type="button" className="apx-ink" onClick={onOpen}>Approve</button>}
           </> : <button type="button" className="apx-soft" onClick={onOpen}>Open</button>}
+          <button type="button" className="apx-expand" aria-label="Open in full" title="Open in full" onClick={onOpen}>
+            <OmaIcon name="expand" size={15} /></button>
         </span>
       </div>
       {error && <p role="alert" className="ds-problem">{error}</p>}
@@ -108,101 +112,6 @@ export function ReplyPost({ title, platform, rows, open, onToggle }: {
         {rows.length > 3 && <span className="apx-avatar apx-more" style={{ width: 22, height: 22 }}>{rows.length - 3}</span>}
       </span>
       <button type="button" className="apx-soft" aria-expanded={open} onClick={onToggle}>{open ? "Hide" : `Show ${rows.length}`}</button>
-    </div>
-  );
-}
-
-/**
- * A reply open in the drawer: the post, the comment, OMA's reply to correct right there, and why OMA answered that
- * way. Skip and Approve reply at the bottom.
- */
-export function ReplyReview({ row, chat, onDone, onClose, onFull }: {
-  row: Draft; onDone: (message: string) => void; onClose: () => void;
-  /** The button that opens a chat about it, where the page has a chat. */
-  chat?: ReactNode;
-  /** Opens its full review instead: asking the team for changes, its checks, its time. */
-  onFull: () => void;
-}) {
-  const { campaignId, publication: item } = row.entry;
-  const field = useId();
-  const [text, setText] = useState(item.content.text);
-  const [error, setError] = useState("");
-  const [busy, start] = useTransition();
-  const now = useNow() ?? 0;
-  const target = item.target;
-  const parent = target?.parent;
-  const budget = characterBudget({ ...item, content: { ...item.content, text } });
-  const editable = canEditCopy(item);
-  const dirty = text !== item.content.text;
-  const name = whoOf(row);
-  const comments = parent?.stats?.comments;
-  const likes = target?.stats?.score;
-
-  function approve() {
-    const form = new FormData();
-    for (const [key, value] of Object.entries({ operation: dirty ? "edit-approve" : "approve", revision: String(item.revision),
-      schedule_version: String(item.scheduleVersion), status: item.status, ...(dirty && { text }) })) form.set(key, value);
-    setError("");
-    start(async () => {
-      const outcome = await updateCampaignPublicationAction(campaignId, item.id, {}, form)
-        .catch(() => ({ error: "Couldn’t reach OMA. Try again." }));
-      if (outcome.error) return setError(outcome.error);
-      onDone(approvedLine(item, Date.now()));
-    });
-  }
-
-  return (
-    <div className="apx-rv">
-      <header className="apx-drawer-head">
-        <h2><PlatformMark platform={item.platform} size={18} />Reply to {name}</h2>
-        <span className="apx-head-acts">{chat}
-          <button type="button" className="apx-close" aria-label="Close" onClick={onClose}>×</button></span>
-      </header>
-      <div className="apx-rv-body">
-        {(parent || target?.title) && <section>
-          <h3>On the post</h3>
-          <div className="apx-rv-post">
-            <span className="apx-busy-thumb" aria-hidden="true" />
-            <div>
-              <strong>{parent?.title || target?.title || parent?.text.split("\n")[0]}</strong>
-              <small suppressHydrationWarning>{[platformName(item.platform), now > 0 && parent?.postedAt && `${spelledWait(Date.parse(parent.postedAt), now)} ago`,
-                typeof comments === "number" && `${numbers.format(comments)} comments`].filter(Boolean).join(" · ")}</small>
-            </div>
-          </div>
-        </section>}
-        {target?.text && <section>
-          <h3>Comment</h3>
-          <div className="apx-rv-comment">
-            <Avatar name={name} src={target.avatar} />
-            <div>
-              <p className="apx-reply-meta"><strong>{name}</strong>
-                <span suppressHydrationWarning>{target.postedAt && now > 0 ? ago(target.postedAt, now) : ""}</span></p>
-              <p>{target.text}</p>
-              {typeof likes === "number" && <small><Heart size={12} aria-hidden="true" />{numbers.format(likes)} {item.platform === "reddit" ? (likes === 1 ? "point" : "points") : likes === 1 ? "like" : "likes"}</small>}
-            </div>
-          </div>
-        </section>}
-        <section>
-          <h3><label htmlFor={field}><Sparkles size={13} aria-hidden="true" />OMA’s reply</label></h3>
-          <div className="apx-rv-reply">
-            <textarea id={field} value={text} readOnly={!editable} rows={4} onChange={(event) => setText(event.target.value)} />
-            {budget && <small data-over={budget.over || undefined}>{numbers.format(budget.used)} / {numbers.format(budget.limit)}</small>}
-          </div>
-          {item.rationale && <p className="apx-rv-why"><BookOpen size={13} aria-hidden="true" /><span>Why this reply: {item.rationale}</span></p>}
-          {budget?.over && <p role="status" className="ds-problem">{platformName(item.platform)} allows {numbers.format(budget.limit)} characters and
-            this is {numbers.format(budget.used)}. Edit it down before you approve it.</p>}
-          {item.remadeAfter && <p className="apx-rv-why">{remadeLine(item.remadeAfter)}</p>}
-          <button type="button" className="apx-text apx-rv-more" onClick={onFull}>See its checks or change its time</button>
-        </section>
-        {error && <p role="alert" className="ds-problem">{error}</p>}
-      </div>
-      <footer className="apx-drawer-foot">
-        <SkipDraft className="apx-text" draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length,
-          remade: Boolean(item.remadeAfter) }} send={(form) => updateCampaignPublicationAction(campaignId, item.id, {}, form)} onDone={onDone} />
-        {dirty && <button type="button" className="apx-soft" disabled={busy} onClick={() => setText(item.content.text)}>Undo changes</button>}
-        <button type="button" className="apx-ink" disabled={busy || !text.trim() || Boolean(budget?.over) || (now > 0 && !approvesOnCard(item, now))}
-          onClick={approve}>{busy ? "Approving…" : dirty ? "Save and approve" : "Approve reply"}</button>
-      </footer>
     </div>
   );
 }

@@ -26,6 +26,7 @@ import { widgetHtml } from "../lib/server/mcp/apps";
 const require = createRequire(import.meta.url);
 let clock: number | null = null;
 for (const [path, exports] of Object.entries<Record<string, unknown>>({
+  "../app/actions/post-media.ts": { postFilesAction: async () => ({}), addPostFileAction: async () => ({}), linkPostFileAction: async () => ({}) },
   "../app/actions/workspace.ts": { updateCampaignPublicationAction: async () => ({}), updateAppLoginAction: async () => ({}) },
   "../app/actions/tasks.ts": { answerBlockedTask: async () => ({}) },
   "../app/actions/chat.ts": { sendChatMessage: async () => ({ ok: true }) },
@@ -137,9 +138,9 @@ test("a film YouTube keeps refusing comes back with what YouTube said, not with 
   clock = now;
   try {
     const open = approvals(back, true);
-    const review = open.slice(open.indexOf("apx-drawer-body"));
+    const review = open.slice(open.indexOf('role="dialog"'));
     assert.ok(!review.includes(filmQuestion) && review.includes(`Not posted yet. ${reason}`));
-    assert.match(review, /class="qb ap-reject"/, "with the time it names, and the ordinary answers");
+    assert.match(review, /Change time<\/button>[^]*?<\/svg>Skip<\/button>/, "with the time it names, and the ordinary answers");
   } finally {
     clock = null;
   }
@@ -196,16 +197,16 @@ test("Approvals asks whether they like the film, on its card and in full", () =>
     assert.ok(board.includes(filmWhen));
 
     const open = approvals(film, true);
-    const review = open.slice(open.indexOf("apx-drawer-body"));
+    const review = open.slice(open.indexOf('role="dialog"'));
     assert.ok(review.includes(filmQuestion), "so does the open view");
-    assert.deepEqual(offers(review.slice(review.indexOf("ap-dock"))), ["No, change it", "Edit", "Yes, upload it"]);
+    assert.deepEqual(offers(review.slice(review.indexOf("ap-dock"))), ["Yes, upload it", "Edit", "No, change it"]);
     assert.doesNotMatch(review, /ap-time|Post now|Pick a new time|Was due|Its release time has passed/, "no time to pick");
 
     // Any other video still has its own buttons, and still says it is late.
     const other = approvals(video, true);
     assert.ok(!other.includes(filmQuestion));
     assert.match(other, />Post now<\/button>/);
-    assert.match(other, /class="qb ap-reject"><svg[^]*?<\/svg>Skip<\/button>/);
+    assert.match(other, /<\/svg>Skip<\/button>/);
   } finally {
     clock = null;
   }
@@ -221,7 +222,7 @@ test("while YouTube isn't connected the film asks to connect it, and can still b
     const open = approvals(waiting, true);
     const dock = open.slice(open.indexOf("ap-dock"));
     assert.ok(dock.includes(filmConnect));
-    assert.deepEqual(offers(dock), ["No, change it", "Edit", "Connect YouTube to approve"]);
+    assert.deepEqual(offers(dock), ["Connect YouTube to approve", "Edit", "No, change it"]);
   } finally {
     clock = null;
   }
