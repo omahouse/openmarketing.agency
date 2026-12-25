@@ -39,6 +39,16 @@ def test_terminal_shows_only_the_public_pages_it_checked():
     assert lines("terminal", command="ls -la /Users/me") == []
 
 
+def test_terminal_leaves_out_the_unfilled_part_of_an_address():
+    assert lines("terminal", command='for p in pricing docs; do curl -s "https://acme.example/$p"; done') == ["Checked acme.example"]
+    assert lines("terminal", command="curl https://acme.example/blog/${slug}/amp") == ["Checked acme.example/blog"]
+    assert lines("terminal", command="python -c 'get(f\"https://acme.example/posts/{id}\")'") == ["Checked acme.example/posts"]
+    assert lines("terminal", command="curl https://acme.example/pricing?ref=$ref") == ["Checked acme.example/pricing"]
+    assert lines("terminal", command="curl https://$host/pricing https://$sub.acme.example/") == []
+    assert lines("terminal", command="curl https://acme.example/$a https://acme.example/$b") == ["Checked acme.example"]
+    assert lines("terminal", command="curl https://acme.example/caf%C3%A9") == ["Checked acme.example/caf%C3%A9"]
+
+
 def test_batched_calls_are_unpacked():
     raw = json.dumps([
         {"function": {"name": "tool_call", "arguments": json.dumps({"calls": [

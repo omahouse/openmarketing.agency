@@ -32,6 +32,16 @@ export function researchRemaining(steps: ResearchStep[], now: number): number | 
     + remaining(byId.get("playbook"), typicalMs.playbook, now);
 }
 
+/** Whole minutes for the screen, never zero. */
+export const minutesLeft = (ms: number) => Math.max(1, Math.round(ms / minute));
+
+/** How long the plan still takes, or how long it usually takes when nothing can be counted yet. */
+export function waitText(ms: number | null) {
+  if (ms === null) return "Your plan might take around 15 min.";
+  const minutes = minutesLeft(ms);
+  return `Your plan should be ready in about ${minutes === 1 ? "a minute" : `${minutes} min`}.`;
+}
+
 /** "About 6 min left", "About a minute left", or "Almost done". */
 export function remainingLabel(ms: number | null) {
   if (ms === null) return "";
