@@ -2402,12 +2402,22 @@ def active_browser_step(home: Path, campaign_id: str, task_id: str) -> dict | No
     return step
 
 
-def waiting_browser_steps(home: Path, campaign_id: str, since: datetime) -> list[dict]:
-    """The steps asked after ``since`` that a blocked publisher card still waits on."""
-    directory, _ = _campaign(home, campaign_id)
-    recent = [task_id for task_id, step in _browser_steps(directory).items()
-              if isinstance(step, dict) and datetime.fromisoformat(str(step.get("asked_at"))) >= since]
-    return [step for step in (active_browser_step(home, campaign_id, task_id) for task_id in recent) if step]
+def open_browser_steps(home: Path, campaign_id: str, since: datetime) -> list[dict]:
+    """The steps asked after ``since`` whose card isn't finished, each with its ``task_id`` and ``board``.
+
+    ``waits`` is true while the card is blocked on the step, and false once it runs again and uses the page itself.
+    """
+    directory, config = _campaign(home, campaign_id)
+    _, board = _publisher(home, config)
+    steps = []
+    for task_id, step in _browser_steps(directory).items():
+        if not isinstance(step, dict) or datetime.fromisoformat(str(step.get("asked_at"))) < since:
+            continue
+        waits = active_browser_step(home, campaign_id, task_id) is not None
+        card = None if waits else _publisher_card(home, board, task_id)[0]
+        if waits or (card is not None and card[1] in ("ready", "running")):
+            steps.append({**step, "task_id": task_id, "board": board, "waits": waits})
+    return steps
 
 
 def _input() -> dict:

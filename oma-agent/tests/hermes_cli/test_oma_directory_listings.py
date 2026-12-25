@@ -1639,8 +1639,8 @@ def test_a_page_nobody_came_to_for_a_day_is_let_go(directory_campaign):
         run_id = kanban_db.get_task(conn, card_id).current_run_id
         assert kanban_db.block_task(conn, card_id, reason=asked["block_card"]["reason"], expected_run_id=run_id)
     now = datetime.now(UTC)
-    assert len(publications.waiting_browser_steps(home, "demo", now - timedelta(days=1))) == 1
-    assert publications.waiting_browser_steps(home, "demo", now + timedelta(seconds=1)) == []
+    assert [step["waits"] for step in publications.open_browser_steps(home, "demo", now - timedelta(days=1))] == [True]
+    assert publications.open_browser_steps(home, "demo", now + timedelta(seconds=1)) == []
 
 
 def test_only_the_pages_asked_last_are_kept_over_all_campaigns(tmp_path, monkeypatch):
@@ -1654,13 +1654,92 @@ def test_only_the_pages_asked_last_are_kept_over_all_campaigns(tmp_path, monkeyp
     for campaign_id in asked:
         (tmp_path / "oma" / "campaigns" / campaign_id).mkdir(parents=True)
         (tmp_path / "oma" / "campaigns" / campaign_id / publications.BROWSER_STEPS).write_text("{}", encoding="utf-8")
-    monkeypatch.setattr(publications, "waiting_browser_steps",
-                        lambda _home, campaign_id, _since: [{"asked_at": at} for at in asked[campaign_id]])
+    # The card asked last runs again: it uses its page itself, and no older card's page takes its place meanwhile.
+    monkeypatch.setattr(publications, "open_browser_steps", lambda _home, campaign_id, _since: [
+        {"asked_at": at, "waits": not at.endswith("12:00")} for at in asked[campaign_id]])
     kept = []
     monkeypatch.setattr(directory_live, "_tab", lambda _home, campaign_id, step: nullcontext(
         SimpleNamespace(touch=lambda: kept.append((campaign_id, step["asked_at"][-5:])))))
     directory_live.keep_asked_pages_open(tmp_path)
-    assert kept == [("alpha", "12:00"), ("beta", "11:00"), ("beta", "10:00")]
+    assert kept == [("beta", "11:00"), ("beta", "10:00")]
+
+
+def _ask_for_a_page(home, conn, card_id=None):
+    """A publisher card blocked on a step in the browser: a new one, or *card_id* asking again on its next run."""
+    if card_id is None:
+        for card in kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER):
+            assert kanban_db.complete_task(conn, card.id, summary="Done.", expected_run_id=card.current_run_id)
+        card_id = kanban_db.create_task(conn, title="Read AlternativeTo's add-app form", assignee=PUBLISHER,
+                                        created_by="directory-listings__orchestrator")
+    dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
+    asked = publications.ask_browser_step(home, "demo", PUBLISHER, card_id, "https://alternativeto.net/", "Tick the box")
+    run_id = kanban_db.get_task(conn, card_id).current_run_id
+    assert kanban_db.block_task(conn, card_id, reason=asked["block_card"]["reason"], kind="needs_input",
+                                expected_run_id=run_id)
+    return card_id
+
+
+def _browser_lost_every_page(monkeypatch):
+    from hermes_cli.oma_campaigns import directory_live
+
+    def gone(*_):
+        raise directory_live._TabGone(410, "The publisher's tab is no longer open.")
+
+    monkeypatch.setattr(directory_live, "_tab", gone)
+    monkeypatch.setattr(directory_live, "_closed", set())
+
+
+def test_a_closed_page_is_opened_again_before_the_person_comes_and_asked_once(directory_campaign, monkeypatch):
+    """The browser restarted: the publisher opens the page again, and the person's chat hears the question once."""
+    from gateway.oma_alert_actions import _task
+    from hermes_cli.oma_campaigns import browser_reopens
+    from hermes_cli.oma_campaigns.directory_live import keep_asked_pages_open
+    from hermes_cli.oma_workspace.attention import read_attention
+
+    home, _ = directory_campaign
+    _browser_lost_every_page(monkeypatch)
+
+    def told():
+        items, partial = read_attention(home, "blocker", for_notification=True)
+        assert not partial
+        return [item.key for item in items if item.key[1] == card_id]
+
+    with connect_closing(board="campaign-demo") as conn:
+        status = lambda: kanban_db.get_task(conn, card_id).status
+        card_id = _ask_for_a_page(home, conn)
+        first = told()
+        for _ in range(browser_reopens.LIMIT):
+            keep_asked_pages_open(home)
+            assert status() == "blocked"  # a person who looks at the page has it opened again from their window first
+            keep_asked_pages_open(home)
+            assert status() == "ready" and told() == first
+            keep_asked_pages_open(home)
+            _ask_for_a_page(home, conn, card_id)
+            assert told() == first
+        assert {comment.author for comment in kanban_db.list_comments(conn, card_id)} == {browser_reopens.AUTHOR}
+        # Nobody comes and the browser keeps closing: OMA stops spending runs on it.
+        for _ in range(3):
+            keep_asked_pages_open(home)
+        assert status() == "blocked"
+        # An answer to that one message still settles the question, and the next question is a new one.
+        assert _task(home, {"key": first[0]}, "Ana", "comment", "Done.").message.startswith("▶️ Answered by Ana")
+        assert status() == "ready" and told() == []
+        _ask_for_a_page(home, conn, card_id)
+        assert told() not in ([], first)
+
+
+def test_a_closed_page_stays_with_the_person_while_the_card_could_not_run(directory_campaign, monkeypatch):
+    """A card sent back to work in a paused campaign would leave Approvals and never come back."""
+    from hermes_cli.oma_campaigns.directory_live import keep_asked_pages_open
+
+    home, path = directory_campaign
+    _browser_lost_every_page(monkeypatch)
+    with connect_closing(board="campaign-demo") as conn:
+        card_id = _ask_for_a_page(home, conn)
+        atomic_config_write(path, {**read_mapping(path), "lifecycle_state": "paused"})
+        for _ in range(3):
+            keep_asked_pages_open(home)
+        assert kanban_db.get_task(conn, card_id).status == "blocked"
 
 
 def test_the_campaign_publisher_browses_with_its_own_camofox_profile_by_default(tmp_path):
