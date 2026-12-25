@@ -835,15 +835,15 @@ export function HermesChat({
         {/* The suggestions and the box, together: a page that is the conversation keeps them at the bottom of the screen. */}
         <div className="chat-dock">
         {/* Until a messaging channel is connected, over the box: on the chat's own page, on Home and in the side chat. */}
-        {(side?.mode || panel?.page) && notifyChannels && !handle && (!guide || guide.notify) && <div className="chat-notify">
+        {(side?.mode || panel?.page) && notifyChannels && !handle && !guide && <div className="chat-notify">
           <span className="chat-notify-apps" aria-hidden="true">
             {(["discord", "whatsapp", "telegram", "slack"] as const).map((app) => <span key={app} data-app={app}>
               {/* eslint-disable-next-line @next/next/no-img-element -- a channel's mark from public/ */}
               <img src={logos[app].src ?? undefined} alt="" />
             </span>)}
           </span>
-          <p>{guide?.notify?.words ?? "Get pinged when something needs your OK"}</p>
-          {guide?.notify?.go ?? <Link className="chat-notify-go" href="/channels">Set up Channel →</Link>}
+          <p>Get pinged when something needs your OK</p>
+          <Link className="chat-notify-go" href="/channels">Set up Channel →</Link>
           {/* Until onboarding is over, a comet of the channels' colours runs round the edge, Slack's pink at its head. */}
           {onboarding && <svg className="chat-notify-comet" aria-hidden="true">
             {["discord", "telegram", "whatsapp", "slack"].map((app) => <rect key={app} data-app={app} width="100%" height="100%" rx="12"

@@ -1,7 +1,7 @@
 /*
  * The setup chat (Onboarding Flow V2): the sea low along the bottom, the chat in a 640 column over it, and OMA's steps in
- * the chat. Sizes are the design's at 1440 × 788. The chat itself is styled in components/hermes-chat.css and the plan's
- * drawing in components/plan-graph.css.
+ * the chat. Sizes are the design's at 1440 × 788. The chat itself is styled in components/hermes-chat.css and the plan in
+ * components/plan-outline.css.
  */
 
 .fc-page { position: relative; height: 100dvh; overflow: hidden; background: #fff; color: #14232e; }
@@ -10,12 +10,6 @@
 .fc-chat > .runtime-chat { height: 100%; }
 .fc-leave { display: contents; }
 .fc-chat .chat-side-button { color: #666; }
-.fc-chat button.chat-notify-go { border: 0; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
-.fc-back {
-  position: absolute; top: 14px; left: 50%; padding: 6px 12px; border: 1px solid #e4e2dc; border-radius: 99px; background: #fff; color: #14232e; font-size: 13px;
-  font-weight: 600; line-height: 18px; text-decoration: none; translate: -50% 0;
-}
-.fc-back:hover { background: #faf9f7; }
 
 /* The thread starts at the top, and fades out under the header and over the box, as the design's washes do. */
 .fc-chat .runtime-chat[data-side="page"] .runtime-messages {
@@ -24,10 +18,6 @@
 .fc-chat .runtime-chat[data-side="page"] .runtime-messages > :first-child { margin-top: 0; }
 /* Room below a short last step, so it stands at the top of the chat as a tall one does. */
 .fc-chat .runtime-chat[data-side="page"] .runtime-messages:has(> .chat-guide-step:last-child) { padding-bottom: calc(22px + var(--chat-room, 0px)); }
-/* The channel offer: a quiet line, 10 over the box. */
-.fc-chat .runtime-chat[data-side="page"] .chat-notify { min-height: 47px; margin-block: 0 10px; padding-block: 0; }
-.fc-chat .chat-notify-go { padding: 8px 12px; background: none; box-shadow: none; color: #14232e; }
-.fc-chat .chat-notify-go:hover { filter: none; text-decoration: underline; text-underline-offset: 3px; }
 
 /* A step: OMA's name, the four steps, the words and what they are about, 12 apart. */
 .fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step { gap: 12px; animation: fc-in 0.32s ease both; }
@@ -61,7 +51,7 @@
 .fc-notice > svg { flex: none; margin-top: 2px; }
 .fc-notice a { color: inherit; font-weight: 600; }
 .fc-working { display: flex; align-items: flex-start; gap: 9px; margin: 0; }
-.fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step > .fc-working { color: #6b7680; font-size: 13.5px; line-height: 19px; }
+.fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step > :is(.fc-working, .fc-quiet) { color: #6b7680; font-size: 13.5px; line-height: 19px; }
 .fc-working > .flow-spinner { margin-top: 4px; }
 .fc-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; }
 
@@ -186,6 +176,25 @@
 .fc-ways p { margin: 0; color: var(--ds-body); font-size: 14px; line-height: 1.45; }
 .fc-ways .ds-cushion { flex: none; }
 
+/* What OMA thinks while it writes the plan: its words as they come, in a box of one height so the chat stays still. */
+.fc-thinking { overflow: hidden; border: 1px solid #ece9e4; border-radius: 16px; background: #fbfaf8; }
+.fc-thinking-now { display: flex; align-items: center; gap: 9px; margin: 0; padding: 12px 16px; color: #14232e; font-size: 13.5px; font-weight: 600; line-height: 18px; }
+.fc-thinking-now:not(:last-child) { border-bottom: 1px solid #f0eee9; }
+.fc-thinking-now > time { margin-left: auto; color: #6b7680; font-size: 12.5px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.fc-thinking summary { display: flex; align-items: center; gap: 6px; padding: 10px 16px; color: #6b7680; font-size: 13px; line-height: 18px; list-style: none; cursor: pointer; }
+.fc-thinking summary::-webkit-details-marker { display: none; }
+.fc-thinking details[open] > summary > svg { rotate: 90deg; }
+.fc-thoughts {
+  box-sizing: border-box; height: 196px; margin: 0; padding: 16px; overflow: auto; overscroll-behavior: contain; list-style: none;
+  mask-image: linear-gradient(180deg, transparent 0, #000 16px);
+}
+.fc-thoughts:focus-visible { outline: 2px solid #3366f0; outline-offset: -2px; }
+.fc-thoughts > li { color: #505a62; font-size: 13px; line-height: 19px; }
+.fc-thoughts > li + li { margin-top: 10px; }
+.fc-thoughts > li > span { overflow-wrap: anywhere; white-space: pre-line; }
+.fc-thoughts > li[data-kind="tool"] { display: flex; align-items: flex-start; gap: 7px; color: #14232e; }
+.fc-thoughts > li > svg { flex: none; margin-top: 3px; color: #1a7f37; }
+
 /* Running. */
 .fc-running { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 24px 26px; border: 1px solid #ece9e4; border-radius: 16px; background: #fff; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.05); }
 .fc-running-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #1a7f37; color: #fff; }
@@ -204,9 +213,6 @@
   .fc-steps > li:not([data-state="now"]) { font-size: 0; gap: 0; }
   .fc-steps > li:not([data-state="now"])::before { margin-right: 6px; }
   .fc-ways > li { align-items: flex-start; flex-direction: column; gap: 8px; }
-}
-@media (max-width: 480px) {
-  .fc-chat .chat-notify-apps > span:nth-child(-n+2) { display: none; }
 }
 @media (max-width: 380px) {
   .fc-ideas { grid-template-columns: minmax(0, 1fr); }

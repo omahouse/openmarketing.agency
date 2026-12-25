@@ -59,6 +59,19 @@ const board = z.object({
 });
 const pausedConfirmation = board.extend({ confirmed: z.literal(true), startCampaigns: z.literal(false) });
 
+/** Where an answer of `readCampaignThinking` ended, to go on from. */
+export const thinkingCursor = z.string().regex(/^\d{1,12}:\d{1,15}$/);
+const thinking = z.object({
+  state: z.enum(["planning", "blocked", "installing", "installed", "failed"]),
+  /** Whose thoughts these are: the campaign's own plan (`plan`), or a step of the brand's look it waits for. */
+  card: z.string().max(64).nullable(),
+  steps: z.array(z.object({ kind: z.enum(["thought", "tool"]), name: z.string().max(80), text: z.string().max(4000) })).max(1000),
+  startedAt: z.number().positive().nullable(),
+  endedAt: z.number().positive().nullable(),
+  cursor: z.union([z.literal(""), thinkingCursor]),
+});
+export type CampaignThinking = z.infer<typeof thinking>;
+
 /**
  * While the board is missing, the run that received the link tells why:
  * still starting, asking the user something, stopped, or finished without starting the board.
@@ -305,6 +318,13 @@ export async function setUpCampaign(campaignId: string) {
   if (!saved.success || !saved.data.setup?.some((entry) => entry.campaignId === campaignId)) {
     throw new WorkspaceRequestError(502, "oma-agent didn’t confirm the campaign. Reload and try again.");
   }
+}
+
+/** What OMA thinks and does for a picked campaign, oldest first; with `after`, only what is new since that answer. */
+export async function readCampaignThinking(campaignId: string, after?: string): Promise<CampaignThinking> {
+  const parsed = thinking.safeParse(await workspaceRequest(`/workspace/onboarding/thinking/${campaignId}${after ? `?after=${after}` : ""}`));
+  if (!parsed.success) throw new WorkspaceRequestError(502, "oma-agent returned thoughts the Console can’t read.");
+  return parsed.data;
 }
 
 /** Sends the user's requested changes to the plan. oma-agent revises it before a campaign can be picked. */

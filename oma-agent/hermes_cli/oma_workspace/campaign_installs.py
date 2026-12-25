@@ -15,11 +15,16 @@ from .errors import WorkspaceError
 _LOG = logging.getLogger(__name__)
 _SECONDS = 5
 _LATER_SECONDS = 5 * 60
+_STOP_SECONDS = 5
 _LOOK = Event()
+_PICKED = Event()
 
 
-def look_again() -> None:
-    """The owner picked a campaign or is on its tools, so look now instead of at the next round."""
+def look_again(picked: bool = False) -> None:
+    """The owner picked a campaign or is on its tools, so look now instead of at the next round. A pick also ends the
+    wait after an installation that failed: it may be another campaign, or the same one tried again."""
+    if picked:
+        _PICKED.set()
     _LOOK.set()
 
 
@@ -32,6 +37,9 @@ class CampaignInstallWorker:
 
     def _install_planned(self, home: Path) -> bool:
         """Install the picked campaigns whose plan is done; true while the owner waits for one."""
+        if _PICKED.is_set():
+            _PICKED.clear()
+            self._install_after = 0.0
         setups = onboarding.onboarding_progress(home)["setup"]
         if any(entry["state"] == "installing" for entry in setups) and time.monotonic() >= self._install_after:
             try:
@@ -56,4 +64,6 @@ class CampaignInstallWorker:
     def stop(self) -> None:
         self._stop.set()
         _LOOK.set()
-        self._thread.join()
+        # An installation takes minutes, so it is not waited for: it goes on in its own process, and if that ends too, the
+        # next start finishes it.
+        self._thread.join(timeout=_STOP_SECONDS)

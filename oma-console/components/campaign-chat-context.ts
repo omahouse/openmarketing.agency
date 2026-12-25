@@ -39,9 +39,7 @@ export type ChatGuide = {
   /** The person sent a message, or left the empty box. */
   onSend?: () => void;
   onLeave?: () => void;
-  /** What the channel offer says here, and its button when it isn't a link to Channels; without this it isn't made. */
-  notify?: { words: string; go?: ReactNode };
-  /** In the header beside the chat history, such as a way out of setup. */
+  /** In the header, such as a way out of setup. */
   aside?: ReactNode;
 };
 

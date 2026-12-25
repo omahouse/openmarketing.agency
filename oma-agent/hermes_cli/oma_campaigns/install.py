@@ -258,7 +258,8 @@ def _check_skill_policy(agent: Agent, bundled: set[str]) -> dict:
     return _readiness(agent, bundled)
 
 
-def _check_profiles(home: Path, campaign: Campaign) -> dict[str, dict]:
+def _check_profiles(home: Path, campaign: Campaign, made: frozenset[str] = frozenset()) -> dict[str, dict]:
+    """Each role's skill settings, once its profile can be created. ``made`` are the ones a cut-off installation created."""
     policies = {}
     root = home / "profiles"
     if root.is_symlink():
@@ -266,7 +267,7 @@ def _check_profiles(home: Path, campaign: Campaign) -> dict[str, dict]:
     bundled = set(bundled_skill_names())
     for agent in campaign.agents:
         path = get_profile_dir(agent.id)
-        if path.resolve() != root / agent.id or path.is_symlink() or path.exists():
+        if agent.id not in made and (path.resolve() != root / agent.id or path.is_symlink() or path.exists()):
             raise ValueError(f"Profile {agent.id} already exists or does not resolve under this OMA home")
         policies[agent.id] = _check_skill_policy(agent, bundled)
     return policies
@@ -744,9 +745,12 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
 
 
 def _publish_profiles(campaign: Campaign, configs: dict[str, dict], paths: dict[str, tuple[Path, Path]],
-                      board: str, campaign_config: Path, credentials: dict[str, dict[str, str]]) -> None:
+                      board: str, campaign_config: Path, credentials: dict[str, dict[str, str]],
+                      made: frozenset[str] = frozenset()) -> None:
     roster = tuple(agent.id for agent in campaign.agents)
     for agent in campaign.agents:
+        if agent.id in made:
+            continue
         saves, scratch = paths[agent.id]
         scratch.mkdir(mode=0o700, parents=True, exist_ok=True)
         saves.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -930,6 +934,7 @@ def _install(home: Path, campaign_id: str, *, definition: dict | None = None) ->
     if definition is not None:
         campaigns.mkdir(mode=0o700, parents=True, exist_ok=True)
     with _install_lock(config_path):
+        resuming = False
         if definition is not None:
             if config_path.exists():  # config-reader: ok — existence check before a create-only write
                 raise ValueError(f"Campaign {campaign_id!r} already exists")
@@ -942,13 +947,19 @@ def _install(home: Path, campaign_id: str, *, definition: dict | None = None) ->
                 # Roles installed while the background plugin pass skipped them get Camofox on the next install.
                 _install_camofox_plugin(home, config["agents"])
                 return _status(home, campaign_id, config)
-            if record["state"] == "incomplete":
+            # "installing" was saved before the board and the profiles were made, and only one operation runs at a time. So
+            # an installation that was cut off left only its own, and goes on with what is missing.
+            resuming = record["state"] == "incomplete" and config.get("installation_state") == "installing"
+            if record["state"] == "incomplete" and not resuming:
                 raise ValueError(f"Campaign {campaign_id!r} has an incomplete installation; no profiles were changed")
             validate_record("campaign", config, config_path)
         seed_humanizer(home)
         seed_lead_skills(home)
+        board = f"campaign-{campaign_id}"
         campaign = resolve(home, campaign_id, config, default_skills=(HUMANIZER_SKILL,))
-        policies = _check_profiles(home, campaign)
+        made = frozenset(agent.id for agent in campaign.agents
+                         if resuming and _profile_matches(home, agent.id, board, campaign.orchestrator))
+        policies = _check_profiles(home, campaign, made)
         paths = {agent.id: (_agent_data_dir(home, agent.id, "saves"), _agent_data_dir(home, agent.id, "tmp"))
                  for agent in campaign.agents}
         resolved_campaign, inherited = snapshot(home, config)
@@ -957,7 +968,6 @@ def _install(home: Path, campaign_id: str, *, definition: dict | None = None) ->
         effective = {agent.id: {**defaults, **settings_from(agent.config, agent.id),
                                **role_routing(config, defaults.get("mcp_servers", {}), agent.config, {})}
                      for agent in campaign.agents}
-        board = f"campaign-{campaign.id}"
         authored = {
             agent.id: agent_defaults(agent.config, agent.id, orchestrator=agent.id == campaign.orchestrator,
                                      campaign_id=campaign.id)
@@ -981,7 +991,8 @@ def _install(home: Path, campaign_id: str, *, definition: dict | None = None) ->
                                   **camofox.get(agent.id, {})} for agent in campaign.agents}
         for name in {name for values in credentials.values() for name in values}:
             require_env_writable(name, "set")
-        if ((board_dir := kanban_db.board_dir(board)).exists() or board_dir.is_symlink()) and not _archived_tombstone(board):
+        board_dir = kanban_db.board_dir(board)
+        if (board_dir.is_symlink() or (board_dir.exists() and not resuming)) and not _archived_tombstone(board):
             raise ValueError(f"Kanban board {board!r} already exists; refusing to reuse an unrelated board")
         config.setdefault("integrations", [])
         config_path.parent.mkdir(mode=0o700, exist_ok=True)
@@ -992,7 +1003,7 @@ def _install(home: Path, campaign_id: str, *, definition: dict | None = None) ->
             board_metadata = kanban_db.create_board(board, name=campaign.name, description=campaign.description)
         except sqlite3.Error as exc:
             raise ValueError(f"Could not initialize campaign Kanban board {board!r}: {exc}") from exc
-        _publish_profiles(campaign, configs, paths, board, config_path, credentials)
+        _publish_profiles(campaign, configs, paths, board, config_path, credentials, made)
         all_keys, missing_keys = set(), set()
         for agent in campaign.agents:
             agent_id, settings = agent.id, effective[agent.id]

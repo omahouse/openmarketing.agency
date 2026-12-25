@@ -34,6 +34,9 @@ REVISION = re.compile(r"plan-revision-[1-9][0-9]{0,2}")
 REQUEST_LIMIT = 4000
 DESCRIPTION_LIMIT = 2000  # board.py's limit on a description given instead of a link
 MAX_FILES = 10  # board.py's limit on files given at onboarding
+# Installing a campaign waits up to four minutes for its agents' browser alone, and board.py bounds each of its steps. The
+# minute a request gets would stop it halfway.
+INSTALL_SECONDS = 60 * 60
 
 
 def revision_keys(cards: list[dict]) -> tuple[str, ...]:
@@ -163,7 +166,7 @@ def require_plan(home: Path, campaign_id: str) -> None:
         raise WorkspaceError(409, refusal)
 
 
-def _run(home: Path, action: str, *args: str) -> dict:
+def _run(home: Path, action: str, *args: str, timeout: int = 60) -> dict:
     try:
         script = managed_path(home, "skills", "oma", BOARD, "scripts", "board.py")
         if not script.is_file():
@@ -173,7 +176,7 @@ def _run(home: Path, action: str, *args: str) -> dict:
         interpreter = project_python(Path(project_root_str()))
         python = str(interpreter) if interpreter.is_file() else sys.executable
         run_campaign_command(home / "oma", [python, str(script), action, str(home), *args],
-                             {"HERMES_HOME": str(home)})
+                             {"HERMES_HOME": str(home)}, timeout=timeout)
     except (OSError, ValueError, subprocess.SubprocessError):
         raise WorkspaceError(502, "oma-agent couldn’t update onboarding. Try again.") from None
     return onboarding_progress(home)
@@ -307,7 +310,7 @@ def setup_campaign(home: Path, campaign_id: object) -> dict:
 
 def install_planned(home: Path) -> dict:
     """Install, paused, each picked campaign whose own plan is done, as the onboarding job does on its next run."""
-    return _run(home, "provision", "--when-ready")
+    return _run(home, "provision", "--when-ready", timeout=INSTALL_SECONDS)
 
 
 def setup_suggested_campaign(home: Path) -> str:
@@ -488,6 +491,38 @@ def onboarding_activity(home: Path) -> dict:
                 continue
             items.append({"id": f"{row['id']}:{index}", "at": at, "card": sessions[row["session_id"]], "kind": kind, "text": text})
     return {"items": items[-ACTIVITY_ITEMS:], "totals": totals}
+
+
+def onboarding_thinking(home: Path, campaign_id: str, cursor: str = "") -> dict:
+    """What OMA thinks and does for a picked campaign now, for the screen its owner waits on: the card that writes its plan
+    (``plan``) or, until that one starts, the card of the brand's look it waits for. A thought goes out as it was written,
+    without credentials; a tool call only as its name and what ``_describe`` says of it."""
+    from .task_trace import newest_messages
+
+    setup = next((entry for entry in onboarding_progress(home)["setup"] if entry["campaignId"] == campaign_id), None)
+    if setup is None:
+        raise WorkspaceError(404, "This campaign isn’t being set up.")
+
+    def describe(raw: object) -> list[tuple[str, str]]:
+        return [(name, text) for name, arguments in _calls(raw) for _, text in _describe(name, arguments) or [("", "")]]
+
+    try:
+        with connect_closing(board=BOARD) as conn:
+            tasks = {key[1]: task for task in kanban_db.list_tasks(conn)
+                     if task.created_by == BOARD and (key := KEY.fullmatch(task.idempotency_key or ""))}
+        started = [key for key in (setup["card"], *LOOK) if key in tasks and tasks[key].started_at]
+        card = next((key for key in started if key == setup["card"] or tasks[key].status == "running"), None)
+        run = newest_messages(home, kanban_db.kanban_db_path(board=BOARD), tasks[card].id, describe, cursor) if card else None
+    except (OSError, sqlite3.Error):
+        raise WorkspaceError(503, "Could not read what OMA is working on.") from None
+    steps = []
+    for message in run["messages"] if run else ():
+        if message["thought"]:
+            steps.append({"kind": "thought", "name": "", "text": message["thought"]})
+        steps += [{"kind": "tool", "name": name, "text": text} for name, text in message["calls"]]
+    return {"state": setup["state"], "card": "plan" if card == setup["card"] else card, "steps": steps,
+            **({key: run[key] for key in ("startedAt", "endedAt", "cursor")} if run
+               else {"startedAt": None, "endedAt": None, "cursor": ""})}
 
 
 # The brand's own collected posts, for the progress screen's preview.

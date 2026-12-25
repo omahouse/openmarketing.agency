@@ -3,7 +3,7 @@ title: MCP tool reference
 description: Every tool OMA's MCP server offers, grouped by Console area, with its access level, inputs and widget.
 ---
 
-OMA's MCP server offers 183 tools: 78 read tools that every key can call, and 105 write tools that need a full-access key (`oma:write`). A read-only key never sees the write tools, because the server registers only the tools a key's scopes allow.
+OMA's MCP server offers 184 tools: 79 read tools that every key can call, and 105 write tools that need a full-access key (`oma:write`). A read-only key never sees the write tools, because the server registers only the tools a key's scopes allow.
 
 The descriptions below are the first sentence of each tool's `description` in `oma-console/lib/server/mcp/tools/`. The full description is what MCP clients see, and it also says which ids the tool needs and where to find them. `tests/mcp-docs.test.ts` fails when a tool is added, renamed or removed without updating this page.
 
@@ -220,7 +220,7 @@ Agents and their model, providers, channels, external MCP servers, apps, hosting
 
 ## Onboarding
 
-Project setup, the first session and its plan, onboarding file uploads, and the older onboarding flow. 22 tools, in `tools/onboarding.ts`.
+Project setup, the first session and its plan, onboarding file uploads, and the older onboarding flow. 23 tools, in `tools/onboarding.ts`.
 
 | Tool | Access | What it does |
 | --- | --- | --- |
@@ -234,6 +234,7 @@ Project setup, the first session and its plan, onboarding file uploads, and the 
 | `skip_project_setup` | Write | Skip onboarding and go straight to Campaigns without a project link. No inputs. |
 | `read_first_campaign` | Read | Read the steps that follow a finished plan, as the Console's setup chat shows them: the campaign ideas still open, OMA's suggestion first, and the campaign being set up with its short plan, its team, how far its setup is and whether it runs. No inputs. |
 | `set_up_campaign` | Write | Set up one campaign of the onboarding plan, as picking it in the Console does. OMA writes a plan of its own for it and installs it; it isn't started. The first one confirms the plan, and the others stay in it as ideas. Inputs: `campaignId`. |
+| `read_campaign_setup_thinking` | Read | Read what OMA thinks and looks at while it writes a picked campaign's plan, as the Console shows its owner meanwhile: thoughts and tool steps, oldest first, with credentials left out. Inputs: `campaignId`, `after?`. |
 | `confirm_onboarding_plan` | Write, destructive | Set up every campaign of the drafted onboarding plan at once, paused and ready to resume once their tools are connected. Campaigns named in `leaveOut` leave the plan for good. To start with one and keep the others as ideas, as the Console does, use `set_up_campaign`. Inputs: `leaveOut?`. |
 | `request_onboarding_plan_changes` | Write | Ask oma-agent to revise the onboarding plan before it is confirmed, such as dropping a channel or "Add a campaign: …". Inputs: `changes?`, `files?`. |
 | `steer_onboarding_plan_revision` | Write | Give the plan revision that is running (read_onboarding_progress shows revising: true) more guidance, so it changes course without waiting for it to finish. Inputs: `text?`, `files?`. |

@@ -62,6 +62,48 @@ def test_batched_calls_are_unpacked():
     assert list(_calls("not json")) == []
 
 
+def test_thinking_follows_the_card_that_writes_the_plan_or_the_look_it_waits_for(tmp_path, monkeypatch):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    import pytest
+
+    from hermes_cli.oma_workspace import onboarding, task_trace
+    from hermes_cli.oma_workspace.errors import WorkspaceError
+
+    statuses, asked = {"visuals": "todo", "design-system": "todo", "campaign-1": "todo"}, []
+    monkeypatch.setattr(onboarding, "onboarding_progress",
+                        lambda _home: {"setup": [{"campaignId": "listings", "card": "campaign-1", "state": "planning"}]})
+    monkeypatch.setattr(onboarding, "connect_closing", lambda **_: nullcontext())
+    monkeypatch.setattr(onboarding.kanban_db, "list_tasks", lambda _conn: [
+        SimpleNamespace(id=f"t_{key}", created_by=onboarding.BOARD, idempotency_key=f"onboarding:{key}", status=status,
+                        started_at=None if status == "todo" else 1000) for key, status in statuses.items()])
+    calls = json.dumps([{"function": {"name": "web_search", "arguments": json.dumps({"query": "acme"})}},
+                        {"function": {"name": "kanban_show", "arguments": "{}"}}])
+
+    def newest(_home, _board, task_id, describe, cursor):
+        asked.append((task_id, cursor))
+        return {"startedAt": 1000, "endedAt": None, "cursor": "3:9",
+                "messages": [{"thought": "Compare first.", "calls": describe(calls)}, {"thought": "", "calls": []}]}
+
+    monkeypatch.setattr(task_trace, "newest_messages", newest)
+    nothing = {"state": "planning", "card": None, "steps": [], "startedAt": None, "endedAt": None, "cursor": ""}
+    assert onboarding.onboarding_thinking(tmp_path, "listings") == nothing and not asked, "no card has started"
+
+    statuses.update({"visuals": "done", "design-system": "running"})
+    assert onboarding.onboarding_thinking(tmp_path, "listings") == {
+        "state": "planning", "card": "design-system", "startedAt": 1000, "endedAt": None, "cursor": "3:9",
+        "steps": [{"kind": "thought", "name": "", "text": "Compare first."},
+                  {"kind": "tool", "name": "web_search", "text": "Searched for “acme”"},
+                  {"kind": "tool", "name": "kanban_show", "text": ""}]}
+    statuses["campaign-1"] = "running"
+    assert onboarding.onboarding_thinking(tmp_path, "listings", "3:9")["card"] == "plan"
+    assert asked == [("t_design-system", ""), ("t_campaign-1", "3:9")]
+    with pytest.raises(WorkspaceError) as error:
+        onboarding.onboarding_thinking(tmp_path, "seo")
+    assert error.value.status == 404
+
+
 JPEG = b"\xff\xd8\xff\xe0" + b"0" * 32
 
 

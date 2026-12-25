@@ -58,8 +58,8 @@ from .model_catalog import MODEL_KEY
 from .monitoring_plan import MonitoringPlanWorker, plan_in_background, read_campaign_plan
 from .onboarding import (
     confirm_onboarding, onboarding_activity, onboarding_post_media, onboarding_posts, onboarding_progress,
-    onboarding_search, request_plan_changes, require_plan, setup_campaign, setup_states, start_onboarding, steer_plan_revision,
-    unwritten_plan,
+    onboarding_search, onboarding_thinking, request_plan_changes, require_plan, setup_campaign, setup_states, start_onboarding,
+    steer_plan_revision, unwritten_plan,
 )
 from . import document_design
 from .paths import MAX_FILE_SIZE, managed_path, open_directory, open_relative_file, read_file, relative_path, replace_file
@@ -2843,6 +2843,8 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
         workspace_task = self.task_path.fullmatch(self.path)
         task_runs_path = re.fullmatch(
             r"/workspace/tasks/([a-z0-9][a-z0-9_-]{0,63})/([a-z0-9][a-z0-9_-]{0,63})/runs(?:/([1-9][0-9]{0,11}))?", self.path)
+        thinking = re.fullmatch(
+            r"/workspace/onboarding/thinking/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\?after=([0-9]{1,12}:[0-9]{1,15}))?", self.path)
         try:
             if self.path == "/workspace":
                 result = records(self.server.root)
@@ -2868,6 +2870,8 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                 result = self.profile_routes[self.path](self.server.root.parent)
             elif post_media := self.post_media_path.fullmatch(self.path):
                 result = onboarding_post_media(self.server.root.parent, *post_media.groups())
+            elif thinking:
+                result = onboarding_thinking(self.server.root.parent, thinking[1], thinking[2] or "")
             elif upload := uploads.FILE_PATH.fullmatch(self.path):
                 result = uploads.read_upload(self.server.root.parent, upload[1])
             elif task_runs_path:
@@ -3215,7 +3219,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                 if not isinstance(request, dict) or set(request) != {"campaignId"}:
                     raise WorkspaceError(422, "Pick a campaign that is in the plan.")
                 result = setup_campaign(home, request["campaignId"])
-                campaign_installs.look_again()
+                campaign_installs.look_again(picked=True)
             else:
                 if (not isinstance(request, dict) or request.keys() - {"startCampaigns", "leaveOut"}
                         or request.get("startCampaigns", False) is not False):
