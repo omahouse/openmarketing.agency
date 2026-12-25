@@ -41,7 +41,7 @@ const row = (id: string, name: string, more: Partial<ToolIntegration> = {}): Too
 const tools = (integrations: ToolIntegration[], connections: Record<string, boolean>, more: Partial<CampaignToolConnections> = {}): CampaignToolConnections =>
   ({ configured: true, revision: "a".repeat(64), connections, integrations, ...more });
 const connect = (setup: Parameters<typeof campaign>[0], initial?: CampaignToolConnections, props: Partial<ComponentProps<typeof ConnectStep>> = {}) =>
-  render(createElement(ConnectStep, { campaign: campaign(setup), initial, revision: "a".repeat(64), retrying: false, onSetUpAgain: noop, onReady: noop, ...props }));
+  render(createElement(ConnectStep, { campaign: campaign(setup), offerChannel: false, initial, revision: "a".repeat(64), retrying: false, onSetUpAgain: noop, onReady: noop, ...props }));
 
 test("OMA suggests the first campaign, and leaves the choice of a later one to the owner", () => {
   const pick = (later: boolean) => render(createElement(PickStep, {
@@ -52,6 +52,15 @@ test("OMA suggests the first campaign, and leaves the choice of a later one to t
   assert.equal(first.match(/>My pick</g)?.length, 1);
   assert.match(text(pick(true)), /^Which one do you want next\? You’ll see the first drafts/);
   assert.doesNotMatch(pick(true), /My pick/);
+});
+
+test("the owner picks from every campaign of the plan at once", () => {
+  const many = Array.from({ length: 8 }, (_, index) => ({ id: `idea-${index}`, name: `Campaign ${index}`, description: "", picked: false }));
+  const html = render(createElement(PickStep, {
+    ideas: many, pick: many[0], chosen: "idea-2", done: false, later: true, revising: false, onChoose: noop, onCustom: noop,
+  }));
+  assert.equal(html.match(/type="radio"/g)?.length, many.length);
+  assert.match(text(html), /Campaign 7 Custom campaign$/, "nothing between the last campaign and a custom one");
 });
 
 test("the setup ends with the running campaign and offers nothing more", () => {
@@ -76,6 +85,15 @@ test("while the plan is written, the apps the campaign always uses can be connec
     assert.match(text(html), /Last step\. I need the full plan first, because it says which tools the campaign uses\./);
     assert.doesNotMatch(html, /fc-tool"/);
   }
+});
+
+test("while the plan is written, OMA offers a channel to an owner who has none", () => {
+  const offer = /you can connect a channel, .* and talk to me there\. ?<[^>]*href="\/channels"[^>]*>Connect a channel</;
+  for (const setup of ["planning", "installing"] as const) {
+    assert.match(connect(setup, tools([], {}), { offerChannel: true }), offer);
+    assert.doesNotMatch(connect(setup, tools([], {}), { offerChannel: false }), /channel/, "one is connected");
+  }
+  assert.doesNotMatch(connect("installed", tools([row("gmail", "Gmail")], { gmail: false }), { offerChannel: true }), /channel/, "the plan is there, and so are its tools");
 });
 
 test("connecting everything only makes the campaign ready: the owner starts it", () => {

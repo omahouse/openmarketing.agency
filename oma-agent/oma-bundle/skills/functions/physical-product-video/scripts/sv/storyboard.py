@@ -46,7 +46,7 @@ KINDS = {
     "duo": Kind("two products come in from opposite edges and fill the frame", "a pair, two ranges", (2, 2)),
     "pile": Kind("products drop in and pile up until the frame is full", "the whole range, plenty", (1, 6), more=0, seconds=(2.4, 5.0)),
     "photo": Kind("a whole photo fills the frame, its layers moving apart", "people, places, the product in use", cut=False),
-    "clip": Kind("real footage fills the frame", "somebody using the product, life around it", (0, 0), cut=False),
+    "clip": Kind("footage fills the frame", "somebody using the product, life around it", (0, 0), cut=False),
     "snap": Kind("the small parts on the product fly in and snap on one by one", "charms, buttons, add-ons", seconds=(2.4, 6.0)),
     "word": Kind("one huge word, the product passing behind and in front of it", "the one word to remember", words=11, more=30),
     "split": Kind("two halves, each growing in turn", "this or that, before choosing", (2, 2), words=26, more=0, labels="must",
@@ -62,7 +62,7 @@ ACTIONS = {
     "dry": "drops dry in moving air and leaf shade", "avoid": "a hot sun is crossed out and shade comes over",
     "measure": "a ruler slides in under the product", "squeeze": "the product is pressed and springs back",
 }
-BOARD_FIELDS = ("format", "brand", "music", "scenes")
+BOARD_FIELDS = ("format", "brand", "generated", "music", "scenes")
 LABEL = 14  # characters
 ON_SCREEN_TWICE = 2  # a scene type may come back this often in a short video (3 times in a long one, a step as often as needed)
 

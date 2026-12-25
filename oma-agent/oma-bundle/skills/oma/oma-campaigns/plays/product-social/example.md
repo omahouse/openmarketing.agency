@@ -12,10 +12,10 @@ Ideas 68 (Reels), 89 (Shorts), 84 (product close-ups), 67 (carousels), 83 (video
 ```yaml
 id: product-social
 name: Product social
-description: Reels, Shorts, YouTube videos, carousels and images of the Hobblestow Roll 18, made from the brand's own photos and approved a day ahead.
+description: Reels, Shorts, YouTube videos, carousels and images of the Hobblestow Roll 18, made from the brand's own photos and a few generated scenes, and approved a day ahead.
 orchestrator: product-social__orchestrator
 agents: [product-social__orchestrator, product-social__writer, product-social__video-maker, product-social__publisher]
-integrations: [instagram, youtube, google-analytics]
+integrations: [instagram, youtube, gemini, google-analytics]
 integration_categories: ["social media accounts", "video & audio", analytics]
 goals:
   - People who cycle to work get to know the Roll 18 from its own pictures on Instagram and YouTube, and look up the next market date on the site; track views, watch time, saves and site visits, with targets after four weeks.
@@ -77,6 +77,7 @@ Closing: Which one is yours? + hobblestow.example
 - **The Short on Wednesday:** the same facts, a new cut. It opens on the word WAXED with roll-rust, uses another track and shows the seam. Title: "Does waxed canvas keep rain out? The Roll 18 bag". The description names hobblestow.example in words.
 - **A comment on Tuesday:** "How much and do you ship to Leeds?" Public reply: "Thanks for asking! Send us a message and we'll help you there." One private reply gives what the product facts hold. The reply log has both.
 - **TikTok, from week 5:** Hobblestow connects its app with hobblestow.example verified. The site shows 6 of the photos, so the first photo post is "What fits in 18 litres?" with 4 of them by their links. The site is not on GitHub, so no TikTok videos are made, and the review note says so once.
+- **Generated:** Thursday's carousel opens on a street in the rain, made with Gemini's image tool in the grey light of the brand's photos. Every page that shows the bag has the brand's own photo of it. The caption ends with "Made with AI."
 - **Not made:** "How the Roll 18 is made". The record says who sews it, but has no photos of the work. The card asks for three.
 
 ## The same play for other brands
