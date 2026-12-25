@@ -126,7 +126,7 @@ function Tools({ campaign, drawing, initial, appLogin, badges, savedRevision, on
           <button type="button" className="fc-tool" data-add="" onClick={() => setAdding(true)}>
             <span className="fc-tool-logo"><Plus size={22} strokeWidth={1.8} aria-hidden="true" /></span>
             <strong>Add tools</strong>
-            <span className="fc-tool-note">Connect any app in Composio</span>
+            <span className="fc-tool-note">Connect any app</span>
           </button>
         </div>
       )}
