@@ -1,7 +1,8 @@
 """Launch assets (contract 7): capture, render, assemble, measure and gate the images and videos of a launch.
 
 Usage:
-  python3 -I launch_assets.py capture SPEC.json OUTDIR     the brand's own pages as a visitor sees them, and manifest.json
+  python3 -I launch_assets.py capture SPEC.json OUTDIR     the brand's own pages as a visitor sees them, whole and in parts, and manifest.json
+  python3 -I launch_assets.py parts SPEC.json SHOT_ID      what can be taken by itself on that shot's page, and the words that name it
   python3 -I launch_assets.py render SPEC.json OUTDIR      gallery slides and thumbnail, or social cards, as PNG
   python3 -I launch_assets.py assemble SPEC.json OUT.mp4   a 9:16 short video from cards and clips, and cover.jpg
   python3 -I launch_assets.py vertical FILM.mp4 OUT.mp4    the 9:16 cut of a 16:9 film
@@ -267,18 +268,20 @@ const banner = (press, tried = []) => {
   }
   return every('iframe').some((f) => /consent|cookie|sp_message/i.test(`${f.id} ${f.title} ${f.name} ${f.src}`)) ? { button: null } : null;
 };
+/** The smallest thing that says `what`, or the first that css=… names. `among`: the things to look through, each with its words.
+ *  `here`: when several say it, one that is on the screen now. */
+const heard = (q) => every(q).map((e) => [e, says(e).map((t) => t.toLowerCase())]);
+const find = (what, among, here) => {
+  if (what.startsWith('css=')) return every(what.slice(4))[0];
+  const want = tidy(what).toLowerCase();
+  const hit = (same) => among.filter(([, words]) => words.some((t) => (same ? t === want : t.includes(want)))).map(([e]) => e);
+  const all = hit(true).length ? hit(true) : hit(false);
+  const near = all.filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; });
+  return (here && near.length ? near : all).sort((a, b) => tidy(a.innerText).length - tidy(b.innerText).length || (a.contains(b) ? 1 : b.contains(a) ? -1 : 0))[0];
+};
 /** Bring something into view and say where its middle is. To press or type into: a control; to look at: anything, near the top. */
 const place = (what, press) => {
-  let found;
-  if (what.startsWith('css=')) found = every(what.slice(4));
-  else {
-    const want = tidy(what).toLowerCase();
-    const all = every(press ? 'button, a, input, textarea, select, label, summary, [role], [onclick], [contenteditable]' : '*');
-    const hit = (same) => all.filter((e) => says(e).some((t) => (same ? t.toLowerCase() === want : t.toLowerCase().includes(want))));
-    found = hit(true).length ? hit(true) : hit(false);
-    found.sort((a, b) => tidy(a.innerText).length - tidy(b.innerText).length);
-  }
-  const e = found[0];
+  const e = find(what, heard(press ? 'button, a, input, textarea, select, label, summary, [role], [onclick], [contenteditable]' : '*'), press);
   if (!e) return null;
   e.scrollIntoView({ block: press ? 'center' : 'start', behavior: 'instant' });
   if (!press) {
@@ -287,6 +290,148 @@ const place = (what, press) => {
   }
   const r = e.getBoundingClientRect();
   return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+};
+/** Does it paint a box of its own: a card, a field, a button, a picture? */
+const clear = (c) => /^(transparent|rgba\(.+, 0\))$/.test(c);
+const paints = (e) => {
+  const s = getComputedStyle(e);
+  return /^(img|video|canvas|svg|button|input|textarea|select)$/i.test(e.tagName) || s.backgroundImage !== 'none' || !clear(s.backgroundColor)
+    || s.boxShadow !== 'none' || (parseFloat(s.borderTopWidth) > 0 && parseFloat(s.borderLeftWidth) > 0 && !clear(s.borderTopColor));
+};
+/** The part of the page that says `what`: the box its words stand in. css=… names it exactly. */
+const partOf = (what, among) => {
+  let e = find(what, among, true);
+  if (!what.startsWith('css=')) while (e && e !== document.body && !paints(e)) e = e.parentElement ?? e.getRootNode().host;
+  return e === document.body ? undefined : e;
+};
+const boxed = (r) => ({ x: r.x, y: r.y, w: r.width, h: r.height });
+const px = (v) => parseFloat(v) || 0;
+const alpha = (c) => (clear(c) ? 0 : parseFloat((c.match(/(?:\/|rgba\([^,]+,[^,]+,[^,]+,)\s*([\d.]+)\)$/) ?? [0, 1])[1]));
+/** The ground for a part whose own is see-through, so it looks anywhere as it does on its page: the first full colour behind it. */
+const groundFor = (e) => {
+  const s = getComputedStyle(e), edged = s.boxShadow !== 'none' || (px(s.borderTopWidth) > 0 && px(s.borderLeftWidth) > 0 && !clear(s.borderTopColor));
+  if (/^(img|video|canvas|svg)$/i.test(e.tagName) || s.backgroundImage !== 'none' || alpha(s.backgroundColor) === 1 || !(alpha(s.backgroundColor) || edged)) return '';
+  let at = e.parentElement;
+  while (at && alpha(getComputedStyle(at).backgroundColor) < 1) at = at.parentElement;
+  return `[data-part] { background: linear-gradient(${s.backgroundColor}, ${s.backgroundColor}), ${at ? getComputedStyle(at).backgroundColor : '#fff'} !important }`;
+};
+/** How round its corners show, its own or those of the box of its size that cuts it. None for a thing that is no filled box. */
+const roundOf = (e) => {
+  const r = e.getBoundingClientRect(), half = Math.min(r.width, r.height) / 2, own = getComputedStyle(e);
+  if (!/^(img|video|canvas)$/i.test(e.tagName) && own.backgroundImage === 'none' && clear(own.backgroundColor)) return null;
+  let most = 0;
+  for (let at = e; at && at !== document.body; at = at.parentElement) {
+    const b = at.getBoundingClientRect(), s = getComputedStyle(at);
+    if (Math.abs(b.x - r.x) + Math.abs(b.y - r.y) + Math.abs(b.width - r.width) + Math.abs(b.height - r.height) > 6) break;
+    if (at === e || s.overflow !== 'visible') most = Math.max(most, px(s.borderTopLeftRadius) * (s.borderTopLeftRadius.includes('%') ? half / 50 : 1));
+  }
+  return Math.min(most, half);
+};
+/** The size most of its letters are set in. */
+const mostly = (e) => {
+  const n = new Map(), add = (x, t) => { const k = px(getComputedStyle(x).fontSize); if (k && t.trim()) n.set(k, (n.get(k) ?? 0) + t.trim().length); };
+  const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) if (t.parentElement.checkVisibility()) add(t.parentElement, t.data);
+  [e, ...e.querySelectorAll('input, textarea')].forEach((x) => x.matches('input, textarea') && add(x, x.value || x.placeholder || ''));
+  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+};
+const FIELD = 'textarea, [contenteditable=""], [contenteditable=true], input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color], [type=button], [type=submit], [type=reset], [type=image], [type=hidden])';
+/** Where words stand on the page and what they are set in, for a film that writes its own there. */
+const typeOf = (e) => {
+  const s = getComputedStyle(e), size = px(s.fontSize);
+  let line = px(s.lineHeight) || size * 1.2, at;
+  if (e.matches(FIELD)) {
+    const host = e.matches('input, textarea') ? e : e.firstElementChild ?? e, h = host.getBoundingClientRect(), t = getComputedStyle(host);
+    const x = h.x + px(t.borderLeftWidth) + px(t.paddingLeft), y = h.y + px(t.borderTopWidth) + px(t.paddingTop);
+    at = { x, y, w: h.right - px(t.borderRightWidth) - px(t.paddingRight) - x, h: e.getBoundingClientRect().bottom - px(s.borderBottomWidth) - px(s.paddingBottom) - y };
+    if (e.matches('input')) line = at.h; // one line, in the middle of its field
+  } else {
+    const q = document.createRange();
+    q.selectNodeContents(e);
+    at = boxed(q.getBoundingClientRect());
+    const rows = Math.max(1, Math.round((at.h - size) / line) + 1);
+    if (rows === 1) line = at.h;
+    else at = { ...at, y: at.y - (rows * line - at.h) / 2, h: rows * line };
+  }
+  return { ...at, line, size, weight: +s.fontWeight || 400, spacing: px(s.letterSpacing), color: s.color, align: s.textAlign === 'center' ? 'center' : /^(right|end)$/.test(s.textAlign) ? 'right' : 'left',
+    font: s.fontFamily.split(',')[0].replace(/["']/g, ''), field: e.matches(FIELD) };
+};
+/** Take words out of a part: `true` is every field in it, words are the thing in it that says them. */
+const empty = (e, which) => {
+  const all = which === true ? [e, ...e.querySelectorAll('*')].filter((x) => x.matches(FIELD))
+    : [which].flat().map((w) => find(String(w), heard('*').filter(([x]) => e.contains(x))));
+  if (!all.length || all.includes(undefined)) return null;
+  const o = e.getBoundingClientRect();
+  const out = all.map((x) => { const t = typeOf(x); return { ...t, x: t.x - o.x, y: t.y - o.y, words: tidy(x.value ?? x.innerText).slice(0, 160) }; });
+  all.forEach((x) => { x.dataset.partBlank = getComputedStyle(x).webkitBackgroundClip === 'text' ? 'clip' : ''; });
+  return out;
+};
+/** Leave one part of the page and take the rest away: what is round it is hidden, what it stands on is clear. `blank`: words to take
+ *  out of it, for the film to write there. */
+const alone = (what, blank) => {
+  const e = partOf(what, heard('*'));
+  if (!e) return null;
+  const stood = boxed(e.getBoundingClientRect()), ground = groundFor(e), out = blank ? empty(e, blank) : [];
+  if (!out) return { missing: true };
+  const style = document.head.appendChild(document.createElement('style'));
+  style.dataset.partStyle = '';
+  style.textContent = `[data-part-off], [data-part-off] *, [data-part-way]::before, [data-part-way]::after { visibility: hidden !important; transition: none !important }
+    [data-part-way] { background: none !important; border-color: transparent !important; box-shadow: none !important; backdrop-filter: none !important; transition: none !important }
+    [data-part] { box-shadow: none !important }
+    [data-part] textarea, textarea[data-part] { resize: none !important; scrollbar-width: none !important }
+    [data-part-blank], [data-part-blank] *, [data-part-blank]::before, [data-part-blank]::after, [data-part-blank]::placeholder {
+      color: transparent !important; -webkit-text-fill-color: transparent !important; caret-color: transparent !important; text-shadow: none !important; transition: none !important }
+    [data-part-blank=clip] { background: none !important }
+    ${ground}`;
+  e.dataset.part = '';
+  for (let at = e; at !== document.documentElement && at.parentElement; at = at.parentElement) {
+    for (const other of at.parentElement.children) if (other !== at && 'dataset' in other) other.dataset.partOff = '';
+    at.parentElement.dataset.partWay = '';
+  }
+  e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+  return { stood, words: tidy(says(e).join(' ')).slice(0, 160), blank: out };
+};
+/** Where the part is now, and how many of its own pixels a picture of it has: words and shapes are sharp at any size, a photo is not. */
+const cut = () => {
+  const e = document.querySelector('[data-part]'), r = e.getBoundingClientRect(), v = window.visualViewport;
+  const photos = [e, ...e.querySelectorAll('img, canvas, video')].filter((p) => /^(img|canvas|video)$/i.test(p.tagName) && !/\.svg($|[?#])|^data:image\/svg/i.test(p.currentSrc ?? ''));
+  const own = photos.map((p) => [p, p.getBoundingClientRect()]).filter(([, b]) => b.width * b.height > r.width * r.height * 0.5)
+    .map(([p, b]) => (p.naturalWidth || p.videoWidth || p.width) / b.width).filter((k) => k > 0);
+  return { x: r.x + v.pageLeft, y: r.y + v.pageTop, width: r.width, height: r.height, sharp: Math.min(4, 3200 / Math.max(r.width, r.height), ...own),
+    inside: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth, round: roundOf(e), text: mostly(e) };
+};
+const together = (x, y) => {
+  document.querySelectorAll('[data-part-style]').forEach((s) => s.remove());
+  document.querySelectorAll('[data-part], [data-part-off], [data-part-way], [data-part-blank]').forEach((e) => ['part', 'partOff', 'partWay', 'partBlank'].forEach((k) => delete e.dataset[k]));
+  window.scrollTo({ left: x, top: y, behavior: 'instant' });
+};
+const css = (e) => {
+  const tag = e.tagName.toLowerCase(), one = (q) => document.querySelectorAll(q).length === 1;
+  if (e.id && !/^(:|_r_|radix|headless|react-)/i.test(e.id) && one(`#${CSS.escape(e.id)}`)) return `#${CSS.escape(e.id)}`; // not one made up anew for each visit
+  const file = tag === 'img' && (e.currentSrc || e.src).split(/[?#]/)[0].split('/').pop();
+  if (file && file.length < 60 && one(`img[src*=${JSON.stringify(file)}]`)) return `img[src*=${JSON.stringify(file)}]`;
+  for (const a of ['data-testid', 'aria-label', 'alt', 'name']) {
+    const q = `${tag}[${a}=${JSON.stringify(e.getAttribute(a) ?? '')}]`;
+    if (e.getAttribute(a)?.length < 60 && one(q)) return q;
+  }
+  const up = e.parentElement;
+  return up ? `${up === document.body ? 'body' : css(up)} > ${tag}:nth-of-type(${[...up.children].filter((c) => c.tagName === e.tagName).indexOf(e) + 1})` : tag;
+};
+/** What can be taken by itself on the screen as it stands: its cards, fields, buttons and pictures, largest first, each with what names it. */
+const parts = () => {
+  const among = heard('*');
+  const on = every('*').filter((e) => paints(e) && e !== document.body && e !== document.documentElement).map((e) => [e, e.getBoundingClientRect()])
+    .filter(([e, r]) => ((r.width >= 40 && r.height >= 24) || (r.height >= 14 && e.matches('button, input, select, [role=button]'))) && r.bottom > 20 && r.top < innerHeight - 20 && r.width * r.height < innerWidth * innerHeight * 0.85);
+  const same = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.width - b.width) + Math.abs(a.height - b.height) < 12;
+  const name = (e) => {
+    const lines = [...says(e), ...(e.innerText ?? '').split('\n').map(tidy)].filter((t) => t.length > 1 && t.length < 60);
+    return lines.find((t) => partOf(t, among) === e) ?? `css=${css(e)}`;
+  };
+  return on.filter(([, r], i) => !on.slice(0, i).some(([, b]) => same(r, b))).sort(([, a], [, b]) => b.width * b.height - a.width * a.height).slice(0, 45).map(([e, r]) => {
+    // several things in the same place, one inside the other: the one with the shortest name
+    const names = on.filter(([, b]) => same(r, b)).map(([one]) => name(one)).sort((a, b) => a.length - b.length);
+    return { name: names[0], w: Math.round(r.width), h: Math.round(r.height), words: tidy(says(e)[0]).slice(0, 70), tag: e.tagName.toLowerCase() };
+  });
 };
 """
 SIGN_IN_RE = re.compile(r"(^|/)(log-?in|sign-?in|sign-?up|auth|register)(/|$)", re.I)
@@ -447,18 +592,49 @@ class Tab:
             if kind != "scroll_to":
                 for press in ("mousePressed", "mouseReleased"):
                     self.call("Input.dispatchMouseEvent", type=press, x=at["x"], y=at["y"], button="left", clickCount=1)
-            if kind == "type":
-                self.call("Input.insertText", text=step["type"])
+            if kind == "type":  # in place of what stands there, as a person would
+                self.js("(document.activeElement.select?.(), document.activeElement.isContentEditable && document.execCommand('selectAll'))")
+                if step["type"]:
+                    self.call("Input.insertText", text=step["type"])
+                else:
+                    self.js("document.execCommand('delete')")
         time.sleep(0.8)
         self.loaded()
 
-    def picture(self, out):
+    def picture(self, out, **how):
         with open(out, "wb") as f:
-            f.write(base64.b64decode(self.call("Page.captureScreenshot", 60, format="png")["data"]))
+            f.write(base64.b64decode(self.call("Page.captureScreenshot", 60, format="png", **how)["data"]))
+
+    def part(self, what, out, blank=None):
+        """One part of the page by itself, on a clear ground, up to four times its size on the page. Returns where it stood on the
+        screen, what it says and, in the picture's own pixels, its corners, its letters and the words taken out of it."""
+        x, y = self.js("[scrollX, scrollY]")
+        got = self.js(f"alone({json.dumps(str(what))}, {json.dumps(blank)})")
+        if not got:
+            raise PageError(f"nothing on the page says {what!r}: `parts` lists what is there")
+        try:
+            if got.get("missing"):
+                raise PageError(f"{what!r} has no field to empty" if blank is True else f"nothing in {what!r} says {blank!r}, so it can't be taken out")
+            time.sleep(0.5)  # what has just come into view loads
+            self.loaded(8)
+            at = self.js("cut()")
+            if at["width"] < 8 or at["height"] < 8:
+                raise PageError(f"{what!r} is {at['width']:.0f} x {at['height']:.0f} px: name the thing round it")
+            self.call("Emulation.setDefaultBackgroundColorOverride", color={"r": 0, "g": 0, "b": 0, "a": 0})
+            box = {k: at[k] for k in ("x", "y", "width", "height")}
+            self.picture(out, clip={**box, "scale": max(0.5, at["sharp"] / 2)}, captureBeyondViewport=not at["inside"])
+            k = (image_size(out)[1] or (0, 0))[0] / at["width"]
+            got["radius"] = None if at["round"] is None else round(at["round"] * k)
+            got["text"] = round(at["text"] * k, 1) if at["text"] else None
+            got["blank"] = [{n: round(v * k, 1) if n in ("x", "y", "w", "h", "line", "size", "spacing") else v for n, v in b.items()} for b in got["blank"]]
+        finally:
+            self.call("Emulation.setDefaultBackgroundColorOverride")
+            self.js(f"together({x}, {y})")
+        return got
 
 
 def take(tab, shot, site, out, met):
-    """One capture, as a visitor sees the page. Returns what is worth saying about it."""
+    """One capture, as a visitor sees the page (`out`: where to; none: only go there). Returns what is worth saying about it."""
     url, steps, notes = shot["url"], shot.get("do") or [], []
     tab.open(url, shot.get("viewport") or (1280, 800), shot.get("dark"))
     time.sleep(int(shot.get("wait_ms") or 3000) / 1000)
@@ -484,7 +660,8 @@ def take(tab, shot, site, out, met):
         if (SIGN_IN_RE.search(here.path) and not SIGN_IN_RE.search(asked.path)) or (not steps and not here.path.strip("/")):
             raise PageError(f"{url} sends a visitor to {now}: it needs a sign-in, or it has moved")
         notes.append(f"it became {now}")
-    tab.picture(out)
+    if out:
+        tab.picture(out)
     return notes
 
 
@@ -492,7 +669,8 @@ def on_site(host, site):
     return bool(host) and (host == site or host.endswith("." + site))
 
 
-def cmd_capture(spec_path, outdir):
+def listed(spec_path):
+    """The spec, its site and its shots, all of them pages of the brand's own."""
     spec = load(spec_path)
     site = urlparse(spec.get("site") or "").hostname or ""
     if not site:
@@ -501,10 +679,37 @@ def cmd_capture(spec_path, outdir):
     for shot in shots:
         if not on_site(urlparse(shot.get("url") or "").hostname, site):
             fail(f"{shot.get('id')}: {shot.get('url')} is not on {site}; capture only the brand's own pages.")
+    return spec, site, shots
+
+
+def cmd_parts(spec_path, shot_id):
+    _, site, shots = listed(spec_path)
+    shot = next((s for s in shots if s.get("id") == shot_id), None) or fail(f"no shot {shot_id!r} in the spec")
+    try:
+        with Tab() as tab:
+            take(tab, shot, site, None, set())
+            for p in tab.js("parts()"):
+                print(f"{p['w']:5} x {p['h']:<5} {p['tag']:9} {json.dumps(p['name'], ensure_ascii=False)}" + (f"   says: {p['words']}" if p["name"].startswith("css=") and p["words"] else ""))
+    except PageError as e:
+        fail(f"{e}")
+    print("Name the ones you want in the shot's `parts`: {\"its id\": \"the words or css= above\"}.")
+
+
+def cmd_capture(spec_path, outdir):
+    spec, site, shots = listed(spec_path)
     os.makedirs(outdir, exist_ok=True)
     manifest_path = os.path.join(outdir, "manifest.json")
     manifest = load(manifest_path) if os.path.exists(manifest_path) else {"site": spec["site"], "shots": []}
     known, missed, met = {s["id"]: s for s in manifest["shots"]}, [], set()
+
+    def keep(name, out, shot, **about):
+        size = image_size(out)[1] or (None, None)
+        known[name] = {"id": name, "url": shot["url"], "file": f"{name}.png", "width": size[0], "height": size[1], **about,
+                       "source": "chromium", "pii_checked": False, "taken_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                       **({"do": shot["do"]} if shot.get("do") else {})}
+        manifest["shots"] = list(known.values())  # saved after each one: a page that fails costs only itself
+        dump(manifest, manifest_path)
+
     try:
         with Tab() as tab:
             for shot in shots:
@@ -516,20 +721,31 @@ def cmd_capture(spec_path, outdir):
                 except PageError as e:
                     missed.append(f"{shot['id']}: {e}")
                     continue
-                _, size = image_size(out)
-                known[shot["id"]] = {"id": shot["id"], "url": shot["url"], "file": f"{shot['id']}.png", "kind": "screen",
-                                     "width": size[0] if size else None, "height": size[1] if size else None,
-                                     "what": shot.get("what"), "source": "chromium", "pii_checked": False,
-                                     "taken_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                                     **({"do": shot["do"]} if shot.get("do") else {})}
-                manifest["shots"] = list(known.values())  # saved after each one: a page that fails costs only itself
-                dump(manifest, manifest_path)
-                print("; ".join([f"{shot['id']}: {out} {size}", *notes]))
+                keep(shot["id"], out, shot, kind="screen", what=shot.get("what"))
+                print("; ".join([f"{shot['id']}: {out} {image_size(out)[1]}", *notes]))
+                for name, want in (shot.get("parts") or {}).items():
+                    what, blank = (want.get("take"), want.get("blank")) if isinstance(want, dict) else (want, None)
+                    out = os.path.abspath(os.path.join(outdir, f"{name}.png"))
+                    try:
+                        got = tab.part(what, out, blank)
+                    except BrowserGone:
+                        raise
+                    except PageError as e:
+                        missed.append(f"{name}: {e}")
+                        continue
+                    stood = {k: round(v * 2) for k, v in got["stood"].items()}  # in the screen's own pixels, twice the page's
+                    keep(name, out, shot, kind="part", what=what, of=shot["id"], box=stood, says=got["words"], radius=got["radius"], text=got["text"],
+                         **({"blank": got["blank"]} if got["blank"] else {}))
+                    w, h = image_size(out)[1] or (0, 0)
+                    reads = f", its words read from {int(24 * w / got['text']) + 1} px" if got["text"] else ""
+                    print(f"  {name}: {out} {w} x {h}: sharp up to {int(w * 1.15)} px wide in a film{reads}; says: {got['words'][:80]}")
+                    for b in got["blank"]:
+                        print(f"    taken out: {b['words'][:60]!r}, {b['size']} px letters in {b['w']:.0f} x {b['h']:.0f} px")
     except BrowserGone as e:
         fail(f"{e}")
     print(f"manifest: {manifest_path} ({len(manifest['shots'])} shots). Look at each one, then set pii_checked.")
     if missed:
-        fail("\n".join([f"{len(missed)} of {len(shots)} not taken:", *missed]))
+        fail("\n".join([f"{len(missed)} of {len(shots) + sum(len(s.get('parts') or {}) for s in shots)} not taken:", *missed]))
 
 
 # --------------------------------------------------------------------------------------------- render
@@ -998,6 +1214,9 @@ def gate_capture(g, spec, outdir, shots, manifest):
         if s.get("kind") == "clip":
             if info.get("codec") != "h264" or (info.get("seconds") or 0) < 2:
                 g.F("place", cid, f"a clip must be H.264 and 2 seconds or longer: {info.get('codec')}, {info.get('seconds')} s")
+        elif s.get("kind") == "part":
+            if not s.get("blank") and (spread(s["path"]) or 0) < 1:
+                g.F("real", cid, "blank: this part did not draw (wait longer, or name the thing round it)")
         else:
             if (info.get("width") or 0) < 2000:
                 g.F("place", cid, f"{info.get('width')} px wide; capture at twice the scale (2,000 px or more)")
@@ -1328,6 +1547,9 @@ def main():
         p = sub.add_parser(name)
         for a in args:
             p.add_argument(a)
+    p = sub.add_parser("parts")
+    p.add_argument("spec")
+    p.add_argument("shot")
     p = sub.add_parser("measure")
     p.add_argument("files", nargs="+")
     p = sub.add_parser("check")
@@ -1348,6 +1570,8 @@ def main():
     a = ap.parse_args()
     if a.cmd == "capture":
         cmd_capture(a.spec, a.outdir)
+    elif a.cmd == "parts":
+        cmd_parts(a.spec, a.shot)
     elif a.cmd == "render":
         cmd_render(a.spec, a.outdir)
     elif a.cmd == "assemble":
