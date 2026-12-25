@@ -225,6 +225,9 @@ def test_status_keeps_install_incomplete_if_a_listed_role_is_missing(bundle, cap
     assert status["required_roles"]["publisher"] == {
         "profile": "demo__publisher", "state": "missing_or_miswired_profile",
     }
+    assert main(["install", "demo"]) == 1, "it was installed once, so what is missing now was not left by a cut-off install"
+    assert "incomplete installation" in capsys.readouterr().err
+    assert not (home / "profiles/demo__publisher").exists()
 
 
 def test_campaign_integration_candidates_use_brand_evidence(bundle, capsys):
@@ -2788,7 +2791,7 @@ def test_legacy_versions_do_not_affect_provisioning(bundle, capsys):
     assert all(read_mapping(path)["version"] == "9.9.9" for path in (campaign, agent))
 
 
-def test_interrupted_provisioning_is_recorded_in_campaign_config(bundle, capsys, monkeypatch):
+def test_interrupted_provisioning_is_recorded_and_installing_again_finishes_it(bundle, capsys, monkeypatch):
     from hermes_cli.oma_campaigns import install as provisioning
     from hermes_cli.oma_campaigns.source import read_mapping
 
@@ -2812,9 +2815,18 @@ def test_interrupted_provisioning_is_recorded_in_campaign_config(bundle, capsys,
     assert status["state"] == "incomplete"
     assert status["present_profiles"] == ["demo__orchestrator"]
     assert main(["install", "demo"]) == 1
-    assert "incomplete installation" in capsys.readouterr().err
+    assert "Worker could not be provisioned" in capsys.readouterr().err
     assert config.read_bytes() == original
     assert not (home / "profiles" / "demo__worker").exists()
+
+    # Once nothing stops it, it goes on from there: what was made stays, and only the rest is added.
+    added = []
+    monkeypatch.setattr(provisioning, "provision_profile",
+                        lambda request, **kwargs: added.append(request.name) or provision(request, **kwargs))
+    assert main(["install", "demo"]) == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "installed"
+    assert "demo__orchestrator" not in added and {"demo__worker", "demo__analyst"} <= set(added)
+    assert read_mapping(config)["installation_state"] == "installed"
 
 
 def test_list_ignores_legacy_installation_state(bundle, capsys):

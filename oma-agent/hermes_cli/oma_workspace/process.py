@@ -9,7 +9,7 @@ RUNTIME_ENV = ("PATH", "HOME", "USER", "LOGNAME", "HERMES_HOME", "HERMES_DIR", "
                "LC_ALL", "XDG_RUNTIME_DIR", "VIRTUAL_ENV", "OMA_EXTERNAL_MCP_ENDPOINTS_FILE")
 
 
-def run_campaign_command(root, command, env, *, payload=None, stdout=subprocess.DEVNULL, returncodes=(0,)):
+def run_campaign_command(root, command, env, *, payload=None, stdout=subprocess.DEVNULL, returncodes=(0,), timeout=60):
     # Kill the launcher and its worker together before releasing the edit lock on timeout.
     with subprocess.Popen(
         command, cwd=root.parent, start_new_session=True,
@@ -19,9 +19,9 @@ def run_campaign_command(root, command, env, *, payload=None, stdout=subprocess.
     ) as runner:
         try:
             if payload is None:
-                status = runner.wait(timeout=60)
+                status = runner.wait(timeout=timeout)
             else:
-                runner.communicate(input=payload, timeout=60)
+                runner.communicate(input=payload, timeout=timeout)
                 status = runner.returncode
         except subprocess.TimeoutExpired:
             try:

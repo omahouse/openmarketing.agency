@@ -5,10 +5,12 @@ real Kanban fence, it refuses every call from a card worker's commands (``HERMES
 """
 
 import hashlib
+import importlib.util
 import json
 import os
 import re
 from pathlib import Path
+import shutil
 import stat
 import subprocess
 import sys
@@ -638,6 +640,75 @@ def test_a_campaign_is_installed_when_its_own_card_is_done(board):
     assert _state(board)["provisioned"] == {"listings": "draft"}, "picking a failed campaign tries it again"
     again = json.loads(run("provision", str(home), "--when-ready", worker=False))
     assert [c["id"] for c in again["campaigns"]] == ["seo"]
+
+
+@pytest.mark.platforms("posix")
+def test_the_next_campaign_can_be_picked_while_one_is_installed(board, monkeypatch):
+    """Installing takes minutes. The owner's pick used to wait for all of it, and ran out of time."""
+    run, home = board.run, board.home
+    _plan(board, "listings", "seo")
+    run("setup", str(home), "listings", worker=False)
+    board.finish("Campaign 1: agents and plan")
+    record = home / "oma/campaigns/listings/config.yaml"
+    _write(home / "oma/staging/listings.yaml", YAML(typ="safe").load(record.read_text()))
+    spec = importlib.util.spec_from_file_location("onboarding_board_under_test", board.script)
+    script = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, script)
+    spec.loader.exec_module(script)
+    for name in ("PATH", "FAKE_KANBAN_STATE"):
+        monkeypatch.setenv(name, board.env[name])
+
+    def campaign(_home, action, *_args):
+        if action == "install":
+            picked = subprocess.run([sys.executable, str(board.script), "setup", str(home), "seo"], capture_output=True,
+                                    text=True, env={**board.env, "HERMES_HOME": str(home)}, timeout=60, check=False)
+            assert picked.returncode == 0, picked.stderr
+        return {"state": "installed", "lifecycle_state": "paused"}
+
+    monkeypatch.setattr(script, "_campaign", campaign)
+    assert script.main(["provision", str(home), "--when-ready"]) == 0
+    state = _state(board)
+    assert [entry["campaign"] for entry in state["setup"]] == ["listings", "seo"], "the pick is not lost"
+    assert state["provisioned"] == {"listings": "installed"} and not state["launching_campaigns"]
+    assert state["provisioning_job"] == "job_1" and board.cron()[-1][0] == "create", "its installation stays scheduled"
+
+
+@pytest.mark.platforms("posix")
+def test_trying_again_finishes_an_installation_that_was_cut_off(board):
+    """A limit or a restart can stop it between two agents, which left a campaign that nothing would install any more."""
+    run, home = board.run, board.home
+    board.env.update(HERMES_KANBAN_HOME=str(home), HERMES_DISABLE_LAZY_INSTALLS="1")
+    for name in ("HERMES_KANBAN_DB", "HERMES_KANBAN_BOARD"):
+        board.env.pop(name, None)
+    _plan(board, "listings")
+    run("setup", str(home), "listings", worker=False)
+    board.finish("Campaign 1: agents and plan")
+    record = home / "oma/campaigns/listings/config.yaml"
+    yaml = YAML(typ="safe")
+    _write(home / "oma/staging/listings.yaml", {**yaml.load(record.read_text()), "model": "provider/test-model",
+                                                "plans": ["List the product in the free directories."]})
+    for role in ("orchestrator", "publisher"):
+        owner = home / "oma/agents" / f"listings__{role}"
+        _write(owner / "config.yaml", {"id": owner.name, "campaign_id": "listings", "name": role.title(),
+                                        "description": "Prepare the listings.", "agent": {"enabled_toolsets": ["file", "kanban"]}})
+        (owner / "SOUL.md").write_text(f"Prepare the listings as the {role}.\n")
+    first = json.loads(run("provision", str(home), "--when-ready", worker=False))
+    assert first["complete"], first
+
+    # As it stands when it is cut off: the lead is made, the publisher isn't.
+    lead = (home / "profiles/listings__orchestrator").stat().st_ino
+    shutil.rmtree(home / "profiles/listings__publisher")
+    _write(record, {**yaml.load(record.read_text()), "installation_state": "installing"})
+    _write(home / "oma/brand/.onboarding.yaml", {**_state(board), "launching_campaigns": ["listings"],
+                                                 "provisioned": {"listings": "incomplete"}, "provision_errors": {"listings": "Cut off."}})
+    run("setup", str(home), "listings", worker=False)
+    again = json.loads(run("provision", str(home), "--when-ready", worker=False))
+    assert again["complete"] and "error" not in again["campaigns"][0], again
+    assert yaml.load(record.read_text())["installation_state"] == "installed"
+    assert (home / "profiles/listings__publisher/config.yaml").is_file()
+    assert (home / "profiles/listings__orchestrator").stat().st_ino == lead, "an agent that was made already stays"
+    state = _state(board)
+    assert (state["provisioned"], state["provision_errors"], state["launching_campaigns"]) == ({"listings": "installed"}, {}, [])
 
 
 @pytest.mark.parametrize("state, cards, expected", [

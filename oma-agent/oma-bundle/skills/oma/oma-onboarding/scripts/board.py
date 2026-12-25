@@ -42,6 +42,7 @@ stage's check; cards carry idempotency keys, so each command is safe to run agai
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 import datetime as dt
@@ -168,6 +169,18 @@ def _dump(path: Path, data: dict) -> None:
         temp.unlink()
         raise SystemExit(f"ERROR: {path.name} would not read back as YAML; the saved copy was kept") from None
     temp.replace(path)
+
+
+def _state_lock(graph: Graph):
+    return skill_file_lock(graph.state_path.with_suffix(".lock"))
+
+
+def _change(graph: Graph, change: Callable[[dict], dict]) -> dict:
+    """Read the saved plan, change it and save it, all under its lock, so nothing saved meanwhile is lost."""
+    with _state_lock(graph):
+        state = change(_load(graph.state_path))
+        _dump(graph.state_path, state)
+        return state
 
 
 DESCRIPTION_LIMIT = 2000
@@ -1031,11 +1044,15 @@ def _install(graph: Graph, cid: str) -> dict:
     record = home / "oma" / "campaigns" / cid / "config.yaml"
     definition = home / "oma" / "staging" / f"{cid}.yaml"
     saved = _load(record)
-    state = _load(graph.state_path)
-    pending = set(state.get("launching_campaigns") or ())
+    pending = cid in (_load(graph.state_path).get("launching_campaigns") or ())
     if saved.get("installation_state") or "kanban_board" in saved:
         status = _campaign(home, "status", cid)
         error = status.get("error")
+        if status.get("state") == "incomplete" and saved.get("installation_state") == "installing":
+            # Cut off before it was done, such as by a restart: installing it again goes on from there.
+            error = _campaign(home, "install", cid).get("error")
+            status = _campaign(home, "status", cid)
+            error = error or status.get("error")
     else:
         draft = record.is_file()
         if not definition.is_file():
@@ -1051,23 +1068,28 @@ def _install(graph: Graph, cid: str) -> dict:
 
         # Persist intent before installation so a retry can distinguish a paused new campaign
         # from a pre-existing one an operator paused.
-        pending.add(cid)
-        _dump(graph.state_path, {**state, "launching_campaigns": sorted(pending)})
+        pending = True
+        _change(graph, lambda state: _launching(state, cid, True))
         status = _campaign(home, "install", cid) if draft else _campaign(home, "create", str(definition))
         error = status.get("error")
         if error:
             status = _campaign(home, "status", cid)
     if status.get("state") == "incomplete" and not error:
         error = f"Campaign {cid!r} has an incomplete installation; repair its board and profiles before retrying"
-    if cid in pending and status.get("state") == "installed" and not error:
+    if pending and status.get("state") == "installed" and not error:
         if status.get("lifecycle_state") != "resumed":
             error = _campaign(home, "sync", cid).get("error")
         if not error:
-            pending.remove(cid)
-            _dump(graph.state_path, {**_load(graph.state_path), "launching_campaigns": sorted(pending)})
+            _change(graph, lambda state: _launching(state, cid, False))
     return {"id": cid, "state": status.get("state", "unknown"), "lifecycle": status.get("lifecycle_state"),
             "kanban_board": status.get("kanban_board"), "agents": status.get("agents", []),
             "integrations": status.get("integrations", []), **({"error": error} if error else {})}
+
+
+def _launching(state: dict, cid: str, on: bool) -> dict:
+    """The state with this campaign marked as one that onboarding itself is installing, or no longer."""
+    others = set(state.get("launching_campaigns") or ()) - {cid}
+    return {**state, "launching_campaigns": sorted(others | {cid} if on else others)}
 
 
 def _untried(state: dict) -> list[dict]:
@@ -1117,13 +1139,13 @@ def _provision(graph: Graph, when_ready: bool) -> dict:
             return {"waiting": waiting}
         raise SystemExit(f"ERROR: not ready to provision; waiting for {', '.join(waiting)}")
     results = [_install(graph, cid) for cid in ready]
-    state = _load(graph.state_path)
-    provisioned = {**(state.get("provisioned") or {}), **{
-        r["id"]: r["lifecycle"] or "unknown" if r["state"] == "installed" and "error" in r else r["state"] for r in results}}
     # An installed campaign whose sync failed reads as its lifecycle ("paused"), so keep the reason beside it.
-    errors = {**{cid: error for cid, error in (state.get("provision_errors") or {}).items() if cid not in ready},
-              **{r["id"]: r["error"] for r in results if "error" in r}}
-    _dump(graph.state_path, {**state, "provisioned": provisioned, "provision_errors": errors})
+    tried = {r["id"]: r["lifecycle"] or "unknown" if r["state"] == "installed" and "error" in r else r["state"] for r in results}
+    failed = {r["id"]: r["error"] for r in results if "error" in r}
+    provisioned = _change(graph, lambda state: {
+        **state, "provisioned": {**(state.get("provisioned") or {}), **tried},
+        "provision_errors": {**{cid: error for cid, error in (state.get("provision_errors") or {}).items() if cid not in ready},
+                             **failed}})["provisioned"]
     if not waiting:
         _end_job(graph)
     return {"campaigns": results, **({"waiting": waiting} if waiting else {}),
@@ -1131,12 +1153,14 @@ def _provision(graph: Graph, when_ready: bool) -> dict:
 
 
 def _end_job(graph: Graph) -> None:
-    """One attempt per campaign is enough: ``status`` reports a failure, and the onboarding session reruns ``provision``."""
-    state = _load(graph.state_path)
-    job = state.pop("provisioning_job", None)
-    if job:
-        _run_hermes(graph, "cron", "remove", job)
-        _dump(graph.state_path, state)
+    """One attempt per campaign is enough: ``status`` reports a failure, and the onboarding session reruns ``provision``.
+    The job stays for a campaign that was picked while the others were installed."""
+    with _state_lock(graph):
+        state = _load(graph.state_path)
+        job = state.get("provisioning_job")
+        if job and not _untried(state):
+            _run_hermes(graph, "cron", "remove", job)
+            _dump(graph.state_path, {key: value for key, value in state.items() if key != "provisioning_job"})
 
 
 def merge_config(home: Path, fragment: Path) -> dict:
@@ -1234,8 +1258,9 @@ def main(argv=None) -> int:
             command.add_argument(flag, **options)
     args = parser.parse_args(argv)
     graph = Graph(args.home.resolve(), getattr(args, "synthesis_model", None))
-    lock = (nullcontext() if args.command in {"brief", "merge-config", "status"}
-            else skill_file_lock(graph.state_path.with_suffix(".lock")))
+    # Installing takes minutes, so ``provision`` holds the lock only while it saves (``_change``): the user can pick
+    # another campaign meanwhile.
+    lock = nullcontext() if args.command in {"brief", "merge-config", "provision", "status"} else _state_lock(graph)
     with lock:
         result = COMMANDS[args.command][1](graph, args)
     print(result if isinstance(result, str) else json.dumps(result, indent=1))

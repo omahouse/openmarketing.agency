@@ -3215,7 +3215,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                 if not isinstance(request, dict) or set(request) != {"campaignId"}:
                     raise WorkspaceError(422, "Pick a campaign that is in the plan.")
                 result = setup_campaign(home, request["campaignId"])
-                campaign_installs.look_again()
+                campaign_installs.look_again(picked=True)
             else:
                 if (not isinstance(request, dict) or request.keys() - {"startCampaigns", "leaveOut"}
                         or request.get("startCampaigns", False) is not False):

@@ -34,6 +34,9 @@ REVISION = re.compile(r"plan-revision-[1-9][0-9]{0,2}")
 REQUEST_LIMIT = 4000
 DESCRIPTION_LIMIT = 2000  # board.py's limit on a description given instead of a link
 MAX_FILES = 10  # board.py's limit on files given at onboarding
+# Installing a campaign waits up to four minutes for its agents' browser alone, and board.py bounds each of its steps. The
+# minute a request gets would stop it halfway.
+INSTALL_SECONDS = 60 * 60
 
 
 def revision_keys(cards: list[dict]) -> tuple[str, ...]:
@@ -163,7 +166,7 @@ def require_plan(home: Path, campaign_id: str) -> None:
         raise WorkspaceError(409, refusal)
 
 
-def _run(home: Path, action: str, *args: str) -> dict:
+def _run(home: Path, action: str, *args: str, timeout: int = 60) -> dict:
     try:
         script = managed_path(home, "skills", "oma", BOARD, "scripts", "board.py")
         if not script.is_file():
@@ -173,7 +176,7 @@ def _run(home: Path, action: str, *args: str) -> dict:
         interpreter = project_python(Path(project_root_str()))
         python = str(interpreter) if interpreter.is_file() else sys.executable
         run_campaign_command(home / "oma", [python, str(script), action, str(home), *args],
-                             {"HERMES_HOME": str(home)})
+                             {"HERMES_HOME": str(home)}, timeout=timeout)
     except (OSError, ValueError, subprocess.SubprocessError):
         raise WorkspaceError(502, "oma-agent couldn’t update onboarding. Try again.") from None
     return onboarding_progress(home)
@@ -307,7 +310,7 @@ def setup_campaign(home: Path, campaign_id: object) -> dict:
 
 def install_planned(home: Path) -> dict:
     """Install, paused, each picked campaign whose own plan is done, as the onboarding job does on its next run."""
-    return _run(home, "provision", "--when-ready")
+    return _run(home, "provision", "--when-ready", timeout=INSTALL_SECONDS)
 
 
 def setup_suggested_campaign(home: Path) -> str:
