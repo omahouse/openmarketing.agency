@@ -135,20 +135,24 @@ sequenceDiagram
         Agent->>WS: Save the brand, market, posts, playbook, and drafts
         Next-->>User: Show current cards and blockers
     end
-    Next-->>User: Review the saved plan and campaign teams
-    User->>Next: Confirm the plan
-    Next->>WS: POST /workspace/onboarding/confirm
-    WS->>Agent: Add setup cards and schedule paused provisioning
-    Next-->>User: Show setup progress on Campaigns
+    Next-->>User: Show the campaign ideas in the setup chat
+    User->>Next: Pick a campaign
+    Next->>WS: POST /workspace/onboarding/setup
+    WS->>Agent: Write its plan, then install it paused
+    Next-->>User: Show its plan and its agents
+    User->>Next: Save the instructions
+    Next->>WS: POST /workspace/campaigns/{id}/start-when-ready
+    User->>Next: Connect its tools
+    WS->>Agent: Start the campaign once everything works
 ```
 
-The console uses the Kanban card keys to report research stages. The playbook card saves the playbook and the draft campaign IDs together. It records decisions for the five areas in the [SEO capabilities reference](../oma-agent/oma-bundle/skills/oma/oma-campaigns/references/seo-capabilities.md). When search is a priority, onboarding requires separate Content, Technical SEO, and Brand Authority drafts. Each can start with research, an audit, or a draft if write access is unavailable. The draft plan assigns each selected campaign its own first deliverable and external write targets. The user reviews the proposals before the deferred cards write the campaign definitions and role briefs. Each card writes a primary plan with owners, deliverables, review checks, and declared integration dependencies.
+The console uses the Kanban card keys to report research stages. The playbook card saves the playbook and the draft campaign IDs together. It records decisions for the five areas in the [SEO capabilities reference](../oma-agent/oma-bundle/skills/oma/oma-campaigns/references/seo-capabilities.md). When search is a priority, onboarding requires separate Content, Technical SEO, and Brand Authority drafts. Each can start with research, an audit, or a draft if write access is unavailable. The draft plan assigns each selected campaign its own first deliverable and external write targets. The board prepares the brand's look and the suggested campaign while the research runs. The user picks one campaign at a time; the others stay drafts. Each picked campaign gets a card of its own, which writes its definition and role briefs: a primary plan with owners, deliverables, review checks, and declared integration dependencies. A plan revision drops a prepared campaign that isn't finished, so its plan is always written from the current playbook.
 
-Cron installs the validated campaigns, creates their Kanban boards and agent profiles, and syncs their authored jobs without activating them. New campaigns stay paused so the user can connect any required tools before manually resuming them. Onboarding does not change the lifecycle of existing campaigns.
+The private workspace installs a picked campaign as soon as its card is done, creates its Kanban board and agent profiles, and syncs its authored jobs without activating them; the onboarding cron job does the same every ten minutes. A campaign whose own plan isn't written yet can't be installed. The campaign stays paused until the user has gone through its setup. It then starts by itself once every tool it keeps works and the test account and badge choice it asks for are there. Onboarding does not change the lifecycle of existing campaigns.
 
 **Try again** uses the saved link and reuses existing cards. **Skip setup** records a skip and opens Campaigns. The older interactive flow remains at **Onboarding backup**.
 
-**Code to read** · [Project setup](../oma-console/lib/server/project-setup.ts) · [Progress route](../oma-console/app/api/onboarding/route.ts) · [Private workspace service](../oma-agent/hermes_cli/oma_workspace/onboarding.py) · [Onboarding board script](../oma-agent/oma-bundle/skills/oma/oma-onboarding/scripts/board.py)
+**Code to read** · [Project setup](../oma-console/lib/server/project-setup.ts) · [Progress route](../oma-console/app/api/onboarding/route.ts) · [Private workspace service](../oma-agent/hermes_cli/oma_workspace/onboarding.py) · [Onboarding board script](../oma-agent/oma-bundle/skills/oma/oma-onboarding/scripts/board.py) · [Setup chat](../oma-console/lib/server/first-campaign.ts) · [Automatic start](../oma-agent/hermes_cli/oma_workspace/campaign_starts.py)
 
 ## 4. Campaign views and chat
 
