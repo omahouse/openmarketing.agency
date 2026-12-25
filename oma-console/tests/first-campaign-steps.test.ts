@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
+import Module, { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, beforeEach, test } from "node:test";
+import { after, before, beforeEach, test, type TestContext } from "node:test";
 
 import { getDb } from "../lib/db";
 import { finishGuideStep, pickFirstCampaign, readFirstCampaign, screenVersion, startFirstCampaign, type FirstCampaign } from "../lib/server/first-campaign";
@@ -29,6 +30,11 @@ let researched = true;
 let refuse: { path: string; status: number; message: string } | undefined;
 let signedIn = true;
 const sent: [string, unknown][] = [];
+const asked: string[] = [];
+const thoughts = {
+  state: "planning", card: "plan", startedAt: 1_766_650_000, endedAt: null, cursor: "7:42",
+  steps: [{ kind: "thought", name: "", text: "Their buyers compare first." }, { kind: "tool", name: "web_search", text: "Searched for “acme”" }],
+};
 const configuration = { revision: "a".repeat(64), provider: "openrouter", modelId: "test/model", baseUrl: "", hasModelKey: true };
 /** Set up, with its plan written, and stopped until its owner starts it. */
 const ready = { installationState: "installed", lifecycleState: "paused", configuration };
@@ -46,6 +52,10 @@ const agent = createServer(async (request, response) => {
   if (request.method !== "GET") sent.push([path, body]);
   const reply = (status: number, value: object) => response.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(value));
   if (refuse?.path === path) return reply(refuse.status, { message: refuse.message });
+  if (path.startsWith("/workspace/onboarding/thinking/")) {
+    asked.push(path);
+    return reply(200, thoughts);
+  }
   if (path === "/workspace/onboarding/setup" && !setup.some(({ campaignId }) => campaignId === body.campaignId)) {
     setup = [...setup, { campaignId: body.campaignId, card: `campaign-${setup.length + 1}`, state: "planning" }];
   }
@@ -107,11 +117,23 @@ async function screen(wanted?: string): Promise<FirstCampaign> {
 
 const open = ({ ideas }: FirstCampaign) => ideas.filter(({ picked }) => !picked).map(({ id }) => id);
 
+const require = createRequire(import.meta.url);
+function stub(t: TestContext, path: string, exports: object) {
+  const file = require.resolve(path);
+  const previous = require.cache[file];
+  const replacement = new Module(file);
+  replacement.exports = exports;
+  replacement.loaded = true;
+  require.cache[file] = replacement;
+  t.after(() => { if (previous) require.cache[file] = previous; else delete require.cache[file]; });
+}
+
 test("picking a campaign sets up that one and walks through its steps in the same chat", async () => {
   const picking = await screen();
   assert.deepEqual(open(picking), ["listings", "seo", "posts"], "OMA's suggestion comes first");
   assert.equal(picking.arriving, true, "the boat brings them here");
   assert.equal(picking.campaign, undefined);
+  assert.deepEqual(picking.previews?.map(({ id }) => id), ["listings", "seo", "posts"]);
   const again = await screen();
   assert.deepEqual([again.guide.chat, again.arriving], [picking.guide.chat, false], "a reload stays in the same chat, without the boat");
 
@@ -120,6 +142,7 @@ test("picking a campaign sets up that one and walks through its steps in the sam
   const plan = await screen();
   assert.deepEqual([plan.guide.chat, plan.guide.campaign, plan.guide.shown], [picking.guide.chat, "listings", [2]]);
   assert.deepEqual([plan.campaign?.setup, plan.campaign?.plan?.own], ["planning", false], "its play's short plan stands in");
+  assert.deepEqual([plan.campaign, plan.previews], [picking.previews?.[0], undefined], "what the press showed before it was saved");
   assert.deepEqual(open(plan), ["seo", "posts"], "the others stay ideas");
   assert.notEqual(screenVersion(plan), screenVersion(picking), "an open screen notices");
 
@@ -195,6 +218,26 @@ test("a campaign picked in a chat app is gone on with, and a running one offers 
   extra = { seo: { installationState: "installed", lifecycleState: "resumed" } };
   const running = await screen();
   assert.deepEqual([running.campaign?.running, open(running)], [true, ["listings", "posts"]]);
+});
+
+test("the setup chat reads what OMA thinks, and after that only what is new", async (t) => {
+  let person: { id: string } | undefined = { id: userId };
+  stub(t, "server-only", {});
+  stub(t, "../lib/dal.ts", { getSessionUser: async () => person });
+  const { GET } = require("../app/api/first-campaign/thinking/route.ts") as typeof import("../app/api/first-campaign/thinking/route");
+  const ask = (query: string) => GET(new Request(`http://console.test/api/first-campaign/thinking?${query}`));
+
+  const answer = await ask("campaign=listings");
+  assert.deepEqual([answer.status, await answer.json()], [200, thoughts]);
+  assert.equal((await ask("campaign=listings&after=7:42")).status, 200);
+  for (const query of ["", "campaign=../brand", "campaign=listings&after=7", "campaign=listings&after=7:42%26x"]) {
+    assert.equal((await ask(query)).status, 400, query);
+  }
+  assert.deepEqual(asked, ["/workspace/onboarding/thinking/listings", "/workspace/onboarding/thinking/listings?after=7:42"]);
+  refuse = { path: "/workspace/onboarding/thinking/listings", status: 404, message: "This campaign isn’t being set up." };
+  assert.equal((await ask("campaign=listings")).status, 404);
+  person = undefined;
+  assert.equal((await ask("campaign=listings")).status, 401);
 });
 
 test("people go where they belong while the research runs, and Home when nothing is left to pick", async () => {

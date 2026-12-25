@@ -34,16 +34,15 @@ import "@/components/badge-choice.css";
 import "@/components/campaign-tool-picker.css";
 import "@/components/composio-wallet-note.css";
 
-import { Stepper, Working } from "./steps";
+import { Stepper } from "./steps";
+import { Thinking } from "./thinking";
 
 type Badges = { mode: CampaignMode; chosen: BadgeHandling | null };
 const names = new Intl.ListFormat("en-GB", { type: "conjunction" });
 const unchecked = "Couldn’t check the tools. Check that oma-agent is running, then try again.";
 
-export function ConnectStep({ campaign, offerChannel, drawing, initial, appLogin, badges, revision, retrying, onSetUpAgain, onReady }: {
+export function ConnectStep({ campaign, drawing, initial, appLogin, badges, revision, retrying, onSetUpAgain, onReady }: {
   campaign: GuidedCampaign;
-  /** No messaging channel is connected yet. */
-  offerChannel: boolean;
   drawing?: PlanDrawing;
   initial?: CampaignToolConnections;
   appLogin?: CampaignAppLogin;
@@ -60,7 +59,7 @@ export function ConnectStep({ campaign, offerChannel, drawing, initial, appLogin
     <>
       <Stepper step="connect" />
       {running ? <p>Everything is connected.</p>
-        : setup === "planning" || setup === "installing" ? <EarlyTools campaign={campaign} offerChannel={offerChannel} initial={initial} />
+        : setup === "planning" || setup === "installing" ? <EarlyTools campaign={campaign} setup={setup} initial={initial} />
         : setup === "blocked" ? <>
           <p>I can’t finish this campaign’s plan yet: a step of it stopped and needs you.</p>
           <p className="fc-ask"><Cushion asChild size="control"><Link href="/approvals">See what it needs</Link></Cushion></p>
@@ -80,17 +79,17 @@ function ComposioKeyNote({ hostKeys }: { hostKeys?: boolean }) {
 
 /**
  * While the campaign's own plan, which names all its tools, is being written: the apps its play always uses, to connect
- * meanwhile. The owner only signs in; the campaign takes the accounts over once it is installed. Without a channel, they
- * can use the wait to connect one and talk to OMA there.
+ * meanwhile. The owner only signs in; the campaign takes the accounts over once it is installed.
  */
-function EarlyTools({ campaign, offerChannel, initial }: { campaign: GuidedCampaign; offerChannel: boolean; initial?: CampaignToolConnections }) {
+function EarlyTools({ campaign, setup, initial }: { campaign: GuidedCampaign; setup: "planning" | "installing"; initial?: CampaignToolConnections }) {
   const { status: { data, loading }, refresh, expectSignIn } = useCampaignTools(campaign.id, initial, unchecked);
   const rows = data?.early ? data.integrations ?? [] : [];
   const apps = names.format(rows.map(({ name }) => name));
   return (
     <>
       <p>
-        Last step. {!data || !rows.length ? "I need the full plan first, because it says which tools the campaign uses."
+        Last step. {!data || !rows.length ? setup === "planning" ? "I need the full plan first, because it says which tools the campaign uses."
+          : "The tools the campaign uses show up here once it is set up."
           : rows.every((row) => signedIn(row, data)) ? `${apps} ${rows.length === 1 ? "is" : "are"} connected.`
             : `This campaign always uses ${apps}, so you can connect ${rows.length === 1 ? "it" : "them"} now.`}
       </p>
@@ -103,16 +102,12 @@ function EarlyTools({ campaign, offerChannel, initial }: { campaign: GuidedCampa
           </div>
         </>
       )}
-      <Working>
-        I’m writing the full plan for your brand now, which usually takes a few minutes. {rows.length > 0 && "If it needs more tools, they show up here. "}
-        You can close this page: I’ll keep your place.
-      </Working>
-      {offerChannel && (
-        <p className="fc-ask">
-          In the meantime, you can connect a channel, such as Telegram, Slack or WhatsApp, and talk to me there.
-          <Cushion asChild size="control"><a href="/channels" target="_blank" rel="noreferrer">Connect a channel</a></Cushion>
-        </p>
-      )}
+      <Thinking campaignId={campaign.id} setup={setup} />
+      <p className="fc-quiet">
+        {setup === "planning" ? "I’m writing the full plan for your brand now, which usually takes a few minutes. "
+          : "The full plan is written. I’m setting up the campaign’s team now, which takes a few more minutes. "}
+        {rows.length > 0 && "If it needs more tools, they show up here. "}You can close this page: I’ll keep your place.
+      </p>
     </>
   );
 }

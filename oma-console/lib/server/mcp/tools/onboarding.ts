@@ -18,8 +18,8 @@ import {
   submitOnboardingAnswer,
 } from "../../onboarding";
 import {
-  confirmOnboarding, onboardingHome, onboardingSite, readOnboardingPostMedia, readOnboardingProgress, readOnboardingReport,
-  requestOnboardingChanges, steerOnboardingChanges,
+  confirmOnboarding, onboardingHome, onboardingSite, readCampaignThinking, readOnboardingPostMedia, readOnboardingProgress,
+  readOnboardingReport, requestOnboardingChanges, steerOnboardingChanges, thinkingCursor,
 } from "../../onboarding-progress";
 import {
   describesProject, filesOnlySetup, isProjectSetupComplete, maxProjectFiles, readProjectFiles, readProjectSetup,
@@ -422,6 +422,28 @@ const setUpCampaignTool = defineTool({
   },
 });
 
+const readCampaignThinkingTool = defineTool({
+  name: "read_campaign_setup_thinking",
+  title: "Read campaign setup thinking",
+  description: "Read what OMA thinks and looks at while it writes a picked campaign's plan, as the Console shows its owner "
+    + "meanwhile: thoughts and tool steps, oldest first, with credentials left out. Pass the cursor of the answer before "
+    + "as after to get only what is new.",
+  access: "read",
+  input: {
+    campaignId: workspaceId.describe("The campaign being set up (campaign in read_first_campaign)."),
+    after: thinkingCursor.optional().describe("The cursor of the answer before."),
+  },
+  covers: ["route:app/api/first-campaign/thinking/route.ts#GET"],
+  run: async ({ campaignId, after }, context) => {
+    await requireLinkedProject(context.user.id);
+    try {
+      return await readCampaignThinking(campaignId, after);
+    } catch (error) {
+      actionFailure(error, "Couldn’t read what OMA is thinking. Try again.", "Campaign thinking read failed");
+    }
+  },
+});
+
 const requestOnboardingPlanChanges = defineTool({
   name: "request_onboarding_plan_changes",
   title: "Request onboarding plan changes",
@@ -635,7 +657,8 @@ export const area: ToolArea = {
   tools: [
     readOnboardingStatus, readOnboardingProgressTool, readOnboardingReportTool, readOnboardingPostImage,
     startProjectSetup, retryProjectSetup, answerProjectSetupQuestion, skipProjectSetup,
-    readFirstCampaignTool, setUpCampaignTool, confirmOnboardingPlan, requestOnboardingPlanChanges, steerOnboardingPlanRevision,
+    readFirstCampaignTool, setUpCampaignTool, readCampaignThinkingTool, confirmOnboardingPlan, requestOnboardingPlanChanges,
+    steerOnboardingPlanRevision,
     uploadOnboardingFile, startOnboardingFileUpload, uploadOnboardingFilePart,
     readLegacyOnboardingTool, startLegacyOnboarding, refreshLegacyOnboarding, answerLegacyOnboardingQuestion,
     finishLegacyOnboarding, skipLegacyOnboarding,

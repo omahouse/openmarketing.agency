@@ -8,7 +8,7 @@
 import { X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useMemo, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useOptimistic, useState, useTransition, type ReactNode } from "react";
 
 import { finishInstructionsAction, finishStepAction, pickCampaignAction, startCampaignAction, type StepResult } from "@/app/actions/first-campaign";
 import { leaveSetup } from "@/app/actions/leave-setup";
@@ -16,8 +16,7 @@ import { CampaignChatContext, type ChatGuide } from "@/components/campaign-chat-
 import { HermesChat } from "@/components/hermes-chat";
 import type { AgentStatus, ChatHistory } from "@/lib/agent-chat";
 import { flowAgents } from "@/lib/campaign-plan";
-import { unconnectedTools } from "@/lib/campaign-tools-view";
-import { currentStep, guidePrefix, type GuideStep } from "@/lib/first-campaign";
+import { afterStep, currentStep, guidePrefix, type GuideStep } from "@/lib/first-campaign";
 import type { BadgeHandling, CampaignAppLogin, CampaignMode, CampaignToolConnections } from "@/lib/server/agent-workspace";
 import type { FirstCampaign } from "@/lib/server/first-campaign";
 
@@ -33,11 +32,17 @@ const placeholders: Record<GuideStep, string> = {
 const startLabel = "Start campaign";
 const lookEvery = 4000;
 
+/** Which campaign the person sets up, and how far they are with it. */
+type Place = Pick<FirstCampaign, "guide" | "campaign">;
+
 /** Draws the screen again when something moved elsewhere: a plan arrived, or a campaign was installed or started. */
 function useFollow(version: string, waiting: boolean) {
   const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
+  // One refresh at a time: the next takes the place of the one before, so where a page takes longer than a round none would show.
+  const looking = waiting && !refreshing;
   useEffect(() => {
-    if (!waiting) return;
+    if (!looking) return;
     let timer: ReturnType<typeof setTimeout>;
     let left = false;
     async function look() {
@@ -47,7 +52,7 @@ function useFollow(version: string, waiting: boolean) {
           const response = await fetch("/api/first-campaign", { cache: "no-store" });
           if (response.status === 401) return router.replace("/login");
           const now = response.ok ? (await response.json() as { version: string }).version : version;
-          if (!left && now !== version) router.refresh();
+          if (!left && now !== version) startRefresh(() => router.refresh());
         } catch {
           // The agent can't be reached for now: look again in the next round.
         }
@@ -58,41 +63,32 @@ function useFollow(version: string, waiting: boolean) {
     const back = () => { if (!document.hidden) void look(); };
     document.addEventListener("visibilitychange", back);
     return () => { left = true; clearTimeout(timer); document.removeEventListener("visibilitychange", back); };
-  }, [router, version, waiting]);
+  }, [router, version, looking]);
 }
 
-/** Draws the screen again when the person comes back to it while OMA offers a channel: they may have connected one. */
-function useReturn(offerChannel: boolean) {
-  const router = useRouter();
-  useEffect(() => {
-    if (!offerChannel) return;
-    const back = () => { if (!document.hidden) router.refresh(); };
-    document.addEventListener("visibilitychange", back);
-    return () => document.removeEventListener("visibilitychange", back);
-  }, [router, offerChannel]);
-}
-
-export function GuideView({ screen, version, status, history, offerChannel, visiting, tools, appLogin, badges, revision, instructions }: {
+export function GuideView({ screen, version, status, history, tools, appLogin, badges, revision, instructions }: {
   screen: FirstCampaign;
   /** What the screen was drawn from; another one means there is something new to show. */
   version: string;
   status: AgentStatus;
   history: ChatHistory;
-  /** No messaging channel is connected yet, so OMA offers to tell the person there. */
-  offerChannel: boolean;
-  /** Another of the person's chats is open instead of the steps. */
-  visiting: boolean;
   tools?: CampaignToolConnections;
   appLogin?: CampaignAppLogin;
   badges?: { mode: CampaignMode; chosen: BadgeHandling | null };
   revision?: string;
   instructions?: { text: string; maxLength: number };
 }) {
-  const { guide, ideas, campaign, revising } = screen;
+  const { revising } = screen;
   const router = useRouter();
   const [sailing, setSailing] = useState(screen.arriving);
   const [busy, startMove] = useTransition();
-  const [problem, setProblem] = useState<string>();
+  const [starting, startStart] = useTransition();
+  // A press opens the next step at once and is saved meanwhile. One that can't be saved leads back.
+  const [{ guide, campaign }, goOn] = useOptimistic<Place>({ guide: screen.guide, campaign: screen.campaign });
+  // What went wrong, and at which step, so it never shows at another one.
+  const [problem, setProblem] = useState<{ at: string; text: string }>();
+  const at = `${guide.campaign}:${guide.shown.length}`;
+  const ideas = screen.ideas.map((idea) => idea.id === campaign?.id ? { ...idea, picked: true } : idea);
   const open = ideas.filter(({ picked }) => !picked);
   const [choice, setChoice] = useState<string>();
   // The page stays alive when the owner leaves it. What they chose there, and what went wrong, must not meet the next link.
@@ -103,29 +99,39 @@ export function GuideView({ screen, version, status, history, offerChannel, visi
   const [ready, setReady] = useState(false);
   const step = campaign?.running ? undefined : currentStep(guide);
   const settled = campaign?.setup === "installed" || campaign?.setup === "blocked" || campaign?.setup === "failed";
-  useFollow(version, revising || Boolean(campaign && !campaign.running && (!settled || step === "connect")));
-  useReturn(offerChannel);
+  // After a problem too: the agent may have done what was asked all the same, only later than the Console waited.
+  const waiting = revising || Boolean(problem) || Boolean(campaign && !campaign.running && (!settled || step === "connect"));
+  // A press draws the screen again by itself once it is saved.
+  useFollow(version, waiting && !busy && !starting);
 
-  const move = (go: () => Promise<StepResult>) => startMove(async () => {
+  function move(go: () => Promise<StepResult>, next?: Place, start = startMove) {
     setProblem(undefined);
-    const result = await go().catch(() => ({ error: "Couldn’t reach OMA. Try again." }));
-    if (result.error) setProblem(result.error);
-    else startMove(() => router.refresh());
-  });
+    start(async () => {
+      if (next) goOn(next);
+      const { error } = await go().catch((): StepResult => ({ error: "Couldn’t reach OMA. Try again." }));
+      start(() => {
+        if (error) setProblem({ at, text: error });
+        router.refresh();
+      });
+    });
+  }
   // A link to a campaign chooses it. A change of the plan can take the chosen idea out of it; the first idea left is OMA's own pick.
   const chosen = open.find(({ id }) => id === (choice ?? screen.wanted)) ?? open[0];
-  const pick = (id: string, sent = 0) => move(() => pickCampaignAction(id, sent));
+  function pick(id: string, sent = 0) {
+    const preview = screen.previews?.find((each) => each.id === id);
+    move(() => pickCampaignAction(id, sent), preview && { guide: { ...guide, campaign: id, shown: [sent] }, campaign: preview });
+  }
+  const finish = (done: GuideStep, sent: number, save: () => Promise<StepResult>) => move(save, { guide: afterStep(guide, done, sent), campaign });
 
   // The ideas stay in the chat the first campaign was picked in; the chat of a later one starts with its plan.
   const first = campaign && ideas.filter(({ picked }) => picked).length === 1;
   const offered = !campaign ? open : first ? ideas : [];
   const drawing = useMemo(() => campaign?.plan && {
     flow: campaign.plan.flow, agents: flowAgents(campaign.agentIds, campaign.orchestrator),
-    tools: Object.fromEntries(campaign.tools.map(({ id, name, slug }) => [id, { name, slug }])),
-    unconnected: tools && unconnectedTools(tools).map(({ id }) => id), approves: campaign.approves,
-  }, [campaign, tools]);
+    tools: Object.fromEntries(campaign.tools.map(({ id, name, slug }) => [id, { name, slug }])), approves: campaign.approves,
+  }, [campaign]);
 
-  const error = problem && <p className="fc-problem" role="alert">{problem}</p>;
+  const error = problem?.at === at && <p className="fc-problem" role="alert">{problem.text}</p>;
   const thread: ChatGuide["thread"] = [];
   const show = (key: string, after: number, said: string | undefined, body: ReactNode) => thread.push({ key, after, said, body });
   if (offered.length || !campaign) {
@@ -134,15 +140,17 @@ export function GuideView({ screen, version, status, history, offerChannel, visi
   }
   if (campaign) {
     const [plan, team, words, connect, started] = guide.shown;
+    // Until what they wrote is saved, the page still holds the text from before it.
+    const rules = connect === undefined || busy ? text : instructions?.text ?? text;
     show("plan", plan, `Start ${campaign.name}`, <PlanStep campaign={campaign} drawing={drawing} />);
     if (team !== undefined) show("agents", team, "Looks good", <TeamStep campaign={campaign} />);
     if (words !== undefined) {
-      show("instructions", words, "Looks good", <InstructionsStep campaign={campaign} text={connect === undefined ? text : instructions?.text ?? text}
-        maxLength={instructions?.maxLength} done={connect !== undefined} onChange={setText} />);
+      show("instructions", words, "Looks good", <InstructionsStep campaign={campaign} text={rules} maxLength={instructions?.maxLength}
+        done={connect !== undefined} onChange={setText} />);
     }
     if (connect !== undefined) {
-      show("connect", connect, (instructions?.text ?? text).trim() ? "Save and go on" : "Nothing to add",
-        <ConnectStep campaign={campaign} offerChannel={offerChannel} drawing={drawing} initial={tools} appLogin={appLogin} badges={badges}
+      show("connect", connect, rules.trim() ? "Save and go on" : "Nothing to add",
+        <ConnectStep campaign={campaign} drawing={drawing} initial={tools} appLogin={appLogin} badges={badges}
           revision={revision} retrying={busy} onSetUpAgain={() => pick(campaign.id)} onReady={setReady} />);
     }
     // One started somewhere else, such as on its own page, was not started by a word in this chat.
@@ -153,57 +161,53 @@ export function GuideView({ screen, version, status, history, offerChannel, visi
 
   const over = instructions ? text.length > instructions.maxLength : false;
   const actions: Record<GuideStep, ChatGuide["action"]> = {
-    plan: { label: "Looks good", press: (sent) => move(() => finishStepAction("plan", sent)) },
-    agents: { label: "Looks good", press: (sent) => move(() => finishStepAction("agents", sent)) },
+    plan: { label: "Looks good", busy, press: (sent) => finish("plan", sent, () => finishStepAction("plan", sent)) },
+    agents: { label: "Looks good", busy, press: (sent) => finish("agents", sent, () => finishStepAction("agents", sent)) },
     instructions: {
-      label: text.trim() ? "Save and go on" : "Nothing to add", disabled: over,
-      press: (sent) => move(() => finishInstructionsAction(campaign!.id, text, sent)),
+      label: text.trim() ? "Save and go on" : "Nothing to add", disabled: over, busy,
+      press: (sent) => finish("instructions", sent, () => finishInstructionsAction(campaign!.id, text, sent)),
     },
-    connect: ready ? { label: busy ? "Starting…" : startLabel, press: (sent) => move(() => startCampaignAction(campaign!.id, sent)) }
-      : { label: "Do this later", press: () => router.push("/home") },
+    connect: ready ? {
+      label: starting ? "Starting…" : startLabel, busy: busy || starting,
+      press: (sent) => move(() => startCampaignAction(campaign!.id, sent), undefined, startStart),
+    } : { label: "Do this later", press: () => router.push("/home") },
   };
   const action: ChatGuide["action"] = campaign?.running ? { label: "Show my campaign", press: () => router.push(`/campaigns/${campaign.id}`) }
     : step ? actions[step]
       : revising ? { label: "Changing your plan…", busy: true, press: () => {} }
-        : chosen && { label: `Start ${chosen.name}`, press: (sent) => pick(chosen.id, sent) };
+        : chosen && { label: `Start ${chosen.name}`, busy, press: (sent) => pick(chosen.id, sent) };
 
   const steps: ChatGuide = {
-    thread,
-    ...(action ? { action: { ...action, busy: action.busy || busy } } : {}),
+    thread, action,
     placeholder: adding ? "Describe the campaign you want…" : step ? placeholders[step] : "Ask anything, or tell me what to change",
     prefix: guidePrefix(step, campaign),
     focus: adding,
     onSend: () => setAdding(0),
     onLeave: () => setAdding(0),
-    // The last step has one thing to do, so nothing else asks for attention there. Its own message offers a channel while the plan is on the way.
-    ...(offerChannel && !campaign?.running && step !== "connect" ? {
-      notify: { words: "Get notified when drafts are ready", go: campaign ? undefined : <LeaveFor to="channels" className="chat-notify-go">Set up Channel →</LeaveFor> },
-    } : {}),
     aside: campaign ? <Link className="chat-side-button" href="/home" aria-label="Close setup" title="Close setup"><X size={19} strokeWidth={1.6} aria-hidden="true" /></Link>
-      : <LeaveFor className="chat-side-button" label="Leave setup for now"><X size={19} strokeWidth={1.6} aria-hidden="true" /></LeaveFor>,
+      : <LeaveSetup />,
   };
   return (
     <>
       <main id="main-content" tabIndex={-1} className="fc-chat" inert={sailing || undefined}>
         <h1 className="sr-only">{campaign ? `Set up ${campaign.name}` : "Pick your first campaign"}</h1>
+        {/* Setup is one chat, so it lists no others and the way out stands alone in the header. */}
         <CampaignChatContext.Provider value={{
-          crew: [], expanded: false, toggleExpanded: () => {}, side: { mode: "page", chatsHref: "/onboarding/plan" }, ...(visiting ? {} : { guide: steps }),
+          crew: [], expanded: false, toggleExpanded: () => {}, side: { mode: "page", chatsHref: "" }, guide: steps,
         }}>
-          <HermesChat status={status} history={history} notifyChannels={offerChannel} onboarding />
+          <HermesChat status={status} history={history} />
         </CampaignChatContext.Provider>
-        {visiting && <Link className="fc-back" href="/onboarding/plan">Back to setup</Link>}
       </main>
       {sailing && <ChartingRoute count={open.length} onDone={() => setSailing(false)} />}
     </>
   );
 }
 
-/** Leaves setup before a campaign was picked: the console opens for this browser session (`leaveSetup`). */
-function LeaveFor({ to, className, label, children }: { to?: string; className: string; label?: string; children: ReactNode }) {
+/** The way out before a campaign was picked: the console opens for this browser session (`leaveSetup`). */
+function LeaveSetup() {
   return (
     <form action={leaveSetup} className="fc-leave">
-      {to && <input type="hidden" name="to" value={to} />}
-      <button type="submit" className={className} aria-label={label} title={label}>{children}</button>
+      <button type="submit" className="chat-side-button" aria-label="Leave setup for now" title="Leave setup for now"><X size={19} strokeWidth={1.6} aria-hidden="true" /></button>
     </form>
   );
 }

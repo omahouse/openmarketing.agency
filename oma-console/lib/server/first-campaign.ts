@@ -25,6 +25,8 @@ export type FirstCampaign = {
   wanted?: string;
   /** The campaign the person is setting up, or the one they just started. */
   campaign?: GuidedCampaign;
+  /** While the person picks: each campaign still to pick as its setup opens, so a press shows its plan at once. */
+  previews?: GuidedCampaign[];
   /** OMA is changing the plan now, so these ideas are about to be replaced. */
   revising: boolean;
   /** The person sees their campaigns for the first time: the boat brings them here from the research. */
@@ -71,11 +73,13 @@ Promise<{ screen: FirstCampaign; records: AgentWorkspace } | { next: string }> {
   const current = picked.find(({ id }) => id === guide.campaign);
   if (!current && ideas.every(({ picked }) => picked)) return { next: "/home" };
   if (guide !== saved) saveGuide(userId, guide);
+  const toPick = new Set(ideas.filter(({ picked }) => !picked).map(({ id }) => id));
   return {
     records,
     screen: {
       guide, site, revising, ideas, arriving: !saved && !current && !idea, ...(idea ? { wanted: idea.id } : {}),
-      ...(current ? { campaign: guidedCampaign(current, setup.find(({ campaignId }) => campaignId === current.id)!.state) } : {}),
+      ...(current ? { campaign: guidedCampaign(current, setup.find(({ campaignId }) => campaignId === current.id)!.state) }
+        : { previews: records.campaigns.filter(({ id }) => toPick.has(id)).map((campaign) => guidedCampaign(campaign, "planning")) }),
     },
   };
 }
