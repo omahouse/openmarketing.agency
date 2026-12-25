@@ -555,7 +555,7 @@ export const publicationWidget: WidgetSource = {
   }
   function sendVerb(s) { return s === "newsletter" ? "send" : s === "video" || s === "article" ? "publish" : "post"; }
   /** The launch film while it waits: it asks whether they like it, and goes out whenever they say yes. */
-  function asksFilm(pub) { return pub.launchFilm === true && pub.status === "pending_approval"; }
+  function asksFilm(pub) { return pub.launchFilm === true && pub.status === "pending_approval" && !pub.platformWait; }
   function approveLabel(pub, now) {
     if (pub.kind === "profile-update") return "I’ll update it";
     if (pub.delivery === "person") return "Approve";

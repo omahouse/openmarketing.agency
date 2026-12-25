@@ -129,6 +129,24 @@ test("a yes to the film has no deadline, and only the film's own yes sends it", 
     [`ph/${id}`, "ph/soon"]);
 });
 
+test("a film YouTube keeps refusing comes back with what YouTube said, not with the question again", () => {
+  const reason = "YouTube’s uploads for today are used up.";
+  const back = { ...film, platformWait: { waits: 4, reason }, scheduledAt: "2035-01-03T08:00:00+00:00" };
+  assert.equal(isLaunchFilm(back), false);
+  assert.notEqual(approveLabel(back, now), "Yes, upload it");
+  clock = now;
+  try {
+    const open = approvals(back, true);
+    const review = open.slice(open.indexOf("apx-drawer-body"));
+    assert.ok(!review.includes(filmQuestion) && review.includes(`Not posted yet. ${reason}`));
+    assert.match(review, /class="qb ap-reject"/, "with the time it names, and the ordinary answers");
+  } finally {
+    clock = null;
+  }
+  const card = widget("publication", { ...back, campaignId: "ph", campaignName: "Product Hunt launch" });
+  assert.ok(!card.words().includes(filmQuestion) && card.words().includes(`Not posted yet. ${reason}`));
+});
+
 test("the mark reaches the Console's drafts and its calendar", async (t) => {
   const native = { id, revision: 1, approval: null, result: null, task_id: null, created_at: "t", updated_at: "t", status: "pending_approval",
     platform: "youtube", kind: "post", account: { id: "acct", name: "Demo" }, content: { text: "Hi" }, launch_film: true };

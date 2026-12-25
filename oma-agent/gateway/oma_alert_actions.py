@@ -201,7 +201,7 @@ def build_alert(kind: AlertKind, item: AttentionItem, url: str, *, details_above
                         f"Or send: approve {code} or each {code}")
     if kind == "approval":
         # The launch film asks one question: does the owner like it? A yes puts it on their channel.
-        film = item.film and not item.reason
+        film = item.film
         # A reason here means the platform told OMA to wait, and the post is back for a new yes.
         lines = [("📝 Not posted yet: this needs your OK again" if item.reason else FILM_CARD[0] if film
                   else "📝 A publication needs approval"),

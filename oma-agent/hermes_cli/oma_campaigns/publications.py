@@ -1061,7 +1061,10 @@ def approve_publication(home: Path, campaign_id: str, publication_id: str, revis
             at = _now()
             conn.execute("UPDATE publications SET status = 'approved', approved_by = ?, approved_at = ?, updated_at = ? WHERE id = ?",
                          (approver, at, at, publication_id))
-            if post_now:
+            # The launch film goes up on this yes, whatever later time it was saved with. Only a time the platform
+            # named still holds it.
+            film = launch_film.film_item(draft) is not None and not _column(row, "retry_reason")
+            if post_now or (film and _waiting(_schedule(row))):
                 _store_schedule(conn, publication_id, None)
         elif row["approved_by"] is None:
             raise PublicationError(409, "The publication is no longer awaiting approval.")
@@ -1629,7 +1632,8 @@ def retry_publication(home: Path, campaign_id: str, agent_id: str, publication_i
                       token: str, retry_at: str, reason: str) -> dict:
     """The platform said to wait. A post or reply goes out again by itself when the wait is short or the campaign
     approves its own posts: after a short break later than ``retry_at`` (``_cooldown_until``), up to
-    ``MAX_COOLDOWN_WAITS`` times; otherwise at ``retry_at``, up to ``MAX_DELIVERY_WAITS`` times. A longer wait goes
+    ``MAX_COOLDOWN_WAITS`` times; otherwise at ``retry_at``, up to ``MAX_DELIVERY_WAITS`` times. The launch film's yes
+    is for the film and not for a time, so it goes out again by itself that way too. Any other longer wait goes
     back to Approvals with the reason and ``retry_at`` as its new time, so the person approves it again or picks
     another time. Either way it gets a new revision and card, and the
     publisher completes its own card. A directory listing or launch holds its own card instead, or, when the
@@ -1660,7 +1664,9 @@ def retry_publication(home: Path, campaign_id: str, agent_id: str, publication_i
             named = datetime.fromisoformat(at)
             short = named <= now + SHORT_WAIT
             limit = MAX_COOLDOWN_WAITS if short else MAX_DELIVERY_WAITS
-            again = (automatic or short) and waits <= limit
+            # The owner's yes to the launch film is not for a time, so it stands through a longer wait too.
+            film = launch_film.film_item(json.loads(row["draft"])) is not None
+            again = (automatic or short or film) and waits <= limit
             if automatic and not again:
                 raise PublicationError(409, f"This publication already waited {limit} times. Finish it "
                                             "with an error and a next step.")

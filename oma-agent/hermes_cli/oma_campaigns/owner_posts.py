@@ -65,7 +65,7 @@ def _brief(home: Path, campaign_id: str, item: dict) -> dict:
     words = " ".join(str(content.get("title") or content.get("text") or "").split())
     problem = result.get("error") if isinstance(result, dict) else None
     # The launch film has no time of its own: it waits for the owner to say they like it.
-    asks = item.get("launch_film") and item["status"] == "pending_approval"
+    asks = item.get("launch_film") and item["status"] == "pending_approval" and not item.get("wait_reason")
     return {"campaign": campaign_id, "id": item["id"], "platform": item.get("platform"), "kind": item.get("kind"),
             "starts": words[:100], "status": item["status"],
             "goes_out": "when the owner says they like this film" if asks else _local(home, item.get("scheduled_at")),

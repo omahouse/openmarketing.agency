@@ -228,7 +228,8 @@ When it goes another way:
   `without_video: true`, and the review notes it once. When they say yes to the film after all, OMA puts its link into the
   page by itself, and the page comes back to Approvals.
 - **YouTube refuses the upload:** `channels/youtube.md` says what each answer means, and the publisher sends the same film
-  again once that is settled. What only the maker can settle (a channel to create, a connection that ended) is one card
+  again once that is settled. A wait, such as the day's uploads being used up, keeps the owner's yes: OMA sends the film by
+  itself when it is over. What only the maker can settle (a channel to create, a connection that ended) is one card
   that asks for that alone.
 - **OMA can't upload it at all** (YouTube isn't connected by the end of week 1, or refuses for good with nothing left to
   settle): one card for the maker (`kind: needs_input`) with the film as a download: "Upload this to YouTube and paste its

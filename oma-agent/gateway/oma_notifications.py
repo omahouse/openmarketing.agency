@@ -633,7 +633,7 @@ class OmaNotifications:
             target = review.get("target") or {}
             platform = detail_text(review.get("platform") or "")
             destination = detail_text(account.get("handle") or account.get("name") or account.get("id") or "")
-            release = ("As soon as you say yes" if review.get("launch_film") else review["scheduled_at"]) or "After approval"
+            release = ("As soon as you say yes" if item.film else review["scheduled_at"]) or "After approval"
             lines = [f"{item.label} · revision {revision}",
                      f"Destination: {platform} · {destination}", f"Release time: {release}"]
             if target:

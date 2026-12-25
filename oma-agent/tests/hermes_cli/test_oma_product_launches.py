@@ -514,6 +514,76 @@ def test_words_alone_ask_for_a_new_film(film_campaign):
     assert "the owner wants it changed" in _lead_heard()
 
 
+def test_a_yes_sends_the_film_at_once_whatever_time_it_was_saved_with(film_campaign):
+    """Its card says the film goes on YouTube when the owner says yes, so a writer's later time doesn't hold it back."""
+    home, _ = film_campaign
+    ahead = (datetime.fromisoformat(publications._now()) + timedelta(days=3)).isoformat()
+    film = publications.save_publication(home, "demo", AUTHOR, {**_upload(), "scheduled_at": ahead})
+    said = _yes(home, film)
+    _start_publisher()
+    assert publications.claim_publication(home, "demo", PUBLISHER, film["id"], said["revision"])["claim_token"]
+
+
+@pytest.fixture
+def youtube_waits(film_campaign, monkeypatch):
+    """Each call has YouTube answer the film's next try with a wait of 20 hours, and lets 21 hours pass, or ``passed``."""
+    from hermes_cli.oma_workspace.publication_recovery import recover_publication_handoffs
+
+    home, _ = film_campaign
+    now = [datetime.fromisoformat(publications._now())]
+    monkeypatch.setattr(publications, "_now", lambda: now[0].isoformat())
+
+    def waits(said, reason, *, passed=21):
+        _start_publisher()
+        token = publications.claim_publication(home, "demo", PUBLISHER, said["id"], said["revision"])["claim_token"]
+        said = publications.retry_publication(home, "demo", PUBLISHER, said["id"], said["revision"], token,
+                                              (now[0] + timedelta(hours=20)).isoformat(), reason)
+        recover_publication_handoffs(home)
+        now[0] += timedelta(hours=passed)
+        return said
+
+    return waits
+
+
+USED_UP = "YouTube's uploads for today are used up; they start again at midnight Pacific time."
+
+
+def test_the_yes_stands_while_youtube_has_oma_wait(film_campaign, youtube_waits):
+    """The day's uploads may be used up. The owner said they like the film, so nobody asks them again: OMA sends it by
+    itself when the wait is over, and the launch page gets its link."""
+    from hermes_cli.oma_workspace.attention import read_attention
+
+    home, _ = film_campaign
+    page = publications.save_publication(home, "demo", AUTHOR, _page_without_film())
+    said = youtube_waits(_yes(home, publications.save_publication(home, "demo", AUTHOR, _upload())), USED_UP)
+    assert (said["status"], said["approval"]["by"], said["wait_reason"]) == ("approved", "operator", USED_UP)
+    assert read_attention(home, "approval")[0] == []
+    _start_publisher()
+    token = publications.claim_publication(home, "demo", PUBLISHER, said["id"], said["revision"])["claim_token"]
+    publications.finish_publication(home, "demo", PUBLISHER, said["id"], said["revision"], token, FILM_OUT)
+    assert _saved(home, page["id"]) == ("pending_approval", FILM_LINK)
+
+
+def test_a_film_youtube_keeps_refusing_comes_back_with_what_youtube_said(film_campaign, youtube_waits):
+    """Not with the question again: they said they like it. A yes then still waits for the time YouTube named."""
+    from gateway import oma_alert_actions
+    from hermes_cli.oma_workspace.attention import read_attention
+
+    home, _ = film_campaign
+    said = _yes(home, publications.save_publication(home, "demo", AUTHOR, _upload()))
+    for _wait in range(publications.MAX_DELIVERY_WAITS):
+        said = youtube_waits(said, USED_UP)
+        assert said["status"] == "approved"
+    said = youtube_waits(said, USED_UP, passed=1)
+    assert (said["status"], said["approval"]) == ("pending_approval", None)
+    [item] = read_attention(home, "approval")[0]
+    alert = oma_alert_actions.build_alert("approval", item, "https://oma.example")
+    assert alert.text.startswith("📝 Not posted yet") and USED_UP in alert.text
+    assert "Do you like this film?" not in alert.text and "Release time: " in alert.text
+    assert owner_posts.show(home, "demo", said["id"])["goes_out"] != "when the owner says they like this film"
+    assert _yes(home, said)["scheduled_at"] == said["scheduled_at"]
+
+
 def test_why_they_stopped_the_film_after_their_yes_is_what_to_change(film_campaign):
     """From a chat the owner can still stop an upload they said yes to. Their reason has the film made again."""
     home, _ = film_campaign

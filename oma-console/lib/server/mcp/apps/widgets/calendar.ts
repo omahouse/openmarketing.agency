@@ -510,7 +510,7 @@ export const calendarWidget: WidgetSource = {
   }
   function keyOf(item) { return str(item.campaignId) + "/" + str(item.id); }
   /** The launch film while it waits: it goes out whenever the owner says they like it, so it has no time to change. */
-  function asksFilm(item) { return item.launchFilm === true && item.status === "pending_approval"; }
+  function asksFilm(item) { return item.launchFilm === true && item.status === "pending_approval" && !item.platformWait; }
   function editable(item) {
     return Boolean(item.scheduleEditable) && !personPosts(item) && !asksFilm(item) && ["draft", "pending_approval", "approved"].indexOf(str(item.status)) >= 0;
   }

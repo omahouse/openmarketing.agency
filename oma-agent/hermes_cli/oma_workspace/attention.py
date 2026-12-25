@@ -102,15 +102,15 @@ def _publication_item(campaign_id: str, campaign: str, row: sqlite3.Row) -> Atte
     image = next((url for item in media if item.get("kind") == "image" and (url := _https_url(item.get("url")))), "")
     attachments = f"{len(media)} media attachment{'' if len(media) == 1 else 's'}" if media else ""
     columns = row.keys()
-    film = film_item(draft) is not None
+    # A post the platform told OMA to wait on comes back for a new yes, with what the platform said.
+    waited = row["retry_reason"] if {"retry_reason", "delivery_attempts"} <= set(columns) and row["delivery_attempts"] else None
+    film = film_item(draft) is not None and not waited
     scheduled = row["scheduled_at"] if "scheduled_at" in columns else None
     release = f"Release time: {_chat_text(scheduled, 40)}" if isinstance(scheduled, str) and scheduled else "No release time set."
     if film:
         release = ""  # It goes up when the owner says yes, whenever that is.
     terms = _directory_terms(draft)
     terms_note = "Approving accepts the directory terms at " + terms if terms else ""
-    # A post the platform told OMA to wait on comes back for a new yes, with what the platform said.
-    waited = row["retry_reason"] if {"retry_reason", "delivery_attempts"} <= set(columns) and row["delivery_attempts"] else None
     return AttentionItem(
         (campaign_id, row["id"], row["revision"]),
         f"{campaign} · {title}" if title else f"{campaign} · publication {row['id'][:8]}",

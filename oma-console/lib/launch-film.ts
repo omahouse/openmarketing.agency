@@ -5,9 +5,11 @@
  * (`launch_film`), and every screen that shows it takes its words from here, so they all ask the same.
  */
 
-type Film = { launchFilm?: boolean };
+export type Film = { launchFilm?: boolean; platformWait?: object };
 
-export const isLaunchFilm = (item: Film | null | undefined) => item?.launchFilm === true;
+/** Whether it asks the film's question. A yes stands while YouTube has OMA wait; when YouTube keeps refusing, the film
+ * comes back like any other post, with what YouTube said and the time it named. */
+export const isLaunchFilm = (item: Film | null | undefined) => item?.launchFilm === true && !item.platformWait;
 
 /** The question, and what a yes does. Two lines on a phone's card, so the card keeps its height. */
 export const filmQuestion = "Do you like this film? If yes, OMA uploads it to YouTube and uses it in your Product Hunt launch.";
