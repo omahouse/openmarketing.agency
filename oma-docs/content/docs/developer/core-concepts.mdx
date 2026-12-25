@@ -212,9 +212,9 @@ A tool is something a campaign can use, such as GitHub, Search Console or WordPr
 | `composio` | An account you connected through Composio. |
 | `external-mcp` | An MCP server that you point OMA at. |
 
-A tool can be in the plan before it is connected. The campaign's `integrations` field lists the tools it wants, and `integration_connections` holds the choices you made.
+A tool can be in the plan before it is connected. The campaign's `integrations` field lists the tools it wants, and `integration_connections` holds the choices you made. When several accounts of a Composio app are signed in, the choice can name one: OMA then puts that account on every call the campaign's agents make, and refuses a call on another one.
 
-- **Code:** [`connection_state.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/connection_state.py) for the sources, [`integrations.json`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/schemas/integrations.json) for the known tools.
+- **Code:** [`connection_state.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/connection_state.py) for the sources, [`integrations.json`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/schemas/integrations.json) for the known tools, [`tool_accounts.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_campaigns/tool_accounts.py) for the chosen account.
 - **Data:** both fields are in the campaign's `config.yaml`.
 
 ### Catalog app
