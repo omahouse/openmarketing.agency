@@ -186,7 +186,7 @@
 .fc-ways p { margin: 0; color: var(--ds-body); font-size: 14px; line-height: 1.45; }
 .fc-ways .ds-cushion { flex: none; }
 
-/* Running, and the campaigns left to start. */
+/* Running. */
 .fc-running { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 24px 26px; border: 1px solid #ece9e4; border-radius: 16px; background: #fff; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.05); }
 .fc-running-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #1a7f37; color: #fff; }
 .fc-running > div { display: flex; flex-direction: column; gap: 2px; }
@@ -197,18 +197,9 @@
 .fc-running li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #1a7f37; }
 .fc-running li[data-you]::before { background: #f0a04b; }
 .fc-running b { color: #14232e; font-weight: 600; }
-.fc-chat .runtime-chat[data-side] .runtime-message.chat-guide-step > .fc-again { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
-.fc-again > strong { font-size: 18px; font-weight: 600; line-height: 23px; }
-.fc-again > span { color: #6b7680; font-size: 14px; line-height: 18px; }
-.fc-others { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
-.fc-others > li { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border: 1px solid #ece9e4; border-radius: 14px; background: #fff; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.05); }
-.fc-others > li > span { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
-.fc-others strong { font-size: 15px; font-weight: 600; line-height: 19px; }
-.fc-others > li > span > span { display: -webkit-box; overflow: hidden; color: #6b7680; font-size: 13px; line-height: 18px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
 @media (max-width: 700px) {
   .fc-ideas, .fc-team, .fc-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .fc-others { grid-template-columns: minmax(0, 1fr); }
   .fc-steps { gap: 6px; }
   .fc-steps > li:not([data-state="now"]) { font-size: 0; gap: 0; }
   .fc-steps > li:not([data-state="now"])::before { margin-right: 6px; }

@@ -1,6 +1,6 @@
 /**
- * OMA's messages in the setup chat: the campaigns to pick from, how the picked one works, who works on it, and, once it
- * runs, what comes next. The instructions and the tools have files of their own.
+ * OMA's messages in the setup chat: the campaigns to pick from, how the picked one works, who works on it, and that it
+ * runs. The instructions and the tools have files of their own.
  */
 
 "use client";
@@ -8,7 +8,7 @@
 import { ArrowRight, Check, Info } from "lucide-react";
 import { useId, useState, useSyncExternalStore } from "react";
 
-import { agents as mascots, Cushion, HarborWord } from "@/components/design-system";
+import { agents as mascots, HarborWord } from "@/components/design-system";
 import { PlanWindow, type PlanDrawing } from "@/components/plan-graph";
 import { flowAgents } from "@/lib/campaign-plan";
 import { campaignTone } from "@/lib/campaign-tone";
@@ -166,42 +166,27 @@ export function TeamStep({ campaign }: { campaign: GuidedCampaign }) {
   );
 }
 
-/** The campaign started: what happens now, and the campaigns left to start the same way. */
-export function RunningStep({ campaign, ideas, busy, onPick }: { campaign: GuidedCampaign; ideas: Idea[]; busy: boolean; onPick: (id: string) => void }) {
+/** The campaign started: what happens now. */
+export function RunningStep({ campaign }: { campaign: GuidedCampaign }) {
   const draftsBy = useDraftsBy();
   const [first, ...rest] = campaign.plan?.flow.steps.filter(({ agent }) => agent !== PERSON) ?? [];
   const who = flowAgents(campaign.agentIds, campaign.orchestrator);
   const label = (role: string) => who[role]?.label ?? role;
   const next = rest.find(({ agent }) => agent !== first?.agent);
   return (
-    <>
-      <section className="fc-running">
-        <span className="fc-running-mark" aria-hidden="true"><Check size={15} strokeWidth={3} /></span>
-        <div>
-          <strong>{campaign.name} is running</strong>
-          <span>{campaign.approves ? `The first drafts come to Approvals ${draftsBy}.` : "Your team is on it now."}</span>
-        </div>
-        {first && (
-          <ul>
-            <li><b>{label(first.agent)}</b> starts with {first.title}</li>
-            {next && <li><b>{label(next.agent)}</b> goes on with {next.title}</li>}
-            {campaign.approves && <li data-you=""><b>You</b> approve in Approvals</li>}
-          </ul>
-        )}
-      </section>
-      {ideas.length > 0 && (
-        <>
-          <p className="fc-again"><strong>Start another one?</strong><span>Same four steps, whenever you want.</span></p>
-          <ul className="fc-others">
-            {ideas.map(({ id, name, description }) => (
-              <li key={id}>
-                <span><strong>{name}</strong>{description && <span title={description}>{description}</span>}</span>
-                <Cushion type="button" size="control" disabled={busy} aria-label={`Start ${name}`} onClick={() => onPick(id)}>Start</Cushion>
-              </li>
-            ))}
-          </ul>
-        </>
+    <section className="fc-running">
+      <span className="fc-running-mark" aria-hidden="true"><Check size={15} strokeWidth={3} /></span>
+      <div>
+        <strong>{campaign.name} is running</strong>
+        <span>{campaign.approves ? `The first drafts come to Approvals ${draftsBy}.` : "Your team is on it now."}</span>
+      </div>
+      {first && (
+        <ul>
+          <li><b>{label(first.agent)}</b> starts with {first.title}</li>
+          {next && <li><b>{label(next.agent)}</b> goes on with {next.title}</li>}
+          {campaign.approves && <li data-you=""><b>You</b> approve in Approvals</li>}
+        </ul>
       )}
-    </>
+    </section>
   );
 }

@@ -130,7 +130,7 @@ export function GuideView({ screen, version, status, history, offerChannel, visi
         <ConnectStep campaign={campaign} drawing={drawing} initial={tools} appLogin={appLogin} badges={badges} revision={revision}
           retrying={busy} onSetUpAgain={() => pick(campaign.id)} onStartAgain={() => move(() => startAgainAction(campaign.id))} onReady={setReady} />);
     }
-    if (campaign.running) show("running", Infinity, undefined, <RunningStep campaign={campaign} ideas={open} busy={busy} onPick={(id) => pick(id)} />);
+    if (campaign.running) show("running", Infinity, undefined, <RunningStep campaign={campaign} />);
   }
   const last = thread.at(-1);
   if (error && last) last.body = <>{last.body}{error}</>;
