@@ -190,8 +190,15 @@ def _blocked_tasks(board: dict, *, for_notification: bool) -> list[AttentionItem
             if board["slug"] == oma_maintenance.BOARD and path == oma_maintenance.incident_alert_board_path():
                 # Managed incident cards keep their single incident notification path.
                 excluded = oma_maintenance.blocked_incident_task_ids(conn)
-        return [_task_item(conn, board, task) for task in kanban_db.list_tasks(conn, status="blocked")
-                if task.id not in excluded]
+        tasks = {task.id: task for task in kanban_db.list_tasks(conn, status="blocked") if task.id not in excluded}
+        asks = {}
+        if for_notification:
+            from hermes_cli.oma_campaigns.browser_reopens import open_asks
+
+            # OMA opens a closed page again and asks the same: to a chat that is still the one question it was told.
+            asks = open_asks(conn)
+            tasks.update((task_id, kanban_db.get_task(conn, task_id)) for task_id in asks)
+        return [_task_item(conn, board, task, asks.get(task.id)) for task in tasks.values()]
 
 
 def _block_reason(event: sqlite3.Row | None, task: kanban_db.Task) -> str:
@@ -220,9 +227,9 @@ def _blocker_overview(title: str, reason: str) -> tuple[str, str]:
     return _chat_text(title, 100), shorten(summary, width=120, placeholder="…")
 
 
-def _task_item(conn: sqlite3.Connection, board: dict, task: kanban_db.Task) -> AttentionItem:
+def _task_item(conn: sqlite3.Connection, board: dict, task: kanban_db.Task, ask: sqlite3.Row | None = None) -> AttentionItem:
     slug = board["slug"]
-    event = kanban_db.latest_block_event(conn, task.id)
+    event = ask or kanban_db.latest_block_event(conn, task.id)
     reason = _block_reason(event, task)
     label, summary = _blocker_overview(task.title, reason)
     if event is not None and event["kind"] == "gave_up":

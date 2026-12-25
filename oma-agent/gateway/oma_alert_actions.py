@@ -422,6 +422,7 @@ def _task(home: Path, record: dict, actor: str, action: str, body: str) -> Actio
     from agent.runtime_scope import bind_profile_scope
     from hermes_cli import kanban_db
     from hermes_cli.kanban_db_connect import connect_closing
+    from hermes_cli.oma_campaigns.browser_reopens import current_ask
 
     board, task_id, block_event_id = record["key"]
     with bind_profile_scope(home, hydrate_secrets=False):
@@ -431,6 +432,7 @@ def _task(home: Path, record: dict, actor: str, action: str, body: str) -> Actio
             task = kanban_db.get_task(conn, task_id)
             if task is None or task.status == "archived":
                 return ActionResult(False, "This task no longer exists.", final=True)
+            block_event_id = current_ask(conn, task_id, block_event_id)
             if action == "comment":
                 return _answer_task(conn, task_id, block_event_id, actor, body[:_COMMENT_LIMIT].strip())
             if task.status != "blocked":
