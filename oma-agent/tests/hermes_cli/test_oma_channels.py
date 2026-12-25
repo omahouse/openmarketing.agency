@@ -405,7 +405,7 @@ def test_personal_whatsapp_pairing_uses_only_local_dashboard_and_redacts_link_da
             calls.append((self.command, self.path, json.loads(payload) if payload else None,
                           self.headers.get("X-Hermes-Session-Token")))
             if self.path in (base + "start", base + pairing_id) and self.command != "DELETE":
-                status = "starting" if self.command == "POST" else "waiting"
+                status = "starting" if self.command == "POST" else pairing_status.pop(0)
                 data = {"status": status, "pairing_id": pairing_id, "mode": "self-chat",
                         "qr_payload": "qr-fixture", "account_name": "private-account-name"}
             else:
@@ -417,6 +417,7 @@ def test_personal_whatsapp_pairing_uses_only_local_dashboard_and_redacts_link_da
         do_GET = do_POST = do_DELETE = handle_pairing
 
     applied = []
+    pairing_status = ["installing", "waiting"]
     monkeypatch.setattr(channels, "reconcile_running_gateway_platforms", lambda profile, gateway_home: applied.append(
         (gateway_home, "reconcile-platforms")))
     with (HTTPServer(("127.0.0.1", 0), Dashboard) as dashboard,
@@ -446,6 +447,8 @@ def test_personal_whatsapp_pairing_uses_only_local_dashboard_and_redacts_link_da
             assert not calls
             assert request(start) == (200, {"pairingId": pairing_id, "state": "starting", "qr": None, "error": None})
             status, result = request({"action": "status", "pairingId": pairing_id})
+            assert (status, result["state"]) == (200, "starting"), "installing the bridge's packages is not an error"
+            status, result = request({"action": "status", "pairingId": pairing_id})
             assert status == 200 and result["state"] == "waiting"
             assert len(result["qr"]) == 29
             assert all(len(row) == 29 and set(row) <= {"0", "1"} for row in result["qr"])
@@ -459,6 +462,7 @@ def test_personal_whatsapp_pairing_uses_only_local_dashboard_and_redacts_link_da
             assert len(applied) == 1
             assert calls == [
                 ("POST", base + "start", {"mode": "self-chat", "reset_session": False}, token),
+                ("GET", base + pairing_id, None, token),
                 ("GET", base + pairing_id, None, token),
                 ("POST", base + pairing_id + "/apply", {"mode": "self-chat", "restart_gateway": False}, token),
                 ("DELETE", base + pairing_id, None, token),
