@@ -60,3 +60,32 @@ test("a stopped step opens Approvals by leaving setup, since a plain link is sen
     assert.match(form, /<input type="hidden" name="to" value="approvals"\/>/);
   }
 });
+
+test("the coffee card stands by while the research goes on by itself, and never beside a stop or a finished plan", (t) => {
+  stub(t, "server-only", {});
+  const { ProgressView } = require("../app/onboarding/progress/progress-view.tsx") as typeof import("../app/onboarding/progress/progress-view");
+  const shown = (fields: object) => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: {} as never },
+    createElement(ProgressView, { site: "example.com", initial: {
+      phase: "researching", setupRun: "active", site: "example.com", brandName: null, feed: [], campaigns: [], steps: [], ...fields,
+    } as unknown as OnboardingProgress }))).includes("Grab a coffee.");
+  const step = (state: string) => ({ id: "market", label: "Market", state, now: "", startedAt: 1, completedAt: null, problem: "" });
+  assert.equal(shown({ phase: "starting" }), true);
+  assert.equal(shown({ steps: [step("running")] }), true);
+  assert.equal(shown({ steps: [step("blocked")] }), false);
+  assert.equal(shown({ phase: "starting", setupRun: "question" }), false);
+  assert.equal(shown({ phase: "review", steps: [step("done")] }), false);
+});
+
+test("the campaigns card names every campaign of the plan, in its order", (t) => {
+  stub(t, "server-only", {});
+  const { ProgressView } = require("../app/onboarding/progress/progress-view.tsx") as typeof import("../app/onboarding/progress/progress-view");
+  const names = ["Directory Listings", "Product Social", "SEO Blog Engine", "Founder Posts", "Technical SEO Sweep", "Product Hunt Launch"];
+  const html = renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: {} as never },
+    createElement(ProgressView, { site: "example.com", initial: {
+      phase: "review", setupRun: "finished", site: "example.com", brandName: null, feed: [],
+      steps: [{ id: "campaigns", label: "Campaigns", state: "done", now: "", startedAt: 1, completedAt: 2, problem: "" }],
+      findings: [{ step: "playbook", title: "", summary: "", tags: [], groups: [], report: false,
+        campaigns: names.map((name) => ({ id: name, name, description: "", team: [], tools: [] })) }],
+    } as unknown as OnboardingProgress })));
+  assert.deepEqual([...html.matchAll(/<strong>([^<]+)<\/strong>/g)].map(([, name]) => name), names);
+});

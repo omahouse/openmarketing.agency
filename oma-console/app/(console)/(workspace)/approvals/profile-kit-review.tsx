@@ -6,7 +6,7 @@
 
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { ArrowUpRight, Check, ChevronDown, ChevronUp, Info, X } from "lucide-react";
 
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
@@ -40,11 +40,13 @@ export function useProfileDone(entry: Entry | null, onDone: (message: string) =>
   return { finish, busy, error };
 }
 
-export function ProfileKitReview({ entry, pager, campaign, onClose, onDone }: {
+export function ProfileKitReview({ entry, pager, campaign, chat, onClose, onDone }: {
   entry: Entry;
   pager: Pager;
   /** Its campaign's name, for the label beside the platform. */
   campaign: string;
+  /** The button that opens a chat about it, where the page has a chat. */
+  chat?: ReactNode;
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
@@ -71,6 +73,7 @@ export function ProfileKitReview({ entry, pager, campaign, onClose, onDone }: {
       <button type="button" className="pkr-icon" aria-label="Next" aria-disabled={last} onClick={() => !last && pager.move(1)}>
         <ChevronDown size={16} strokeWidth={2} aria-hidden="true" /></button>
       <i className="pkr-rule" aria-hidden="true" />
+      {chat}
       <button type="button" className="pkr-icon" aria-label="Close" onClick={onClose}><X size={16} strokeWidth={2} aria-hidden="true" /></button>
     </header>
     <div className="pkr-body">

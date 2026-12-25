@@ -6,6 +6,7 @@ import {
   publicationScheduleTimestamp, publicationScheduleVersion,
   workspaceId, workspaceRequest, WorkspaceRequestError,
 } from "./agent-workspace";
+import { hostSuppliesKeys } from "./host-keys";
 import { knownReasons, maxSkipNote, skipReasonKeys } from "../skip-reasons";
 import { publicationNoteField, publishedNote } from "../publication-note";
 import { previewToken } from "./previews";
@@ -76,7 +77,9 @@ const publication = nativeCampaignPublication
     ...(value.delivery === "person" && { delivery: "person" as const }),
     ...(value.delivery === "person" && instant(value.post_by) && { postBy: instant(value.post_by) as string }),
     ...(value.delivery === "person" && value.person_reason && { personReason: value.person_reason }),
-    ...(value.delivery === "person" && value.connect && { connect: value.connect }),
+    // The owner's developer app would go in the Composio project, which on a host's Composio only the host can open.
+    ...(value.delivery === "person" && value.connect
+      && { connect: value.connect === "own_app" && hostSuppliesKeys() ? "host" as const : value.connect }),
     /** OMA posts it through a platform that isn't connected yet, so approval waits for that connection. */
     ...(value.needs_connection && { needsConnection: value.needs_connection }),
     ...(value.directory_state && { directoryState: value.directory_state }),
@@ -158,6 +161,8 @@ const publication = nativeCampaignPublication
     /** Made again after the owner skipped an earlier draft, and why they skipped it. */
     ...(value.remake_of && value.remade_after && {
       remadeAfter: { why: knownReasons(value.remade_after.why), note: value.remade_after.note?.trim() ?? "" } }),
+    /** The launch film's upload: instead of an approval it asks whether the owner likes the film (lib/launch-film.ts). */
+    ...(value.launch_film && { launchFilm: true as const }),
     approval: approval ? { approvedBy: approval.by ?? "", approvedAt: approval.at, source: approval.source } : null,
     result: publishedResult(value.platform, value.status, result),
   }));
@@ -499,6 +504,7 @@ const calendarItem = z.object({
   blocked_reason: z.string().nullish(), result_digest: z.string().regex(/^[a-f0-9]{64}$/).nullish(),
   mail: directoryMail.nullish(),
   remade_after: z.object({ why: z.array(z.string()), note: z.string().optional() }).nullish(),
+  launch_film: z.boolean().nullish(),
   note: publicationNoteField,
   listing_state: listingState.nullish(),
 }).transform((item) => ({
@@ -520,6 +526,8 @@ const calendarItem = z.object({
   ...(item.delivery === "person" && { delivery: "person" as const, postBy: instant(item.post_by ?? undefined) ?? null }),
   /** Made again after the owner skipped an earlier draft, and why they skipped it. */
   ...(item.remade_after && { remadeAfter: { why: knownReasons(item.remade_after.why), note: item.remade_after.note?.trim() ?? "" } }),
+  /** The launch film's upload, which asks whether the owner likes the film. */
+  ...(item.launch_film && { launchFilm: true as const }),
   /** A directory listing that went out: "sent" until a check finds it live on the directory. */
   ...(item.listing_state && { listingState: item.listing_state }),
 }));

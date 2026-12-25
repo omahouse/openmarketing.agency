@@ -37,7 +37,7 @@ from ruamel.yaml.scalarstring import LiteralScalarString
 
 from hermes_cli.oma_campaigns import connection_state, error_reports, workspace_tools
 from hermes_cli.oma_campaigns.integrations import canonical_integration_id, composio_integration_ids, connectable, integration_catalog
-from hermes_cli.oma_campaigns.kickoff import play_notice
+from hermes_cli.oma_campaigns.kickoff import pending as kickoff_pending, play_flow, play_notice, play_tools
 from tools.mcp_approved_http import DIRECT_MCP_ENV_PREFIX, POLICY_KEY, load_endpoints
 
 from . import DEFAULT_WORKSPACE_PORT
@@ -47,10 +47,10 @@ from .blocked_tasks import answer_blocked_task, blocker, task_block_reason
 from .channels import (
     ChannelSettingsError, apply_channels_now, read_channel_settings, reserve_whatsapp_bridge_port, update_channel_settings,
 )
-from .custom_mcp import MCPCheckError, check_tools, toolkit_sign_in_link
+from .custom_mcp import CHECK_KEY, MCPCheckError, check_tools, toolkit_sign_in_link
 from . import integration_bindings as bindings
-from . import claude_sign_in, composio_status, external_mcp, managed_mcp, model_catalog, provider_auth
-from . import campaign_instructions, default_tools, owner_events, owner_time, plan_flow, planned_posts, previews, task_trace, team_state, uploads, wordpress_brand
+from . import claude_sign_in, composio_status, external_mcp, host_keys, managed_mcp, model_catalog, provider_auth
+from . import campaign_instructions, campaign_installs, default_tools, owner_events, owner_time, plan_flow, planned_posts, previews, task_trace, team_state, uploads, wordpress_brand
 from .dashboard import request_local_dashboard
 from .errors import WorkspaceError, reply_with
 from .kanban_projection import progress_content, progress_task, progress_text, progress_timestamp
@@ -58,7 +58,8 @@ from .model_catalog import MODEL_KEY
 from .monitoring_plan import MonitoringPlanWorker, plan_in_background, read_campaign_plan
 from .onboarding import (
     confirm_onboarding, onboarding_activity, onboarding_post_media, onboarding_posts, onboarding_progress,
-    onboarding_search, request_plan_changes, start_onboarding, steer_plan_revision,
+    onboarding_search, request_plan_changes, require_plan, setup_campaign, setup_states, start_onboarding, steer_plan_revision,
+    unwritten_plan,
 )
 from . import document_design
 from .paths import MAX_FILE_SIZE, managed_path, open_directory, open_relative_file, read_file, relative_path, replace_file
@@ -500,7 +501,7 @@ def update_campaign_app_login(root, campaign_id, request):
         raise WorkspaceError(503, "Could not save the sign-in.") from None
 
 
-def project(collection, source, directory, record_id=None, *, home):
+def project(collection, source, directory, record_id=None, *, home, setups=None):
     data = parse_record(source, record_id)
     record_id = data["id"]
     record = {
@@ -532,6 +533,10 @@ def project(collection, source, directory, record_id=None, *, home):
             "mode": string(data.get("mode"), "approve"), "lifecycleState": lifecycle,
             **campaign_app_login(home, data),
             "notice": play_notice(home, data),
+            **({"playFlow": flow} if not data.get("flow") and (flow := play_flow(home, data)) else {}),
+            # How far OMA's setup of a campaign of the onboarding plan is, until it first runs: ``idea`` while nobody picked it.
+            **({"setup": setup} if (setup := (setups or {}).get(record_id))
+               and (installation != "installed" or kickoff_pending(data)) else {}),
         }
     jobs = data.get("jobs")
     return {
@@ -547,6 +552,7 @@ def records(root):
     result = {collection: [] for collection in COLLECTIONS}
     singletons = {}
     skipped = 0
+    setups = setup_states(root.parent)
     try:
         with open_directory(root) as workspace:
             for collection, path in SINGLETONS.items():
@@ -568,7 +574,7 @@ def records(root):
                                 with open_directory(record_id, directory) as record:
                                     source, _ = read_file(record)
                                     # Inside the block: the projection reads the record's other files through it.
-                                    result[collection].append(project(collection, source, record, record_id, home=root.parent))
+                                    result[collection].append(project(collection, source, record, record_id, home=root.parent, setups=setups))
                             except (OSError, WorkspaceError):
                                 skipped += 1
                 except FileNotFoundError:
@@ -1444,9 +1450,9 @@ def update_default_composio_server(document, url, header, credential_revision):
 
 def update_standalone_model(root, request):
     fields = {"revision", "modelId", "provider", "baseUrl"}
-    optional = {"setModelKey", "reasoningEffort", "speed", "composioUrl", "setComposioKey"}
+    optional = {"setModelKey", "reasoningEffort", "speed", "composioUrl", "setComposioKey", "hostKeys"}
     if (not isinstance(request, dict) or request.keys() - optional != fields
-            or ("setModelKey" in request and request["setModelKey"] is not True)
+            or any(request.get(flag, True) is not True for flag in ("setModelKey", "hostKeys"))
             or any(not isinstance(request[field], str) for field in fields)
             or not re.fullmatch(r"[a-f0-9]{64}", request["revision"])
             or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}", request["modelId"])
@@ -1550,6 +1556,8 @@ def update_standalone_model(root, request):
                     except (OSError, WorkspaceError):
                         raise WorkspaceError(409, "Could not restore all settings after a concurrent edit. Reload and check both agents.") from None
                 raise
+            if "hostKeys" in request:
+                host_keys.record(root)
             return {"revisions": revisions}
     except (FileNotFoundError, NotADirectoryError):
         raise WorkspaceError(404, "Both standalone agents must be installed before saving their models.") from None
@@ -1663,6 +1671,7 @@ def sync_campaign_configuration(root, campaign_id, request, *, deploy=False):
         if deploy and not routed:
             if data.get("installation_state") == "installing":
                 raise WorkspaceError(412, "This campaign has an incomplete installation. Check its agent profiles and board before retrying.")
+            require_plan(root.parent, campaign_id)
             try:
                 run_campaign_command(
                     root, [sys.executable, "-m", "hermes_cli.oma_campaigns", "install", campaign_id], {}
@@ -1986,9 +1995,10 @@ def campaign_tool_connections(root, campaign_id, edit_lock=None, *, fresh=False)
 
     With ``edit_lock``, an integration that has no saved source and whose Composio toolkit has an
     active connection defaults to Composio: the binding is saved like a Change source choice.
+    While the campaign's own plan is being written the answer is ``early``, and nothing is saved.
     """
     result = _campaign_tool_connections(root, campaign_id, fresh=fresh)
-    if edit_lock is None or not result["configured"]:
+    if edit_lock is None or not result["configured"] or result.get("early"):
         return result
     defaults = [row["id"] for row in result["integrations"]
                 if not row["explicit"] and row["composio"]
@@ -2029,6 +2039,10 @@ def default_composio_bindings(root, campaign_id, keys, edit_lock):
 def _campaign_tool_connections(root, campaign_id, *, probe=None, fresh=False):
     with editable_record(root, "campaigns", campaign_id) as (_, source, _):
         data = parse_record(source, campaign_id)
+    # The plan that names its tools isn't there yet. The owner can already sign in to the apps its play always uses.
+    early = unwritten_plan(root.parent, campaign_id) is not None
+    if early and not connection_state.selected_ids(data):
+        data = {**data, "integrations": play_tools(root.parent, data)}
     try:
         saved = connection_state.saved_bindings(data)
         effective = connection_state.effective_sources(data)
@@ -2075,7 +2089,7 @@ def _campaign_tool_connections(root, campaign_id, *, probe=None, fresh=False):
                                       labels=composio_labels(root, slugs) if configured else {},
                                       endpoints=endpoints, inventory=inventory)
     return {"revision": sha256(source).hexdigest(), "configured": configured, "connections": connections,
-            "instant": instant, "integrations": rows, "elsewhere": shared}
+            "instant": instant, "integrations": rows, "elsewhere": shared, **({"early": True} if early else {})}
 
 
 def _external_endpoint_choices(home):
@@ -2175,7 +2189,12 @@ def query_campaign_composio(root, slugs, *, fresh=False):
     if not error:
         # A no-sign-in toolkit (auth none) runs without a connected account, so it is ready as soon as Composio is.
         connections = {**connections, **composio_no_auth(slugs)}
-    return True, connections, error
+    return True, connections, error and composio_problem(root, error)
+
+
+def composio_problem(root, error):
+    """A failed Composio call in the owner's words. A host's key isn't theirs to check, so they only try again."""
+    return str(error).replace(CHECK_KEY, " Try again in a moment.") if host_keys.supplied(root) else str(error)
 
 
 def composio_labels(root, slugs):
@@ -2201,15 +2220,17 @@ def campaign_tool_sign_in(root, campaign_id, request):
         raise WorkspaceError(409, f"{name} doesn’t connect through Composio.")
     composio, secret = composio_credentials(root)
     if not status["configured"] or not secret:
-        raise WorkspaceError(409, f"Add your Composio key in Settings to connect {name}.")
+        raise WorkspaceError(409, f"{name} can’t be connected yet: your hosting service hasn’t turned on app sign-ins."
+                             if host_keys.supplied(root) else f"Add your Composio key in Settings to connect {name}.")
     if status["connections"].get(slug):
         raise WorkspaceError(409, f"Your {name} account is already signed in. Use it for this campaign.", code="signed_in")
     if not row["connectable"]:
-        raise WorkspaceError(409, f"Composio has no one-click sign-in for {name}. Add your own credentials in Composio.")
+        raise WorkspaceError(409, f"{name} can’t be connected here yet." if host_keys.supplied(root)
+                             else f"Composio has no one-click sign-in for {name}. Add your own credentials in Composio.")
     try:
         return {"url": toolkit_sign_in_link(composio["url"], {composio["header"]: secret}, slug)}
     except MCPCheckError as error:
-        raise WorkspaceError(502, str(error)) from None
+        raise WorkspaceError(502, composio_problem(root, error)) from None
 
 
 def composio_no_auth(slugs):
@@ -3019,6 +3040,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             "/workspace/documents/layout": self.post_document_layout,
             "/workspace/onboarding/start": self.post_onboarding,
             "/workspace/onboarding/confirm": self.post_onboarding,
+            "/workspace/onboarding/setup": self.post_onboarding,
             "/workspace/onboarding/changes": self.post_onboarding,
             "/workspace/onboarding/steer": self.post_onboarding,
             "/workspace/channels/whatsapp": self.post_whatsapp_link,
@@ -3096,6 +3118,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                 if request not in ({}, {"fresh": True}):
                     raise WorkspaceError(422, "Refresh campaign tools without supplying connection settings.")
                 result = campaign_tool_connections(self.server.root, path[2], self.server.edit_lock, fresh=bool(request))
+                campaign_installs.look_again()
             elif activity:
                 result = campaign_agent_activity(self.server.root, activity[1], request)
             elif task:
@@ -3167,6 +3190,11 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                 if not isinstance(text, str) or set(request) != {"text"}:
                     raise WorkspaceError(422, "Describe how the revision should change.")
                 result = steer_plan_revision("the console user", text)
+            elif self.path.endswith("/setup"):
+                if not isinstance(request, dict) or set(request) != {"campaignId"}:
+                    raise WorkspaceError(422, "Pick a campaign that is in the plan.")
+                result = setup_campaign(home, request["campaignId"])
+                campaign_installs.look_again()
             else:
                 if (not isinstance(request, dict) or request.keys() - {"startCampaigns", "leaveOut"}
                         or request.get("startCampaigns", False) is not False):
@@ -3383,6 +3411,7 @@ def main():
     with WorkspaceHTTPServer((host, port), Path(os.environ["HERMES_HOME"]) / "oma", workspace_key) as server:
         from hermes_cli.oma_campaigns.directory_listings import DirectoryRecoveryWorker
         from .app_installs import AppInstallWorker
+        from .campaign_installs import CampaignInstallWorker
         from .publication_recovery import PublicationRecoveryWorker
         from .usage_worker import UsageWorker
 
@@ -3398,10 +3427,11 @@ def main():
         # A campaign the default agent started with `lifecycle <id> resumed` never passed through Workspace.
         plans = MonitoringPlanWorker(server.root, monitoring_completion)
         usage = UsageWorker(server.root.parent)
+        planned = CampaignInstallWorker(server.root.parent)
         try:
             server.serve_forever()
         finally:
-            for worker in (usage, plans, installs, directories, recovery):
+            for worker in (planned, usage, plans, installs, directories, recovery):
                 worker.stop()
 
 

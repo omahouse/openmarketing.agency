@@ -52,6 +52,7 @@ export function CampaignDetail({
   tone,
   waiting,
   tools,
+  hostKeys = false,
 }: {
   campaign: SavedCampaign;
   kanban: CampaignKanbanStatus;
@@ -73,6 +74,8 @@ export function CampaignDetail({
   waiting: number;
   /** The page's check of the campaign's tools, which the campaign's shared tools state starts from. */
   tools?: CampaignToolConnections;
+  /** The hosting service supplies the model, so a campaign that uses it has no model to choose. */
+  hostKeys?: boolean;
 }) {
   const query = useSearchParams();
   const router = useRouter();
@@ -224,8 +227,8 @@ export function CampaignDetail({
           <CampaignTools key={campaign.id} campaign={campaign} disabled={pausing || runPending || blocked} />
           {campaign.appLogin && <AppLoginSettings campaignId={campaign.id} login={campaign.appLogin} update={updateAppLoginAction} />}
           {configuration ? <>
-            <CampaignSettings key={configuration.mode ?? "approve"} campaignId={campaign.id} configuration={configuration}
-              firstStart={!installed} canStart={!runBlocked && !runPending} running={running} />
+            {!(hostKeys && !configuration.provider && !configuration.modelId && !configuration.baseUrl) && <CampaignSettings key={configuration.mode ?? "approve"} campaignId={campaign.id} configuration={configuration}
+              firstStart={!installed} canStart={!runBlocked && !runPending} running={running} />}
             <CampaignModeSettings campaignId={campaign.id} configuration={configuration} installed={installed} running={running} />
           </> : <p className="cmp-problem">Campaign settings are unavailable. Check the agent workspace and reload.</p>}
         </div>

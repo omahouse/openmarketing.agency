@@ -29,8 +29,9 @@ import { SkipDraft } from "@/components/skip-draft";
 import { remadeLine } from "@/lib/skip-reasons";
 import { useNow } from "@/components/use-now";
 import { draftLabels, goesOutAt, missedTime, wasDueAt } from "@/lib/campaign-overview";
-import { approvalPath, askAboutDraftPath, campaignPath, draftEditorPath } from "@/lib/console-links";
+import { approvalPath, askAboutDraftPath, campaignPath, campaignSetupPath, draftEditorPath } from "@/lib/console-links";
 import { draftShape, sendVerb } from "@/lib/draft-identity";
+import { filmApproved, filmConnect, filmQuestion, filmWhen, filmYes, isLaunchFilm } from "@/lib/launch-film";
 import { platformName } from "@/lib/publication-labels";
 import {
   approvalLevel, approvalOptions, connected, focusCampaign, reachApps, reachNames, rulesLine, sharedApprovalLevel, unconnected,
@@ -64,12 +65,11 @@ function useBlockData() {
 const listed = (names: string[]) => new Intl.ListFormat("en-GB", { type: "conjunction" }).format(names);
 
 /**
- * Where the person connects a campaign's accounts: its Setup tab, as the campaign's Overview links there. A campaign
- * that hasn't started yet and still misses an account goes on from there to its connect step. None while the campaign
- * is being set up: both pages offer Start, which would install it before its setup finishes.
+ * Where the person connects a campaign's accounts: the setup chat until it first runs, then its Setup tab, as the
+ * campaign's Overview links there. None while an older agent sets it up: its pages offer Start too early.
  */
 function setupPath(campaign: SessionCampaign) {
-  return campaign.state === "setting-up" ? null : campaignPath(campaign.id, "tools");
+  return campaign.guided ? campaignSetupPath(campaign.id) : campaign.state === "setting-up" ? null : campaignPath(campaign.id, "tools");
 }
 
 /** A block whose campaign or draft is gone, or that has no workspace to draw from. */
@@ -242,8 +242,9 @@ export function CampaignsWaiting({ campaignIds }: { campaignIds: string[] }) {
             <li key={campaign.id} className="cb-row cb-row-act">
               <span className="cb-logo" aria-hidden="true"><ChannelMark name={missing[0]?.name ?? campaign.tools?.[0]?.name ?? campaign.name} size={16} /></span>
               <span className="cb-text"><b>{campaign.name}</b><small>{detail}</small></span>
-              {/* While it is being set up its pages would offer Start too early, so it waits here without a link. */}
-              {!setup ? null : missing.length > 0 && campaign.state !== "running"
+              {!setup ? null : campaign.guided && campaign.state === "setting-up"
+                ? <Cushion asChild size="sm" tone="white"><Link href={setup}>Continue</Link></Cushion>
+                : missing.length > 0 && campaign.state !== "running"
                 ? <Cushion asChild size="sm" tone="white"><Link href={setup}>Connect</Link></Cushion>
                 : <Cushion asChild size="sm" tone="white"><Link href={campaignPath(campaign.id)}>Open</Link></Cushion>}
             </li>
@@ -404,8 +405,9 @@ function wentOutAt(at: Date, now: number) {
  * and the browser's first render leave it out and agree. Approved by the person, it says so; let through by the ground
  * rules, it says it went out on its own and why.
  */
-function outLine({ status, at, sentAt, by, person, platform, inReview }: Pick<FirstApproval, "status" | "at" | "sentAt" | "by"
-  | "person" | "platform" | "inReview">, now: number | null) {
+function outLine({ status, at, sentAt, by, person, film, platform, inReview }: Pick<FirstApproval, "status" | "at" | "sentAt" | "by"
+  | "person" | "film" | "platform" | "inReview">, now: number | null) {
+  if (film && status === "approved") return filmApproved;
   // The owner posts this one from their own account: OMA never sends it, so it never "goes out".
   if (person) {
     if (status === "published") {
@@ -432,6 +434,7 @@ function justApproved(campaignId: string, item: CampaignPublication): FirstAppro
   return {
     id: item.id, campaignId, title: draftLabels(item).title, platform: item.platform, at: item.scheduledAt ?? null,
     status: "approved", sentAt: null, by: "person", ...(personPosts(item) && { person: true as const }),
+    ...(isLaunchFilm(item) && { film: true as const }),
   };
 }
 
@@ -527,7 +530,9 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
     ? `It was due ${wasDueAt(new Date(missed), new Date(now))}. ${verb[0].toUpperCase()}${verb.slice(1)} it now, or pick a new time.` : "";
   // One the owner posts from their own account has no time OMA sends it at.
   const person = personPosts(item);
-  const when = !late && !person && item.scheduledAt && now !== null
+  // The launch film asks whether they like it, and goes out whenever they say yes.
+  const film = isLaunchFilm(item);
+  const when = film ? filmWhen : !late && !person && item.scheduledAt && now !== null
     ? `${livePageEdit(item) ? "changes the page" : "goes out"} ${goesOutAt(new Date(item.scheduledAt), new Date(now))}` : "";
   const review = approvalPath(campaignId, item.id);
   // The same card as on the Approvals board, with the chat's actions in its foot.
@@ -537,7 +542,8 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
       mark={<PlatformMark platform={item.platform} size={14} />} name={platformName(item.platform)}
       campaign={campaign ? { id: campaign.id, name: campaign.name } : null} where={campaign?.name ?? title}
       status={item.needsConnection ? "Needs you" : "Needs approval"}
-      body={<PostBody item={shown} />} note={note && <PostNote>{note}</PostNote>}
+      body={<PostBody item={shown} />} note={film ? <PostNote tone="wait">{item.needsConnection ? filmConnect : filmQuestion}</PostNote>
+        : note && <PostNote>{note}</PostNote>}
       extra={<>
         {item.remadeAfter && <p className="cb-hint">{remadeLine(item.remadeAfter)}</p>}
         {person && <p className="cb-hint">{youPostWhy(item)}</p>}
@@ -547,11 +553,12 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
       error={result.error && !approving ? result.error : undefined}
       buttons={<>
         <SkipDraft draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length,
-          remade: Boolean(item.remadeAfter) }} className="apx-soft"
+          remade: Boolean(item.remadeAfter), film }} className="apx-soft"
           send={(form) => actions.updatePublication(campaignId, item.id, {}, form)}
           onDone={(line) => { setSkipped({ platform: item.platform, title, line }); refresh(); }} />
-        <Link className="apx-soft" href={askAboutDraftPath(campaignId, item.id)}>Ask for changes</Link>
-        <Link className="apx-soft" href={draftEditorPath(campaignId, item.id)}>Edit</Link>
+        {/* The film's no already asks what to change. */}
+        {!film && <Link className="apx-soft" href={askAboutDraftPath(campaignId, item.id)}>Ask for changes</Link>}
+        {!film && <Link className="apx-soft" href={draftEditorPath(campaignId, item.id)}>Edit</Link>}
         {late && <Link className="apx-soft" href={review}>Pick a new time</Link>}
         {item.needsConnection
           ? <ConnectToApprove item={item} campaignId={campaignId} className="apx-ink" />
@@ -565,7 +572,7 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
               <input type="hidden" name="schedule_version" value={item.scheduleVersion} />
               <input type="hidden" name="status" value={item.status} />
               <button type="submit" className="apx-ink" disabled={approving}>
-                {approving ? "Approving…" : late ? `Approve and ${verb} now` : approveWord(item)}
+                {approving ? "Approving…" : film ? filmYes : late ? `Approve and ${verb} now` : approveWord(item)}
               </button>
             </form>
           )}

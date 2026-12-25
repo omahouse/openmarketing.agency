@@ -1,9 +1,12 @@
 """The launch film's way from YouTube into the launch page.
 
 Product Hunt plays a film only from its YouTube watch link, so the campaign that made the film uploads it as a YouTube
-``post`` publication, and the owner approves it like any other. The film is the 16:9 video of the campaign's
-``launch-film`` preview. OMA checks that upload when it is saved, and puts its link into the Product Hunt page: when
-the upload has gone out, and whenever the page is saved after that. No agent has to carry the link across.
+``post`` publication. The film is the 16:9 video of the campaign's ``launch-film`` preview. In every campaign mode the
+owner is asked whether they like it (``publications._needs_person``), whenever they get to it. A yes uploads it. A no
+that says what to change has the film made again and asked about again, and a no without one launches without a film
+(``skips``), until they say yes after all. OMA checks the upload when it is saved, and puts its link into the Product
+Hunt page: when the upload has gone out, and whenever the page is saved after that. No agent has to carry the link
+across.
 """
 
 from datetime import UTC, datetime
@@ -21,6 +24,8 @@ FILM = "launch-film"
 # What a launch page without its film waits for, in the words its writer reads, and why the writer leaves it out.
 VIDEO_LINK = "the video's YouTube link"
 LINK_COMES = " Leave the video's link out: OMA puts it in by itself once the film's YouTube upload has gone out."
+# What the owner's yes to the film does next, as a chat tells them.
+YES_SENDS = "OMA uploads the film to YouTube, then adds it to the Product Hunt launch."
 _UPRIGHT = "9x16"  # the film's vertical cut, for the social campaigns; Product Hunt plays the 16:9 film
 _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 _IN_LINK = re.compile(r"(?:youtu\.be/|/(?:shorts|embed|live)/|[?&]v=)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])")
@@ -91,15 +96,18 @@ def film_link(directory: Path) -> str | None:
     return None
 
 
-def _page(draft: object) -> dict | None:
-    """The fields of a Product Hunt page that has no film and doesn't say it goes without one, else None."""
+def _page(draft: object, *, refused: bool = False) -> dict | None:
+    """The fields of a Product Hunt page that has no film, else None. One that says it goes without a film counts only
+    with ``refused``."""
     if not isinstance(draft, dict) or draft.get("kind") != LAUNCH_KIND or draft.get("platform") != "product-hunt":
         return None
     try:
         fields = json.loads((draft.get("content") or {}).get("text") or "")
     except (AttributeError, TypeError, ValueError, RecursionError):
         return None
-    return fields if isinstance(fields, dict) and not fields.get("video_url") and "without_video" not in fields else None
+    if not isinstance(fields, dict) or fields.get("video_url") or ("without_video" in fields and not refused):
+        return None
+    return fields
 
 
 def with_film(directory: Path, draft: Any) -> Any:
@@ -114,21 +122,26 @@ def with_film(directory: Path, draft: Any) -> Any:
 
 
 def finish_page(home: Path, campaign_id: str, upload: dict) -> dict | None:
-    """Save the launch page that waits for this film again, now with its link, and say where the page stands. None when
-    ``upload`` isn't a launch film that went out, or no page waits for one."""
+    """Save the launch page that waits for this film again, now with its link, and say where the page stands. A page saved
+    to go without a film takes it too when the owner said yes to the film after that: their last word counts. None when
+    ``upload`` isn't a launch film that went out, or no page takes one."""
     if upload.get("status") != "published" or film_item(upload) is None:
         return None
     from hermes_cli.oma_campaigns.publications import PublicationError, _campaign, _now, save_publication
 
     directory, _config = _campaign(home, campaign_id)
-    for row in _rows(directory, "p.status = 'draft'"):
+    yes = (upload.get("approval") or {}).get("at") or ""
+    for row in _rows(directory, "p.status IN ('draft', 'pending_approval')"):
         draft = json.loads(row["draft"])
-        if _page(draft) is None:
+        fields = _page(draft, refused=row["updated_at"] < yes)
+        if fields is None:
             continue
+        text = json.dumps({key: value for key, value in fields.items() if key != "without_video"}, ensure_ascii=False)
         # A page is submitted once it is approved. The time it was saved with may be days old, which a save refuses.
         at = max(row["scheduled_at"] or "", datetime.fromisoformat(_now()).astimezone(UTC).isoformat())
         try:
-            page = save_publication(home, campaign_id, row["author"], {**draft, "scheduled_at": at},
+            page = save_publication(home, campaign_id, row["author"],
+                                    {**draft, "content": {**draft["content"], "text": text}, "scheduled_at": at},
                                     publication_id=row["id"], revision=row["revision"])
         except (PublicationError, OSError, sqlite3.Error, ValueError):
             # The upload is recorded. The page takes the link when its writer saves it next.

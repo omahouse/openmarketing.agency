@@ -8,6 +8,7 @@ import { defaultComposioUrl } from "../../../campaign-tools-view";
 import { channelUpdate, whatsappLinkReceipt, whatsappLinkRequest, whatsappLinkStatus } from "../../../channel-settings";
 import { getDb } from "../../../db";
 import { takesApiKey } from "../../../model-catalog";
+import { hostKeysMessage, hostSuppliesKeys } from "../../host-keys";
 import { loadAgentWorkspace, prepareStandaloneModel, saveStandaloneModel, workspaceRequest, WorkspaceRequestError } from "../../agent-workspace";
 import { analyticsResponse, appsResponse, backupsResponse, consoleDomainResponse, hostingResponse, updatesResponse } from "../../apps-http";
 import { channelSettingsError, loadChannelSettings } from "../../channels";
@@ -144,6 +145,7 @@ const saveAgentModel = defineTool({
   run: async (input, context) => {
     // Loaded on use: agent-setup is `server-only`, which plain Node scripts (the parity test) can't import.
     const { completeAgentSetup, needsAgentSetup } = await import("../../agent-setup");
+    if (hostSuppliesKeys()) throw new McpToolError(hostKeysMessage);
     // The Console form starts from the saved values; an omitted field keeps its saved value the same way.
     const saved = await standaloneModels();
     const sameProvider = saved.default.provider === input.provider.trim().toLowerCase();
@@ -184,6 +186,7 @@ const requestAgentKeys = defineTool({
   covers: ["action:app/actions/workspace.ts#saveStandaloneModelAction"],
   run: async (input, context) => {
     const { needsAgentSetup } = await import("../../agent-setup");
+    if (hostSuppliesKeys()) throw new McpToolError(hostKeysMessage);
     if (needsAgentSetup(context.user.id)) throw new McpToolError("Choose the model with save_agent_model first; it returns the link for the keys.");
     const saved = await standaloneModels();
     const { provider, modelId, baseUrl, reasoningEffort, speed } = saved.default;
@@ -533,7 +536,7 @@ const setProductAnalytics = defineTool({
 const readUpdates = defineTool({
   name: "read_updates",
   title: "Read OMA updates",
-  description: "Read the installed OMA version, whether a newer release is out (Settings → Updates), and how a running or the last update went. "
+  description: "Read the installed OMA version, whether a newer release is out (Settings → Updates & backups), and how a running or the last update went. "
     + "Pass check to ask the release server now instead of using the last hourly check.",
   access: "read",
   input: { check: z.boolean().optional().describe("true to look for a newer release now.") },
@@ -560,11 +563,11 @@ const backupInput = { id: z.string().min(1).max(80).describe("A backup's id from
 const readBackups = defineTool({
   name: "read_backups",
   title: "Read OMA backups",
-  description: "List the backups of OMA's own data on its host (Settings → Backups): when each was made, its OMA version and size, and whether OMA can go back to it. "
+  description: "List the backups of OMA's own data on its host (Settings → Updates & backups): when each was made, its OMA version and size, and whether OMA can go back to it. "
     + "Also the free disk space, and how a running or the last backup or rollback went. Hosted apps aren't in these backups.",
   access: "read",
   input: {},
-  covers: ["route:app/api/settings/backups/route.ts#GET", "page:app/(console)/(workspace)/settings/backups/page.tsx"],
+  covers: ["route:app/api/settings/backups/route.ts#GET", "page:app/(console)/(workspace)/settings/updates/page.tsx"],
   run: (_input, context) => callConsoleHandler(backupsResponse, context, { path: backupsPath }),
 });
 
@@ -1204,7 +1207,8 @@ export const area: ToolArea = {
     "route:app/api/settings/mcp-keys/route.ts#POST": "A key must not be able to mint further keys; create keys in Console.",
     "route:app/api/settings/mcp-keys/route.ts#DELETE": "Keys are revoked by the owner in Console so a leaked key cannot lock the owner out.",
     "route:app/api/settings/mcp-keys/route.ts#PUT": "Turning the MCP server on or off is for the owner in Console or the host CLI, never for a key holder.",
-    "page:app/(console)/(workspace)/settings/mcp/page.tsx": "MCP keys are managed only by the owner in Console.",
+    "page:app/(console)/(workspace)/settings/mcp/page.tsx": "The MCP server and its connected apps are managed only by the owner in Console.",
+    "page:app/(console)/(workspace)/api-keys/page.tsx": "MCP keys are managed only by the owner in Console.",
     "route:app/ingest/e/route.ts#POST": "Carries the browser's own product analytics events; there is nothing for a client to do with it.",
     "action:app/actions/survey.ts#answerSurvey": "Home's question about how OMA works for the owner; only the person can answer it, not a client on their behalf.",
     "route:app/mcp/route.ts#GET": "The MCP endpoint itself.",

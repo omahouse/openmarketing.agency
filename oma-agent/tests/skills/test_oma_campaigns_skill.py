@@ -1831,6 +1831,41 @@ def test_play_notice_is_one_short_line(bundle, run_campaign_script):
         assert valid or "notice must be one line" in result.stdout
 
 
+def test_every_play_has_a_short_plan_that_names_its_whole_team(bundle, run_campaign_script):
+    """The owner sees it while the campaign's own plan is written: who does what, and where they approve."""
+    import hermes_yaml as yaml
+
+    from hermes_cli.oma_campaigns.schema import validate_record
+
+    home, _, _ = bundle
+    root = Path(__file__).resolve().parents[2]
+    folder = root / "oma-bundle/skills/oma/oma-campaigns"
+    plays = {path.parent.name: yaml.safe_load(path.read_text(encoding="utf-8")) for path in folder.glob("plays/*/play.yaml")}
+    assert len(plays) >= 9
+    for play_id, play in plays.items():
+        validate_record("campaign", {"id": "demo", "name": "Demo", "description": "x", "orchestrator": "demo__orchestrator",
+                                     "agents": ["demo__orchestrator", "demo__publisher"], "flow": play["flow"]}, play_id)
+        agents = {step["agent"] for step in play["flow"]["steps"]}
+        assert agents == {"you", *(role["role"] for role in play["roster"])}, play_id
+
+    def run(*args):
+        return run_campaign_script(folder / "scripts/plays.py", *args, "--home", str(home), "--json", PYTHONPATH=str(root))
+
+    created = run("new", "short-plan-play", "--from", "founder-posts")
+    assert created.returncode == 0, created.stdout + created.stderr
+    path = Path(json.loads(created.stdout)["play_yaml"])
+    play = yaml.safe_load(path.read_text(encoding="utf-8"))
+    steps = play["flow"]["steps"]
+    for flow, problem in (({"goal": "x", "steps": []}, "a list of steps"),
+                          ({"goal": "x" * 121, "steps": steps}, "goal must be a non-empty line"),
+                          ({"goal": "x", "steps": [{**steps[0], "agent": "ghost"}, *steps[1:]]}, "'ghost' is not a role"),
+                          ({"goal": "x", "steps": [{**steps[0], "text": "x" * 73}, *steps[1:]]}, "text must be a non-empty line"),
+                          ({"goal": "x", "steps": [step for step in steps if step["agent"] != "designer"]}, "designer has none")):
+        path.write_text(yaml.safe_dump({**play, "flow": flow}, sort_keys=False), encoding="utf-8")
+        result = run("validate", "short-plan-play")
+        assert result.returncode != 0 and problem in result.stdout, result.stdout
+
+
 def test_kickoff_card_titles_are_plain_words(bundle, run_campaign_script):
     """A kickoff card's title is its `title`, else its task's first sentence; people read it on the board."""
     import hermes_yaml as yaml
@@ -2080,6 +2115,27 @@ def test_product_social_links_lead_to_files_and_sections_that_exist():
             linked = (source.parent / target).resolve() if target else source
             assert linked.is_file(), f"{source}: {target}"
             assert not anchor or anchor in _markdown_anchors(linked.read_text(encoding="utf-8")), f"{source}: {target}#{anchor}"
+
+
+def test_product_social_has_one_recipe_a_tool_and_limits_for_generated_pictures():
+    """The writer makes them, because it has the connected apps; the maker, who has a terminal, only gets the files. OMA
+    can connect the tool without a sign-in, and every function and the shared guide lead to the play's one recipe."""
+    import hermes_yaml as yaml
+
+    skills = Path(__file__).resolve().parents[2] / "oma-bundle/skills"
+    campaigns = skills / "oma/oma-campaigns"
+    folder = campaigns / "plays/product-social"
+    play = yaml.safe_load((folder / "play.yaml").read_text(encoding="utf-8"))
+    writer = next(role for role in play["roster"] if role["role"] == "writer")
+    assert "makes the generated pictures" in writer["does"] and {"integrations", "vision"} <= set(writer["toolsets"])
+    assert play["limits"]["max_generated_pictures_per_post"] >= 1 and play["limits"]["max_generated_clips_per_video"] >= 1
+
+    recipe = (folder / "rules.md").read_text(encoding="utf-8").split("### Generated pictures and clips\n")[1].split("\n## ")[0]
+    card = (skills / "oma/oma-onboarding/references/cards/campaign.md").read_text(encoding="utf-8")
+    assert "`gemini`" in recipe and "`gemini`" in card and integration_catalog()["gemini"]["instant"] is True
+    readers = [campaigns / "references/video-types.md",
+               *(skills / "functions" / name / "SKILL.md" for name in ("physical-product-video", "digital-product-video", "service-video"))]
+    assert all("rules.md#generated-pictures-and-clips" in reader.read_text(encoding="utf-8") for reader in readers)
 
 
 def test_product_social_runs_without_tiktok_and_its_tiktok_posts_are_ones_oma_saves():

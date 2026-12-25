@@ -12,6 +12,9 @@ to the plan's long text; the details stay in the plan.
 - `layout.ts`: `layoutPlanFlow(flow, width)` snakes the nodes through rows of up to three from `WIDE_WIDTH`
   pixels (one column below it), draws a line from each node's edge to the next's with its hand-off on it, and closes
   the loop with a line back up when the last node sits under the first.
+- `graph.ts`: `layoutPlanGraph(flow, width)` places the same steps as larger cards that show their tool and their text,
+  the way the setup chat shows a plan before it starts: the owner's approval goes on to the next step, and their notes
+  go back to the step before it. `components/plan-graph.tsx` draws it.
 - `timeline.ts`: `planFlowTimeline(layout)` times the single run: when each node lights and each hand-off after it.
   A long flow runs faster, never longer than `LONGEST_RUN`.
 

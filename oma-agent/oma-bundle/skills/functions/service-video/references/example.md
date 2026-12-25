@@ -30,6 +30,7 @@ Mood: warm funk steady
 | 3 | 2 Clippers and comb | the comb lifts, the clippers follow | clip-clippers, another moment |
 | 4 | 3 Scissors | hair falls | clip-scissors |
 | 5 | 4 The mirror | the hand mirror shows the back | clip-mirror |
+Use: beat 5, the customer sees the result
 Closing: Book a chair + combwell.example
 ```
 

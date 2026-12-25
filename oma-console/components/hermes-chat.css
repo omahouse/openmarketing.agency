@@ -81,8 +81,10 @@
   min-height: min(34vh, 18rem);
   max-height: max(16rem, 49vh);
   overflow: auto;
+  scrollbar-width: none;
   padding: 20px 22px;
 }
+.runtime-messages::-webkit-scrollbar { display: none; }
 .runtime-conversation-empty {
   display: flex;
   flex-direction: column;
@@ -284,6 +286,7 @@
 .runtime-message-files { margin-top: 8px; }
 /* The draft or asset a message is about, over the person's words, in place of the words the Console sent ahead. */
 .runtime-message-about {
+  white-space: nowrap;
   display: inline-flex;
   align-items: baseline;
   gap: 5px;

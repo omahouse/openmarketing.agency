@@ -1,8 +1,7 @@
 id: product-social
-version: 8
+version: 10
 name: Product and Service Social
-summary: Show what a brand sells (a physical product, an app or files, or work done for people) in Reels, Shorts, TikToks, 16:9 YouTube videos, carousels and single images. One function for each kind makes the videos in changing types, from the brand's own photos, clips, files and screens, and now and then as drawn or 3D films. Every video starts from a finished script, moves, has licensed music and is compared with the real pictures before it is saved for approval. Answer the comments, send orders, bookings and refunds to private support, and change the mix by what people watch and save.
-notice: Needs real photos, files, screens or phone clips of what you sell. Everybody shown must have said yes. OMA never fakes a product, customer or result.
+summary: Show what a brand sells (a physical product, an app or files, or work done for people) in Reels, Shorts, TikToks, 16:9 YouTube videos, carousels and single images. One function for each kind makes the videos in changing types, from the brand's own photos, clips, files and screens and from generated pictures and clips, and now and then as drawn or 3D films. Every video starts from a finished script, moves, has licensed music and is compared with the brand's own pictures before it is saved for approval. Answer the comments, send orders, bookings and refunds to private support, and change the mix by what people watch and save.
 ideas: [67, 68, 72, 77, 79, 80, 83, 84, 86, 89, 91, 126]
 example: example.md
 
@@ -10,13 +9,13 @@ fits:
   product_types: [ecommerce, local, saas, devtool, oss, consumer_app, creator, b2b]
   stages: [pre_launch, launch, early, growth]
   best_when:
-    - What the brand sells can be seen, such as a product up close, a file or an app with a clear result on screen, or work done by hand, and the brand has or can take real pictures of it.
+    - What the brand sells can be seen, such as a product up close, a file or an app with a clear result on screen, or work done by hand, and the brand has or can take some pictures of it. Generated ones can fill in the rest.
     - Somebody can approve about one post a day (up to three more a week with TikTok), or gives a standing approval.
   avoid_when:
     - "People need whole tasks of an app explained, step by step with a voice: use `tutorials`. Both can run together; this play shows one thing in seconds."
-    - There is nothing real to show and nobody can take a picture, and nothing about it needs explaining.
+    - The brand has nothing to show and nobody can take a picture, and nothing about it needs explaining.
 
-outcome: "{audience} see what {offering} by {brand} is like from real pictures on Instagram, TikTok and YouTube, and go on to {next_step}."
+outcome: "{audience} see what {offering} by {brand} is like on Instagram, TikTok and YouTube, and go on to {next_step}."
 horizon: ongoing
 time_to_signal: Views, watch time and saves from the first week; which topics work after 4 weeks, and which video types after 12; visits from the profile and description links over 4 to 8 weeks; YouTube search views over 2 to 6 months.
 
@@ -43,14 +42,14 @@ roster:
     untrusted_input: true
     skills: [content-calendar, analytics-and-reporting, physical-product-video, digital-product-video, service-video]
   - role: writer
-    does: Writes the script of every video and the page words of every carousel before anything is made, from pictures that exist. When the media is back, compares its frames with the original pictures, writes the caption or the title and description, and saves the post for approval. Answers comments from the facts file.
-    per_run: "One finished script, or one post saved for approval with its checked media, caption and credit line, or a reply, a skip or a hand-over for every comment on the card."
+    does: Writes the script of every video and the page words of every carousel before anything is made, and makes the generated pictures and clips they need with the connected image tool. When the media is back, compares its frames with the original pictures, writes the caption or the title and description, and saves the post for approval. Answers comments from the facts file.
+    per_run: "One finished script with the generated pictures it names, or one post saved for approval with its checked media, caption and credit line, or a reply, a skip or a hand-over for every comment on the card."
     toolsets: [file, web, vision, skills, memory, kanban, integrations]
     reads: [instagram, youtube, tiktok]
     untrusted_input: true
     skills: [physical-product-video, digital-product-video, service-video, short-form-video-script, reels-script, carousel-writer, caption-writer, reply-and-comment-writer, humanizer]
   - role: video-maker
-    does: Keeps the material list and captures real screens. Makes every video from its finished script with the function and in the type the script names. Also makes the carousels and single images from the same pictures. Checks each file, looks at its frames next to the originals, and hands it over as a campaign preview. Reads no comments or messages, and opens no site but the brand's own.
+    does: Keeps the material list, downloads the generated pictures and clips, and captures real screens. Makes every video from its finished script with the function and in the type the script names. Also makes the carousels and single images from the same pictures. Checks each file, looks at its frames next to the originals, and hands it over as a campaign preview. Reads no comments or messages, and opens nothing but the brand's own site and the links of the generated files.
     per_run: "One video that passed the check, with its cover, CREDITS.md, frame sheets, original files, opening scene and track id; or one carousel or image as JPEG files with alt text."
     toolsets: [file, terminal, vision, skills, memory, kanban]
     untrusted_input: false
@@ -72,7 +71,7 @@ deliverables:
   - {id: tiktok-photos, what: "TikTok photo post: 3 to 7 real pictures the brand's site already shows; only when TikTok is on", cadence: 1/week, owner: writer, approval: batch, standing_ok: true}
   - {id: youtube-video, what: "16:9 YouTube video, 30 to 180 seconds: one question answered, a how-to, a comparison of its own things, or how it is made or done", cadence: 2/month, owner: video-maker, approval: per_item, standing_ok: true}
   - {id: carousel, what: "Instagram carousel of 3 to 7 pages that answers one question", cadence: 1/week, owner: video-maker, approval: batch, standing_ok: true}
-  - {id: image, what: "Single Instagram image: one real photo, file or screen, large", cadence: 2/week, owner: video-maker, approval: batch, standing_ok: true}
+  - {id: image, what: "Single Instagram image: one photo, file, screen or generated picture, large", cadence: 2/week, owner: video-maker, approval: batch, standing_ok: true}
   - {id: comment-reply, what: "Short reply to a comment on the brand's own posts", cadence: per_event, owner: writer, approval: per_item, standing_ok: true}
   - {id: weekly-review, what: "Each post against the median of its format, one verdict for each topic and video type, and the plan changes", cadence: weekly, owner: orchestrator, approval: none}
 
@@ -133,6 +132,8 @@ limits:
   videos_in_progress: 1
   max_fix_rounds_per_video: 3
   max_send_backs_per_video: 2
+  max_generated_pictures_per_post: 4
+  max_generated_clips_per_video: 2
   max_jobs_waiting_for_approval: 4
   min_short_video_seconds: 10
   max_short_video_seconds: 30
@@ -164,6 +165,19 @@ kickoff:
   - {owner: video-maker, title: "Collect the material and check the video tools", task: "Run the photos and clips commands of physical-product-video on the brand record and look at both pictures. For an app or files, copy the original files and capture the public screens with product-capture. Save the material list: what each one shows, which video types of its function it is good for, and who has said yes. This also installs the video tools once; name any tool that is missing. Name the tier the material allows.", after: []}
   - {owner: orchestrator, title: "Look at every channel and reserve the first posts", task: "List what the Instagram and YouTube accounts already show, and the TikTok account when it is connected, so nothing is made twice, and start the post log. Send comments that still wait for an answer to the writer. Ask once for the missing material (rules, The material). Say whether TikTok is on (rules, TikTok). Then reserve the first 2 posts for each channel in the next 3 days.", after: [1, 2]}
   - {owner: writer, title: "Suggest the profile link and bio", task: "If the Instagram, YouTube or connected TikTok profile has no link to the site or does not say what the brand sells and, for a local business, where, save one profile change for each (channels/README.md, The profile change) with the tracked link. Otherwise say that nothing is needed.", after: [1]}
+
+flow:
+  goal: "People see your product in short videos and pictures, and come to buy or sign up."
+  loop: "Next week"
+  steps:
+    - {title: "Material", text: "Collects your photos, files and clips, and asks once for what's missing.", agent: orchestrator, glyph: brand-kit, when: "First", handoff: "Material"}
+    - {title: "Ideas", text: "Plans the week's posts for each channel.", agent: orchestrator, glyph: schedule, when: "Weekly", handoff: "The week's posts"}
+    - {title: "Scripts", text: "Finishes the script before any video is made.", agent: writer, glyph: script, when: "Per video", handoff: "Script"}
+    - {title: "Videos and images", text: "Makes each one from your pictures and generated ones, and checks it.", agent: video-maker, glyph: video, when: "Per post", handoff: "Drafts"}
+    - {title: "You approve", text: "You see each post before it goes out.", agent: you, glyph: approve, when: "Per post", handoff: "Approved posts"}
+    - {title: "Posting", text: "Approved posts go out on Instagram, YouTube and TikTok.", agent: publisher, glyph: publish, when: "On approval", handoff: "Live posts"}
+    - {title: "Comments", text: "Answers comments, and brings orders and complaints to you.", agent: writer, glyph: reply, when: "Daily", handoff: "Questions"}
+    - {title: "Review", text: "Compares every post with the others and changes the mix.", agent: orchestrator, glyph: results, when: "Weekly"}
 
 plan:
   - Collect the facts and the material list, choose the functions and the tier from the material, ask once for what is missing, and look at what every channel already shows.

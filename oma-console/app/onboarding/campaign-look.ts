@@ -26,7 +26,7 @@ const words: [RegExp, string][] = [
   [/\bvs\b|comparison pages?|alternatives to/i, "VS"],
   [/tutorial|\bdocs\b|developer/i, "Docs"],
   [/\bpr\b|authority|backlink|outreach|press/i, "PR"],
-  [/social|community/i, "Social"],
+  [/social|community|founder posts/i, "Social"],
   [/launch|release/i, "Launch"],
   [/recruit|hiring|talent/i, "Recruit"],
   [/email|newsletter|nurture/i, "Email"],
@@ -40,6 +40,7 @@ const words: [RegExp, string][] = [
 /** The colour a known word takes on a campaign idea's band, so each kind of campaign keeps its own colour. */
 const wordTones: Record<string, HarborTone> = {
   SEO: "mint", AEO: "sky", Social: "lemon", ABM: "peach", Docs: "lilac", Launch: "coral", Email: "pink", VS: "beige",
+  Listings: "sky",
 };
 export function campaignWordTone(word: string): HarborTone | undefined {
   return wordTones[word];

@@ -208,10 +208,11 @@ Gives both built-in agents a model before the owner's first visit, so the Consol
 
 ```json
 {"provider": "...", "modelId": "...", "baseUrl": "https://...", "modelKey": "...",
- "reasoningEffort": "...", "composioUrl": "...", "composioKey": "...", "composioHeader": "x-api-key"}
+ "reasoningEffort": "...", "composioUrl": "...", "composioKey": "...", "composioHeader": "x-api-key",
+ "hostKeys": true}
 ```
 
-`reasoningEffort`, `composioUrl`, `composioKey` and `composioHeader` are optional. `composioHeader` is `x-api-key` or `x-consumer-api-key`. If the owner already set up the agents, their settings are kept.
+`reasoningEffort`, `composioUrl`, `composioKey`, `composioHeader` and `hostKeys` are optional. `composioHeader` is `x-api-key` or `x-consumer-api-key`. `hostKeys` (`true` or `false`) is for a host that supplies the keys itself: the Console then asks the owner for no model or Composio key, and keeps the host's model. Composio's project and wallet are then the host's too: OMA doesn't ask the owner to turn on Instant, add credits or enter their own app credentials in Composio, and a tool that needs such credentials says it can't be connected yet. With it, the host can run the command again to replace the keys it supplied, as long as the agents still use its model. If the owner already set up the agents, their settings are kept.
 
 ## Hosting
 
@@ -280,8 +281,8 @@ Allows (`true`) or blocks (`false`) editing in the Console for one area. Every a
 | Key | Console area |
 | --- | --- |
 | `settings.hosting` | **Settings → Hosting** |
-| `settings.updates` | Starting an update in **Settings → Updates** |
-| `settings.backups` | Making, deleting and going back to backups in **Settings → Backups** |
+| `settings.updates` | Starting an update in **Settings → Updates & backups** |
+| `settings.backups` | Making, deleting and going back to backups in **Settings → Updates & backups** |
 | `apps.domains` | App domain settings |
 
 The setting is stored in `.oma/console-edit-policy.json`, not in `config.yaml`.

@@ -15,6 +15,7 @@ from agent.runtime_scope import bind_profile_scope
 from hermes_cli import kanban_db
 from hermes_cli.kanban_db_dispatch import WORKER_OUTPUT_SEP
 from hermes_cli.oma_campaigns.install import _campaigns_dir
+from hermes_cli.oma_campaigns.launch_film import film_item
 from hermes_cli.oma_campaigns.publications import PublicationError, _campaign, _directory_terms
 from hermes_cli.oma_campaigns.storage import campaign_data_exists, connect_campaign_data
 from hermes_cli.oma_workspace.errors import WorkspaceError
@@ -48,6 +49,7 @@ class AttentionItem:
     operator_handoff: bool = False
     chat: tuple[str, str] | None = None  # Only this chat (platform, id) asked for it.
     cut: bool = False  # The alert shows only part of the command to approve.
+    film: bool = False  # The launch film's upload: the alert asks whether the owner likes the film.
 
 
 def _chat_text(value: object, limit: int | None) -> str:
@@ -100,12 +102,15 @@ def _publication_item(campaign_id: str, campaign: str, row: sqlite3.Row) -> Atte
     image = next((url for item in media if item.get("kind") == "image" and (url := _https_url(item.get("url")))), "")
     attachments = f"{len(media)} media attachment{'' if len(media) == 1 else 's'}" if media else ""
     columns = row.keys()
-    scheduled = row["scheduled_at"] if "scheduled_at" in columns else None
-    release = f"Release time: {_chat_text(scheduled, 40)}" if isinstance(scheduled, str) and scheduled else "No release time set."
-    terms = _directory_terms(draft)
-    terms_note = "Approving accepts the directory terms at " + terms if terms else ""
     # A post the platform told OMA to wait on comes back for a new yes, with what the platform said.
     waited = row["retry_reason"] if {"retry_reason", "delivery_attempts"} <= set(columns) and row["delivery_attempts"] else None
+    film = film_item(draft) is not None and not waited
+    scheduled = row["scheduled_at"] if "scheduled_at" in columns else None
+    release = f"Release time: {_chat_text(scheduled, 40)}" if isinstance(scheduled, str) and scheduled else "No release time set."
+    if film:
+        release = ""  # It goes up when the owner says yes, whenever that is.
+    terms = _directory_terms(draft)
+    terms_note = "Approving accepts the directory terms at " + terms if terms else ""
     return AttentionItem(
         (campaign_id, row["id"], row["revision"]),
         f"{campaign} · {title}" if title else f"{campaign} · publication {row['id'][:8]}",
@@ -115,6 +120,7 @@ def _publication_item(campaign_id: str, campaign: str, row: sqlite3.Row) -> Atte
         preview="\n\n".join(part for part in (meta, terms_note, _chat_block(content.get("text"), 700), attachments, release) if part),
         image_url=image,
         schedule_version=row["schedule_version"] if "schedule_version" in columns else 0,
+        film=film,
     )
 
 

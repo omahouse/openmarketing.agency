@@ -6,8 +6,8 @@ import pytest
 from hermes_yaml import safe_dump, safe_load
 
 from hermes_cli.oma_campaigns import lifecycle, sync, tool_links
-from hermes_cli.oma_workspace import server
-from hermes_cli.oma_workspace.custom_mcp import MCPCheckError
+from hermes_cli.oma_workspace import host_keys, server
+from hermes_cli.oma_workspace.custom_mcp import CHECK_KEY, MCPCheckError
 from hermes_cli.oma_workspace.errors import WorkspaceError
 
 
@@ -150,6 +150,32 @@ def test_a_sign_in_link_comes_from_omas_own_composio_key_and_only_for_a_tool_not
 
     monkeypatch.setattr(server, "toolkit_sign_in_link", fail)
     assert _refused(root, "gmail") == (502, None)
+
+
+def test_on_a_hosts_composio_no_refusal_sends_the_owner_to_composio_or_a_key(tmp_path, monkeypatch):
+    home, _ = _campaign(tmp_path, ["gmail", "1password"])
+    root = home / "oma"
+
+    def words(tool):
+        with pytest.raises(WorkspaceError) as refused:
+            server.campaign_tool_sign_in(root, "test", {"integration_id": tool})
+        return str(refused.value)
+
+    def fail(*_):
+        raise MCPCheckError("Couldn’t get a sign-in link from Composio." + CHECK_KEY)
+
+    monkeypatch.setattr(server, "toolkit_sign_in_link", fail)
+    _router(monkeypatch, set())
+    assert words("gmail").endswith("Check the Composio MCP URL and API key in Settings.")
+    assert words("1password").endswith("Add your own credentials in Composio.")
+
+    host_keys.record(root)
+    assert words("gmail") == "Couldn’t get a sign-in link from Composio. Try again in a moment."
+    assert words("1password") == "1password can’t be connected here yet."
+    monkeypatch.setattr(server.composio_status, "lookup", lambda *_, **__: ({}, "Couldn’t check Composio connections." + CHECK_KEY))
+    assert server.query_campaign_composio(root, ["gmail"])[2] == "Couldn’t check Composio connections. Try again in a moment."
+    _router(monkeypatch, set(), key="")
+    assert words("gmail") == "Gmail can’t be connected yet: your hosting service hasn’t turned on app sign-ins."
 
 
 def test_the_console_asks_for_a_sign_in_link_with_a_json_post(tmp_path, monkeypatch):

@@ -35,6 +35,7 @@ import { readCampaignCollector, readCampaignObservations } from "../../campaign-
 import { campaignTaskId, readCampaignProgress, readCampaignTaskActivity } from "../../campaign-progress";
 import { readCampaignWork } from "../../campaign-work";
 import { ApiError } from "../../common/api-error";
+import { hostKeysMessage, hostSuppliesKeys } from "../../host-keys";
 import { isProjectSetupComplete, readProjectSetup } from "../../project-setup";
 import { defineTool, McpToolError, refreshConsole, type ToolArea, type ToolContext } from "../registry";
 import { askOwner, destinationUrl } from "./ask-owner";
@@ -288,7 +289,7 @@ const setCampaignRunState = defineTool({
     id: campaignId, revision: campaignRevision,
     state: z.enum(["paused", "resumed"]).describe("`resumed` starts or resumes the campaign; `paused` stops it."),
   },
-  covers: [ACTIONS + "changeCampaignRunAction"],
+  covers: [ACTIONS + "changeCampaignRunAction", "action:app/actions/first-campaign.ts#startCampaignAction"],
   run: ({ id, revision, state }, context) => runCampaignChange(id, context, () => changeCampaignRunState(id, { revision, state })),
 });
 
@@ -358,6 +359,7 @@ async function requireConnectedTools(id: string) {
 /** Ask for a campaign's own model key; the settings (and the first start) wait for it. */
 async function askForCampaignKey(id: string, input: ModelInput, context: ToolContext, start: boolean) {
   await requireSetup(context);
+  if (hostSuppliesKeys()) throw new McpToolError(hostKeysMessage);
   const form = await settingsForm(id, input);
   const campaign = findCampaign(await loadRecords(), id);
   let replaced = campaign.configuration;
@@ -506,7 +508,7 @@ const saveCampaignInstructionsTool = defineTool({
     revision: z.string().regex(/^[a-f0-9]{64}$/).describe("`revision` from read_campaign_instructions."),
     text: z.string().describe("The full instructions text; replaces the saved text. Up to 4,000 characters."),
   },
-  covers: [ACTIONS + "saveCampaignInstructionsAction"],
+  covers: [ACTIONS + "saveCampaignInstructionsAction", "action:app/actions/first-campaign.ts#finishInstructionsAction"],
   run: async ({ id, revision, text }, context) => {
     await requireSetup(context);
     try {
@@ -580,7 +582,9 @@ const readCampaignTools = defineTool({
   app: "tool-connections",
   description: "Read a campaign's tools and how each connects: saved source (`binding`), Composio connection state, local app "
     + "deployments, approved external MCP endpoints and connections other campaigns or OMA have that can be reused "
-    + "(`elsewhere`). Ids here feed save_campaign_tool_connection, reuse_campaign_tool_connection and update_campaign_tool.",
+    + "(`elsewhere`). Ids here feed save_campaign_tool_connection, reuse_campaign_tool_connection and update_campaign_tool. "
+    + "`early` means the campaign's own plan is still being written: these are the apps it always uses, to sign in to with "
+    + "request_composio_sign_in meanwhile, and nothing can be saved on it yet.",
   access: "read",
   input: { id: campaignId },
   covers: ["route:app/api/campaigns/[id]/tools/route.ts#GET"],

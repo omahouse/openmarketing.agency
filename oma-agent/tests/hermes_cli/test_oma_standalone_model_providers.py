@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from hermes_cli.config import atomic_config_replace, read_user_config_raw
-from hermes_cli.oma_workspace import model_catalog
+from hermes_cli.oma_workspace import host_keys, model_catalog
 from hermes_cli.oma_workspace.errors import WorkspaceError
 from hermes_cli.oma_workspace.server import (
     load_standalone_models, update_campaign_configuration, update_standalone_model,
@@ -72,6 +72,19 @@ def test_named_provider_may_omit_its_base_url_but_custom_may_not(root):
     assert "base_url" not in model
     with pytest.raises(WorkspaceError, match="base URL"):
         update_standalone_model(root, _request(root, provider="custom", setModelKey=True))
+
+
+def test_a_host_that_supplies_the_keys_is_remembered_only_when_it_says_so(root):
+    named = {"provider": "anthropic", "modelId": "claude-sonnet-4-6", "setModelKey": True}
+    with pytest.raises(WorkspaceError):
+        update_standalone_model(root, _request(root, **named, hostKeys=False))
+    update_standalone_model(root, _request(root, **named))
+    assert not host_keys.supplied(root)
+    update_standalone_model(root, _request(root, **named, hostKeys=True))
+    assert host_keys.supplied(root)
+    # A later save that says nothing leaves it: only the host sets it up, and nothing hands the keys back.
+    update_standalone_model(root, _request(root, **named))
+    assert host_keys.supplied(root)
 
 
 def _save_and_sync(root, **fields):

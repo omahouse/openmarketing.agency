@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { campaignLines, mostActive, type OverviewCampaign } from "../../../chat-overview";
 import { chatFileLimit, isVideoFile, maxAttachmentBytes, maxChatFileBytes, uploadChunkBytes } from "../../../chat-attachments";
-import { approvalLevel, approvalModes, approvalOptions, campaignsSetUp, rulesLine, sessionDone, sharedApprovalLevel, tips,
+import { approvalLevel, approvalModes, approvalOptions, campaignsUnderway, rulesLine, sessionDone, sharedApprovalLevel, tips,
   type ApprovalLevel, type TipName } from "../../../first-session";
 import { agentRole } from "../../../onboarding-progress";
 import { readDashboardAgentActivity } from "../../agent-activity";
@@ -86,7 +86,7 @@ const readHome = defineTool({
     if (mode === "onboarding") {
       return { mode, session, note: "The plan isn’t confirmed yet. Follow onboarding with the onboarding tools." };
     }
-    const setUp = mode !== "session" || (session !== null && (sessionDone(session) || campaignsSetUp(session)));
+    const setUp = mode !== "session" || (session !== null && (sessionDone(session) || campaignsUnderway(session)));
     const campaigns = setUp ? await campaignColumn() : undefined;
     return {
       mode, ...(session && { session }), ...(error && { error }),

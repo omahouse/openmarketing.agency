@@ -5,7 +5,9 @@
 
 "use client";
 
-import { createContext } from "react";
+import { createContext, type ReactNode } from "react";
+
+import type { ChatEditing } from "./ask-oma";
 
 export type ChatAbout = {
   /** What the chip names, such as "Reply in r/selfhosted". */
@@ -20,7 +22,31 @@ export type ChatAbout = {
   send?: boolean;
 };
 
+/**
+ * Steps a page leads the person through inside the chat, such as setting up their first campaign. OMA's own messages for
+ * them stand in the thread, and the box carries the step's main button while nothing is typed in it.
+ */
+export type ChatGuide = {
+  /** Each step's message, with the words the person's press stands for (`said`). `after` is how many messages they had sent. */
+  thread: { key: string; after: number; said?: string; body: ReactNode }[];
+  /** The step's main button. A press gets how many messages the person has sent, which places the next step below them. */
+  action?: { label: string; busy?: boolean; disabled?: boolean; press: (sent: number) => void };
+  placeholder?: string;
+  /** Sent ahead of the person's words, so OMA knows which step they are on; the chat doesn't show it. */
+  prefix: string;
+  /** Another number moves the cursor to the box, such as when the person is asked to describe something. */
+  focus?: number;
+  /** The person sent a message, or left the empty box. */
+  onSend?: () => void;
+  onLeave?: () => void;
+  /** What the channel offer says here, and its button when it isn't a link to Channels; without this it isn't made. */
+  notify?: { words: string; go?: ReactNode };
+  /** In the header beside the chat history, such as a way out of setup. */
+  aside?: ReactNode;
+};
+
 export type CampaignChat = {
+  guide?: ChatGuide;
   /** The campaign's agents by role label, the lead first. */
   crew: string[];
   /** The chat takes the page. */
@@ -58,9 +84,9 @@ export type CampaignChat = {
    * New chat, Chat history, Expand and Close, a greeting with requests to start from while it is empty, and the saved
    * chats in the panel itself. `page` names the page it sits beside ("Campaigns"), `name` whom it greets. On the chat's
    * own page (`mode: "page"`) the same chat takes the screen: a centred column, the greeting in the middle, the history
-   * as a dropdown under its button.
+   * as a dropdown under its button. `chatsHref` is where the saved chats open instead of this page; an empty one shows none.
    */
-  side?: { mode: "panel" | "page"; page?: string; name?: string; expandHref?: string; close?: () => void };
+  side?: { mode: "panel" | "page"; page?: string; name?: string; expandHref?: string; close?: () => void; chatsHref?: string };
   /** What the whole chat is about, such as the campaign whose page it sits beside, on a chip over its box. */
   scope?: string;
   /**
@@ -68,7 +94,7 @@ export type CampaignChat = {
    * on Instagram") and a chip over the box ("Caption") that stays after each message, its words sent ahead of the
    * person's own.
    */
-  editing?: { line: string; label: string; prefix: string };
+  editing?: ChatEditing;
 };
 
 export const CampaignChatContext = createContext<CampaignChat | null>(null);

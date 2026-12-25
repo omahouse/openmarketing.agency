@@ -82,6 +82,13 @@ test("agent setup leaves submission available for browser validation before hydr
   // Settings shows each agent's model as a tile and keeps Model and Composio in one form.
   assert.match(settings, /role="group" aria-label="Your agents now"/);
   assert.match(settings, /<form[^>]*class="agt-form"[^]*name="modelId"[^]*name="composioUrl"[^]*<\/form>/);
+
+  // When the hosting service supplies the keys, Settings has no Model or Composio panel and names no model.
+  const hosted = renderToStaticMarkup(createElement(StandaloneModelSettings, { models: { ...models, default: custom, maintenance: custom }, hostKeys: true }));
+  assert.deepEqual([...hosted.matchAll(/data-panel-tab="([^"]+)"/g)].map(([, id]) => id), ["browser", "time-zone"]);
+  assert.match(hosted, /id="agt-tab-browser"[^>]*aria-selected="true"/);
+  assert.doesNotMatch(hosted, /composio|agt-form/i);
+  assert.doesNotMatch(hosted, /type="password"|name="(?:provider|modelId|baseUrl)"|deepseek/);
 });
 
 test("requires a valid base URL and confirms the same reasoning effort on both agents", async (t) => {

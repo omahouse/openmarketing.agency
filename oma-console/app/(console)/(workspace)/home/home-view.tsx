@@ -219,7 +219,7 @@ function Words({ text, link }: { text: string; link?: ThreadMessage["link"] }) {
 }
 
 const statusWords: Record<ThreadCampaign["status"], string> = {
-  "setting-up": "Setting up", paused: "Paused", needs: "Needs you", working: "Working",
+  idea: "Idea", "setting-up": "Setting up", paused: "Paused", needs: "Needs you", working: "Working",
 };
 
 function Status({ status }: { status: ThreadCampaign["status"] }) {

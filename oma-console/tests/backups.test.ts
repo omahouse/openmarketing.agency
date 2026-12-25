@@ -1,4 +1,4 @@
-/** Settings → Backups: the host bridge behind it and what the page shows in each state. */
+/** Settings → Updates & backups, the backups: the host bridge behind it and what the page shows in each state. */
 
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -76,6 +76,9 @@ test("a signed-out request gets the route's own 401, not the sign-in page", asyn
   const { proxy } = await import("../proxy");
   assert.equal((await proxy(new NextRequest(origin + "/api/settings/backups"))).headers.get("location"), null);
   assert.match((await proxy(new NextRequest(origin + "/settings/backups"))).headers.get("location") ?? "", /\/login\?next=%2Fsettings%2Fbackups$/);
+  const token = `x.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.x`;
+  const signedIn = await proxy(new NextRequest(origin + "/settings/backups", { headers: { cookie: `oma_access=${token}` } }));
+  assert.equal(signedIn.headers.get("location"), origin + "/settings/updates", "Backups moved to the Updates page");
 });
 
 test("only the kind of change is counted, never which backup", () => {

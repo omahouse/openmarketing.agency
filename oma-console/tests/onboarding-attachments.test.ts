@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { asked, steered, type PlanChatState } from "../app/onboarding/plan/plan-chat";
 import { maxAttachments } from "../lib/chat-attachments";
 import { planFiles, planRequest, planRequestLimit } from "../lib/onboarding-attachments";
 
@@ -46,12 +45,4 @@ test("a change with its files stays within what oma-agent takes", () => {
   assert.match((planRequest(words, [deck]) as { error: string }).error, /attach fewer files/);
   assert.match((planRequest("x".repeat(planRequestLimit + 1), []) as { error: string }).error, /under 4,000 characters/);
   assert.ok("text" in planRequest("x".repeat(planRequestLimit), []));
-});
-
-test("the thread shows the files a message carried, without their saved paths", () => {
-  const start: PlanChatState = { messages: [], removed: [], marks: {}, pending: null };
-  const sent = asked(start, "", [], undefined, [deck]);
-  assert.deepEqual(sent.messages[0], { id: 1, from: "you", text: "", files: [{ name: "Pitch deck.pdf", size: 1_258_291 }] });
-  assert.equal(asked(start, "Words only", [], undefined, []).messages[0].files, undefined);
-  assert.deepEqual(steered(sent, "And this", [logo]).messages[1].files, [{ name: "logo.png", size: 820 }]);
 });

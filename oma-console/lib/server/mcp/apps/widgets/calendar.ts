@@ -4,6 +4,7 @@
  * card's popover (calendar-popover.tsx), whose release-time field reschedules through `schedule_publication`.
  */
 
+import { filmQuestion, filmWhen } from "../../../../launch-film";
 import type { WidgetSource } from "./types";
 
 export const calendarWidget: WidgetSource = {
@@ -385,11 +386,11 @@ export const calendarWidget: WidgetSource = {
   var WORDS = [
     [/\\bai\\b.*(search|answer|citation)|\\b[ag]eo\\b|citation|llm/i, "AEO"], [/technical|site health|crawl|index/i, "Tech SEO"],
     [/\\babm\\b|named account/i, "ABM"], [/\\bvs\\b|comparison pages?|alternatives to/i, "VS"], [/tutorial|\\bdocs\\b|developer/i, "Docs"],
-    [/\\bpr\\b|authority|backlink|outreach|press/i, "PR"], [/social|community/i, "Social"], [/launch|release/i, "Launch"],
+    [/\\bpr\\b|authority|backlink|outreach|press/i, "PR"], [/social|community|founder posts/i, "Social"], [/launch|release/i, "Launch"],
     [/recruit|hiring|talent/i, "Recruit"], [/email|newsletter|nurture/i, "Email"], [/director|listing/i, "Listings"],
     [/discord/i, "Discord"], [/\\bseo\\b|search|content|commercial page/i, "SEO"], [/\\bads?\\b|paid|ppc/i, "Ads"], [/video|youtube/i, "Video"]
   ];
-  var WORD_TONES = { SEO: "mint", AEO: "sky", Social: "lemon", ABM: "peach", Docs: "lilac", Launch: "coral", Email: "pink", VS: "beige" };
+  var WORD_TONES = { SEO: "mint", AEO: "sky", Social: "lemon", ABM: "peach", Docs: "lilac", Launch: "coral", Email: "pink", VS: "beige", Listings: "sky" };
   var SPARE = ["lilac", "coral", "pink", "beige"];
   function campaignWord(name) {
     for (var i = 0; i < WORDS.length; i += 1) if (WORDS[i][0].test(name)) return WORDS[i][1];
@@ -508,8 +509,10 @@ export const calendarWidget: WidgetSource = {
     load(withCampaign({ week: isoDay(Date.parse(days[0] + "T00:00:00Z") + by * 7 * DAY) }), by < 0 ? "previous" : "next");
   }
   function keyOf(item) { return str(item.campaignId) + "/" + str(item.id); }
+  /** The launch film while it waits: it goes out whenever the owner says they like it, so it has no time to change. */
+  function asksFilm(item) { return item.launchFilm === true && item.status === "pending_approval" && !item.platformWait; }
   function editable(item) {
-    return Boolean(item.scheduleEditable) && !personPosts(item) && ["draft", "pending_approval", "approved"].indexOf(str(item.status)) >= 0;
+    return Boolean(item.scheduleEditable) && !personPosts(item) && !asksFilm(item) && ["draft", "pending_approval", "approved"].indexOf(str(item.status)) >= 0;
   }
   function reschedule(item, key) {
     var value = edits[key];
@@ -581,6 +584,7 @@ export const calendarWidget: WidgetSource = {
     var posted = item.basis === "published";
     var postBy = O.toDate(item.postBy);
     var whenText = person ? (posted ? "You posted it" + (when ? " · " + fieldWhen(when, f) : "") : "You post it" + (postBy ? " · by " + fieldWhen(postBy, f) : ""))
+      : asksFilm(item) ? ${JSON.stringify(filmWhen)}
       : when ? fieldWhen(when, f) + (posted ? " · Posted" : "")
         : item.basis === "blocked" ? "When you try it again" : "As soon as it is approved";
     var account = str(item.account);
@@ -632,7 +636,7 @@ export const calendarWidget: WidgetSource = {
         reschedule(item, key);
       } }) : null,
       item.status === "pending_approval" && approval ? h("button", { type: "button", class: "cal-btn", "data-tone": "ink", opens: approval },
-        [icon("check14"), "Review and approve"]) : null,
+        [icon("check14"), asksFilm(item) ? "Watch it and answer" : "Review and approve"]) : null,
       person && item.status === "approved" && approval ? h("button", { type: "button", class: "cal-btn", "data-tone": "ink", text: "Post it yourself", opens: approval }) : null,
       st === "published" && item.url ? h("button", { type: "button", class: "cal-btn", "data-tone": "ink",
         text: (item.listingState === "sent" ? "See what OMA sent" : "View post") + " ↗", opens: item.url }) : null
@@ -695,6 +699,7 @@ export const calendarWidget: WidgetSource = {
         mediaCount > 0 ? h("small", { text: mediaCount + " media file" + (mediaCount === 1 ? "" : "s") }) : null
       ]) : null,
       item.note ? h("p", { class: "cal-pop-note" }, [h("b", { text: "Note from OMA: " }), str(item.note)]) : null,
+      asksFilm(item) ? h("p", { class: "cal-pop-note", text: ${JSON.stringify(filmQuestion)} }) : null,
       item.status === "pending_approval" && O.isObject(item.remadeAfter) ? h("p", { class: "cal-pop-note", text: remadeLine(item.remadeAfter) }) : null,
       delivery && delivery.detail && st !== "blocker" ? h("p", { class: "cal-pop-note", text: delivery.detail }) : null,
       item.error && st !== "blocker" ? h("p", { class: "ds-problem", text: str(item.error) }) : null,

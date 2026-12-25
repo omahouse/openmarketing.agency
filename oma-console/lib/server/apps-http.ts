@@ -390,7 +390,7 @@ export async function readUpdates(): Promise<UpdateStatus | null> {
   catch { return null; }
 }
 
-/** Settings → Updates: reads the update state, checks for a newer release, or starts the update on the host. */
+/** Settings → Updates & backups: reads the update state, checks for a newer release, or starts the update on the host. */
 export async function updatesResponse(request: Request, session: () => Promise<{ id: string } | null>) {
   try {
     if (!await session()) return json({ error: "Sign in to manage OMA updates." }, 401);
@@ -418,7 +418,7 @@ export async function readBackups(): Promise<BackupStatus | null> {
   catch { return null; }
 }
 
-/** Settings → Backups: lists the backups on the host, makes or deletes one, or goes back to one. */
+/** Settings → Updates & backups: lists the backups on the host, makes or deletes one, or goes back to one. */
 export async function backupsResponse(request: Request, session: () => Promise<{ id: string } | null>) {
   try {
     if (!await session()) return json({ error: "Sign in to manage backups." }, 401);

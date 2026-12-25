@@ -44,7 +44,8 @@ export function campaignLifecycleLabel(campaign: SavedCampaign) {
   if (campaign.installationState === "installing") return "Setup incomplete";
   if (campaign.lifecycleState === "pausing") return "Pausing…";
   if (campaign.lifecycleState === "resumed" || (!campaign.lifecycleState && campaign.installationState === "installed")) return "Running";
-  return campaign.installationState === "installed" ? "Paused" : "Draft";
+  if (campaign.installationState === "installed") return "Paused";
+  return campaign.setup === "idea" ? "Idea" : campaign.setup ? "Being set up" : "Draft";
 }
 
 export function CampaignOverview({ workspace, campaign }: { workspace: AgentWorkspace; campaign: SavedCampaign }) {

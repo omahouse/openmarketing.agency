@@ -25,6 +25,7 @@ A play is a folder with a `play.yaml`, a `rules.md` and an `example.md`. Bundled
 | `limits` | yes | Numeric caps, such as posts per day. An enforcement layer can read them, and agents must respect them. |
 | `slots` | yes | Business-specific inputs to fill before install. |
 | `kickoff` | yes | First tasks, copied into the campaign's `kickoff` field; OMA queues them in order at the campaign's first start so day one has visible work. They follow [how a campaign starts](review-signals.md#how-a-campaign-starts). |
+| `flow` | no | The play's short plan, in the format of a campaign's `flow` ([plan flow](plan-flow.md), without `from`). The Console shows it to the owner until the campaign's own plan is written, so write it for any brand: what each role does, and a `you` step where the owner approves. Every role needs a step. Don't copy it into the campaign. |
 | `plan` | yes | 2 to 6 ordered steps. They become the campaign's `plans` once slots are filled. |
 | `rules` | yes | Execution rules file inside the play folder, normally `rules.md`. Must contain `## Definition of done` and `## Non-negotiables`. |
 | `ideas` | no | Catalog numbers from `ideas/catalog.yaml` that this play shows. Each must exist in the catalog. |
@@ -41,7 +42,7 @@ Unknown fields fail validation, so typos are caught. `TODO` anywhere in `play.ya
 - `mode`: `read` or `write`.
 - `fallback`: what happens when the channel is not connected. `assisted` (writes only): OMA prepares the work, a person publishes it, and the publisher reads it back and records the URL. `research_only` (reads only): the campaign runs on public data and makes no performance claims. `none`: the play is not eligible without this access.
 - Plan writes based on the authorized connector, account permissions, and the platform's rules for the action and destination. `write_policy` labels are planning metadata, not gates. Use `assisted` only as a fallback where a person is both available and permitted to act.
-- `optional: true` means the play uses the channel when it is there. Non-optional entries are the play's core channels.
+- `optional: true` means the play uses the channel when it is there. Non-optional entries are the play's core channels. The Console offers their apps to connect while the campaign's own plan is being written, so mark a channel some campaigns leave out as optional.
 
 ## `roster`
 
@@ -87,7 +88,9 @@ Unknown fields fail validation, so typos are caught. `TODO` anywhere in `play.ya
 - `slots`: `{id, required, source, ask}`. `source` says where to look first (`brand`, `playbook`, `research`, `user`, `integration`); `ask` says in plain words what the value is. When it can't be found, the campaign records it as missing (a need, or a first step in `plans`); campaigns are created without asking the user.
 - `kickoff`: `{owner, task}`, at least 2. Each task waits for the one before it; add `after` (the numbers of the
   earlier tasks it needs, counting from 1, or `[]` to start at once) when it needs fewer, so independent work runs
-  side by side on day one. The campaign keeps each task's `after`.
+  side by side on day one. The campaign keeps each task's `after`. When the tools changed or the owner wrote
+  instructions before the first start, the tasks that would start at once wait until the team lead has updated the
+  plan and the team.
 
 ## `results`
 

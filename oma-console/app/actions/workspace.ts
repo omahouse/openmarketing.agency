@@ -10,6 +10,7 @@ import { answerCampaignPublication, answerListingAccount, approveCampaignPublica
 import { skippedLine } from "@/lib/skip-reasons";
 import type { ComposioSignIn } from "@/lib/campaign-tools-view";
 import { completeAgentSetup, needsAgentSetup, requireAgentSetup } from "@/lib/server/agent-setup";
+import { hostKeysMessage, hostSuppliesKeys } from "@/lib/server/host-keys";
 import { addCampaignToolWithConnection, applyCampaignInstructions, readInstructionsVersion, requestComposioSignIn, saveCampaignInstructions, saveCampaignIntegrationConnection, undoCampaignInstructions, updateCampaignAppLogin, updateCampaignIntegrations, type CampaignInstructions, type InstructionsVersionDetail, type IntegrationBinding } from "@/lib/server/agent-workspace";
 import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-setup";
 import { prepareCampaignDashboard } from "@/lib/server/analytics";
@@ -398,6 +399,7 @@ export async function saveStandaloneModelAction(
   setup: boolean, _previous: StandaloneModelResult, form: FormData,
 ): Promise<StandaloneModelResult> {
   const user = await requireUser();
+  if (hostSuppliesKeys()) return { error: hostKeysMessage };
   const result = await saveStandaloneModel({
     revision: form.get("revision"), provider: form.get("provider"), modelId: form.get("modelId"), baseUrl: form.get("baseUrl"),
     modelKey: form.get("modelKey"),

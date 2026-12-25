@@ -1,5 +1,5 @@
 /*
- * Settings → AI clients: the MCP server switch, the client setup (URL, a client picker and a code block), and API keys.
+ * Settings → AI clients (the MCP server switch, the client setup: URL, a client picker and a code block) and the API keys page.
  * Uses the Settings tokens on .stg-page and the Hosting buttons (.hst-primary, .hst-soft) from ../settings.css.
  */
 
@@ -71,6 +71,7 @@ select.mcp-input { padding-right: 8px; cursor: pointer; }
   color: #7a5509; font-size: 13px; line-height: 1.45;
 }
 .mcp-warn svg { flex: none; margin-top: 2px; }
+:is(.mcp-hint, .mcp-warn) a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 
 /* Copy: a small white button; quiet ones sit inside a well. */
 .mcp-copy {

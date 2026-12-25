@@ -1,6 +1,7 @@
 """Make a finished social video from a storyboard: product scenes, words, music and effects, checked.
 
-  python3 -I social_video.py photos BRAND [--out photos.jpg]        what the brand's photos can do, with a picture of them all
+  python3 -I social_video.py photos BRAND [--out photos.jpg]        what the brand's photos can do, with a picture of them all;
+                                                                    --generated FOLDER adds the ones made for the campaign
   python3 -I social_video.py music "warm acoustic relaxed"          licensed tracks that fit, with their ids
   python3 -I social_video.py check storyboard.json                  every mistake, and how to fix it
   python3 -I social_video.py draft storyboard.json OUT              OUT/draft.jpg: two frames of every scene, in about a minute
@@ -43,12 +44,15 @@ def with_pictures():
 
 
 def brand_of(data, file):
+    """The brand's record, with the campaign's generated pictures and clips beside its own. A path may start at the storyboard."""
     from sv import brand
     folder = data.get("brand")
     if not isinstance(folder, str) or not folder:
         raise brand.NoBrand('Set "brand" to the folder that holds the brand\'s config.yaml.')
-    path = Path(folder).expanduser()
-    return brand.load(path if path.is_absolute() else file.parent / path)
+    record = brand.load(file.parent / Path(folder).expanduser())
+    if generated := data.get("generated"):
+        record.add_generated(file.parent / Path(str(generated)).expanduser())
+    return record
 
 
 def checked(file):
@@ -80,6 +84,8 @@ def music_ids():
 def photos_command(args):
     from sv import brand, film, photos
     record = brand.load(args.brand)
+    if args.generated:
+        record.add_generated(Path(args.generated).expanduser().resolve())
     if not record.photos:
         print(f"The brand record at {record.folder} lists no photos. Ask for product photos: this video is made from them.")
         return 1
@@ -87,9 +93,10 @@ def photos_command(args):
     out = Path(args.out).resolve()
     photos.sheet(found, out)
     print(f"{record.name}: {len(found)} photos. Look at {out}")
+    made = {file.stem for file in record.generated}
     for p in found:
         does = "cut-out: every scene" if p.cut else f"whole photo: closeup and photo only ({p.why})"
-        print(f"  {p.name:<24} {p.color}  {does}{f'; {len(p.parts)} parts: snap' if p.parts else ''}")
+        print(f"  {p.name:<24} {p.color}  {'generated, ' if p.name in made else ''}{does}{f'; {len(p.parts)} parts: snap' if p.parts else ''}")
     print(f"Set colours: {', '.join(record.sets)}")
     if record.videos:
         print(f"Videos of its own: {', '.join(record.videos)}. Look at them with the clips command.")
@@ -192,7 +199,7 @@ def make_command(args):
         level, peak = sound.mix(silent, out / "video.mp4", track, effects, found, folder, seconds)
         print(f"Sound: {level:.1f} LUFS, peak {peak:.1f} dBTP, {len(effects)} effects, \"{track.about.get('title')}\" ({track.about['id']}).")
         shutil.copyfile(cover, out / "cover.jpg")
-    shown = list(dict.fromkeys(Path(brand.photos[n]).name for s in board.scenes for n in s.photos))
+    shown = list(dict.fromkeys(brand.photos[n] for s in board.scenes for n in s.photos))
     (out / "CREDITS.md").write_text(sound.credits(track, effects, found, brand, shown, [(Path(c), film.clip_record(Path(c))) for c in dict.fromkeys(s.clip for s in board.scenes if s.clip)]), encoding="utf-8")
     if Path(args.storyboard).resolve() != out / "storyboard.json":
         shutil.copyfile(args.storyboard, out / "storyboard.json")
@@ -202,7 +209,7 @@ def make_command(args):
                               "--cover", str(out / "cover.jpg")])
     if track.about.get("credit"):
         print(f"The caption or description must carry: {track.about['credit']}")
-    print("Now look at the cover and at a few frames yourself." if verdict.returncode == 0 else "Fix what is listed in the storyboard and run make again.")
+    print(f"Now look at the cover, and at every change of scene: check_video.py {out / 'video.mp4'} --looks {out / 'looks'}" if verdict.returncode == 0 else "Fix what is listed in the storyboard and run make again.")
     return min(verdict.returncode, 2)
 
 
@@ -211,6 +218,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     p = commands.add_parser("photos")
     p.add_argument("brand")
+    p.add_argument("--generated", help="the folder with the pictures made for this campaign")
     p.add_argument("--out", default="photos.jpg")
     p.set_defaults(run=photos_command)
     p = commands.add_parser("clips")

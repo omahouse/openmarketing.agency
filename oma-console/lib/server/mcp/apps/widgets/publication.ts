@@ -8,7 +8,10 @@
  * one of their offered options or the owner's own instructions.
  */
 
-import { skipReasonKeys } from "../../../../skip-reasons";
+import {
+  filmChange, filmConnect, filmNo, filmQuestion, filmSaveYes, filmWhen, filmYes,
+} from "../../../../launch-film";
+import { filmReasons, skipReasonKeys } from "../../../../skip-reasons";
 import type { WidgetSource } from "./types";
 
 const skipLabels: Record<(typeof skipReasonKeys)[number], string> = {
@@ -16,6 +19,9 @@ const skipLabels: Record<(typeof skipReasonKeys)[number], string> = {
   wrong_place: "Not for this network", bad_timing: "Bad timing", too_salesy: "Too salesy", other: "Other",
 };
 const skipChoices = JSON.stringify(skipReasonKeys.map((key) => ({ key, label: skipLabels[key] })));
+/** What the launch film's draft asks, in the Console's own words. */
+const film = JSON.stringify({ question: filmQuestion, connect: filmConnect, yes: filmYes, saveYes: filmSaveYes, no: filmNo,
+  when: filmWhen, change: filmChange, reasons: filmReasons });
 
 /** Lucide icon nodes (lucide-react, ISC) and OMA's railApprovals icon (components/oma-icons.tsx), drawn with O.svg. */
 const iconData: Record<string, unknown> = {
@@ -371,6 +377,7 @@ export const publicationWidget: WidgetSource = {
 (function () {
   var O = window.OMA, h = O.h, str = O.str, list = O.list;
   var SKIP = ${skipChoices};
+  var FILM = ${film};
   var ICONS = ${JSON.stringify(iconData)};
   var fresh = {}, forms = {}, notes = {}, opened = {}, answered = {}, unfolded = {};
   var page = { tab: "all" };
@@ -490,10 +497,10 @@ export const publicationWidget: WidgetSource = {
   // ---- A campaign's colour (lib/campaign-tone.ts, app/onboarding/campaign-look.ts).
   var WORDS = [[/\bai\b.*(search|answer|citation)|\b[ag]eo\b|citation|llm/i, "AEO"], [/technical|site health|crawl|index/i, "Tech SEO"],
     [/\babm\b|named account/i, "ABM"], [/\bvs\b|comparison pages?|alternatives to/i, "VS"], [/tutorial|\bdocs\b|developer/i, "Docs"],
-    [/\bpr\b|authority|backlink|outreach|press/i, "PR"], [/social|community/i, "Social"], [/launch|release/i, "Launch"],
+    [/\bpr\b|authority|backlink|outreach|press/i, "PR"], [/social|community|founder posts/i, "Social"], [/launch|release/i, "Launch"],
     [/recruit|hiring|talent/i, "Recruit"], [/email|newsletter|nurture/i, "Email"], [/director|listing/i, "Listings"], [/discord/i, "Discord"],
     [/\bseo\b|search|content|commercial page/i, "SEO"], [/\bads?\b|paid|ppc/i, "Ads"], [/video|youtube/i, "Video"]];
-  var WORD_TONES = { SEO: "mint", AEO: "sky", Social: "lemon", ABM: "peach", Docs: "lilac", Launch: "coral", Email: "pink", VS: "beige" };
+  var WORD_TONES = { SEO: "mint", AEO: "sky", Social: "lemon", ABM: "peach", Docs: "lilac", Launch: "coral", Email: "pink", VS: "beige", Listings: "sky" };
   var SPARE = ["lilac", "coral", "pink", "beige"];
   function hash(text) {
     var value = 0x811c9dc5;
@@ -547,9 +554,12 @@ export const publicationWidget: WidgetSource = {
     return days + (days === 1 ? " day" : " days");
   }
   function sendVerb(s) { return s === "newsletter" ? "send" : s === "video" || s === "article" ? "publish" : "post"; }
+  /** The launch film while it waits: it asks whether they like it, and goes out whenever they say yes. */
+  function asksFilm(pub) { return pub.launchFilm === true && pub.status === "pending_approval" && !pub.platformWait; }
   function approveLabel(pub, now) {
     if (pub.kind === "profile-update") return "I’ll update it";
     if (pub.delivery === "person") return "Approve";
+    if (asksFilm(pub)) return FILM.yes;
     var s = shape(pub);
     if (s === "listing" || s === "launch") return "Approve and submit";
     if (s === "pull-request") return "Approve and open it";
@@ -561,6 +571,7 @@ export const publicationWidget: WidgetSource = {
   function cardWhen(pub, now, issue) {
     var by = pub.delivery === "person" ? time(pub.postBy) : null;
     if (by !== null && !issue) return by > now ? ["Post it by " + dayTime(by), false] : ["Its thread may have gone cold", true];
+    if (asksFilm(pub) && !issue) return [FILM.when, false];
     var at = pub.delivery === "person" ? null : time(pub.scheduledAt);
     if (at === null) return [pub.status === "pending_approval" ? "Goes out when you approve it" : "", false];
     if (at <= now && (issue || pub.status === "pending_approval")) return ["Was due " + dayTime(at), true];
@@ -847,31 +858,33 @@ export const publicationWidget: WidgetSource = {
     return link ? h("button", { type: "button", class: "ap-open", opens: link }, [label || "Open in Console", icon("arrowUpRight", 13, 2)]) : null;
   }
 
-  // ---- Skip (components/skip-draft.tsx): the dialog's reasons, words and "Make a better one", in place.
+  // ---- Skip (components/skip-draft.tsx): the dialog's reasons, words and "Make a better one", in place. The launch
+  // film's asks what to change instead, and has no box to tick: saying so is asking for it again.
   function remakeByDefault(why, text) { return why.some(function (key) { return key !== "other"; }) || Boolean(text.trim()); }
   function skipPanel(pub, key) {
     var form = formOf(key);
     form.why = form.why || [];
     if (form.note === undefined) form.note = "";
-    var c = content(pub), remade = Boolean(pub.remadeAfter);
+    var c = content(pub), film = asksFilm(pub), remade = !film && Boolean(pub.remadeAfter);
     function said() { return form.why.length > 0 || Boolean(form.note.trim()); }
-    function remake() { return !remade && (form.remake === undefined ? remakeByDefault(form.why, form.note) : form.remake); }
-    var check = remade ? null : h("input", { type: "checkbox", checked: remake(), onChange: function (event) { form.remake = event.target.checked; } });
-    var skip = h("button", { type: "button", class: "ds-cushion", busy: buttonKey(key, "skip"), "data-tone": "navy", "data-size": "control", disabled: !said(), text: "Skip", onClick: function () {
+    function remake() { return film || (!remade && (form.remake === undefined ? remakeByDefault(form.why, form.note) : form.remake)); }
+    var check = film || remade ? null : h("input", { type: "checkbox", checked: remake(), onChange: function (event) { form.remake = event.target.checked; } });
+    var skip = h("button", { type: "button", class: "ds-cushion", busy: buttonKey(key, "skip"), "data-tone": "navy", "data-size": "control", disabled: !said(), text: film ? FILM.change.send : "Skip", onClick: function () {
       var args = { revision: pub.revision, why: form.why.slice() };
       if (form.note.trim()) args.note = form.note.trim();
       if (remake() && said()) args.remake = true;
       write(pub, "skip", "skip_publication", args);
     } });
-    var bare = h("button", { type: "button", class: "ds-cushion", busy: buttonKey(key, "skip-bare"), "data-size": "control", text: "Skip without a reason", onClick: function () {
+    var bare = h("button", { type: "button", class: "ds-cushion", busy: buttonKey(key, "skip-bare"), "data-size": "control", text: film ? FILM.change.none : "Skip without a reason", onClick: function () {
       write(pub, "skip-bare", "skip_publication", { revision: pub.revision, why: [] });
     } });
     function sync() { O.disable(skip, !said()); if (check) check.checked = remake(); }
-    var choices = SKIP.filter(function (reason) { return reason.key !== "weak_media" || list(c.media).length > 0; });
-    return h("div", { class: "ap-skip oma-write", role: "group", "aria-label": "Why skip it?" }, [
-      h("div", { class: "ds-dialog-head" }, [h("h2", { text: "Why skip it?" }),
+    var choices = SKIP.filter(function (reason) { return film ? FILM.reasons.indexOf(reason.key) >= 0 : reason.key !== "weak_media" || list(c.media).length > 0; });
+    var title = film ? FILM.change.title : "Why skip it?", words = film ? FILM.change.words : "In your words (optional)";
+    return h("div", { class: "ap-skip oma-write", role: "group", "aria-label": title }, [
+      h("div", { class: "ds-dialog-head" }, [h("h2", { text: title }),
         h("button", { type: "button", class: "apx-close", "aria-label": "Close", text: "×", onClick: function () { form.mode = null; O.render(); } })]),
-      h("p", { class: "ds-dialog-sub", text: "It won’t go out. You can put it back from History." }),
+      h("p", { class: "ds-dialog-sub", text: film ? FILM.change.about : "It won’t go out. You can put it back from History." }),
       h("div", { class: "ds-group" }, [
         h("div", { class: "ds-toggles", role: "group", "aria-label": "Reasons" }, choices.map(function (reason) {
           var label = reason.key === "wrong_place" && pub.platform ? "Not for " + platformName(pub.platform) : reason.label;
@@ -884,10 +897,10 @@ export const publicationWidget: WidgetSource = {
           } });
           return toggle;
         })),
-        h("div", { class: "ds-field" }, [h("label", { text: "In your words (optional)" }),
-          h("textarea", { class: "ds-input", rows: 3, maxlength: 500, value: form.note, placeholder: "What would make it right?",
-            "aria-label": "In your words (optional)", onInput: function (event) { form.note = event.target.value; sync(); } })]),
-        remade ? h("p", { class: "ds-hint", text: "OMA already made this one again after your last skip. Skip it, and OMA leaves the idea out." })
+        h("div", { class: "ds-field" }, [h("label", { text: words }),
+          h("textarea", { class: "ds-input", rows: 3, maxlength: 500, value: form.note, placeholder: film ? FILM.change.example : "What would make it right?",
+            "aria-label": words, onInput: function (event) { form.note = event.target.value; sync(); } })]),
+        film ? null : remade ? h("p", { class: "ds-hint", text: "OMA already made this one again after your last skip. Skip it, and OMA leaves the idea out." })
           : h("label", { class: "ds-check" }, [check, "Make a better one"]),
         h("div", { class: "ds-dialog-foot" }, [bare, skip])
       ])
@@ -901,7 +914,7 @@ export const publicationWidget: WidgetSource = {
     var at = time(pub.scheduledAt);
     var late = pending && at !== null && at <= now;
     var editable = pub.scheduleEditable && ["draft", "pending_approval", "approved"].indexOf(status) >= 0;
-    if (pub.delivery === "person" || (!pending && !editable)) return null;
+    if (pub.delivery === "person" || asksFilm(pub) || (!pending && !editable)) return null;
     if (form.mode === "schedule") {
       if (form.when === undefined) form.when = O.localInput(late ? null : pub.scheduledAt);
       var save = h("button", { type: "submit", class: "cb wh sm q-cush", busy: buttonKey(key, "time"), text: "Save time" });
@@ -952,7 +965,7 @@ export const publicationWidget: WidgetSource = {
     var out = [], pending = pub.status === "pending_approval";
     if (pending && pub.platformWait && pub.platformWait.reason) out.push(h("p", { class: "ap-note", "data-tone": "late",
       text: "Not posted yet. " + str(pub.platformWait.reason) + " Approve it to try again at the time below, or pick another time." }));
-    if (pub.needsConnection) out.push(h("p", { class: "ap-note", "data-tone": "late",
+    if (pub.needsConnection && !asksFilm(pub)) out.push(h("p", { class: "ap-note", "data-tone": "late",
       text: "OMA can’t publish this yet. Connect " + (str(pub.needsConnection.name) || platformName(pub.needsConnection.platform || pub.platform)) + " so it can go out." }));
     if (pub.blockedReason && !held(pub)) out.push(h("p", { class: "ap-note", "data-tone": "late", text: str(pub.blockedReason) }));
     if (O.isObject(pub.remadeAfter)) out.push(h("p", { class: "ap-note", text: remadeLine(pub.remadeAfter) }));
@@ -975,8 +988,9 @@ export const publicationWidget: WidgetSource = {
     var editing = editable && form.mode === "edit";
     var refs = {};
     function dirty() { return form.text !== str(c.text) || (c.title !== undefined && form.title !== str(c.title)); }
+    var film = asksFilm(pub), saveYes = film ? FILM.saveYes : "Save and approve";
     function refresh() {
-      if (refs.approve) refs.approve.lastChild.textContent = dirty() ? "Save and approve" : approveLabel(pub, now);
+      if (refs.approve) refs.approve.lastChild.textContent = dirty() ? saveYes : approveLabel(pub, now);
       var b = budget(pub, form.text);
       if (refs.count && b) { refs.count.textContent = numberText(b.used) + " / " + numberText(b.limit) + " characters"; if (b.over) refs.count.setAttribute("data-bad", ""); else refs.count.removeAttribute("data-bad"); }
     }
@@ -1001,7 +1015,7 @@ export const publicationWidget: WidgetSource = {
           if (c.title !== undefined) args.title = form.title;
           write(pub, "approve", "edit_and_approve_publication", args);
         } else write(pub, "approve", "approve_publication", Object.assign({ revision: pub.revision }, scheduleArgs(pub), chosenAccount(pub, key)));
-      } }, [icon("check", 16, 2.8), h("span", { text: editing && dirty() ? "Save and approve" : approveLabel(pub, now) })]);
+      } }, [icon("check", 16, 2.8), h("span", { text: editing && dirty() ? saveYes : approveLabel(pub, now) })]);
       refs.approve = approve;
       refs.undo = h("button", { type: "button", class: "qb", busy: buttonKey(key, "undo"), hidden: editing ? null : "hidden", onClick: function () {
         form.mode = null; O.render();
@@ -1010,6 +1024,7 @@ export const publicationWidget: WidgetSource = {
         refs.undo,
         pub.rationale && !editing ? h("button", { type: "button", class: "qb", "aria-expanded": form.why ? "true" : "false", text: "Why this one?",
           onClick: function () { form.why = !form.why; O.render(); } }) : null,
+        film ? h("button", { type: "button", class: "cb wh q-cush", busy: buttonKey(key, "ask-skip"), text: FILM.no, onClick: function () { form.why = undefined; openForm(pub, key, "skip"); } }) : null,
         editable && !editing ? h("button", { type: "button", class: "cb wh q-cush", busy: buttonKey(key, "edit"), onClick: function () { openForm(pub, key, "edit"); } },
           [icon("pencil", 15, 2), "Edit"]) : null,
         elsewhere ? h("button", { type: "button", class: "cb wh q-cush", opens: elsewhere },
@@ -1040,6 +1055,7 @@ export const publicationWidget: WidgetSource = {
           return h("option", { value: str(option.id), selected: form.account === str(option.id), text: label });
         }))),
         h("span", { text: "None of the connected accounts matches the brand, so choose the one it goes out from." })]) : null,
+      film ? h("p", { class: "ap-note", text: pub.needsConnection ? FILM.connect : FILM.question }) : null,
       acts,
       timing(pub, key, now),
       form.mode === "skip" && pending ? skipPanel(pub, key) : null,
@@ -1219,7 +1235,7 @@ export const publicationWidget: WidgetSource = {
   function approvesOnCard(pub, now) {
     var at = time(pub.scheduledAt);
     return pub.status === "pending_approval" && !held(pub) && !pub.needsConnection && pub.accountChoice !== "choose"
-      && Boolean(str(content(pub).text).trim() || list(content(pub).media).length) && !(at !== null && at <= now);
+      && Boolean(str(content(pub).text).trim() || list(content(pub).media).length) && !(at !== null && at <= now && !asksFilm(pub));
   }
   function postCard(item) {
     var original = item.publication;
@@ -1232,7 +1248,9 @@ export const publicationWidget: WidgetSource = {
     var status = state === "linked" ? STATUS_WORDS[str(pub.status)] || O.words(pub.status) : STATE_WORDS[state];
     var when = cardWhen(pub, now, false);
     var parts = str(c.text).split(THREAD);
-    var noteText = state === "blocked" ? "OMA can’t publish this yet. Connect " + platformName((pub.needsConnection && pub.needsConnection.platform) || pub.platform) + " so it can go out."
+    var film = asksFilm(pub);
+    var noteText = film ? (state === "blocked" ? FILM.connect : FILM.question)
+      : state === "blocked" ? "OMA can’t publish this yet. Connect " + platformName((pub.needsConnection && pub.needsConnection.platform) || pub.platform) + " so it can go out."
       : parts.length > 1 ? "Thread of " + parts.length + ". Only the first post is shown here." : pub.rationale ? firstSentence(pub.rationale) : "";
     var open = function () { opened[key] = true; notes[key] = null; O.render(); };
     var b = budget(pub, str(c.text));
@@ -1241,9 +1259,10 @@ export const publicationWidget: WidgetSource = {
     if (state === "approval") {
       // Words the chat edits in place open the review in edit mode; a launch or listing opens the Console's editor.
       var editor = editsHere(pub) ? null : editorLink(pub);
-      if (editsHere(pub)) buttons.push(h("button", { type: "button", class: "apx-soft oma-write", busy: buttonKey(key, "edit"), text: "Edit", onClick: function () { opened[key] = true; openForm(pub, key, "edit"); } }));
+      if (film) buttons.push(h("button", { type: "button", class: "apx-soft oma-write", busy: buttonKey(key, "ask-skip"), text: FILM.no, onClick: function () { opened[key] = true; openForm(pub, key, "skip"); } }));
+      else if (editsHere(pub)) buttons.push(h("button", { type: "button", class: "apx-soft oma-write", busy: buttonKey(key, "edit"), text: "Edit", onClick: function () { opened[key] = true; openForm(pub, key, "edit"); } }));
       else if (editor) buttons.push(h("button", { type: "button", class: "apx-soft oma-write", text: "Edit", opens: editor }));
-      var approve = h("button", { type: "button", class: "apx-ink oma-write", busy: buttonKey(key, "approve"), text: "Approve", onClick: function () {
+      var approve = h("button", { type: "button", class: "apx-ink oma-write", busy: buttonKey(key, "approve"), text: film ? FILM.yes : "Approve", onClick: function () {
         if (direct) write(pub, "approve", "approve_publication", Object.assign({ revision: pub.revision }, scheduleArgs(pub)));
         else open();
       } });

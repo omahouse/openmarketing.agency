@@ -1,6 +1,6 @@
 /** The sidebar's destinations, and the one a page belongs to. The shell draws them with their icons. */
 
-export type RailId = "home" | "campaigns" | "approvals" | "calendar" | "brand" | "channels" | "settings";
+export type RailId = "home" | "campaigns" | "approvals" | "calendar" | "brand" | "channels" | "api-keys" | "settings";
 export type RailDestination = { id: RailId; href: string; label: string };
 
 /** The sidebar's groups, each under its title while the sidebar is open: what wins customers, then what sets OMA up. */
@@ -16,8 +16,15 @@ export const railGroups: { title: string; items: RailDestination[] }[] = [
       { id: "brand", href: "/brand", label: "Brand" },
     ],
   },
-  // Channels has its own @ above Settings; Incidents, Apps and External MCPs are tabs of Settings.
-  { title: "Set up", items: [{ id: "channels", href: "/channels", label: "Channels" }, { id: "settings", href: "/settings", label: "Settings" }] },
+  // Channels and API keys have their own places above Settings; Incidents, Apps and External MCPs are tabs of Settings.
+  {
+    title: "Set up",
+    items: [
+      { id: "channels", href: "/channels", label: "Channels" },
+      { id: "api-keys", href: "/api-keys", label: "API keys" },
+      { id: "settings", href: "/settings", label: "Settings" },
+    ],
+  },
 ];
 
 const destinations = railGroups.flatMap(({ items }) => items);

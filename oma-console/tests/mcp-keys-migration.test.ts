@@ -35,7 +35,7 @@ test("upgrading from version 12 adds mcp_api_keys and keeps the owner", () => {
   old.close();
 
   const db = getDb();
-  assert.equal(sqliteSchemaVersion, 15);
+  assert.equal(sqliteSchemaVersion, 16);
   assert.ok(db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'mcp_oauth_grants'").get());
   assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, sqliteSchemaVersion);
   assert.equal((db.prepare("SELECT email FROM users").get() as { email: string }).email, "owner@example.test");

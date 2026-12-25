@@ -7,6 +7,7 @@ from cron.extra_fire import RESTORE_KEY, queued
 from hermes_cli import kanban_db
 from hermes_cli.config import atomic_config_write
 from hermes_cli.kanban_db_connect import connect_closing
+from hermes_cli.oma_campaigns import instructions, kickoff
 from hermes_cli.oma_campaigns.kickoff import AUTHOR
 from hermes_cli.oma_campaigns.lifecycle import CAMPAIGN_PAUSED
 from hermes_cli.oma_campaigns.source import read_mapping
@@ -121,6 +122,46 @@ def test_kickoff_tasks_wait_only_for_the_tasks_they_name(bundle, capsys):
         assert kanban_db.parent_ids(conn, second.id) == [first.id]
         assert kanban_db.parent_ids(conn, capture.id) == [] and capture.status == "ready"
         assert sorted(kanban_db.parent_ids(conn, picks.id)) == sorted([first.id, second.id])
+
+
+def test_first_tasks_wait_for_the_owners_instructions(bundle, capsys):
+    """The owner writes them before the first start; the team has them before anyone begins."""
+    first_tasks = [*KICKOFF, {"owner": "demo__worker", "title": "Capture the site", "task": "Capture it.", "after": []}]
+    home, path, main = install(bundle, capsys, kickoff=first_tasks, integrations=["gmail"])
+    instructions.save_text(home, "demo", "Write in British English.", instructions.saved_text(home, "demo")[1])
+    atomic_config_write(path, {**read_mapping(path), "integrations": ["slack"]})  # so the plan is reviewed first
+    assert main(["lifecycle", "demo", "resumed"]) == 0
+
+    def lead(author):
+        with connect_closing(board="campaign-demo") as conn:
+            return next(task for task in kanban_db.list_tasks(conn, assignee="demo__orchestrator") if task.created_by == author)
+
+    def waiting():
+        """Each kickoff task that is still on the board, with the cards it waits for."""
+        with connect_closing(board="campaign-demo") as conn:
+            return {task.title: (task.status, set(kanban_db.parent_ids(conn, task.id))) for task in kickoff_cards()
+                    if task.status != "archived"}
+
+    review, words = lead("oma-plan-tools"), lead(instructions.AUTHOR)
+    voice, posts = "Collect the founder's voice samples and the first intake", "Write the first posts"
+    assert waiting()[voice] == waiting()["Capture the site"] == ("todo", {words.id})
+    with connect_closing(board="campaign-demo") as conn:
+        assert kanban_db.parent_ids(conn, words.id) == [review.id], "the instructions go to the team of the reviewed plan"
+
+    # The review may rewrite the first tasks; the new ones wait for the instructions too.
+    config = {**read_mapping(path), "kickoff": [*first_tasks, {"owner": "demo__worker", "title": "Post in Slack", "task": "Post there.", "after": []}]}
+    atomic_config_write(path, config)
+    kickoff.replace_waiting(home, config)
+    assert waiting()["Post in Slack"] == waiting()[voice] == ("todo", {review.id, words.id})
+    with connect_closing(board="campaign-demo") as conn:
+        assert kanban_db.complete_task(conn, review.id, summary="Plan moved to Slack.")
+        assert kanban_db.get_task(conn, words.id).status == "ready"
+    assert {status for status, _ in waiting().values()} == {"todo"}
+    with connect_closing(board="campaign-demo") as conn:
+        assert kanban_db.complete_task(conn, words.id, summary="Worker: British English.")
+    assert {title for title, (status, _) in waiting().items() if status == "ready"} == {
+        voice, "Capture the site", "Post in Slack"}
+    assert waiting()[posts][0] == "todo", "it follows the first task"
 
 
 def test_a_changed_role_job_keeps_its_last_run(bundle, capsys):

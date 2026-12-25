@@ -1,7 +1,11 @@
-/** Settings → AI clients: the MCP endpoint, copy-ready client setup, the apps connected with OAuth, and the owner's MCP API keys. */
+/**
+ * Settings → AI clients (the MCP endpoint, copy-ready client setup and the apps connected with OAuth) and the API keys
+ * page (the owner's MCP API keys). Both read the same settings.
+ */
 
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { Check, Copy, FileJson, Globe, KeyRound, Plug, SquareTerminal, TriangleAlert } from "lucide-react";
 
@@ -21,7 +25,7 @@ const expiryChoices = [
 /** `loadedAt` dates the list, so "Expired" is decided once per load rather than on every render. */
 type Load = { status: "loading" } | ({ status: "ready"; loadedAt: number } & Settings) | { status: "failed"; error: string };
 
-const loadFailure = "Could not load your AI client keys. Try again in a moment.";
+const loadFailure = "Could not load your AI clients and API keys. Try again in a moment.";
 
 async function request<T>(init?: RequestInit, query = ""): Promise<T> {
   const response = await fetch("/api/settings/mcp-keys" + query, { cache: "no-store", ...init }).catch(() => null);
@@ -114,22 +118,15 @@ function ClientSetup({ endpoint, apiKey, filled }: { endpoint: string; apiKey: s
       </div>
       <p className="mcp-hint">
         {current.help}{" "}
-        {client === "web" ? null : filled ? "Your new key is filled in." : <>Replace <code>&lt;YOUR_KEY&gt;</code> with a key from API keys below.</>}
+        {client === "web" ? null : filled ? "Your new key is filled in." : <>Replace <code>&lt;YOUR_KEY&gt;</code> with a key from <Link href="/api-keys">API keys</Link>.</>}
       </p>
     </div>
   );
 }
 
-export function McpKeySettings() {
+/** The MCP server's settings, loaded once; setting the state back to "loading" loads them again. */
+function useMcpSettings() {
   const [load, setLoad] = useState<Load>({ status: "loading" });
-  const [name, setName] = useState("");
-  const [write, setWrite] = useState(true);
-  const [expiresIn, setExpiresIn] = useState<(typeof expiryChoices)[number]["value"]>("90");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const [disconnectError, setDisconnectError] = useState<string>();
-  const [created, setCreated] = useState<{ key: string; name: string }>();
-
   useEffect(() => {
     if (load.status !== "loading") return;
     let live = true;
@@ -139,29 +136,22 @@ export function McpKeySettings() {
     );
     return () => { live = false; };
   }, [load.status]);
+  return [load, setLoad] as const;
+}
 
-  async function create(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy || load.status !== "ready") return;
-    setBusy(true);
-    setError(undefined);
-    try {
-      const result = await request<{ key: string; record: McpKey }>({
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name, scopes: write ? ["oma:read", "oma:write"] : ["oma:read"],
-          expiresInDays: expiresIn === "never" ? null : Number(expiresIn),
-        }),
-      });
-      setCreated({ key: result.key, name: result.record.name });
-      setName("");
-      setLoad({ ...load, keys: [result.record, ...load.keys] });
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not create the key. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
+function LoadFailed({ error, retry }: { error: string; retry: () => void }) {
+  return <div className="mcp-card mcp-failed">
+    <p className="hst-problem" role="alert">{error}</p>
+    <button type="button" className="hst-primary" onClick={retry}>Try again</button>
+  </div>;
+}
+
+/** Settings → AI clients. */
+export function AiClientSettings() {
+  const [load, setLoad] = useMcpSettings();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [disconnectError, setDisconnectError] = useState<string>();
 
   async function toggle() {
     if (busy || load.status !== "ready") return;
@@ -181,20 +171,6 @@ export function McpKeySettings() {
     }
   }
 
-  async function revoke(key: McpKey) {
-    if (busy || load.status !== "ready" || !window.confirm(`Revoke “${key.name}”? Clients using it stop working at once.`)) return;
-    setBusy(true);
-    setError(undefined);
-    try {
-      await request({ method: "DELETE" }, `?id=${encodeURIComponent(key.id)}`);
-      setLoad({ ...load, keys: load.keys.filter((item) => item.id !== key.id) });
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not revoke the key. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function disconnect(connection: Connection) {
     if (busy || load.status !== "ready" || !window.confirm(`Disconnect “${connection.clientName}”? It stops working at once.`)) return;
     setBusy(true);
@@ -209,15 +185,9 @@ export function McpKeySettings() {
     }
   }
 
-  if (load.status === "loading") return <SectionSkeleton label="Loading AI client keys…" count={3} />;
-  if (load.status === "failed") {
-    return <div className="mcp-card mcp-failed">
-      <p className="hst-problem" role="alert">{load.error}</p>
-      <button type="button" className="hst-primary" onClick={() => setLoad({ status: "loading" })}>Try again</button>
-    </div>;
-  }
+  if (load.status === "loading") return <SectionSkeleton label="Loading AI clients…" count={3} />;
+  if (load.status === "failed") return <LoadFailed error={load.error} retry={() => setLoad({ status: "loading" })} />;
 
-  const key = created?.key ?? "<YOUR_KEY>";
   const loopback = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/)/.test(load.endpoint);
   return <div className="mcp-page">
     <section className="mcp-card" aria-labelledby="mcp-server-heading">
@@ -236,6 +206,7 @@ export function McpKeySettings() {
         <button type="button" role="switch" className="mcp-switch" aria-checked={load.enabled} aria-label="MCP server"
           disabled={busy} onClick={() => void toggle()} />
       </div>
+      {error && <p className="hst-problem" role="alert">{error}</p>}
       <p className="mcp-foot">On the OMA host: <code>oma mcp enable</code> · <code>oma mcp disable</code></p>
     </section>
 
@@ -254,9 +225,12 @@ export function McpKeySettings() {
       </p>}
       {!load.oauth && <p className="mcp-warn" role="note">
         <TriangleAlert size={15} aria-hidden="true" />
-        Apps can’t sign in over plain HTTP, so they need a key here. Set up an HTTPS address under Hosting to connect Claude and ChatGPT.
+        <span>
+          Apps can’t sign in over plain HTTP, so they need an <Link href="/api-keys">API key</Link>. Set up an HTTPS address under
+          Hosting to connect Claude and ChatGPT.
+        </span>
       </p>}
-      <ClientSetup endpoint={load.endpoint} apiKey={key} filled={Boolean(created)} />
+      <ClientSetup endpoint={load.endpoint} apiKey="<YOUR_KEY>" filled={false} />
     </section>}
 
     {(load.connections.length > 0 || load.enabled && load.oauth) && <section className="mcp-card" aria-labelledby="mcp-connections-heading">
@@ -281,15 +255,65 @@ export function McpKeySettings() {
           </li>)}
         </ul>}
     </section>}
+  </div>;
+}
 
-    <section className="mcp-card" aria-labelledby="mcp-keys-heading">
-      <div className="mcp-head">
-        <h3 id="mcp-keys-heading">API keys</h3>
-        <p>
-          A key acts as you. Give each client its own key, and revoke one you no longer use or that may have leaked.
-          To rotate a key, create a new one, switch the client to it, then revoke the old one.
-        </p>
-      </div>
+/** The API keys page: create a key, see it once, and revoke the ones no longer used. */
+export function ApiKeys() {
+  const [load, setLoad] = useMcpSettings();
+  const [name, setName] = useState("");
+  const [write, setWrite] = useState(true);
+  const [expiresIn, setExpiresIn] = useState<(typeof expiryChoices)[number]["value"]>("90");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [created, setCreated] = useState<{ key: string; name: string }>();
+
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || load.status !== "ready") return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      const result = await request<{ key: string; record: McpKey }>({
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name, scopes: write ? ["oma:read", "oma:write"] : ["oma:read"],
+          expiresInDays: expiresIn === "never" ? null : Number(expiresIn),
+        }),
+      });
+      setCreated({ key: result.key, name: result.record.name });
+      setName("");
+      setLoad({ ...load, keys: [result.record, ...load.keys] });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not create the key. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function revoke(key: McpKey) {
+    if (busy || load.status !== "ready" || !window.confirm(`Revoke “${key.name}”? Clients using it stop working at once.`)) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await request({ method: "DELETE" }, `?id=${encodeURIComponent(key.id)}`);
+      setLoad({ ...load, keys: load.keys.filter((item) => item.id !== key.id) });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not revoke the key. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (load.status === "loading") return <SectionSkeleton label="Loading API keys…" count={3} />;
+  if (load.status === "failed") return <LoadFailed error={load.error} retry={() => setLoad({ status: "loading" })} />;
+
+  return <div className="mcp-page">
+    {!load.enabled && <p className="mcp-warn" role="note">
+      <TriangleAlert size={15} aria-hidden="true" />
+      <span>The MCP server is off, so every key is refused. Turn it on in <Link href="/settings/mcp">Settings → AI clients</Link>.</span>
+    </p>}
+    <section className="mcp-card" aria-label="Your API keys">
       {created && <div className="mcp-new" role="status">
         <p><Check size={15} strokeWidth={3} aria-hidden="true" />Key “{created.name}” created. Copy it now: it is not shown again.</p>
         <div className="mcp-value"><code>{created.key}</code><CopyButton label="New key" text={created.key} quiet /></div>
@@ -335,5 +359,8 @@ export function McpKeySettings() {
           })}
         </ul>}
     </section>
+    {created && load.enabled && <section className="mcp-card" aria-label="Set up a client with the new key">
+      <ClientSetup endpoint={load.endpoint} apiKey={created.key} filled />
+    </section>}
   </div>;
 }
