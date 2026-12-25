@@ -108,7 +108,6 @@ export async function readFirstSession(userId: string, { refresh = true } = {}):
       mode: campaign.configuration?.mode ?? campaign.mode ?? "approve", replies: campaign.configuration?.replies ?? "approve",
       tools: status?.integrations?.map(({ id, name }) => ({ id, name, connected: !missing.has(id) })) ?? null,
       tone: campaignTone(campaign), ...(campaign.setup && { guided: true as const }),
-      ...(campaign.startWhenReady?.state === "waiting" && { startsItself: true as const }),
     };
   });
   const marks = readUserMarks(userId);

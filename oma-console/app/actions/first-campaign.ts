@@ -1,4 +1,4 @@
-/** The first-campaign steps' actions: pick a campaign, go to the next step, save instructions, and try a stopped start again. */
+/** The first-campaign steps' actions: pick a campaign, go to the next step, save instructions, and start the campaign. */
 
 "use server";
 
@@ -7,10 +7,8 @@ import { z } from "zod";
 import { requireUser } from "@/lib/dal";
 import { guideSteps } from "@/lib/first-campaign";
 import { requireAgentSetup } from "@/lib/server/agent-setup";
-import {
-  readCampaignInstructions, saveCampaignInstructions, startCampaignWhenReady, workspaceId, WorkspaceRequestError,
-} from "@/lib/server/agent-workspace";
-import { finishGuideStep, pickFirstCampaign } from "@/lib/server/first-campaign";
+import { readCampaignInstructions, saveCampaignInstructions, workspaceId, WorkspaceRequestError } from "@/lib/server/agent-workspace";
+import { finishGuideStep, pickFirstCampaign, startFirstCampaign } from "@/lib/server/first-campaign";
 
 export type StepResult = { error?: string };
 
@@ -42,7 +40,7 @@ export async function finishStepAction(done: "plan" | "agents", sent: number): P
   return step((userId) => finishGuideStep(userId, done, sent), "Couldn’t go on. Try again.");
 }
 
-/** Saves what the owner wrote, if anything, and goes on to the tools. From here the campaign starts by itself. */
+/** Saves what the owner wrote, if anything, and goes on to the tools. */
 export async function finishInstructionsAction(campaignId: string, text: string, sent: number): Promise<StepResult> {
   if (!workspaceId.safeParse(campaignId).success || typeof text !== "string" || !sentCount.safeParse(sent).success) {
     return { error: "Reload the page and try again." };
@@ -56,7 +54,8 @@ export async function finishInstructionsAction(campaignId: string, text: string,
   }, "Couldn’t save your instructions. Try again.");
 }
 
-/** A start that failed, tried again. */
-export async function startAgainAction(campaignId: string): Promise<StepResult> {
-  return step(() => startCampaignWhenReady(campaignId), "Couldn’t start this campaign. Try again.");
+/** Starts the campaign, once the owner connected everything it needs. */
+export async function startCampaignAction(campaignId: string, sent: number): Promise<StepResult> {
+  if (!workspaceId.safeParse(campaignId).success || !sentCount.safeParse(sent).success) return { error: "Reload the page and try again." };
+  return step((userId) => startFirstCampaign(userId, campaignId, sent), "Couldn’t start this campaign. Try again.");
 }

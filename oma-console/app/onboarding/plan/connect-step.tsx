@@ -1,6 +1,6 @@
 /**
  * The last step: the campaign's tools, each a tile to connect or take off, with the test account and the badge choice
- * when the campaign asks for them. OMA starts the campaign by itself once nothing is missing, so nothing here starts it.
+ * when the campaign asks for them. Once nothing is missing, the chat's own button starts the campaign.
  */
 
 "use client";
@@ -39,7 +39,7 @@ import { Stepper, Working } from "./steps";
 type Badges = { mode: CampaignMode; chosen: BadgeHandling | null };
 const names = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
-export function ConnectStep({ campaign, drawing, initial, appLogin, badges, revision, retrying, onSetUpAgain, onStartAgain, onReady }: {
+export function ConnectStep({ campaign, drawing, initial, appLogin, badges, revision, retrying, onSetUpAgain, onReady }: {
   campaign: GuidedCampaign;
   drawing?: PlanDrawing;
   initial?: CampaignToolConnections;
@@ -47,17 +47,16 @@ export function ConnectStep({ campaign, drawing, initial, appLogin, badges, revi
   badges?: Badges;
   revision?: string;
   retrying: boolean;
-  /** Tries a setup or a start that stopped again. */
+  /** Tries a setup that stopped again. */
   onSetUpAgain: () => void;
-  onStartAgain: () => void;
-  /** Whether nothing is missing any more, so the campaign is about to start. */
+  /** Whether nothing is missing any more, so the campaign can start. */
   onReady: (ready: boolean) => void;
 }) {
-  const { setup, running, start } = campaign;
+  const { setup, running } = campaign;
   return (
     <>
       <Stepper step="connect" />
-      {running ? <p>Everything is connected, so I started the campaign.</p>
+      {running ? <p>Everything is connected.</p>
         : setup === "planning" || setup === "installing" ? <>
           <p>Last step. I need the full plan first, because it says which tools the campaign uses.</p>
           <Working>I’m writing it for your brand now, which usually takes a few minutes. You can close this page: I’ll keep your place.</Working>
@@ -67,13 +66,7 @@ export function ConnectStep({ campaign, drawing, initial, appLogin, badges, revi
         </> : setup === "failed" ? <>
           <p>The plan is ready, but I couldn’t set the campaign up.</p>
           <p className="fc-ask"><Cushion type="button" size="control" disabled={retrying} onClick={onSetUpAgain}>{retrying ? "Trying again…" : "Try again"}</Cushion></p>
-        </> : <>
-          <Tools campaign={campaign} drawing={drawing} initial={initial} appLogin={appLogin} badges={badges} savedRevision={revision} onReady={onReady} />
-          {start?.state === "failed" && <div className="fc-ask">
-            <p className="fc-problem" role="alert">{start.error ?? "I couldn’t start this campaign."}</p>
-            <Cushion type="button" size="control" disabled={retrying} onClick={onStartAgain}>{retrying ? "Starting…" : "Try again"}</Cushion>
-          </div>}
-        </>}
+        </> : <Tools campaign={campaign} drawing={drawing} initial={initial} appLogin={appLogin} badges={badges} savedRevision={revision} onReady={onReady} />}
     </>
   );
 }
@@ -95,16 +88,16 @@ function Tools({ campaign, drawing, initial, appLogin, badges, savedRevision, on
     ...(tools.length ? [`${tools.length > 4 ? "they" : names.format(tools)} ${tools.length === 1 ? "is" : "are"} connected`] : []),
     ...(needsAppLogin(appLogin) ? ["you add the test account"] : []), ...(badges && !badges.chosen ? ["you choose what to do with badges"] : []),
   ];
-  const ready = Boolean(data) && !missing.length && campaign.start?.state !== "failed";
+  const ready = Boolean(data) && !missing.length;
   const tell = useEffectEvent(onReady);
   useEffect(() => { tell(ready); }, [ready]);
   const steps = drawing?.flow.steps.length ?? 0;
   return (
     <>
-      {ready ? <p>Everything is connected.</p> : (
+      {ready ? <p>Everything is connected. Start the campaign when you’re ready.</p> : (
         <p>
           Last step. These are the tools I suggest. Click Connect to add one, or × to remove any you don’t need. You can also add your own
-          tools and they show up here.{missing.length > 0 && ` Once ${names.format(missing)}, the campaign starts on its own.`}
+          tools and they show up here.{missing.length > 0 && ` Once ${names.format(missing)}, you can start the campaign.`}
         </p>
       )}
       {campaign.plan?.own && drawing && (
@@ -130,7 +123,6 @@ function Tools({ campaign, drawing, initial, appLogin, badges, savedRevision, on
           </button>
         </div>
       )}
-      {ready && <Working>Starting your campaign…</Working>}
       {adding && (
         <HarborDialog title="Add tools" description="Search for an app, add it to the campaign, then connect it here." width="wide" onClose={() => setAdding(false)}>
           <CampaignToolPicker campaignId={campaign.id} revision={revision} added={new Set(rows.map(({ id }) => id))} disabled={status.loading}

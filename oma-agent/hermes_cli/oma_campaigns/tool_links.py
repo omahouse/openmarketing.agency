@@ -13,7 +13,7 @@ from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_d
 from hermes_cli.oma_campaigns.source import read_mapping
 
 
-def ready(row: dict, result: dict) -> bool:
+def _ready(row: dict, result: dict) -> bool:
     """Whether a tool has a saved source that works now, as Campaign → Tools counts it."""
     binding = row["binding"]
     if not binding:
@@ -39,8 +39,8 @@ def link_connected_tools(home: Path, campaign_id: str) -> dict:
     except server.WorkspaceError as error:
         return {"error": str(error)}
     rows = result["integrations"]
-    return {"connected": [row["name"] for row in rows if ready(row, result)],
-            "not_connected": [row["name"] for row in rows if not ready(row, result)]}
+    return {"connected": [row["name"] for row in rows if _ready(row, result)],
+            "not_connected": [row["name"] for row in rows if not _ready(row, result)]}
 
 
 def resume(home: Path, campaign_id: str) -> dict:

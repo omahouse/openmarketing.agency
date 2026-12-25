@@ -9,9 +9,9 @@ import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 
 import { getDb } from "../lib/db";
-import { finishGuideStep, pickFirstCampaign, readFirstCampaign, screenVersion, type FirstCampaign } from "../lib/server/first-campaign";
+import { finishGuideStep, pickFirstCampaign, readFirstCampaign, screenVersion, startFirstCampaign, type FirstCampaign } from "../lib/server/first-campaign";
 import { registerUser } from "../lib/server/identity/users";
-import { setUserMark } from "../lib/server/user-marks";
+import { readUserMarks } from "../lib/server/user-marks";
 
 const directory = mkdtempSync(join(tmpdir(), "oma-first-campaign-"));
 process.env.OMA_DATA_DIR = directory;
@@ -27,7 +27,11 @@ let setup: { campaignId: string; card: string; state: State }[] = [];
 let extra: Record<string, object> = {};
 let researched = true;
 let refuse: { path: string; status: number; message: string } | undefined;
+let signedIn = true;
 const sent: [string, unknown][] = [];
+const configuration = { revision: "a".repeat(64), provider: "openrouter", modelId: "test/model", baseUrl: "", hasModelKey: true };
+/** Set up, with its plan written, and stopped until its owner starts it. */
+const ready = { installationState: "installed", lifecycleState: "paused", configuration };
 
 const campaign = (id: string) => ({
   id, name: id.toUpperCase(), description: `What ${id} does.`, playbookId: "", version: "", orchestrator: `${id}__orchestrator`,
@@ -52,7 +56,18 @@ const agent = createServer(async (request, response) => {
       cards: research.map((key) => ({ key, status: researched ? "done" : "running", startedAt: 1, completedAt: 2, failure: "", blockReason: "" })),
     });
   }
-  if (path.endsWith("/start-when-ready")) return reply(200, { id: path.split("/")[3], running: false });
+  const id = path.split("/")[3];
+  if (path.endsWith("/tool-connections")) {
+    return reply(200, { configured: true, revision: configuration.revision, connections: { gmail: signedIn }, integrations: [{
+      id: "gmail", name: "Gmail", composio: "gmail", local: false, binding: { source: "composio" }, explicit: true, effective_source: "composio",
+      deployments: [], local_status: "unsupported", external_endpoints: [], applied: true,
+    }] });
+  }
+  if (path.endsWith("/config") || path.endsWith("/sync")) return reply(200, configuration);
+  if (path.endsWith("/lifecycle")) {
+    extra = { ...extra, [id]: { ...extra[id], lifecycleState: body.state } };
+    return reply(200, { id, state: body.state, revision: configuration.revision });
+  }
   if (path === "/workspace") {
     return reply(200, { brands: [], playbooks: [], agents: [], skipped: 0, campaigns: ["listings", "seo", "posts"].map(campaign) });
   }
@@ -67,14 +82,16 @@ before(async () => {
     kind: "project-setup", setup: { status: "done", websiteUrl: "https://example.com/", githubUrl: null }, agent: null,
     delivery: { turnId: randomUUID(), boardStarted: true },
   }), userId);
+  readUserMarks(userId);  // makes the marks' table
 });
 beforeEach(() => {
   setup = [];
   extra = {};
   researched = true;
   refuse = undefined;
+  signedIn = true;
   sent.length = 0;
-  setUserMark(userId, "first-campaign", "none");
+  getDb().exec("DELETE FROM user_marks");
 });
 after(async () => {
   await new Promise<void>((resolve) => agent.close(() => resolve()));
@@ -109,10 +126,33 @@ test("picking a campaign sets up that one and walks through its steps in the sam
   await finishGuideStep(userId, "plan", 3);
   await finishGuideStep(userId, "plan", 9);
   await finishGuideStep(userId, "agents", 3);
-  assert.deepEqual([(await screen()).guide.shown, sent.length], [[2, 3, 3], 0], "a double press goes on once, and nothing starts yet");
+  assert.deepEqual((await screen()).guide.shown, [2, 3, 3], "a double press goes on once");
   await finishGuideStep(userId, "instructions", 4);
-  assert.deepEqual(sent.splice(0), [["/workspace/campaigns/listings/start-when-ready", { enabled: true }]]);
-  assert.deepEqual((await screen()).guide.shown, [2, 3, 3, 4]);
+  assert.deepEqual([(await screen()).guide.shown, sent.length], [[2, 3, 3, 4], 0], "none of the steps starts anything");
+});
+
+test("a campaign starts when its owner starts it, once its plan is written and its tools are connected", async () => {
+  await screen();
+  await pickFirstCampaign(userId, "listings", 0);
+  for (const step of ["plan", "agents", "instructions"] as const) await finishGuideStep(userId, step, 0);
+  sent.length = 0;
+  extra = { listings: { configuration } };
+  await assert.rejects(startFirstCampaign(userId, "listings", 1), /its plan isn’t finished/);
+  assert.equal(sent.length, 0, "an unfinished draft is left alone");
+
+  setup = [{ ...setup[0], state: "installed" }];
+  extra = { listings: ready };
+  signedIn = false;
+  await assert.rejects(startFirstCampaign(userId, "listings", 1), /Gmail/);
+  signedIn = true;
+  const waiting = await screen();
+  assert.deepEqual([waiting.campaign?.running, waiting.guide.shown], [false, [0, 0, 0, 0]], "connected, and still stopped");
+  assert.ok(!sent.some(([path]) => path.endsWith("/lifecycle")));
+
+  await startFirstCampaign(userId, "listings", 2);
+  assert.deepEqual(sent.at(-1), ["/workspace/campaigns/listings/lifecycle", { state: "resumed", revision: configuration.revision }]);
+  const running = await screen();
+  assert.deepEqual([running.campaign?.running, running.guide.shown], [true, [0, 0, 0, 0, 2]], "the start stands where they pressed it");
 });
 
 test("a refused step keeps the person where they are", async () => {
@@ -124,26 +164,28 @@ test("a refused step keeps the person where they are", async () => {
   await assert.rejects(pickFirstCampaign(userId, "listings", 0), /Update OMA Agent/);
   refuse = undefined;
   await pickFirstCampaign(userId, "listings", 0);
-  await finishGuideStep(userId, "plan", 0);
-  await finishGuideStep(userId, "agents", 0);
-  refuse = { path: "/workspace/campaigns/listings/start-when-ready", status: 503, message: "Try later." };
-  await assert.rejects(finishGuideStep(userId, "instructions", 0), /Try later/);
-  assert.equal((await screen()).guide.shown.length, 3);
+  for (const step of ["plan", "agents", "instructions"] as const) await finishGuideStep(userId, step, 0);
+  setup = [{ ...setup[0], state: "installed" }];
+  extra = { listings: ready };
+  refuse = { path: "/workspace/campaigns/listings/lifecycle", status: 412, message: "Choose a model first." };
+  await assert.rejects(startFirstCampaign(userId, "listings", 0), /Choose a model first/);
+  assert.equal((await screen()).guide.shown.length, 4);
 });
 
 test("the next campaign gets a chat of its own, and one left at its tools opens there", async () => {
   await screen();
   await pickFirstCampaign(userId, "listings", 0);
+  for (const step of ["plan", "agents", "instructions"] as const) await finishGuideStep(userId, step, 1);
   const first = await screen();
   setup = [{ ...setup[0], state: "installed" }];
-  extra = { listings: { installationState: "installed", lifecycleState: "paused", startWhenReady: { state: "waiting" } } };
+  extra = { listings: ready };
   await pickFirstCampaign(userId, "seo", 5);
   const second = await screen();
   assert.deepEqual([second.guide.campaign, second.guide.shown], ["seo", [0]]);
   assert.notEqual(second.guide.chat, first.guide.chat);
   const back = await screen("listings");
-  assert.deepEqual([back.guide.campaign, back.guide.shown], ["listings", [0, 0, 0, 0]], "it only waits for its connections");
-  assert.deepEqual(back.campaign?.start, { state: "waiting" });
+  assert.deepEqual([back.guide.shown, back.guide], [[0, 1, 1, 1], first.guide], "in its own chat, at the step it was left at");
+  assert.equal((await screen("seo")).guide.chat, second.guide.chat);
 });
 
 test("a campaign picked in a chat app is gone on with, and a running one offers the ideas that are left", async () => {

@@ -1,6 +1,6 @@
 /**
  * The setup chat: OMA leads the owner through picking a campaign, its plan, its team, their instructions and its tools,
- * and the campaign then starts by itself. The chat goes on around the steps, so they can ask for a change at any of them.
+ * until they start it. The chat goes on around the steps, so they can ask for a change at any of them.
  */
 
 "use client";
@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 
-import { finishInstructionsAction, finishStepAction, pickCampaignAction, startAgainAction, type StepResult } from "@/app/actions/first-campaign";
+import { finishInstructionsAction, finishStepAction, pickCampaignAction, startCampaignAction, type StepResult } from "@/app/actions/first-campaign";
 import { leaveSetup } from "@/app/actions/leave-setup";
 import { CampaignChatContext, type ChatGuide } from "@/components/campaign-chat-context";
 import { HermesChat } from "@/components/hermes-chat";
@@ -30,9 +30,10 @@ const placeholders: Record<GuideStep, string> = {
   plan: "Tell OMA what to change in the plan…", agents: "Tell OMA what to change about the team…", instructions: "Ask OMA anything…",
   connect: "Ask OMA anything…",
 };
+const startLabel = "Start campaign";
 const lookEvery = 4000;
 
-/** Draws the screen again when something moved by itself: a plan arrived, or a campaign was installed or started. */
+/** Draws the screen again when something moved elsewhere: a plan arrived, or a campaign was installed or started. */
 function useFollow(version: string, waiting: boolean) {
   const router = useRouter();
   useEffect(() => {
@@ -85,7 +86,7 @@ export function GuideView({ screen, version, status, history, offerChannel, visi
   const [choice, setChoice] = useState(screen.wanted);
   const [adding, setAdding] = useState(0);
   const [text, setText] = useState(instructions?.text ?? "");
-  // Nothing is missing any more, so OMA starts the campaign in a moment.
+  // Nothing is missing any more, so the owner can start the campaign.
   const [ready, setReady] = useState(false);
   const step = campaign?.running ? undefined : currentStep(guide);
   const settled = campaign?.setup === "installed" || campaign?.setup === "blocked" || campaign?.setup === "failed";
@@ -118,7 +119,7 @@ export function GuideView({ screen, version, status, history, offerChannel, visi
       later={!campaign && open.length < ideas.length} revising={revising} onChoose={setChoice} onCustom={() => setAdding((count) => count + 1)} />);
   }
   if (campaign) {
-    const [plan, team, words, connect] = guide.shown;
+    const [plan, team, words, connect, started] = guide.shown;
     show("plan", plan, `Start ${campaign.name}`, <PlanStep campaign={campaign} drawing={drawing} />);
     if (team !== undefined) show("agents", team, "Looks good", <TeamStep campaign={campaign} />);
     if (words !== undefined) {
@@ -128,9 +129,10 @@ export function GuideView({ screen, version, status, history, offerChannel, visi
     if (connect !== undefined) {
       show("connect", connect, (instructions?.text ?? text).trim() ? "Save and go on" : "Nothing to add",
         <ConnectStep campaign={campaign} drawing={drawing} initial={tools} appLogin={appLogin} badges={badges} revision={revision}
-          retrying={busy} onSetUpAgain={() => pick(campaign.id)} onStartAgain={() => move(() => startAgainAction(campaign.id))} onReady={setReady} />);
+          retrying={busy} onSetUpAgain={() => pick(campaign.id)} onReady={setReady} />);
     }
-    if (campaign.running) show("running", Infinity, undefined, <RunningStep campaign={campaign} />);
+    // One started somewhere else, such as on its own page, was not started by a word in this chat.
+    if (campaign.running) show("running", started ?? Infinity, started === undefined ? undefined : startLabel, <RunningStep campaign={campaign} />);
   }
   const last = thread.at(-1);
   if (error && last) last.body = <>{last.body}{error}</>;
@@ -143,7 +145,8 @@ export function GuideView({ screen, version, status, history, offerChannel, visi
       label: text.trim() ? "Save and go on" : "Nothing to add", disabled: over,
       press: (sent) => move(() => finishInstructionsAction(campaign!.id, text, sent)),
     },
-    connect: ready ? { label: "Starting…", busy: true, press: () => {} } : { label: "Do this later", press: () => router.push("/home") },
+    connect: ready ? { label: busy ? "Starting…" : startLabel, press: (sent) => move(() => startCampaignAction(campaign!.id, sent)) }
+      : { label: "Do this later", press: () => router.push("/home") },
   };
   const action: ChatGuide["action"] = campaign?.running ? { label: "Show my campaign", press: () => router.push(`/campaigns/${campaign.id}`) }
     : step ? actions[step]

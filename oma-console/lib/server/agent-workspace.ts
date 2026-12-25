@@ -193,8 +193,6 @@ const campaign = record.extend({
   flow: z.unknown().optional(),
   /** The short flow of the campaign's play, sent only until the campaign has its own. */
   playFlow: z.unknown().optional(),
-  /** Its owner asked for it to start by itself once everything it needs is connected; `failed` says why it didn't. */
-  startWhenReady: z.object({ state: z.enum(["waiting", "failed"]), error: z.string().optional() }).optional(),
   /** How far the setup of a campaign of the onboarding plan is, until it first runs. An `idea`, which nobody picked yet, has no plan of its own. */
   setup: z.enum(["idea", "planning", "blocked", "installing", "failed", "installed"]).optional().catch(undefined),
   /** What the team lead learned running the campaign: its `learnings.md`, as Markdown. */
@@ -1215,21 +1213,6 @@ export async function setCampaignLifecycle(id: string, state: "paused" | "resume
     throw new WorkspaceRequestError(502, "Couldn’t confirm the campaign state. Reload its status before retrying.");
   }
   return result.data;
-}
-
-const startRequest = z.object({ id: workspaceId, running: z.boolean() });
-
-/**
- * Has the campaign start by itself once it is installed and everything it needs is connected, or takes that back. A
- * start that failed is tried again.
- */
-export async function startCampaignWhenReady(id: string, enabled = true) {
-  if (!workspaceId.safeParse(id).success) throw new WorkspaceRequestError(404, "Campaign not found.");
-  const saved = startRequest.safeParse(await workspaceRequest(`/workspace/campaigns/${id}/start-when-ready`, { enabled }, "POST"));
-  if (!saved.success || saved.data.id !== id) {
-    throw new WorkspaceRequestError(502, "oma-agent didn’t confirm when this campaign starts. Try again.");
-  }
-  return { running: saved.data.running };
 }
 
 async function pauseCampaignForSync(id: string, state: string | undefined, currentRevision: string) {

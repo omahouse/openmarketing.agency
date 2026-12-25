@@ -1,6 +1,6 @@
 /**
  * The steps that take the owner from the finished plan to a running campaign, in one chat: pick a campaign, look at its
- * plan and its team, add instructions, connect its tools. oma-agent knows how far the campaign is. The Console keeps,
+ * plan and its team, add instructions, connect its tools, start it. oma-agent knows how far the campaign is. The Console keeps,
  * for each person, only the chat and which steps they were shown (`lib/server/first-campaign.ts`).
  */
 
@@ -18,8 +18,8 @@ const guide = z.object({
   chat: z.uuid(),
   /** The campaign being set up; none while the person still picks one. */
   campaign: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(64).optional(),
-  /** How many messages the person had sent when each step was shown, in step order: that is where it stands in the chat. */
-  shown: z.array(z.number().int().min(0).max(9999)).max(guideSteps.length),
+  /** How many messages the person had sent when each step was shown, and then when they started the campaign: that is where it stands in the chat. */
+  shown: z.array(z.number().int().min(0).max(9999)).max(guideSteps.length + 1),
 });
 export type Guide = z.infer<typeof guide>;
 
@@ -35,13 +35,17 @@ export function readGuide(value: string | undefined): Guide | undefined {
 }
 
 export function currentStep({ shown }: Guide): GuideStep | undefined {
-  return guideSteps[shown.length - 1];
+  return guideSteps[Math.min(shown.length, guideSteps.length) - 1];
 }
 
-/** The guide once the person finished `step`, having sent `sent` messages. Finishing a step twice changes nothing. */
+/**
+ * The guide once the person finished `step`, having sent `sent` messages. Finishing a step twice changes nothing, and
+ * finishing the last one is starting the campaign: one that was stopped and started again starts where they are now.
+ */
 export function afterStep(current: Guide, step: GuideStep, sent: number): Guide {
-  if (currentStep(current) !== step || step === "connect") return current;
-  return { ...current, shown: [...current.shown, Math.max(sent, current.shown.at(-1) ?? 0)] };
+  if (currentStep(current) !== step) return current;
+  const shown = current.shown.slice(0, guideSteps.length);
+  return { ...current, shown: [...shown, Math.max(sent, shown.at(-1) ?? 0)] };
 }
 
 /** Where each step stands in the chat: right before the message the person sent next, or after the last one. */
@@ -61,7 +65,7 @@ export function placeSteps<Step extends { after: number }>(steps: Step[], messag
 type Saved = {
   id: string; name: string; description: string; orchestrator: string; agentIds: string[]; flow?: unknown; playFlow?: unknown;
   requiredIntegrations?: { id: string; name: string; slug: string | null }[]; notice?: string; configuration?: { mode?: string };
-  installationState?: string; lifecycleState?: string; startWhenReady?: { state: "waiting" | "failed"; error?: string };
+  installationState?: string; lifecycleState?: string;
 };
 
 /** A campaign of the plan: one to pick, or one that was. */
@@ -83,8 +87,6 @@ export type GuidedCampaign = {
   /** Nothing it makes goes out before the owner approves it, as every campaign starts out. */
   approves: boolean;
   running: boolean;
-  /** It starts by itself once everything is connected, or why that start failed. */
-  start?: { state: "waiting" | "failed"; error?: string };
 };
 
 /** The plan's campaigns in its order: the first one nobody picked yet is what OMA suggests. */
@@ -120,7 +122,6 @@ export function guidedCampaign(saved: Saved, setup: CampaignSetup["state"]): Gui
     tools: (saved.requiredIntegrations ?? []).map(({ id, name, slug }) => ({ id, name, slug })),
     approves: saved.configuration?.mode !== "yolo",
     running: installed && (saved.lifecycleState ?? "resumed") === "resumed",
-    ...(saved.startWhenReady ? { start: saved.startWhenReady } : {}),
   };
 }
 
@@ -139,6 +140,6 @@ export function guidePrefix(step?: GuideStep, campaign?: Pick<GuidedCampaign, "i
     : `I am setting up campaign \`${campaign.id}\` step by step and I see ${seen[step]} now. ${campaign.setup === "installed"
       ? "It is installed and not started. Change it the way the `oma-campaigns` skill says and leave it stopped"
       : "Its own plan is still being written. Pass on what I ask for with `board.py steer` of the `oma-onboarding` skill, so "
-        + "the plan follows it, and don’t start it"}: it starts by itself when I finish.`;
+        + "the plan follows it, and don’t start it"}: I start it on the screen myself.`;
   return `[First campaign setup. ${now}\nWhat I say:]`;
 }

@@ -26,9 +26,11 @@ test("the steps go one at a time and remember where in the chat each was shown",
   assert.equal(afterStep(guide, "plan", 5), guide, "a second press on the same step changes nothing");
   guide = afterStep(afterStep(guide, "agents", 1), "instructions", 3);
   assert.deepEqual([currentStep(guide), guide.shown], ["connect", [0, 2, 2, 3]], "a step never stands above the one before it");
-  assert.equal(afterStep(guide, "connect", 9), guide, "nothing follows the last step: the campaign starts by itself");
-  assert.deepEqual(readGuide(JSON.stringify(guide)), guide);
-  assert.ok(JSON.stringify({ ...guide, campaign: "a".repeat(64), shown: [9999, 9999, 9999, 9999] }).length <= 256, "fits a user mark");
+  const started = afterStep(guide, "connect", 9);
+  assert.deepEqual([currentStep(started), started.shown], ["connect", [0, 2, 2, 3, 9]], "finishing the last step is starting the campaign");
+  assert.deepEqual(afterStep(started, "connect", 12).shown, [0, 2, 2, 3, 12], "started again after a stop");
+  for (const each of [guide, started]) assert.deepEqual(readGuide(JSON.stringify(each)), each);
+  assert.ok(JSON.stringify({ ...guide, campaign: "a".repeat(64), shown: Array(5).fill(9999) }).length <= 256, "fits a user mark");
 });
 
 test("a guide that can't be read starts over instead of failing the page", () => {
@@ -59,8 +61,8 @@ test("the play's short plan stands in until the campaign's own is written", () =
   const early = guidedCampaign({ ...saved, playFlow: flow("Be found.") }, "planning");
   assert.deepEqual([early.plan?.own, early.plan?.flow.goal, early.running], [false, "Be found.", false]);
   const written = guidedCampaign({ ...saved, flow: flow("Get listed."), playFlow: flow("Be found."), installationState: "installed",
-    lifecycleState: "paused", startWhenReady: { state: "waiting" } }, "installed");
-  assert.deepEqual([written.plan?.own, written.plan?.flow.goal, written.running, written.start], [true, "Get listed.", false, { state: "waiting" }]);
+    lifecycleState: "paused" }, "installed");
+  assert.deepEqual([written.plan?.own, written.plan?.flow.goal, written.running], [true, "Get listed.", false]);
   assert.equal(guidedCampaign({ ...saved, flow: { goal: 3 }, playFlow: flow("Be found.") }, "installed").plan?.own, false, "a broken plan never hides the step");
   const own = guidedCampaign(saved, "planning");
   assert.equal(own.plan, undefined);
@@ -79,7 +81,7 @@ test("OMA is told which step the owner sees, and the chat shows only their own w
   const installed = guidePrefix("agents", { id: "listings", setup: "installed" });
   assert.match(picking, /revise the plan/);
   assert.match(planning, /campaign `listings`.*its plan now.*`board\.py steer`.*don’t start it/);
-  assert.match(installed, /its team now.*leave it stopped/);
+  assert.match(installed, /its team now.*leave it stopped: I start it on the screen myself/);
   for (const prefix of [picking, planning, installed]) {
     assert.deepEqual(splitAbout(`${prefix}\n\nThree posts a week, please.`), { text: "Three posts a week, please." });
   }

@@ -26,8 +26,6 @@ export type SessionCampaign = {
   tone?: HarborTone;
   /** It hasn't run yet, so the person goes on with it in the setup chat. */
   guided?: true;
-  /** The person went through its setup: it starts by itself once its tools are connected. */
-  startsItself?: true;
 };
 
 /** A campaign of the plan that nobody picked yet. */
@@ -279,13 +277,11 @@ function waitingCampaign(campaign: SessionCampaign, row = false): ThreadCampaign
   const missing = unconnected(campaign).map(({ name }) => name);
   const settingUp = campaign.state === "setting-up";
   const needs = missing.length ? `Needs ${listed(missing)}` : "";
-  const itself = campaign.startsItself;
   return {
     id: campaign.id, name: campaign.name, status: settingUp ? "setting-up" : "paused",
     line: row ? (settingUp ? "Its plan is being written" : needs || "Ready to start")
       : settingUp ? "Its plan is being written. You can go on with its setup meanwhile."
-      : needs ? (itself ? `${needs}. It starts on its own once ${missing.length === 1 ? "it is" : "they are"} connected.` : `${needs} before it can start.`)
-      : itself ? "Everything is connected. It starts in a moment." : "Ready to start. Nothing goes out without your OK.",
+      : needs ? `${needs} before it can start.` : "Ready to start. Nothing goes out without your OK.",
     // Until it first runs, the person goes on with it in the setup chat. Its own page would offer Start too early.
     ...(campaign.guided ? { href: campaignSetupPath(campaign.id) }
       : !settingUp && { href: campaignPath(campaign.id, missing.length ? "tools" : undefined) }),

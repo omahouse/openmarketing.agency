@@ -50,7 +50,7 @@ from .channels import (
 from .custom_mcp import MCPCheckError, check_tools, toolkit_sign_in_link
 from . import integration_bindings as bindings
 from . import claude_sign_in, composio_status, external_mcp, managed_mcp, model_catalog, provider_auth
-from . import campaign_instructions, campaign_starts, default_tools, owner_events, owner_time, plan_flow, planned_posts, previews, task_trace, team_state, uploads, wordpress_brand
+from . import campaign_instructions, campaign_installs, default_tools, owner_events, owner_time, plan_flow, planned_posts, previews, task_trace, team_state, uploads, wordpress_brand
 from .dashboard import request_local_dashboard
 from .errors import WorkspaceError, reply_with
 from .kanban_projection import progress_content, progress_task, progress_text, progress_timestamp
@@ -533,7 +533,6 @@ def project(collection, source, directory, record_id=None, *, home, setups=None)
             **campaign_app_login(home, data),
             "notice": play_notice(home, data),
             **({"playFlow": flow} if not data.get("flow") and (flow := play_flow(home, data)) else {}),
-            **campaign_starts.describe(home / "oma", record_id),
             # How far OMA's setup of a campaign of the onboarding plan is, until it first runs: ``idea`` while nobody picked it.
             **({"setup": setup} if (setup := (setups or {}).get(record_id))
                and (installation != "installed" or kickoff_pending(data)) else {}),
@@ -3034,8 +3033,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
         }.get(self.path)
         if handler:
             return handler()
-        if served := (campaign_instructions.route(self.path) or campaign_starts.route(self.path)
-                      or planned_posts.route(self.path)):
+        if served := campaign_instructions.route(self.path) or planned_posts.route(self.path):
             return served(self)
         monitoring = re.fullmatch(r"/workspace/campaigns/([a-z0-9]+(?:-[a-z0-9]+)*)/monitoring", self.path)
         if monitoring:
@@ -3105,7 +3103,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                 if request not in ({}, {"fresh": True}):
                     raise WorkspaceError(422, "Refresh campaign tools without supplying connection settings.")
                 result = campaign_tool_connections(self.server.root, path[2], self.server.edit_lock, fresh=bool(request))
-                campaign_starts.look_again()
+                campaign_installs.look_again()
             elif activity:
                 result = campaign_agent_activity(self.server.root, activity[1], request)
             elif task:
@@ -3181,6 +3179,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                 if not isinstance(request, dict) or set(request) != {"campaignId"}:
                     raise WorkspaceError(422, "Pick a campaign that is in the plan.")
                 result = setup_campaign(home, request["campaignId"])
+                campaign_installs.look_again()
             else:
                 if (not isinstance(request, dict) or request.keys() - {"startCampaigns", "leaveOut"}
                         or request.get("startCampaigns", False) is not False):
@@ -3397,7 +3396,7 @@ def main():
     with WorkspaceHTTPServer((host, port), Path(os.environ["HERMES_HOME"]) / "oma", workspace_key) as server:
         from hermes_cli.oma_campaigns.directory_listings import DirectoryRecoveryWorker
         from .app_installs import AppInstallWorker
-        from .campaign_starts import CampaignStartWorker
+        from .campaign_installs import CampaignInstallWorker
         from .publication_recovery import PublicationRecoveryWorker
         from .usage_worker import UsageWorker
 
@@ -3413,11 +3412,11 @@ def main():
         # A campaign the default agent started with `lifecycle <id> resumed` never passed through Workspace.
         plans = MonitoringPlanWorker(server.root, monitoring_completion)
         usage = UsageWorker(server.root.parent)
-        starts = CampaignStartWorker(server.root, edit_lock=server.edit_lock)
+        planned = CampaignInstallWorker(server.root.parent)
         try:
             server.serve_forever()
         finally:
-            for worker in (starts, usage, plans, installs, directories, recovery):
+            for worker in (planned, usage, plans, installs, directories, recovery):
                 worker.stop()
 
 

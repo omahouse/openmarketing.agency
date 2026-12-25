@@ -21,7 +21,7 @@ import {
   addCampaignToolWithConnection, applyCampaignInstructions, campaignJobUpdate, campaignUpdate, changeCampaignRunState, loadAgentProfile,
   loadAgentWorkspace, loadModelCatalog, readCampaignInstructions, readCampaignKanbanStatus, readCampaignToolConnections, readInstructionsVersion,
   refreshCampaignToolConnections, requestComposioSignIn, saveCampaignConfiguration, saveCampaignInstructions,
-  saveCampaignIntegrationConnection, saveCampaignJobSchedule, saveCampaignMode, saveCampaignPlan, searchCampaignIntegrations, startCampaignWhenReady,
+  saveCampaignIntegrationConnection, saveCampaignJobSchedule, saveCampaignMode, saveCampaignPlan, searchCampaignIntegrations,
   syncCampaignAgents, syncCampaignTools, undoCampaignInstructions, updateCampaignAppLogin, updateCampaignIntegrations,
   workspaceId, workspaceRequest, WorkspaceRequestError, type AgentWorkspace, type CampaignConfigurationResult, type SavedCampaign,
 } from "../../agent-workspace";
@@ -288,32 +288,8 @@ const setCampaignRunState = defineTool({
     id: campaignId, revision: campaignRevision,
     state: z.enum(["paused", "resumed"]).describe("`resumed` starts or resumes the campaign; `paused` stops it."),
   },
-  covers: [ACTIONS + "changeCampaignRunAction"],
+  covers: [ACTIONS + "changeCampaignRunAction", "action:app/actions/first-campaign.ts#startCampaignAction"],
   run: ({ id, revision, state }, context) => runCampaignChange(id, context, () => changeCampaignRunState(id, { revision, state })),
-});
-
-const startWhenReadyTool = defineTool({
-  name: "start_campaign_when_ready",
-  title: "Start campaign when ready",
-  description: "Have a campaign start by itself once it is installed and everything it needs is connected: its tools, and the test "
-    + "account or the directory badge choice when it asks for one. It starts at once when nothing is missing, or as soon as the "
-    + "last thing is there; its agents then work and may publish per the campaign's mode. Call it again after a start failed "
-    + "(`startWhenReady` in read_campaign says why), or with enabled false to take it back. Needs no revision.",
-  access: "write",
-  openWorld: true,
-  idempotent: true,
-  input: { id: campaignId, enabled: z.boolean().default(true).describe("false: don't start it by itself any more.") },
-  covers: ["action:app/actions/first-campaign.ts#finishInstructionsAction", "action:app/actions/first-campaign.ts#startAgainAction"],
-  run: async ({ id, enabled }, context) => {
-    await requireSetup(context);
-    try {
-      return { id, startsWhenReady: enabled, ...await startCampaignWhenReady(id, enabled) };
-    } catch (error) {
-      routeFailure(error, "Couldn’t save when this campaign starts. Try again.");
-    } finally {
-      refreshCampaign(id);
-    }
-  },
 });
 
 const saveCampaignPlanTool = defineTool({
@@ -530,7 +506,7 @@ const saveCampaignInstructionsTool = defineTool({
     revision: z.string().regex(/^[a-f0-9]{64}$/).describe("`revision` from read_campaign_instructions."),
     text: z.string().describe("The full instructions text; replaces the saved text. Up to 4,000 characters."),
   },
-  covers: [ACTIONS + "saveCampaignInstructionsAction"],
+  covers: [ACTIONS + "saveCampaignInstructionsAction", "action:app/actions/first-campaign.ts#finishInstructionsAction"],
   run: async ({ id, revision, text }, context) => {
     await requireSetup(context);
     try {
@@ -1056,7 +1032,7 @@ const generateAnalyticsTool = defineTool({
 export const area: ToolArea = {
   tools: [
     listCampaigns, readCampaign, readCampaignAgent,
-    setCampaignRunState, startWhenReadyTool, saveCampaignPlanTool, saveCampaignSettings, deployCampaign, saveCampaignModeTool,
+    setCampaignRunState, saveCampaignPlanTool, saveCampaignSettings, deployCampaign, saveCampaignModeTool,
     syncCampaignAgentsTool, syncCampaignToolsTool,
     readCampaignInstructionsTool, saveCampaignInstructionsTool, readInstructionsVersionTool, undoInstructions, applyInstructions,
     readCampaignTools, refreshCampaignTools, searchIntegrations, updateCampaignTool, saveToolConnection, reuseToolConnection,

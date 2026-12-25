@@ -182,11 +182,11 @@ test("a picked campaign goes on in the setup chat until it runs, and Home says w
   const stopped = firstSessionThread({ ...picked({ state: "setting-up" }), setup: { steps: [], running: false, problem: "This step stopped." } });
   assert.match(stopped[0].paragraphs[0], /setup stopped before it finished\. Ask me here/);
 
-  // Set up, with a tool left for later: connecting it starts the campaign, so nothing says Resume.
-  assert.deepEqual(firstSessionThread(picked({ startsItself: true }))[0].campaigns?.items[0], { id: "buying-intent", name: "Buying-Intent Listening",
-    status: "paused", line: "Needs Reddit. It starts on its own once it is connected.", href: chat });
-  assert.equal(firstSessionThread(picked({ startsItself: true, tools: connectedListening.tools }))[0].campaigns?.items[0].line,
-    "Everything is connected. It starts in a moment.");
+  // Set up, with a tool left for later: they go on in the setup chat, where they start it.
+  assert.deepEqual(firstSessionThread(picked())[0].campaigns?.items[0], { id: "buying-intent", name: "Buying-Intent Listening",
+    status: "paused", line: "Needs Reddit before it can start.", href: chat });
+  assert.deepEqual(firstSessionThread(picked({ tools: connectedListening.tools }))[0].campaigns?.items[0], { id: "buying-intent", name: "Buying-Intent Listening",
+    status: "paused", line: "Ready to start. Nothing goes out without your OK.", href: chat });
 });
 
 test("once a campaign runs, Home offers the plan's other ideas", () => {

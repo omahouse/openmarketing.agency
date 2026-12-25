@@ -480,7 +480,7 @@ def _onboarding(home: Path, record: dict, actor: str, action: str, body: str) ->
             if action == "confirm":
                 first = setup_suggested_campaign(home)
                 return ActionResult(True, f"✅ Plan confirmed by {actor}. OMA is setting up {first} first. Open OMA to see its "
-                                          "plan and connect its tools; the other campaigns wait until you pick them.", final=True)
+                                          "plan, connect its tools and start it; the other campaigns wait until you pick them.", final=True)
             request_plan_changes(home, actor, body)
     except WorkspaceError as exc:
         return ActionResult(False, str(exc))

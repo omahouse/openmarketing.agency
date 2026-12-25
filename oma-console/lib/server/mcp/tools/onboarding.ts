@@ -381,8 +381,7 @@ const readFirstCampaignTool = defineTool({
   title: "Read first campaign setup",
   description: "Read the steps that follow a finished plan, as the Console's setup chat shows them: the campaign ideas still "
     + "open (OMA's suggestion first), and the campaign being set up with its short plan, its team, how far its setup is "
-    + "(planning, blocked, installing, installed, failed), whether it runs, and whether it starts by itself once its tools "
-    + "are connected. Pick an idea with set_up_campaign.",
+    + "(planning, blocked, installing, installed, failed) and whether it runs. Pick an idea with set_up_campaign.",
   access: "read",
   input: {},
   covers: ["page:app/onboarding/plan/page.tsx", "route:app/api/first-campaign/route.ts#GET"],
@@ -406,7 +405,7 @@ const setUpCampaignTool = defineTool({
     + "read_onboarding_progress, or ideas in read_first_campaign). OMA writes a plan of its own for it and installs it; it "
     + "isn't started. The first one confirms the plan, and the others stay in it as ideas to set up any time later. Call it "
     + "again for a campaign whose setup stopped. Then add instructions with save_campaign_instructions, connect its tools, "
-    + "and have it start by itself with start_campaign_when_ready.",
+    + "and start it with set_campaign_run_state.",
   access: "write",
   idempotent: true,
   input: { campaignId: workspaceId.describe("The campaign's id in the plan.") },
@@ -648,7 +647,7 @@ export const area: ToolArea = {
     "page:app/login/page.tsx": `${signIn}; the sign-in form has nothing else on it.`,
     "page:app/register/page.tsx": "The registration form runs before the account and its MCP keys exist.",
     "page:app/page.tsx": "Only redirects to /home; it has no content or action of its own.",
-    "action:app/actions/first-campaign.ts#finishStepAction": "Only turns the setup chat's page, from the plan to the team or to the instructions; set_up_campaign, save_campaign_instructions and start_campaign_when_ready do the work.",
+    "action:app/actions/first-campaign.ts#finishStepAction": "Only turns the setup chat's page, from the plan to the team or to the instructions; set_up_campaign, save_campaign_instructions and set_campaign_run_state do the work.",
     "action:app/actions/leave-setup.ts#leaveSetup": "Only sets the browser-session cookie oma-setup-later, which the Console layout reads to open before the plan is confirmed; it changes no server state, and MCP tools don't go through that layout gate.",
     "action:app/onboarding-backup/actions.ts#resetDevelopmentSetup": "Development-only: it resets the backup conversation only when NODE_ENV is development and otherwise just reads it (read_legacy_onboarding).",
   },
