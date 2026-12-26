@@ -18,7 +18,7 @@
 ## Output
 ```json
 {
-  "function": "site-fix@1",
+  "function": "site-fix@2",
   "status": "ok",
   "issues": ["canonical-redirects:www.rotafox.com", "sitemap-redirects:www.rotafox.com"],
   "route": "pull-request | tool | owner-steps",
@@ -38,5 +38,5 @@
 - `tested`: for each piece of code or server rule in the change: what it is, the source that shows what it gets, and the result of running it once. Leave it out only when the change has no code.
 - `change` by route: `pull-request` has `diff`. `tool` has `with` (the connected tool) and `fields`: `[{"page": "https://… or the setting's screen", "label": "Canonical", "value": "…", "current": "…"}]`. `owner-steps` has `where` (the product and the screen) and `steps`.
 - `pass`: the issues whose `site_health.py check` must pass after the change. The gates compare it with `issues`.
-- `needs_input`: `{"function": "site-fix@1", "status": "needs_input", "needs": [{"what": "…", "how": "the one test or file that gives it"}]}`.
-- `not_mine`: `{"function": "site-fix@1", "status": "not_mine", "reason": "…", "send_to": "content | owner"}`.
+- `needs_input`: `{"function": "site-fix@2", "status": "needs_input", "needs": [{"what": "…", "how": "the one test or file that gives it"}]}`.
+- `not_mine`: `{"function": "site-fix@2", "status": "not_mine", "reason": "…", "send_to": "content | owner"}`.
