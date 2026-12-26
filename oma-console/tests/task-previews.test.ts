@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import Module, { createRequire } from "node:module";
 import { test, type TestContext } from "node:test";
 
-import { previewLinks } from "../lib/server/task-previews";
+import { previewLinks, type TaskPreview } from "../lib/server/task-previews";
 
 test("finds Console links and workspace paths to previews, versioned ones first, at most three", () => {
   assert.deepEqual(previewLinks([
@@ -37,6 +37,8 @@ test("reads a profile kit per platform, with copyable fields and its pictures as
     { platform: "instagram", account: "@precertly2026", where: "Instagram app → Edit profile",
       fields: { Name: "Precertly | Prior auth", Bio: "Prior auth for 2-20 provider practices.", Link: "https://www.precertly.site/", Pronouns: " " },
       avatar: "instagram-avatar.png", banner: "missing.png" },
+    { platform: "producthunt", account: "Ana Costa (@ana)", fields: { Headline: "Prior auth, signed by a clinician" } },
+    { platform: "Clinic Directory", fields: { Listing: "Precertly" } },
   ] };
   const files = ["index.html", "kit.json", "instagram-avatar.png", "extra-shot.jpg", "brand-sheet.pdf", "fonts/a.woff2"];
   stub(t, workspace, {
@@ -65,7 +67,9 @@ test("reads a profile kit per platform, with copyable fields and its pictures as
   assert.equal(rest.length, 0, "a preview that is gone is left out");
   assert.equal(preview.version, 2, "an unversioned link opens the newest version");
   assert.equal(preview.open, "/previews/social/profile-kit?version=2");
-  const [instagram] = preview.kit ?? [];
+  const [instagram, ...others] = preview.kit ?? [];
+  assert.deepEqual(others.map(({ platform }) => platform), ["product-hunt", "Clinic Directory"],
+    "a platform the console knows goes by its own slug, so it gets its name, mark and profile; another keeps its words");
   assert.equal(instagram.account, "@precertly2026");
   assert.deepEqual(instagram.fields.map(({ label }) => label), ["Name", "Bio", "Link"], "in the kit's order, blank fields left out");
   assert.match(instagram.avatar?.url ?? "", /^\/preview-files\/[^/]+\/instagram-avatar\.png$/);
@@ -74,25 +78,68 @@ test("reads a profile kit per platform, with copyable fields and its pictures as
   assert.deepEqual(preview.files.map(({ name }) => name), ["brand-sheet.pdf"], "the page, records and fonts stay on the asset page");
 });
 
-test("draws a profile kit per platform with each field to copy and the pictures to download", async () => {
+async function draw(preview: Partial<TaskPreview>) {
   const { createElement } = await import("react");
   const { renderToStaticMarkup } = await import("react-dom/server");
   const { TaskPreviews } = await import("../app/(console)/(workspace)/approvals/task-previews");
-  const html = renderToStaticMarkup(createElement(TaskPreviews, { previews: [{
-    campaign: "social", name: "profile-kit", title: "Profile kit", version: 2, open: "/previews/social/profile-kit?version=2",
-    pictures: [], files: [{ name: "brand-sheet.pdf", url: "/preview-files/t/brand-sheet.pdf" }],
+  return renderToStaticMarkup(createElement(TaskPreviews, { previews: [{
+    campaign: "launch", name: "profile-kit", title: "Profile kit", version: 1, open: "/previews/launch/profile-kit?version=1", pictures: [], files: [], ...preview,
+  }] }));
+}
+
+test("draws a profile kit as the profile on each platform, with each part to copy and the pictures to download", async () => {
+  const html = await draw({
+    campaign: "social", version: 2, open: "/previews/social/profile-kit?version=2",
+    files: [{ name: "brand-sheet.pdf", url: "/preview-files/t/brand-sheet.pdf" }],
     kit: [{ platform: "instagram", account: "@precertly2026", where: "Instagram app → Edit profile",
       fields: [{ label: "Name", value: "Precertly | Prior auth" }, { label: "Bio", value: "Prior auth for 2-20 provider practices." }],
       avatar: { name: "instagram-avatar.png", url: "/preview-files/t/instagram-avatar.png" } }],
-  }] }));
+  });
   assert.match(html, /<strong>Profile kit<\/strong><span class="kit-acts"><a [^>]*download="[^"]+\.txt">[^]*?Download text<\/a><a href="\/previews\/social\/profile-kit\?version=2"[^>]*>Open v2/,
     "its words as one text file, and the page it came from");
-  assert.match(html, /aria-label="Instagram profile"/);
-  assert.match(html, /<span>@precertly2026<\/span>/);
-  assert.match(html, /<dt>Bio<button type="button" class="kit-copy" aria-label="Copy Instagram bio">.*<\/dt><dd>Prior auth for 2-20 provider practices\.<\/dd>/);
-  assert.match(html, /<img src="\/preview-files\/t\/instagram-avatar\.png" alt="Profile picture"\/>/);
-  assert.match(html, /<a href="\/preview-files\/t\/instagram-avatar\.png" download="instagram-avatar\.png">/);
+  assert.match(html, /<section class="kit-card"[^>]*aria-label="Instagram profile">[^]*class="pk pk-ig"/, "Instagram's own look, not a list of its fields");
+  assert.doesNotMatch(html, /kit-fields/);
+  assert.match(html, /Set this up yourself<\/b>OMA can’t edit your Instagram profile\. Download the photo, then click any part to copy it\.<small>Instagram app → Edit profile<\/small>/);
+  assert.match(html, /class="pk-ig-user">precertly2026</, "the account it is for, where Instagram shows it");
+  assert.match(html, /aria-label="Copy bio"><span class="pk-copy-words">Prior auth for 2-20 provider practices\.</);
+  assert.match(html, /<img src="\/preview-files\/t\/instagram-avatar\.png" alt="New profile photo"/);
+  assert.match(html, /aria-label="Download the profile photo" title="Download precertly2026-photo\.png"/);
   assert.match(html, /download="brand-sheet\.pdf">.*brand-sheet\.pdf<\/a>/);
+});
+
+test("draws a launch's kit as the Product Hunt profile and the YouTube channel, with what can't be pasted there to read", async () => {
+  const fields = (values: Record<string, string>) => Object.entries(values).map(([label, value]) => ({ label, value }));
+  const html = await draw({ kit: [
+    { platform: "product-hunt", account: "Ana Costa (@ana)", where: "Product Hunt → your profile → Edit profile", url: "https://www.producthunt.com/@ana",
+      fields: fields({ Name: "Ana Costa", Headline: "Building Tidewell", Username: "ana", About: "I build Tidewell.",
+        Website: "https://tidewell.example/?ref=producthunt", LinkedIn: "https://linkedin.com/in/ana", Photo: "Add your own real photo." }) },
+    { platform: "youtube", account: "@tidewell", where: "", fields: fields({ "Phone verification": "Verify this channel at youtube.com/verify." }) },
+  ] });
+  const [hunt, youtube] = html.split(/(?=<section class="kit-card")/).slice(1);
+  assert.match(hunt, /<header><span[^>]*data-tone="product-hunt"[^>]*>.*?<\/span><strong>Product Hunt<\/strong><a class="kit-open"/,
+    "its mark and name; the profile under it says whose it is");
+  assert.match(hunt, /class="pk pk-ph"/);
+  assert.match(hunt, /<b aria-hidden="true">A<\/b>/, "no photo yet, so its first letter");
+  assert.deepEqual([...hunt.matchAll(/aria-label="Copy ([^"]+)"/g)].map(([, part]) => part), ["name", "headline", "username", "about", "website", "linkedin"]);
+  assert.match(hunt, /<h4>Links<\/h4>.*Website.*linkedin\.com\/in\/ana/, "a link named after its site stands with the other links");
+  assert.match(hunt, /<dt>Photo<\/dt><dd>Add your own real photo\.<\/dd>/, "a photo is added, not pasted");
+  assert.match(youtube, /aria-label="YouTube channel"[^]*class="pk pk-yt"/, "the channel too, though the kit changes none of its words");
+  assert.match(youtube, /@tidewell/);
+  assert.match(youtube, /<dt>Phone verification<\/dt><dd>Verify this channel/);
+});
+
+test("a profile kit's head names the account only where the profile itself shows another", async () => {
+  const head = async (account: string, fields: { label: string; value: string }[]) =>
+    (await draw({ kit: [{ platform: "x", account, where: "", fields: [...fields, { label: "Bio", value: "Linen shirts." }] }] })).match(/<header>.*?<\/header>/)?.[0] ?? "";
+  assert.doesNotMatch(await head("Driftwood (@driftwood)", []), /driftwood/i, "the profile under it says both");
+  assert.doesNotMatch(await head("@driftwood", [{ label: "Username", value: "@driftwood" }]), /driftwood/);
+  assert.match(await head("@driftwood", [{ label: "Username", value: "driftwoodstudio" }]), /<span>@driftwood<\/span>/, "a new handle: this is the account to change");
+});
+
+test("a kit without a name that holds no part of a profile stays a list of words to copy", async () => {
+  const html = await draw({ kit: [{ platform: "product-hunt", account: "Dana Ortiz", where: "", fields: [{ label: "Your comment", value: "Does it work with Teams?" }] }] });
+  assert.match(html, /<dt>Your comment<button type="button" class="kit-copy" aria-label="Copy Product Hunt your comment">.*<\/dt><dd>Does it work with Teams\?<\/dd>/);
+  assert.doesNotMatch(html, /class="pk /);
 });
 
 test("reads a kit that names itself, such as reply notes, with each item's link and a bad link left out", async (t) => {
@@ -137,16 +184,12 @@ test("reads a kit that names itself, such as reply notes, with each item's link 
 });
 
 test("draws a titled kit under its own heading, with a link to each item's place", async () => {
-  const { createElement } = await import("react");
-  const { renderToStaticMarkup } = await import("react-dom/server");
-  const { TaskPreviews } = await import("../app/(console)/(workspace)/approvals/task-previews");
-  const html = renderToStaticMarkup(createElement(TaskPreviews, { previews: [{
-    campaign: "launch", name: "ph-reply-notes", title: "Reply notes", version: 4, open: "/previews/launch/ph-reply-notes?version=4",
-    pictures: [], files: [], kitTitle: "Reply notes",
+  const html = await draw({
+    name: "ph-reply-notes", title: "Reply notes", version: 4, open: "/previews/launch/ph-reply-notes?version=4", kitTitle: "Reply notes",
     kit: [{ platform: "product-hunt", account: "Dana Ortiz", where: "Reply under Dana's comment, in your own words",
       url: "https://www.producthunt.com/products/tidewell/launches/tidewell?comment=4821",
       fields: [{ label: "Comment", value: "Does it work with Teams?" }] }],
-  }] }));
+  });
   assert.match(html, /<strong>Reply notes<\/strong>/);
   assert.doesNotMatch(html, /Profile kit/);
   assert.match(html, /aria-label="Product Hunt · Dana Ortiz"/);

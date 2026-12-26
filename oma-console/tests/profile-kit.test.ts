@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { ProfileKit, isProfileKit, kitHowTo, kitMinutes, kitParts, profileKit, profileNoun } from "../components/profile-kit";
+import { ProfileKit, hasProfile, isProfileKit, kitHowTo, kitMinutes, kitParts, profileKit, profileNoun } from "../components/profile-kit";
 import type { CampaignPublication } from "../lib/server/agent-publications";
 
 // The popup's server action needs a request, and these tests render without one.
@@ -47,6 +47,28 @@ test("a profile change picks out each part OMA wrote by what it is called, and k
   assert.equal(parts.banner?.url, banner.url);
   assert.equal(isProfileKit(x), true);
   assert.equal(isProfileKit({ kind: "post" }), false);
+});
+
+test("a photo to add or a check to pass is there to read, not to copy, and Product Hunt lists a site's own field with its links", () => {
+  const item = kit("product-hunt", [field("Headline", "Building Driftwood"), field("Photo", "Add your own real photo.", ""),
+    field("Phone verification", "Verify it at youtube.com/verify."), field("Cover image", "https://cdn.example/cover.png"),
+    field("Banner alt text", "Linen shirts on a line"),
+    field("Website", "https://driftwood.studio/"), field("X", "x.com/driftwood"), field("Pronouns", "they/them")], []);
+  const parts = profileKit(item);
+  assert.deepEqual(parts.steps.map(({ label }) => label), ["Photo", "Phone verification"]);
+  assert.deepEqual(parts.rest.map(({ label }) => label), ["Cover image", "Banner alt text", "X", "Pronouns"],
+    "a link can be copied, whatever it is to, and so can words about a picture");
+  assert.equal(kitParts(item).includes("photo"), false, "the card asks nobody to copy a photo that isn't there");
+  assert.equal(hasProfile(item), true);
+  assert.equal(hasProfile(kit("product-hunt", [field("Your comment", "Which numbers come first?")], [])), false);
+
+  const html = renderToStaticMarkup(createElement(ProfileKit, { item, live: true }));
+  const links = html.match(/<ul class="pk-ph-links">.*?<\/ul>/)?.[0] ?? "";
+  assert.deepEqual([...links.matchAll(/class="pk-ph-site">([^<]+)</g)].map(([, site]) => site), ["Website", "X"]);
+  assert.match(html, /<dt>Cover image<\/dt><dd><button/);
+  assert.match(html, /<dt>Pronouns<\/dt><dd><button/);
+  assert.match(html, /<dt>Photo<\/dt><dd>Add your own real photo\.<small>Now: empty<\/small><\/dd>/);
+  assert.equal([...html.matchAll(/x\.com\/driftwood/g)].length, 1, "it is there once");
 });
 
 test("the card says what to copy in, roughly how long it takes, and the popup says OMA can't make the change", () => {

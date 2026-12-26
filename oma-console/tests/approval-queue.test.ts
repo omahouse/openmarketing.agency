@@ -167,13 +167,13 @@ test("a task's card shows the start of long words and one row for its files, and
   assert.match(card, /<button type="button" class="apx-soft">Skip<\/button><button type="submit" form="[^"]+" class="apx-ink" disabled="">Send answer<\/button>/);
   assert.match(card, /placeholder="Or type your own answer…"/);
 
-  // Opened, it holds the whole kit: each field to copy, each picture to download, and its words as a text file.
+  // Opened, it holds the whole kit: the profile with each part to copy, each picture to download, and its words as a text file.
   const open = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [task], more: 0 }, focusTask: "campaign-launch/t7" }));
   const view = open.match(/<aside[^]*<\/aside>/)?.[0] ?? "";
-  assert.deepEqual([...view.matchAll(/<dd>([^<]*)<\/dd>/g)].map(([, value]) => value), ["Building Adlume", "I build Adlume, &amp; more."]);
-  assert.match(view, /aria-label="Copy Product Hunt headline"/);
+  assert.match(view, /class="pk pk-ph"[^]*Building Adlume[^]*I build Adlume, &amp; more\./);
+  assert.deepEqual([...view.matchAll(/aria-label="Copy ([^"]+)"/g)].map(([, part]) => part), ["headline", "about"]);
   assert.match(view, /download="product-hunt-profile\.txt"><svg[^]*?<\/svg>Download text<\/a>/);
-  assert.match(view, /download="logo-512\.png"[^]*download="thumbnail\.png"/);
+  assert.match(view, /aria-label="Download the profile photo"[^]*download="slide-01\.png"[^]*download="thumbnail\.png"/);
   assert.match(view, /aria-label="Quick replies"[^]*>Done<\/button>/, "the same quick replies in the open view");
 });
 

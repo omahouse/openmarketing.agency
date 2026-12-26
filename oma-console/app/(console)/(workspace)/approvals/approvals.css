@@ -212,6 +212,7 @@
   color: #3a4650; font-size: 13.5px; line-height: 20px; }
 .pkr-note > svg { flex: none; margin-top: 1px; color: #6b7680; }
 .pkr-note b { display: block; margin-bottom: 2px; color: #14232e; font-size: 14px; font-weight: 600; }
+.pkr-note small { display: block; margin-top: 2px; color: #6b7680; font-size: 13px; }
 .pkr-steps { color: #3a4650; font-size: 14px; }
 .pkr-steps summary { display: inline-flex; align-items: center; gap: 6px; color: #6b7680; font-size: 13px; font-weight: 600; list-style: none; cursor: pointer; }
 .pkr-steps summary::-webkit-details-marker { display: none; }
@@ -540,16 +541,23 @@
   box-shadow: inset 0 -3px 0 rgba(10, 37, 48, 0.04), 0 14px 26px -20px rgba(10, 37, 48, 0.5), 0 0 0 1px rgba(10, 37, 48, 0.08); }
 .kit-card header { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .kit-card header strong { color: var(--ds-ink); font-size: 15px; font-weight: 600; }
-.kit-card header span { overflow: hidden; color: var(--ds-muted); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.kit-card header strong + span { overflow: hidden; color: var(--ds-muted); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
 .kit-card header .kit-open { display: inline-flex; flex: none; align-items: center; gap: 4px; margin-left: auto; color: var(--ds-link);
   font-size: 13px; font-weight: 700; text-decoration: none; }
 .kit-card header .kit-open:hover { text-decoration: underline; }
+/* A profile kit is as wide as a profile change in its own open view, so a profile is the same size in both. */
+.kit[data-profile] { max-width: 720px; }
+.kit-card[data-profile] { gap: 16px; padding: 20px; }
+.kit-card[data-profile] > .pk-wrap { margin-top: 20px; }
 .kit-where { margin: -6px 0 0; color: var(--ds-muted); font-size: 13px; }
 .kit-pics { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .kit-pic { display: flex; flex-direction: column; gap: 6px; margin: 0; }
 .kit-pic img { display: block; width: 112px; height: 112px; border-radius: 14px; background: var(--ds-well); object-fit: cover;
   box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.08); }
 .kit-pic[data-wide] img { width: min(336px, 100%); height: 112px; }
+/* The other pictures a profile kit brings, whole and in even columns. */
+.kit[data-profile] > .kit-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-items: start; gap: 16px 12px; }
+.kit[data-profile] > .kit-pics img { width: 100%; object-fit: contain; }
 .kit-pic figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--ds-muted); font-size: 12.5px; font-weight: 700; }
 .kit-fields { display: flex; flex-direction: column; gap: 10px; margin: 0; }
 .kit-fields div { display: flex; flex-direction: column; gap: 4px; }

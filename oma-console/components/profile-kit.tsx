@@ -3,30 +3,40 @@
  * X, Reddit, YouTube and Product Hunt each their own way, any other platform as a plain profile. Every part of it can be
  * copied with a click (a blue ring and "Copy" on hover, "Copied" after), and each picture has a button that downloads
  * it. On a card it is the same drawing, smaller and still: the open view is where the owner copies and downloads.
+ * It draws a profile change waiting in Approvals, and each platform of the profile kit a task hands over.
  */
 
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Copy, Download, Link2, MapPin } from "lucide-react";
+import { Check, Copy, Download, Info, Link2, MapPin } from "lucide-react";
 
+import { PlatformMark } from "@/components/native/mark";
 import { Visual, type Item } from "@/components/native/parts";
-import { platformName } from "@/lib/publication-labels";
+import { platformName, platformSlug } from "@/lib/publication-labels";
 import { profileChange } from "@/lib/you-post";
 
 type Field = { label: string; value: string; current: string | null };
 type Picture = Item["content"]["media"][number];
 
+/** What a profile is drawn from: a profile change in Approvals, or one platform of the kit a task hands over. */
+export type ProfileItem = {
+  platform: string;
+  account: Pick<Item["account"], "displayName" | "handle">;
+  content: Pick<Item["content"], "fields" | "media">;
+};
+
 /** A change to the owner's own profile: they make it, OMA can't. */
 export const isProfileKit = profileChange;
 
-/** The parts of a profile, picked from the fields OMA wrote by what each is called. Anything else stays in `rest`. */
+/** The parts of a profile, picked from the fields OMA wrote by what each is called. What nobody can paste in, such as a
+ * photo to add or a phone check to pass, is in `steps`; anything else stays in `rest`. */
 export type Kit = {
   name?: Field; username?: Field; headline?: Field; bio?: Field; category?: Field; location?: Field;
-  links: Field[]; rest: Field[]; avatar?: Picture; banner?: Picture;
+  links: Field[]; rest: Field[]; steps: Field[]; avatar?: Picture; banner?: Picture;
 };
 
-const kinds: [keyof Omit<Kit, "links" | "rest" | "avatar" | "banner">, RegExp][] = [
+const kinds: [keyof Omit<Kit, "links" | "rest" | "steps" | "avatar" | "banner">, RegExp][] = [
   ["username", /\b(user ?name|handle)\b/i],
   ["name", /^(display |page |company |channel |profile |brand )?name$/i],
   ["headline", /\b(headline|tagline|tag line)\b/i],
@@ -35,15 +45,19 @@ const kinds: [keyof Omit<Kit, "links" | "rest" | "avatar" | "banner">, RegExp][]
   ["location", /\b(location|city|based in)\b/i],
 ];
 const linkLabel = /\b(website|link|url|site)\b/i;
+const linkValue = /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/\S*)?$/i;
+/** "Photo", "Cover image" or "Phone verification", but not words to paste beside one, such as "Banner alt text". */
+const stepLabel = /^verify\b|\b(photo|picture|image|avatar|logo|banner|header|cover|verification)s?$/i;
 
-export function profileKit(item: Item): Kit {
-  const kit: Kit = { links: [], rest: [] };
+export function profileKit(item: ProfileItem): Kit {
+  const kit: Kit = { links: [], rest: [], steps: [] };
   for (const field of item.content.fields ?? []) {
     const value = { ...field, value: field.value.trim() };
     if (!value.value) continue;
     const kind = kinds.find(([key, pattern]) => !kit[key] && pattern.test(field.label));
     if (kind) kit[kind[0]] = value;
     else if (linkLabel.test(field.label)) kit.links.push(value);
+    else if (stepLabel.test(field.label) && !linkValue.test(value.value)) kit.steps.push(value);
     else kit.rest.push(value);
   }
   const picture = (role: string) => item.content.media.find((media) => media.role === role && media.url);
@@ -52,8 +66,14 @@ export function profileKit(item: Item): Kit {
   return kit;
 }
 
+/** Whether it holds any part of a profile itself; other words, such as a comment to post, make no profile. */
+export function hasProfile(item: ProfileItem) {
+  const kit = profileKit(item);
+  return Boolean(kit.name || kit.username || kit.headline || kit.bio || kit.avatar || kit.banner);
+}
+
 /** What the owner copies in, as a list for the card's note: "photo, banner, name, bio and link". */
-export function kitParts(item: Item) {
+export function kitParts(item: ProfileItem) {
   const kit = profileKit(item);
   const parts = [kit.avatar && "photo", kit.banner && "banner", kit.name && "name", kit.username && "username",
     kit.headline && "headline", kit.bio && "bio", kit.category && "category", kit.location && "location",
@@ -63,10 +83,10 @@ export function kitParts(item: Item) {
 }
 
 /** How long making the change takes, roughly: a minute a part, between two and ten. */
-export function kitMinutes(item: Item) {
+export function kitMinutes(item: ProfileItem) {
   const kit = profileKit(item);
   const parts = [kit.avatar, kit.banner, kit.name, kit.username, kit.headline, kit.bio, kit.category, kit.location].filter(Boolean).length
-    + kit.links.length + kit.rest.length;
+    + kit.links.length + kit.rest.length + kit.steps.length;
   return Math.max(2, Math.min(10, parts));
 }
 
@@ -78,15 +98,35 @@ export function profileNoun(platform: string) {
 }
 
 /** The note on top of the open view: what the owner does, and that OMA can't. */
-export function kitHowTo(item: Item) {
+export function kitHowTo(item: ProfileItem) {
   const kit = profileKit(item);
   const pictures = [kit.avatar, kit.banner].filter(Boolean).length;
   const download = pictures === 0 ? "" : pictures === 1 ? (kit.avatar ? "Download the photo, then c" : "Download the image, then c") : "Download the images, then c";
   return `OMA can’t edit your ${profileNoun(item.platform)}. ${download || "C"}lick any part to copy it.`;
 }
 
+/** The note above an open profile: the owner makes the change, and how. `where` is the way to the page they edit. */
+export function KitNote({ item, where }: { item: ProfileItem; where?: string }) {
+  return <p className="pkr-note"><Info size={18} strokeWidth={1.8} aria-hidden="true" />
+    <span><b>Set this up yourself</b>{kitHowTo(item)}{where && <small>{where}</small>}</span></p>;
+}
+
 /** Says a copy or a download happened, for the open view's note at the top. */
 export type KitSay = (words: string) => void;
+
+/** What was just saved, as a note that drops in over the open view for a moment. */
+export function useKitSay(): { say: KitSay; said: ReactNode } {
+  const [toast, setToast] = useState<{ words: string; at: number }>();
+  const timer = useRef<number>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  function say(words: string) {
+    setToast({ words, at: Date.now() });
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setToast(undefined), 2600);
+  }
+  return { say, said: toast && <p key={toast.at} className="ds-notice pkr-toast" role="status">
+    <Check size={16} strokeWidth={2.6} aria-hidden="true" />{toast.words}</p> };
+}
 
 const linkText = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
@@ -121,7 +161,7 @@ function Copyable({ value, label, live, className, children, as = "div" }: {
 }
 
 /** The file name a picture downloads as: "missas-shop-photo.png". */
-function fileName(item: Item, picture: Picture, role: string) {
+function fileName(item: ProfileItem, picture: Picture, role: string) {
   const base = (item.account.handle || item.account.displayName || platformName(item.platform)).replace(/^@/, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "profile";
   const ext = /\.(png|jpe?g|webp|gif|svg)(?:$|\?)/i.exec(picture.url)?.[1]?.toLowerCase().replace("jpeg", "jpg") ?? "png";
@@ -148,7 +188,7 @@ async function download(url: string, name: string) {
 
 /** The round button on a picture that downloads it, a green tick for a moment once it has. */
 function Save({ item, picture, role, live, say, className }: {
-  item: Item; picture: Picture; role: "photo" | "banner"; live: boolean; say?: KitSay; className?: string;
+  item: ProfileItem; picture: Picture; role: "photo" | "banner"; live: boolean; say?: KitSay; className?: string;
 }) {
   const [done, setDone] = useState(false);
   const timer = useRef<number>(undefined);
@@ -171,7 +211,7 @@ function Save({ item, picture, role, live, say, className }: {
 }
 
 /** The profile photo: the new one, or the brand's first letter on a warm disc where there is none yet. */
-function Photo({ kit, item, live, say, className }: { kit: Kit; item: Item; live: boolean; say?: KitSay; className: string }) {
+function Photo({ kit, item, live, say, className }: { kit: Kit; item: ProfileItem; live: boolean; say?: KitSay; className: string }) {
   const name = kit.name?.value || item.account.displayName || item.account.handle || platformName(item.platform);
   return <div className={"pk-photo " + className}>
     <span className="pk-photo-face">{kit.avatar ? <Visual media={{ ...kit.avatar, alt: kit.avatar.alt || "New profile photo" }} />
@@ -180,7 +220,7 @@ function Photo({ kit, item, live, say, className }: { kit: Kit; item: Item; live
   </div>;
 }
 
-function Banner({ kit, item, live, say, className, children }: { kit: Kit; item: Item; live: boolean; say?: KitSay; className: string; children?: ReactNode }) {
+function Banner({ kit, item, live, say, className, children }: { kit: Kit; item: ProfileItem; live: boolean; say?: KitSay; className: string; children?: ReactNode }) {
   if (!kit.banner) return children ? <div className={"pk-banner pk-banner-empty " + className}>{children}</div> : null;
   return <div className={"pk-banner " + className}>
     <Visual media={{ ...kit.banner, alt: kit.banner.alt || "New banner" }} />
@@ -189,10 +229,10 @@ function Banner({ kit, item, live, say, className, children }: { kit: Kit; item:
   </div>;
 }
 
-type LookProps = { item: Item; kit: Kit; live: boolean; say?: KitSay };
+type LookProps = { item: ProfileItem; kit: Kit; live: boolean; say?: KitSay };
 
-const handleOf = (kit: Kit, item: Item) => (kit.username?.value || item.account.handle || "").replace(/^@/, "");
-const nameOf = (kit: Kit, item: Item) => kit.name?.value || item.account.displayName || handleOf(kit, item) || platformName(item.platform);
+const handleOf = (kit: Kit, item: ProfileItem) => (kit.username?.value || item.account.handle || "").replace(/^@/, "");
+const nameOf = (kit: Kit, item: ProfileItem) => kit.name?.value || item.account.displayName || handleOf(kit, item) || platformName(item.platform);
 
 /** A copyable part when OMA wrote it, or the account's own words as plain text when it didn't. `prefix` ("@") shows
  * before it without being copied. */
@@ -211,10 +251,11 @@ function Links({ kit, live, className }: { kit: Kit; live: boolean; className?: 
     className={"pk-link" + (className ? " " + className : "")}>{linkText(link.value)}</Copyable>)}</>;
 }
 
+/** What the platform's look has no place for, under its own label: the parts to copy, then the steps, to read. */
 function Rest({ kit, live }: { kit: Kit; live: boolean }) {
-  if (!kit.rest.length) return null;
-  return <dl className="pk-rest">{kit.rest.map((field) => <div key={field.label}>
-    <dt>{field.label}</dt><dd><Copyable value={field.value} label={field.label} live={live} />
+  if (!kit.rest.length && !kit.steps.length) return null;
+  return <dl className="pk-rest">{[...kit.rest, ...kit.steps].map((field) => <div key={field.label}>
+    <dt>{field.label}</dt><dd>{kit.steps.includes(field) ? field.value : <Copyable value={field.value} label={field.label} live={live} />}
       {field.current !== null && field.current !== field.value && <small>Now: {field.current || "empty"}</small>}</dd>
   </div>)}</dl>;
 }
@@ -317,6 +358,9 @@ function YouTubeKit({ item, kit, live, say }: LookProps) {
 
 function ProductHuntKit({ item, kit, live, say }: LookProps) {
   const handle = handleOf(kit, item);
+  // Its links stand beside their site's mark and name, so a field named after its site ("X", "LinkedIn") is one of them.
+  const sites = kit.rest.filter((field) => linkValue.test(field.value) && !stepLabel.test(field.label));
+  const links = [...kit.links, ...sites];
   return <div className="pk pk-ph">
     <div className="pk-ph-head">
       <Photo kit={kit} item={item} live={live} say={say} className="pk-ph-photo" />
@@ -326,12 +370,13 @@ function ProductHuntKit({ item, kit, live, say }: LookProps) {
         {handle && <Part field={kit.username} fallback={"@" + handle} label="Username" live={live} className="pk-ph-handle" prefix="@" />}
       </div>
     </div>
-    <nav className="pk-tabs pk-ph-tabs" aria-hidden="true"><b>About</b><span>Forums</span><span>Activity</span><span>Upvotes</span><span>Collections</span></nav>
+    <nav className="pk-tabs pk-ph-tabs" aria-hidden="true"><b>About</b><span>Forums</span><span>Activity</span><span>Upvotes</span><span>Collections</span><span>Reviews</span></nav>
     {kit.bio && <section className="pk-ph-section"><h4>About</h4><Part field={kit.bio} label="About" live={live} className="pk-ph-bio" /></section>}
-    {kit.links.length > 0 && <section className="pk-ph-section"><h4>Links</h4>
-      <ul className="pk-ph-links">{kit.links.map((link) => <li key={link.value}><span>{link.label}</span>
+    {links.length > 0 && <section className="pk-ph-section"><h4>Links</h4>
+      <ul className="pk-ph-links">{links.map((link) => <li key={link.label + link.value}>
+        <PlatformMark platform={platformSlug(link.label.replace(linkLabel, ""))} size={16} /><span className="pk-ph-site">{link.label}</span>
         <Copyable as="span" value={link.value} label={link.label} live={live}>{linkText(link.value)}</Copyable></li>)}</ul></section>}
-    <Rest kit={kit} live={live} />
+    <Rest kit={{ ...kit, rest: kit.rest.filter((field) => !sites.includes(field)) }} live={live} />
   </div>;
 }
 
@@ -366,7 +411,7 @@ const looks: Record<string, (props: LookProps) => ReactNode> = {
  * The profile as its platform will show it. `live` makes every part copyable and every picture downloadable, as the
  * open view does; without it, as on a card, it is only a picture of the profile.
  */
-export function ProfileKit({ item, live = false, say }: { item: Item; live?: boolean; say?: KitSay }) {
+export function ProfileKit({ item, live = false, say }: { item: ProfileItem; live?: boolean; say?: KitSay }) {
   const kit = profileKit(item);
   const Look = looks[item.platform] ?? PlainKit;
   return <div className="pk-wrap" data-live={live || undefined} aria-label={`Your ${profileNoun(item.platform)}, as it will look`}>
