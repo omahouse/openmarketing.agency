@@ -15,6 +15,18 @@ export const platformLabels: Record<string, string> = {
   indielineup: "IndieLineup", theaitoolsdir: "TheAIToolsDir", thedevtoolsdir: "TheDevToolsDir",
 };
 
+const lettersOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "");
+const slugs = new Map<string, string>();
+for (const [slug, label] of Object.entries(platformLabels)) {
+  for (const name of [slug, label]) if (!slugs.has(lettersOf(name))) slugs.set(lettersOf(name), slug);
+}
+
+/**
+ * The slug of a platform however it was written: "producthunt", "product_hunt" and "Product Hunt" are all `product-hunt`.
+ * One the console doesn't know stays as it is.
+ */
+export const platformSlug = (platform: string) => slugs.get(lettersOf(platform)) ?? platform;
+
 /** Endings that make a slug a web address: "aitoolscapital-com" is the directory at aitoolscapital.com. */
 const domainEndings = new Set(["com", "io", "ai", "co", "net", "org", "app", "dev", "so", "xyz", "me", "tools", "tech", "site", "cc", "fm"]);
 

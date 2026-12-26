@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import { imageFile } from "@/lib/asset-library";
 import { previewPath } from "@/lib/console-links";
+import { platformSlug } from "@/lib/publication-labels";
 import { WorkspaceRequestError } from "./agent-workspace";
 import { listPreviews, loadPreviewPart, previewFileUrl, readAssetVersion } from "./previews";
 
@@ -90,7 +91,7 @@ function readKit(content: Buffer, paths: Set<string>, link: (path: string) => st
     const avatar = picture(item.avatar);
     const banner = picture(item.banner);
     return {
-      platform: item.platform, account: item.account ?? "", where: item.where ?? "", ...(item.url && { url: item.url }),
+      platform: platformSlug(item.platform), account: item.account ?? "", where: item.where ?? "", ...(item.url && { url: item.url }),
       fields: Object.entries(item.fields).filter(([, value]) => value.trim()).map(([label, value]) => ({ label, value: value.trim() })),
       ...(avatar && { avatar }), ...(banner && { banner }),
     };

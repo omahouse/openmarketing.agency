@@ -5,7 +5,8 @@
  * On a card it is the same drawing, a size down and still. Loaded by app/globals.css, as the card is.
  */
 
-.pk-wrap { --pk-ink: #14232e; --pk-soft: #6b7680; color: var(--pk-ink); font-family: var(--ds-sans, Figtree, system-ui, sans-serif); text-align: left; }
+.pk-wrap { --pk-ink: #14232e; --pk-soft: #6b7680; color: var(--pk-ink); font-family: var(--ds-sans, Figtree, system-ui, sans-serif); text-align: left;
+  container: pk / inline-size; }
 .pk { display: flex; flex-direction: column; gap: 12px; }
 .pk p, .pk h4, .pk dl, .pk dd { margin: 0; }
 .pk h4 { color: var(--pk-ink); font-size: 15px; font-weight: 600; line-height: 20px; }
@@ -59,21 +60,25 @@ button.pk-save:focus-visible { outline: 2px solid #3858e9; outline-offset: 2px; 
 .pk-save[data-done] .pk-save-down { opacity: 0; transform: translateY(4px); }
 .pk-save[data-done] .pk-save-tick { opacity: 1; transform: none; }
 .pk-photo { position: relative; flex: none; }
-.pk-photo-face { display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; background: #c9996b; }
+.pk-photo-face { display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; background: #c9996b;
+  container-type: size; }
 .pk-photo-face :is(img, video) { width: 100%; height: 100%; object-fit: cover; }
-.pk-photo-face b { color: #fff; font-size: 40%; font-weight: 700; line-height: 1; }
+/* With no photo yet, its letter: two fifths of the disc, whatever its size. */
+.pk-photo-face b { color: #fff; font-size: 40cqw; font-weight: 700; line-height: 1; }
 .pk-photo .pk-save { right: -4px; bottom: -4px; }
 .pk-banner { position: relative; overflow: hidden; background: linear-gradient(100deg, #f1e7dc, #dcc0a0); }
 .pk-banner > :is(img, video) { display: block; width: 100%; height: 100%; object-fit: cover; }
 .pk-save-banner { right: 12px; bottom: 10px; }
-.pk-tabs { display: flex; gap: 26px; padding: 12px 0; border-block: 1px solid #ececec; color: var(--pk-soft); font-size: 14.5px; }
+/* A platform's tabs are only there to look like it: in a narrow room the last ones are cut off, as on a phone. */
+.pk-tabs { display: flex; gap: 26px; overflow: hidden; padding: 12px 0; border-block: 1px solid #ececec; color: var(--pk-soft); font-size: 14.5px; }
 .pk-tabs b { color: var(--pk-ink); font-weight: 600; }
 
 /* Every other part OMA wrote, under its own label, with what it says now where that differs. */
 .pk-rest { display: grid; gap: 12px; padding-top: 6px; }
 .pk-rest > div { display: grid; gap: 4px; }
 .pk-rest dt { color: var(--pk-soft); font-size: 12.5px; font-weight: 500; }
-.pk-rest dd { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 14.5px; line-height: 21px; }
+.pk-rest dd { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 14.5px; line-height: 21px;
+  white-space: pre-wrap; overflow-wrap: anywhere; }
 .pk-rest small { color: #9aa3aa; font-size: 12px; }
 
 /* Instagram: the photo in its story ring beside the username, then name, category, bio and link. */
@@ -149,38 +154,44 @@ button.pk-save:focus-visible { outline: 2px solid #3858e9; outline-offset: 2px; 
 .pk-rd-chip, .pk-rd-chip .pk-copy-words { display: inline-flex; align-items: center; gap: 6px; }
 
 /* YouTube: the banner, then the large round photo beside the channel name, handle, description, links and Subscribe. */
-.pk-yt { gap: 18px; }
+.pk-yt { gap: 16px; }
 .pk-yt-banner { height: 118px; border-radius: 12px; }
-.pk-yt-head { display: flex; align-items: flex-start; gap: 20px; }
+.pk-yt-head { display: flex; align-items: center; gap: 20px; }
 .pk-yt-photo { width: 120px; height: 120px; }
-.pk-yt-text { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; font-size: 14px; line-height: 20px; }
+.pk-yt-text { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; font-size: 14px; line-height: 20px; }
 .pk-yt-name { font-size: 28px; font-weight: 700; line-height: 34px; }
 .pk-yt-handle { color: var(--pk-soft); }
 .pk-yt-bio { color: var(--pk-soft); }
 .pk-yt-links { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .pk-yt-links .pk-link { color: #065fd4; font-weight: 500; }
-.pk-yt-sub { display: inline-flex; align-items: center; height: 34px; margin-top: 6px; padding: 0 16px; border-radius: 99px; background: #0f0f0f; color: #fff;
+.pk-yt-sub { display: inline-flex; align-items: center; height: 33px; margin-top: 6px; padding: 0 16px; border-radius: 99px; background: #0f0f0f; color: #fff;
   font-size: 14px; font-weight: 600; }
-.pk-yt .pk-tabs { border-top: 0; padding-top: 0; }
+.pk-yt .pk-tabs { gap: 28px; padding: 10px 0; border-top: 0; border-color: #ece9e4; font-size: 15px; }
 
 /* Product Hunt: the round photo beside the name, headline and @username, the profile tabs, then About and Links. */
-.pk-ph { gap: 18px; }
+.pk-ph { gap: 22px; }
 .pk-ph-head { display: flex; align-items: center; gap: 24px; }
 .pk-ph-photo { width: 112px; height: 112px; }
-.pk-ph-text { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; font-size: 16px; line-height: 22px; }
-.pk-ph-name { font-size: 28px; font-weight: 700; line-height: 34px; }
+.pk-ph-text { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; font-size: 16px; line-height: 1.2; }
+.pk-ph-name { font-size: 28px; font-weight: 700; }
 .pk-ph-handle { color: #4b587c; font-size: 15px; }
-.pk-ph-tabs { gap: 8px; padding: 0; border: 0; }
-.pk-ph-tabs > * { padding: 7px 14px; border-radius: 99px; color: var(--pk-ink); font-size: 15px; font-weight: 500; }
-.pk-ph-tabs b { background: #f2f3f5; font-weight: 600; }
+.pk-ph-tabs { gap: 6px; padding: 0; border: 0; }
+.pk-ph-tabs > * { padding: 8px 14px; border-radius: 99px; color: #3c485a; font-size: 15px; font-weight: 500; }
+.pk-ph-tabs b { background: #f3f4f6; color: var(--pk-ink); font-weight: 600; }
 .pk-ph-section { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.pk-ph-section h4 { font-size: 18px; }
-.pk-ph-bio { box-sizing: border-box; align-self: stretch; padding: 18px 20px; margin: 0; border-radius: 12px; background: #f6f8fa; font-size: 15px; line-height: 23px; }
+.pk-ph-section h4 { font-size: 18px; line-height: 1.2; }
+.pk-ph-bio { box-sizing: border-box; align-self: stretch; padding: 18px 20px; margin: 0; border-radius: 12px; background: #f8f9fb; font-size: 15px; line-height: 23px; }
 .pk-ph-bio.pk-copy { margin: 0; }
 .pk-ph-links { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 14.5px; }
 .pk-ph-links li { display: flex; align-items: center; gap: 10px; }
-.pk-ph-links li > span:first-child { color: #4b587c; font-weight: 500; }
+.pk-ph-site { color: #4b587c; font-weight: 500; }
 .pk-ph-links li > :last-child { color: var(--pk-soft); }
+
+/* In a narrow room, a phone or the chat, the photo steps back so the words beside it keep their lines. */
+@container pk (max-width: 420px) {
+  :is(.pk-yt-head, .pk-ph-head) { gap: 16px; }
+  :is(.pk-yt-photo, .pk-ph-photo) { width: 80px; height: 80px; }
+}
 
 /* Any other platform. */
 .pk-plain { gap: 14px; }

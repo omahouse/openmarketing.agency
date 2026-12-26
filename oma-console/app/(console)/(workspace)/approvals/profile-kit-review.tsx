@@ -6,11 +6,11 @@
 
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
-import { ArrowUpRight, Check, ChevronDown, Info } from "lucide-react";
+import { useState, useTransition, type CSSProperties, type ReactNode } from "react";
+import { ArrowUpRight, Check, ChevronDown } from "lucide-react";
 
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
-import { ProfileKit, kitHowTo, profileNoun } from "@/components/profile-kit";
+import { KitNote, ProfileKit, profileNoun, useKitSay } from "@/components/profile-kit";
 import { MarkdownContent } from "@/components/workspace-document";
 import { openWidth } from "@/lib/look-width";
 import { platformName } from "@/lib/publication-labels";
@@ -47,18 +47,11 @@ export function ProfileKitReview({ entry, head, by, onDone }: {
 }) {
   const { publication } = entry;
   const { finish, busy, error } = useProfileDone(entry, onDone);
-  const [toast, setToast] = useState<{ words: string; at: number }>();
-  const timer = useRef<number>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  function say(words: string) {
-    setToast({ words, at: Date.now() });
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setToast(undefined), 2600);
-  }
+  const { say, said } = useKitSay();
   return <OpenItem head={head}
     sheet={<div className="apx-sheet" style={{ "--apx-sheet": `${openWidth(publication)}px` } as CSSProperties}>
       <ProfileKit item={publication} live say={say} />
-      {toast && <p key={toast.at} className="ds-notice pkr-toast" role="status"><Check size={16} strokeWidth={2.6} aria-hidden="true" />{toast.words}</p>}
+      {said}
     </div>}
     dock={<>
       <div className="ap-acts">
@@ -70,8 +63,7 @@ export function ProfileKitReview({ entry, head, by, onDone }: {
       {error && <p role="alert" className="ds-problem">{error}</p>}
     </>}>
     {by}
-    <p className="pkr-note"><Info size={18} strokeWidth={1.8} aria-hidden="true" />
-      <span><b>Set this up yourself</b>{kitHowTo(publication)}</span></p>
+    <KitNote item={publication} />
     {/* The agent's own steps for the change, folded away: the profile beside them is what to copy. */}
     {publication.content.text.trim() && <details className="pkr-steps">
       <summary><ChevronDown size={15} strokeWidth={2.2} aria-hidden="true" />How to make the change</summary>
