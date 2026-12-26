@@ -52,6 +52,6 @@ site_health.py show ISSUES.json "canonical-redirects:www.rotafox.com"
 site_health.py check SITE.json ISSUES.json "canonical-redirects:www.rotafox.com"
 site_health.py mark ISSUES.json "canonical-redirects:www.rotafox.com" proposed --note "pull request 41"
 ```
-`settled` in a snapshot lists the open issues that the crawl tested again with all the answers it needs. `merge` closes only those, and only when the crawl did not find them. `unproven` lists the pages of the other issues that gave no full answer. They stay on their issue, and the pages that are proven good leave it, so `count` can get smaller before the issue closes.
+`settled` in a snapshot lists the open issues that the crawl tested again with all the answers it needs. `merge` closes only those, and only when the crawl did not find them. `unproven` lists the pages of the other issues that gave no full answer. They stay on their issue, and the pages that are proven good leave it, so `count` can get smaller before the issue closes. A refusal (401 or 403) is a full answer only when search engines are refused too: a firewall can refuse only this script.
 
 `check` ends with code 0 when the issue is gone and 1 when it is still there.

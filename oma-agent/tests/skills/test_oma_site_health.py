@@ -604,6 +604,12 @@ class AnOpenIssueNeedsProof(unittest.TestCase):
                             self.assertNotIn(name, self.gone(site_now, issues, mode, rows, site))
                             if mode == "full":
                                 self.assertFalse(sh.check_one(site, Web(site_now), issue)["pass"])
+            for refused in changed:
+                for wall in ({refused: (403, {}, "")} | {(refused, agent): bad.get((refused, agent), bad.get(refused, (404, {}, ""))) for agent in sh.BOTS.values()},
+                             {refused: (403, {"cf-mitigated": "challenge"}, "")}, {url: (403, {}, "") for url in bad if isinstance(url, str) and sh.host_of(url) == MAIN}):
+                    with self.subTest(check=check, refused=refused, answers=len(wall)):
+                        self.assertNotIn(name, self.gone(bad | wall, issues, "full", rows, site))
+                        self.assertFalse(sh.check_one(site, Web(bad | wall), issue)["pass"])
             with self.subTest(check=check, fixed=True):
                 self.assertIn(name, self.gone(good, issues, "full", rows, site))
                 self.assertTrue(sh.check_one(site, Web(good), issue)["pass"])
@@ -729,6 +735,86 @@ class AnOpenIssueNeedsProof(unittest.TestCase):
         for _ in range(3):
             sh.merge(sh.crawl(SITE, Web(pages), "full", issues=issues), issues)
         self.assertEqual({issue["state"] for issue in issues["issues"]}, {"live"})
+
+    def test_a_check_reads_each_page_of_a_long_issue(self):
+        urls = [f"{self.base}/p/{number:03}" for number in range(200)]
+
+        def site(*wrong):
+            two = f'<link rel="canonical" href="{self.base}/pricing">'
+            return healthy() | {url: html(f"The page {url[-5:]}", url, extra=two if number in wrong else "") for number, url in enumerate(urls)} | {f"{self.base}/sitemap.xml": sitemap(*urls)}
+        issue = next(issue for issue in self.start(site(*range(200)))["issues"] if issue["check"] == "canonical-conflict")
+        self.assertEqual((issue["count"], len(issue["urls"])), (200, 200))
+        for left in (9, 77, 198):
+            self.assertFalse(sh.check_one(SITE, Web(site(left)), issue)["pass"])
+        self.assertTrue(sh.check_one(SITE, Web(site()), issue)["pass"])
+
+    def test_a_set_of_made_pages_needs_its_pages_and_its_sitemaps_to_close(self):
+        urls = [f"{self.base}/gallery/{number}" for number in range(220)]
+        name = f"templated-set:{MAIN}/gallery/*"
+
+        def site(title="Night menu | Presentation #{}", extra=0, listed_urls=urls):
+            children = [f"{self.base}/s{number}.xml" for number in range(extra)] + [f"{self.base}/gallery.xml"]
+            index = "".join(f"<sitemap><loc>{url}</loc></sitemap>" for url in children)
+            return healthy() | {url: html(title.format(number) if "{" in title else f"{url[-3:]} words {number * 7} of {number}", url) for number, url in enumerate(urls)} | {url: sitemap(f"{BLOG}1") for url in children} | {
+                f"{self.base}/gallery.xml": sitemap(*listed_urls), f"{self.base}/sitemap.xml": (200, {}, f"<sitemapindex>{index}</sitemapindex>")}
+        issues = self.start(site())
+        self.assertIn(name, self.names(issues))
+        self.assertNotIn(name, self.gone(site() | {url: (503, {}, "") for url in urls}, issues))
+        self.assertNotIn(name, self.gone(site(extra=sh.MAX_SITEMAPS + 5), issues))  # its sitemap is behind the limit
+        self.assertIn(name, self.gone(site(listed_urls=urls[:20]), issues))
+
+    def test_a_long_list_forgets_no_page_that_still_fails(self):
+        url = f"{self.base}/tips/{{:03}}".format
+        name, recorded_pages = f"visited-page-noindex:{MAIN}/tips/*", [url(number) for number in range(200)]
+
+        def site(hidden, silent=()):
+            return healthy() | {url(number): html(f"Tip number {number}", url(number), extra=HIDDEN if number in hidden else "") for number in range(260)} | {url(number): (0, {}, "") for number in silent}
+        big = SITE | {"limits": {"search_pages": 300}}
+        issues = self.start(site(range(200)), [{"page": page, "clicks": 5} for page in recorded_pages], big)
+        self.gone(site(range(260), range(199)), issues, rows=[{"page": url(number), "clicks": 90} for number in range(200, 260)], keep=True)
+        issue = next(issue for issue in issues["issues"] if issue["id"] == name)
+        self.assertLessEqual(set(recorded_pages), set(issue["urls"]))
+        for _ in range(3):
+            self.assertEqual(self.gone(site([199]), issues, keep=True), [])
+        self.assertEqual(issue["urls"], [url(199)])
+        self.assertEqual(self.gone(site([]), issues), [name])
+
+    def test_a_watch_adds_the_new_pages_that_it_sees(self):
+        def site(*hidden):
+            return healthy() | {f"{BLOG}{number}": html(f"A long enough post title {number}", f"{BLOG}{number}", extra=HIDDEN) for number in hidden}
+        rows = [{"page": f"{BLOG}{number}", "clicks": 9 - number} for number in range(8)]
+        issues, name = self.start(site(1, 2, 3), rows), f"visited-page-noindex:{MAIN}/blog/*"
+        self.gone(site(1, 6), issues, "watch", rows=[{"page": f"{BLOG}6", "clicks": 4}], keep=True)
+        issue = next(issue for issue in issues["issues"] if issue["id"] == name)
+        self.assertEqual((set(issue["urls"]), issue["count"]), ({f"{BLOG}1", f"{BLOG}6"}, 2))
+
+    def test_a_bot_that_may_read_again_closes_its_issue_when_the_server_still_refuses_this_script(self):
+        page, agents = f"{self.base}/pricing", sh.BOTS
+        issues, name = self.start(healthy() | {(page, agents["PerplexityBot"]): (403, {}, "")}), f"bot-refused:{MAIN} PerplexityBot"
+        self.assertEqual(self.names(issues), [name])
+        refused = healthy() | {page: (403, {}, "")} | {(page, agent): healthy()[page] for agent in agents.values()}
+        self.assertIn(name, self.gone(refused, issues))
+        self.assertTrue(sh.check_one(SITE, Web(refused), issues["issues"][0])["pass"])
+        self.assertNotIn(name, self.gone(refused | {(page, agents["PerplexityBot"]): (403, {}, "")}, issues))
+        # the head that the bot gets is compared with what the visitor got before
+        other = {(page, agents["Bingbot"]): html("Rotafox pricing", f"{self.base}/")}
+        issues = self.start(healthy() | other)
+        name = f"bot-gets-other-canonical:{MAIN}/pricing"
+        self.assertEqual(self.names(issues), [name])
+        self.assertNotIn(name, self.gone(refused | other, issues))
+        self.assertIn(name, self.gone(refused, issues))
+
+    def test_pages_that_still_compete_keep_each_issue_that_names_them(self):
+        def site(*same):
+            return healthy() | {f"{self.base}/{path}": html("One guide for each rota" if path in same else f"The page about {path}", f"{self.base}/{path}") for path in ("guides/a", "guides/b", "tips/a", "tips/b")}
+        key = SITE | {"key_pages": [f"{self.base}/{path}" for path in ("guides/a", "guides/b", "tips/a", "tips/b")]}
+        issues = self.start(site("guides/a", "guides/b"), site=key)
+        sh.merge(sh.crawl(key, Web(site("tips/a", "tips/b")), "full", issues={"issues": []}), other := {"issues": []})
+        issues["issues"] += other["issues"]
+        names = [f"pages-compete:{MAIN}/guides/*", f"pages-compete:{MAIN}/tips/*"]
+        self.assertEqual(self.names(issues), names)
+        self.assertEqual(self.gone(site("guides/a", "guides/b", "tips/a", "tips/b"), issues, site=key), [])
+        self.assertEqual(self.gone(site(), issues, site=key), names)
 
     def test_a_known_broken_link_with_a_query_is_tested_before_the_limit_for_one_address(self):
         post = f"{BLOG}3"
@@ -947,6 +1033,8 @@ class IssueList(unittest.TestCase):
         sh.merge(snapshot("watch", {**wide, "count": 90, "urls": wide["urls"] + ["a", "b", "c", "d"]}), issues)
         self.assertEqual(issue["count"], 90, "a watch that sees more pages adds them")
         sh.merge(snapshot("full", narrow), issues)
+        self.assertEqual(issue["count"], 90, "a crawl that did not get the issue list tested none of the other pages again")
+        sh.merge({**snapshot("full", narrow), "settled": [name], "unproven": {}}, issues)
         self.assertEqual((issue["count"], len(issue["urls"])), (7, 7), "a full crawl sets the real size")
 
     def test_merging_the_same_snapshot_twice_changes_nothing(self):
