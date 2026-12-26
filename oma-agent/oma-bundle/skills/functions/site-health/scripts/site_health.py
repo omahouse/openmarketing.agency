@@ -598,7 +598,7 @@ def again(issues, most=200):
 def crawl(site, web, mode, search=None, inspect=None, only=None, deep=(), issues=None):
     """`deep` names the full-crawl checks that also run on the `only` pages: the pass test of one issue.
     `issues` is the issue list: the crawl tests its open issues again, and `settled` names those it could judge."""
-    main, limits = site["main"], site.get("limits", {})
+    main, limits, bot_test = site["main"], site.get("limits", {}), site.get("bot_test", True)
 
     def wants(*checks):
         return (mode == "full" and only is None) or bool(set(deep) & set(checks))
@@ -617,11 +617,13 @@ def crawl(site, web, mode, search=None, inspect=None, only=None, deep=(), issues
 
     def no_answer(url, reply, copy=False):
         """Whether a reply says nothing about the page. A refusal is an answer only when search engines are refused too, on a
-        host that is open for this script. If not, a firewall may only refuse this script."""
+        host that is open for this script. If not, a firewall may only refuse this script. Without bot requests nothing shows who
+        else gets a 403; a 401 asks everyone for a login."""
         if not answered(reply) or reply.status not in (401, 403):
             return not answered(reply)
-        shut_out = not copy and web.follow(f"https://{host_of(url)}/")[1].status in (401, 403)
-        return shut_out or site.get("bot_test", True) and web.follow(url, BOTS["Googlebot"])[1].status not in (401, 403)
+        if not copy and web.follow(f"https://{host_of(url)}/")[1].status in (401, 403):
+            return True
+        return web.follow(url, BOTS["Googlebot"])[1].status not in (401, 403) if bot_test else reply.status == 403
 
     # robots.txt, on each host that serves pages
     robots = {}
@@ -895,7 +897,7 @@ def crawl(site, web, mode, search=None, inspect=None, only=None, deep=(), issues
                 found.add("temporary-redirect", "digest", host_of(url), "A moved page uses a temporary redirect", {"url": url, "to": reply.location, "status": reply.status, "linked_from": sorted(links[url])[:10]}, route="code")
 
     # what a crawler gets in the raw HTML
-    tested_before = [url for url in earlier(*BOT_TEST) if url in pages][:20 if mode == "watch" else 60]
+    tested_before = [url for url in earlier(*BOT_TEST) if url in pages][:20 if mode == "watch" else None]
     sample = list(dict.fromkeys([url for url in ((ends.get(key) or web.follow(key))[0][-1][0] for key in keys) if url in pages]
                                 + [url for scope in per_template for url in pick([u for u in pages if template(u) == scope], 1)]))[:40 if mode == "full" else 15]
     sample = list(dict.fromkeys([*tested_before, *sample]))
@@ -908,7 +910,7 @@ def crawl(site, web, mode, search=None, inspect=None, only=None, deep=(), issues
     # what a visitor got before, for a page that this script cannot open now
     visitor_got = {example["url"]: example.get("visitor") or "canonical" in example.get("missing", []) for issue in before if issue["check"] in BOT_TEST[1:] for example in issue["examples"]}
     bot_got = {}
-    for bot, agent in BOTS.items() if site.get("bot_test", True) else ():
+    for bot, agent in BOTS.items() if bot_test else ():
         for url, reply in web.many([*sample, *plumbing], agent).items():
             bot_got[bot, url] = reply.status
             if reply.status in (401, 403, 429, 503):
@@ -933,7 +935,7 @@ def crawl(site, web, mode, search=None, inspect=None, only=None, deep=(), issues
     for end, (page, reply) in pages.items():
         if page.empty and not noindex(page, reply.headers) and (end in key_ends or meant_for_search(end)):
             empty[template(end)].append(end)
-    if site.get("bot_test", True):  # some sites send crawlers a finished page and visitors an empty one
+    if bot_test:  # some sites send crawlers a finished page and visitors an empty one
         asked = {url: scope for scope, urls in list(empty.items())[:12] for url in pick(urls, 3)}
         asked |= {url: scope for scope, urls in empty.items() for url in urls if url in key_ends or url in was_empty}
         reads, silent_for = defaultdict(dict), set()
@@ -1087,7 +1089,11 @@ def crawl(site, web, mode, search=None, inspect=None, only=None, deep=(), issues
         if mode == "watch" and check not in NOT_BY_PAGE and not all_named:  # a watch reads few pages that the issue does not name
             return urls
         if check == "robots-unavailable":
-            return [url for url in urls if not answered(web.follow(url)[1])]
+            def robots_down(url):
+                reply = web.follow(url)[1]
+                google = web.follow(url, BOTS["Googlebot"])[1] if reply.status in (401, 403) and bot_test else reply
+                return no_answer(url, google if google.status not in (401, 403) else reply)
+            return [url for url in urls if robots_down(url)]
         if check == "sitemap-unreadable":
             return [] if all(robots_answered(host, {"facts": facts}) for host in serving) else urls
         if check == "key-page-blocked":

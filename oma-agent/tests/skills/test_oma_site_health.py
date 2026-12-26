@@ -587,6 +587,21 @@ class AnOpenIssueNeedsProof(unittest.TestCase):
         yield "bot-refused", good | {(f"{home}/sitemap.xml", sh.BOTS["Googlebot"]): (403, {}, "")}, good, None, SITE
         yield "bot-gets-other-canonical", good | {(price, sh.BOTS["Bingbot"]): html("Rotafox pricing", f"{home}/")}, good, None, SITE
         yield "open-copy", good | shown, good | {f"https://{COPY}/pricing": (301, {"location": price}, "")}, None, copies
+        yield "robots-unavailable", good | {f"{home}/robots.txt": (503, {}, "")}, good, None, SITE
+        yield "sitemap-unreadable", good | {f"{home}/sitemap.xml": (404, {}, "")}, good, None, SITE
+        yield "sitemap-other-host", good | {f"{home}/sitemap.xml": sitemap(*(url for url in good if "blog" in url), f"https://{COPY}/x")}, good, None, SITE
+        yield "sitemap-not-canonical", good | {post: html(title, price)}, good, None, SITE
+        yield "canonical-broken", good | {post: html(title, f"{home}/gone")}, good, None, SITE
+        yield "canonical-conflict", good | {post: html(title, post, extra=f'<link rel="canonical" href="{price}">')}, good, None, SITE
+        yield "canonical-other-host", good | {post: html(title, f"https://{COPY}/x")}, good, None, SITE
+        yield "noindex-and-canonical", good | {post: html(title, price, extra=HIDDEN)}, good, None, SITE
+        yield "metadata-not-in-head", good | {(price, sh.BOTS["Bingbot"]): "<html><head></head><body><h1>Rotafox pricing</h1></body></html>"}, good, None, SITE
+        first, plain = f"{BLOG}0", html("A long enough post title 0")  # the check tests one page of each kind
+        yield "two-addresses", good | {first: plain, f"{first}/": plain}, good | {f"{first}/": (308, {"location": first}, "")}, None, SITE
+        yield "schema-broken", good | {post: html(title, post, extra='<script type="application/ld+json">{bad</script>')}, good, None, SITE
+        for kind, part in (("old-version-indexable", f"{home}/docs/v1.2/setup"), ("theme-part-indexable", f"{home}/elementor-hf/footer")):
+            listed = {f"{home}/sitemap.xml": sitemap(*(url for url in good if url.startswith((BLOG, price))), part)}
+            yield kind, good | listed | {part: html("A part of the site", part)}, good | listed | {part: html("A part of the site", part, extra=HIDDEN)}, None, SITE
 
     def test_every_fault_stays_open_while_any_one_request_gets_no_answer_and_closes_when_it_is_fixed(self):
         for check, bad, good, rows, site in self.faults():
@@ -610,6 +625,10 @@ class AnOpenIssueNeedsProof(unittest.TestCase):
                     with self.subTest(check=check, refused=refused, answers=len(wall)):
                         self.assertNotIn(name, self.gone(bad | wall, issues, "full", rows, site))
                         self.assertFalse(sh.check_one(site, Web(bad | wall), issue)["pass"])
+                        # a site that wants no requests with the names of bots: then nothing shows who else is refused
+                        if check not in sh.BOT_TEST:
+                            self.assertNotIn(name, self.gone(bad | wall, issues, "full", rows, site | {"bot_test": False}))
+                            self.assertFalse(sh.check_one(site | {"bot_test": False}, Web(bad | wall), issue)["pass"])
             with self.subTest(check=check, fixed=True):
                 self.assertIn(name, self.gone(good, issues, "full", rows, site))
                 self.assertTrue(sh.check_one(site, Web(good), issue)["pass"])
@@ -803,6 +822,37 @@ class AnOpenIssueNeedsProof(unittest.TestCase):
         self.assertEqual(self.names(issues), [name])
         self.assertNotIn(name, self.gone(refused | other, issues))
         self.assertIn(name, self.gone(refused, issues))
+
+    def test_a_copy_behind_a_login_is_solved_also_without_bot_requests(self):
+        site, price = SITE | {"hosts": [{"host": COPY, "role": "copy"}], "bot_test": False}, f"https://{COPY}/pricing"
+        issues = self.start(healthy() | {price: html("Rotafox pricing", price)}, site=site)
+        self.assertEqual(self.names(issues), [f"open-copy:{COPY}"])
+        self.assertEqual(self.gone(healthy() | {price: (401, {}, "")}, issues, site=site), [f"open-copy:{COPY}"])
+        self.assertEqual(self.gone(healthy() | {price: (403, {}, "")}, issues, site=site), [])
+
+    def test_a_long_bot_issue_is_asked_about_on_each_page(self):
+        urls, bot = [f"{self.base}/p{number:03}/a" for number in range(150)], sh.BOTS["Bingbot"]
+
+        def site(*wrong):
+            return healthy() | {url: html(f"The page {url[-6:]}", url) for url in urls} | {(url, bot): "<html><head></head><body></body></html>" for url in wrong}
+        issue = {"id": f"metadata-not-in-head:{MAIN} Bingbot", "check": "metadata-not-in-head", "scope": f"{MAIN} Bingbot", "priority": "P1", "state": "applied", "count": 100, "rank": 5,
+                 "times_back": 0, "history": [], "examples": [{"url": url, "bot": "Bingbot", "missing": ["title"]} for url in urls[:5]], "urls": urls[:100]}
+        self.assertTrue(sh.check_one(SITE, Web(site()), issue)["pass"])
+        self.assertIn(issue["id"], self.gone(site(), {"issues": [issue]}))
+        # another long issue that is still open does not keep this one from its test
+        other = issue | {"id": "another", "urls": urls[5:], "rank": 9, "examples": issue["examples"]}
+        fixed = issue | {"urls": urls[90:100], "count": 10, "examples": [{"url": urls[90], "bot": "Bingbot", "missing": ["title"]}]}
+        self.assertIn(fixed["id"], self.gone(site(*urls[:80]), {"issues": [other, fixed]}))
+
+    def test_robots_txt_that_opens_for_google_is_solved_when_the_server_refuses_this_script(self):
+        file, google = f"{self.base}/robots.txt", sh.BOTS["Googlebot"]
+        issues, name = self.start(healthy() | {file: (503, {}, "")}), f"robots-unavailable:{MAIN}"
+        issue = next(issue for issue in issues["issues"] if issue["id"] == name)
+        for reply, solved in ((healthy()[file], True), ((404, {}, ""), True), ((403, {}, ""), True), ((503, {}, ""), False), ((0, {}, ""), False)):
+            with self.subTest(google_gets=reply[0]):
+                pages = healthy() | {file: (403, {}, ""), (file, google): reply}
+                self.assertEqual(name in self.gone(pages, issues), solved)
+                self.assertEqual(sh.check_one(SITE, Web(pages), issue)["pass"], solved)
 
     def test_pages_that_still_compete_keep_each_issue_that_names_them(self):
         def site(*same):
